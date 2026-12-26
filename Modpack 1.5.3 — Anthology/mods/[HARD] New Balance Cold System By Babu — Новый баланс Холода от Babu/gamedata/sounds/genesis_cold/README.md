@@ -1,0 +1,16 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# genesis&#95;cold
+
+**2.2.8** · Файлов с подпапками — 8 · 243.4 КБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [cough&#95;01.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/cough_01.ogg) | 7.9 КБ | `1a2269ce080b` |
+| [cough&#95;02.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/cough_02.ogg) | 12.2 КБ | `55092d12ddf5` |
+| [cough&#95;03.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/cough_03.ogg) | 14.1 КБ | `6cc555ed0a0b` |
+| [cough&#95;fit&#95;01.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/cough_fit_01.ogg) | 41.1 КБ | `1eb63c2f2e6c` |
+| [shiver&#95;01.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/shiver_01.ogg) | 80.7 КБ | `0e4ec402c46d` |
+| [shiver&#95;02.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/shiver_02.ogg) | 21.5 КБ | `09a9a12576e1` |
+| [shiver&#95;03.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/shiver_03.ogg) | 46.4 КБ | `35b12b6901bd` |
+| [sneeze&#95;01.ogg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20New%20Balance%20Cold%20System%20By%20Babu%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%B1%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%20%D0%A5%D0%BE%D0%BB%D0%BE%D0%B4%D0%B0%20%D0%BE%D1%82%20Babu/gamedata/sounds/genesis_cold/sneeze_01.ogg) | 19.6 КБ | `0d0044dfdc76` |

@@ -1,0 +1,14 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# item&#95;pda2
+
+**2.2.8** · Файлов с подпапками — 6 · 25.17 МБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [item&#95;pda&#95;glass.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass.dds) | 4.19 МБ | `ed5336e68a7c` |
+| [item&#95;pda&#95;glass&#95;damage1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage1.dds) | 4.19 МБ | `5bf9947abdd8` |
+| [item&#95;pda&#95;glass&#95;damage2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage2.dds) | 4.19 МБ | `49aa587277d1` |
+| [item&#95;pda&#95;glass&#95;damage3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage3.dds) | 4.19 МБ | `53bad654066f` |
+| [item&#95;pda&#95;glass&#95;damage4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage4.dds) | 4.19 МБ | `1c8d648158c9` |
+| [item&#95;pda&#95;glass&#95;damage5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage5.dds) | 4.19 МБ | `e77831e841e2` |

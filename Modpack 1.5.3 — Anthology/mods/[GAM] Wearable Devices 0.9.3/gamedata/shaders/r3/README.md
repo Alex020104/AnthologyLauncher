@@ -1,0 +1,93 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# r3
+
+**2.2.8** · Файлов с подпапками — 85 · 48.9 КБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [wd&#95;arc&#95;field.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_arc_field.h) | 2.0 КБ | `0e533542ace5` |
+| [wd&#95;aref.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_aref.ps) | 49 Б | `371f59b9cd8b` |
+| [wd&#95;aref.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_aref.s) | 428 Б | `2bf1d6ee6d4d` |
+| [wd&#95;body.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_body.ps) | 138 Б | `7381a82ad83a` |
+| [wd&#95;body.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_body.s) | 428 Б | `e04f5c583005` |
+| [wd&#95;body.vs](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_body.vs) | 2.0 КБ | `41750554e520` |
+| [wd&#95;body&#95;fill.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_body_fill.h) | 958 Б | `1d8d2d344fea` |
+| [wd&#95;crt.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt.h) | 1.9 КБ | `42bf71c235eb` |
+| [wd&#95;crt.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt.ps) | 27 Б | `b975f32d49c3` |
+| [wd&#95;crt.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt.s) | 401 Б | `55a4d23532e7` |
+| [wd&#95;crt.vs](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt.vs) | 1.2 КБ | `cdf5049332ff` |
+| [wd&#95;crt&#95;body.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_body.ps) | 86 Б | `927546e387ca` |
+| [wd&#95;crt&#95;body.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_body.s) | 406 Б | `b8e90c6f60f4` |
+| [wd&#95;crt&#95;field.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_field.h) | 11.1 КБ | `1d1f3a505f92` |
+| [wd&#95;crt&#95;input.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_input.h) | 374 Б | `a68345dd3c32` |
+| [wd&#95;crt&#95;map.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_map.ps) | 48 Б | `4ca5052da975` |
+| [wd&#95;crt&#95;map.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_map.s) | 405 Б | `b895466167ae` |
+| [wd&#95;crt&#95;promin.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_promin.h) | 54 Б | `ffa64b71718b` |
+| [wd&#95;crt&#95;promin&#95;panel.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_promin_panel.h) | 298 Б | `dd49757210f6` |
+| [wd&#95;crt&#95;vektor.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor.h) | 185 Б | `0a16c6cf3bea` |
+| [wd&#95;crt&#95;vektor.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor.ps) | 48 Б | `b4bfa64d5ba9` |
+| [wd&#95;crt&#95;vektor.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor.s) | 408 Б | `66bb6dbcc3e1` |
+| [wd&#95;crt&#95;vektor&#95;arc.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor_arc.ps) | 73 Б | `aeb96ac33494` |
+| [wd&#95;crt&#95;vektor&#95;arc.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor_arc.s) | 412 Б | `02548d7847b1` |
+| [wd&#95;crt&#95;vektor&#95;body.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor_body.ps) | 153 Б | `6e0f2e796a4e` |
+| [wd&#95;crt&#95;vektor&#95;body.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_crt_vektor_body.s) | 413 Б | `2b8ea2b04230` |
+| [wd&#95;deffer&#95;hud.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_deffer_hud.h) | 2.2 КБ | `5ca3d130a603` |
+| [wd&#95;face&#95;arc.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_face_arc.h) | 1.1 КБ | `9c79cbcc84f0` |
+| [wd&#95;glass.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass.h) | 2.1 КБ | `28f5146d82cb` |
+| [wd&#95;glass.vs](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass.vs) | 878 Б | `2cb68ea3a041` |
+| [wd&#95;glass&#95;lens.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass_lens.ps) | 520 Б | `faf88e4d2725` |
+| [wd&#95;glass&#95;lens.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass_lens.s) | 453 Б | `a2bd37d499dc` |
+| [wd&#95;glass&#95;screen.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass_screen.ps) | 986 Б | `a3dab77f9a3e` |
+| [wd&#95;glass&#95;screen.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_glass_screen.s) | 451 Б | `4a6e225f7989` |
+| [wd&#95;halo.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo.ps) | 91 Б | `cf244768dc63` |
+| [wd&#95;halo.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo.s) | 297 Б | `cd2e01be09fb` |
+| [wd&#95;halo&#95;bloodmoon.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_bloodmoon.ps) | 96 Б | `3e3dc6a47328` |
+| [wd&#95;halo&#95;bloodmoon.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_bloodmoon.s) | 307 Б | `b949fea126f5` |
+| [wd&#95;halo&#95;ember.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_ember.ps) | 95 Б | `293a83182e15` |
+| [wd&#95;halo&#95;ember.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_ember.s) | 303 Б | `6be9b8fcc876` |
+| [wd&#95;halo&#95;glacier.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_glacier.ps) | 93 Б | `a8b19ce3f983` |
+| [wd&#95;halo&#95;glacier.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_glacier.s) | 305 Б | `4f9ae20cbffe` |
+| [wd&#95;halo&#95;glow.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_glow.h) | 573 Б | `070bb75c7588` |
+| [wd&#95;halo&#95;inferno.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_inferno.ps) | 92 Б | `821c13155484` |
+| [wd&#95;halo&#95;inferno.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_inferno.s) | 305 Б | `a628877107d7` |
+| [wd&#95;halo&#95;midnight.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_midnight.ps) | 96 Б | `b6d2d08a5615` |
+| [wd&#95;halo&#95;midnight.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_midnight.s) | 306 Б | `bf55e648442b` |
+| [wd&#95;halo&#95;radium.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_radium.ps) | 94 Б | `0a10d16fe6bb` |
+| [wd&#95;halo&#95;radium.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_radium.s) | 304 Б | `e846bffeea53` |
+| [wd&#95;halo&#95;toxic.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_toxic.ps) | 97 Б | `c4af9a49aec3` |
+| [wd&#95;halo&#95;toxic.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_toxic.s) | 303 Б | `c753504c0779` |
+| [wd&#95;halo&#95;ultraviolet.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_ultraviolet.ps) | 95 Б | `8f7a14fdf369` |
+| [wd&#95;halo&#95;ultraviolet.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_ultraviolet.s) | 309 Б | `0568b69dcd0f` |
+| [wd&#95;halo&#95;violet.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_violet.ps) | 93 Б | `d26322ac35f8` |
+| [wd&#95;halo&#95;violet.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_halo_violet.s) | 304 Б | `ba4c1eba4818` |
+| [wd&#95;hash.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_hash.h) | 217 Б | `dc6101c03e13` |
+| [wd&#95;led.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_led.ps) | 722 Б | `a91909ee39a4` |
+| [wd&#95;led.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_led.s) | 323 Б | `4c54084e7ead` |
+| [wd&#95;nixie.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie.ps) | 151 Б | `bd08fa8fa2a9` |
+| [wd&#95;nixie.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie.s) | 279 Б | `139ff0ce70a7` |
+| [wd&#95;nixie.vs](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie.vs) | 1.0 КБ | `f37e35549b54` |
+| [wd&#95;nixie&#95;bloodmoon.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_bloodmoon.ps) | 157 Б | `d6996d26599e` |
+| [wd&#95;nixie&#95;bloodmoon.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_bloodmoon.s) | 289 Б | `b6c18ae15905` |
+| [wd&#95;nixie&#95;ember.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_ember.ps) | 154 Б | `819f2978b9cd` |
+| [wd&#95;nixie&#95;ember.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_ember.s) | 285 Б | `c870a252683c` |
+| [wd&#95;nixie&#95;glacier.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_glacier.ps) | 153 Б | `1db7c7c7324a` |
+| [wd&#95;nixie&#95;glacier.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_glacier.s) | 287 Б | `4cd9ccada27e` |
+| [wd&#95;nixie&#95;glow.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_glow.h) | 777 Б | `26f77ec6988d` |
+| [wd&#95;nixie&#95;inferno.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_inferno.ps) | 149 Б | `59a35d124ce0` |
+| [wd&#95;nixie&#95;inferno.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_inferno.s) | 287 Б | `0494082a8da5` |
+| [wd&#95;nixie&#95;midnight.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_midnight.ps) | 154 Б | `f348121f57cb` |
+| [wd&#95;nixie&#95;midnight.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_midnight.s) | 288 Б | `684ee0c2a58a` |
+| [wd&#95;nixie&#95;radium.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_radium.ps) | 152 Б | `40e87b4db96f` |
+| [wd&#95;nixie&#95;radium.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_radium.s) | 286 Б | `129e7cd7764c` |
+| [wd&#95;nixie&#95;toxic.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_toxic.ps) | 154 Б | `4a250db22612` |
+| [wd&#95;nixie&#95;toxic.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_toxic.s) | 285 Б | `d1f645e0fd77` |
+| [wd&#95;nixie&#95;ultraviolet.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_ultraviolet.ps) | 154 Б | `3dd3313a0b9c` |
+| [wd&#95;nixie&#95;ultraviolet.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_ultraviolet.s) | 291 Б | `76a3a6a5ee35` |
+| [wd&#95;nixie&#95;violet.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_violet.ps) | 152 Б | `43cbe89df002` |
+| [wd&#95;nixie&#95;violet.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_nixie_violet.s) | 286 Б | `2372287eb9a5` |
+| [wd&#95;occlude.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_occlude.h) | 430 Б | `dc7eccf94f0c` |
+| [wd&#95;perturb&#95;normal.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_perturb_normal.h) | 565 Б | `4095353cf3d0` |
+| [wd&#95;screen&#95;fx.h](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_screen_fx.h) | 2.2 КБ | `42485d423248` |
+| [wd&#95;ui.ps](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_ui.ps) | 510 Б | `d446683d56a9` |
+| [wd&#95;ui.s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/shaders/r3/wd_ui.s) | 399 Б | `8cd1139c5a8e` |

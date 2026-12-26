@@ -1,0 +1,94 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# levels
+
+**2.2.8** · Файлов с подпапками — 86 · 16.32 ГБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [aver.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/aver.xdb0) | 150.22 МБ | `26718172b2ae` |
+| [az&#95;radar.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/az_radar.xdb0) | 207.28 МБ | `3365080fe2b0` |
+| [bar&#95;stalker.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/bar_stalker.xdb0) | 18.60 МБ | `7f5b81ffdbff` |
+| [black&#95;valley.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/black_valley.xdb0) | 197.29 МБ | `3f87494cb3ac` |
+| [church.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/church.xdb0) | 66.67 МБ | `61adf845b336` |
+| [collaider.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/collaider.xdb0) | 99.77 МБ | `03ec821d3584` |
+| [collector22.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/collector22.xdb0) | 67.22 МБ | `efd8ea69c13a` |
+| [deadlake.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/deadlake.xdb0) | 181.11 МБ | `8cd4cde88def` |
+| [digger&#95;stash.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/digger_stash.xdb0) | 6.98 МБ | `3ef27339a25d` |
+| [fake&#95;start.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/fake_start.xdb0) | 11.49 МБ | `a307c82e9076` |
+| [grimwood.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/grimwood.xdb0) | 114.26 МБ | `e87d4ef8de1d` |
+| [jupiter.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/jupiter.xdb0) | 388.69 МБ | `0fada232890c` |
+| [jupiter&#95;underground.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/jupiter_underground.db0) | 65.01 МБ | `fc0694f6d8fc` |
+| [k00&#95;marsh.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/k00_marsh.xdb0) | 354.74 МБ | `dea2a7f53cde` |
+| [k01&#95;darkscape.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/k01_darkscape.xdb0) | 222.87 МБ | `abb2d60b8126` |
+| [k02&#95;trucks&#95;cemetery.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/k02_trucks_cemetery.xdb0) | 311.22 МБ | `6d5ec75ed0c7` |
+| [kanion.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/kanion.xdb0) | 37.76 МБ | `40e4692bc2cd` |
+| [kasiani.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/kasiani.xdb0) | 306.11 МБ | `d50036b8381c` |
+| [kurchatov&#95;37.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/kurchatov_37.xdb0) | 284.27 МБ | `671735a70d9f` |
+| [l01&#95;escape.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l01_escape.xdb0) | 515.29 МБ | `ea05ed6cea0e` |
+| [l02&#95;garbage.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l02_garbage.xdb0) | 278.90 МБ | `bead31f11f95` |
+| [l03u&#95;agr&#95;underground.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l03u_agr_underground.db0) | 110.77 МБ | `ba4b08ac3669` |
+| [l03&#95;agroprom.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l03_agroprom.xdb0) | 285.04 МБ | `20889a0f4e91` |
+| [l04u&#95;labx18.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l04u_labx18.db0) | 61.12 МБ | `abda82cd1ed2` |
+| [l04&#95;darkvalley.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l04_darkvalley.xdb0) | 291.03 МБ | `19a8cbb78f7a` |
+| [l05&#95;bar.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l05_bar.xdb0) | 322.14 МБ | `b21d0eaa74a9` |
+| [l06&#95;rostok.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l06_rostok.xdb0) | 167.92 МБ | `44ecff6cecf2` |
+| [l07&#95;military.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l07_military.xdb0) | 280.69 МБ | `b3a0facfeef3` |
+| [l08u&#95;brainlab.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l08u_brainlab.xdb0) | 41.28 МБ | `df3d3ef18c44` |
+| [l08&#95;yantar.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l08_yantar.xdb0) | 233.23 МБ | `b69a5b2fac1b` |
+| [l09&#95;deadcity.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l09_deadcity.xdb0) | 414.31 МБ | `0f155a5572de` |
+| [l10u&#95;bunker.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l10u_bunker.xdb0) | 71.01 МБ | `6e8c69afc52a` |
+| [l10&#95;limansk.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l10_limansk.xdb0) | 236.69 МБ | `9e1961fa9798` |
+| [l10&#95;radar.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l10_radar.xdb0) | 214.06 МБ | `b936568259f5` |
+| [l10&#95;red&#95;forest.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l10_red_forest.xdb0) | 193.09 МБ | `0f7f47a66dca` |
+| [l11&#95;hospital.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l11_hospital.xdb0) | 225.91 МБ | `11dd6f4cfeac` |
+| [l11&#95;pripyat.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l11_pripyat.xdb0) | 296.91 МБ | `71d2c36385e0` |
+| [l12u&#95;control&#95;monolith.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l12u_control_monolith.xdb0) | 36.20 МБ | `ea8a1167d625` |
+| [l12u&#95;sarcofag.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l12u_sarcofag.xdb0) | 87.08 МБ | `3ab3a3cd776a` |
+| [l12&#95;stancia.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l12_stancia.xdb0) | 419.62 МБ | `4189e08da740` |
+| [l13u&#95;warlab.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l13u_warlab.db0) | 94.20 МБ | `03c68acb6e5d` |
+| [l13&#95;generators.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l13_generators.xdb0) | 254.98 МБ | `9f2df7e75bb1` |
+| [l15u&#95;pripyat&#95;und.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/l15u_pripyat_und.xdb0) | 49.62 МБ | `b2bccc6339d2` |
+| [la02&#95;garbage.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la02_garbage.xdb0) | 230.89 МБ | `fa6d2b2ceba0` |
+| [la04&#95;darkdolina.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la04_darkdolina.xdb0) | 222.90 МБ | `fb197e5bcb7b` |
+| [la06&#95;science&#95;station.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la06_science_station.xdb0) | 285.71 МБ | `7b7918065589` |
+| [la09&#95;swamp.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la09_swamp.xdb0) | 247.06 МБ | `50bd600bc819` |
+| [la14&#95;rostok&#95;factory.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la14_rostok_factory.xdb0) | 315.32 МБ | `15293daa6c8a` |
+| [la17&#95;outskirts.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la17_outskirts.xdb0) | 251.37 МБ | `434f6c8f5d9d` |
+| [la19&#95;country.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la19_country.xdb0) | 332.16 МБ | `2f3f3aa3888b` |
+| [la22&#95;forest.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la22_forest.xdb0) | 253.67 МБ | `4d3e5dded872` |
+| [la23&#95;oldroad.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/la23_oldroad.xdb0) | 249.21 МБ | `82d048f0000b` |
+| [labx11.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx11.xdb0) | 38.16 МБ | `c390fbef0d53` |
+| [labx14.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx14.xdb0) | 139.33 МБ | `b22002b89c25` |
+| [labx2.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx2.xdb0) | 23.91 МБ | `861e18701c74` |
+| [labx27.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx27.xdb0) | 41.32 МБ | `3fcfc8ff0c88` |
+| [labx3.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx3.xdb0) | 41.48 МБ | `3153ec61373d` |
+| [labx5.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx5.xdb0) | 74.66 МБ | `3e7ec019050b` |
+| [labx6.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx6.xdb0) | 80.20 МБ | `310adc253f77` |
+| [labx7.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx7.xdb0) | 75.32 МБ | `6e8ecbf9abb0` |
+| [labx8.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/labx8.db0) | 26.56 МБ | `dec4f62786fe` |
+| [lab&#95;audron.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/lab_audron.xdb0) | 76.87 МБ | `e310b129655f` |
+| [niichaz.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/niichaz.xdb0) | 147.32 МБ | `748789302ed0` |
+| [office.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/office.xdb0) | 5.61 МБ | `f54ce2dc82d2` |
+| [okrest.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest.xdb0) | 498.69 МБ | `230268711b07` |
+| [okrest&#95;und&#95;bar.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest_und_bar.xdb0) | 19.09 МБ | `dd95a07a14bf` |
+| [okrest&#95;und&#95;bunker.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest_und_bunker.xdb0) | 72.02 МБ | `4c911f050f32` |
+| [okrest&#95;und&#95;fallstation.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest_und_fallstation.xdb0) | 8.01 МБ | `aca30bd8c80f` |
+| [okrest&#95;und&#95;lab&#95;24.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest_und_lab_24.xdb0) | 3.66 МБ | `0e34bf40d2df` |
+| [okrest&#95;und&#95;mtrs.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/okrest_und_mtrs.xdb0) | 88.65 МБ | `5c3a61b95fd0` |
+| [poselok&#95;ug.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/poselok_ug.xdb0) | 438.52 МБ | `4ff1211ccc06` |
+| [predbannik.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/predbannik.xdb0) | 200.86 МБ | `ff450b74d9a5` |
+| [pripyat.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/pripyat.xdb0) | 428.05 МБ | `5299256e47af` |
+| [promzona.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/promzona.xdb0) | 343.33 МБ | `aaf387978e86` |
+| [prostranstvenniy&#95;puzir.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/prostranstvenniy_puzir.xdb0) | 130.63 МБ | `dec6dd140b16` |
+| [puzir.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/puzir.xdb0) | 70.06 МБ | `9b9fdac5015a` |
+| [sad.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/sad.xdb0) | 301.67 МБ | `f3137b1e028d` |
+| [secret&#95;forest.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/secret_forest.xdb0) | 186.55 МБ | `04f1e820ecd9` |
+| [station&#95;digger.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/station_digger.xdb0) | 38.67 МБ | `55e405fb4b55` |
+| [topi.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/topi.xdb0) | 321.85 МБ | `03b307f6e155` |
+| [vokzal.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/vokzal.xdb0) | 199.79 МБ | `b0f6f871dafd` |
+| [way&#95;in&#95;zone.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/way_in_zone.xdb0) | 281.62 МБ | `bc0764bc0431` |
+| [y04&#95;pole.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/y04_pole.xdb0) | 194.61 МБ | `a7e5e57e248b` |
+| [y05&#95;anomles.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/y05_anomles.xdb0) | 270.84 МБ | `ff6adc1a61fb` |
+| [zaton.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/zaton.xdb0) | 583.25 МБ | `2e9857f7a8dc` |
+| [zz&#95;anthology&#95;runtime&#95;seasons&#95;grass.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/levels/zz_anthology_runtime_seasons_grass.xdb0) | 203.28 МБ | `577dc71f2f7e` |

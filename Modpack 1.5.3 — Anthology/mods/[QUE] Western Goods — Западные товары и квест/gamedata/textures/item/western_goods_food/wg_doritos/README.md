@@ -1,0 +1,15 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# wg&#95;doritos
+
+**2.2.8** · Файлов с подпапками — 7 · 5.74 МБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [food&#95;wg&#95;doritos.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/food_wg_doritos.dds) | 4.19 МБ | `296a37c4ba14` |
+| [food&#95;wg&#95;doritos.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/food_wg_doritos.thm) | 194 Б | `4430bd70e1f9` |
+| [food&#95;wg&#95;doritos&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/food_wg_doritos_bump%23.dds) | 240 Б | `0e561e7163ba` |
+| [food&#95;wg&#95;doritos&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/food_wg_doritos_bump.dds) | 1.40 МБ | `fa21c09ec9f0` |
+| [food&#95;wg&#95;doritos&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/food_wg_doritos_bump.thm) | 139 Б | `5ca9ed55644c` |
+| [wg&#95;doritos&#95;back.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/wg_doritos_back.dds) | 70.8 КБ | `94ffb0d464ff` |
+| [wg&#95;doritos&#95;front.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_doritos/wg_doritos_front.dds) | 76.3 КБ | `cab39721c8ff` |

@@ -1,0 +1,15 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# scripts
+
+**2.2.8** · Файлов с подпапками — 7 · 26.3 КБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [bind&#95;digital&#95;clock&#95;furniture.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/bind_digital_clock_furniture.script) | 1.6 КБ | `747de2817a6a` |
+| [bind&#95;table&#95;fan.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/bind_table_fan.script) | 2.2 КБ | `9385c0fd9f6e` |
+| [haru&#95;specialized&#95;storage&#95;boxes.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/haru_specialized_storage_boxes.script) | 3.6 КБ | `89e56b7e9064` |
+| [meat&#95;spoiling.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/meat_spoiling.script) | 5.1 КБ | `510ea6f305e3` |
+| [meat&#95;spoiling&#95;mcm.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/meat_spoiling_mcm.script) | 548 Б | `29577e21fa8a` |
+| [rax&#95;icon&#95;layers.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/rax_icon_layers.script) | 5.6 КБ | `f5ebb8675204` |
+| [ui&#95;stove&#95;furniture.script](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/scripts/ui_stove_furniture.script) | 7.6 КБ | `0b91f2d49051` |

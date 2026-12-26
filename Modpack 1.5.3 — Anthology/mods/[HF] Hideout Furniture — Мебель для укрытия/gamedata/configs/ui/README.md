@@ -1,0 +1,26 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# ui
+
+**2.2.8** · Файлов с подпапками — 19 · 16.0 КБ
+
+| Папка | Файлов | Объём |
+|:---|---:|---:|
+| [textures&#95;descr](./textures_descr/) | 5 | 3.1 КБ |
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [ui&#95;furniture&#95;light&#95;dialog.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_light_dialog.xml) | 46 Б | `74a3cf166d1c` |
+| [ui&#95;furniture&#95;light&#95;dialog&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_light_dialog_16.xml) | 1.6 КБ | `f0a6cfb7121e` |
+| [ui&#95;furniture&#95;piano&#95;dialog.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_piano_dialog.xml) | 46 Б | `3e694871a54a` |
+| [ui&#95;furniture&#95;piano&#95;dialog&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_piano_dialog_16.xml) | 4.9 КБ | `68998901a29b` |
+| [ui&#95;furniture&#95;radio.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_radio.xml) | 39 Б | `08620a71ccfd` |
+| [ui&#95;furniture&#95;radio&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_radio_16.xml) | 2.6 КБ | `2586a8696d1c` |
+| [ui&#95;furniture&#95;workshop&#95;dialog.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_workshop_dialog.xml) | 49 Б | `a30d81760b99` |
+| [ui&#95;furniture&#95;workshop&#95;dialog&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_furniture_workshop_dialog_16.xml) | 1.3 КБ | `d0db1d1f449c` |
+| [ui&#95;hf&#95;creativemode&#95;dialog.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_hf_creativemode_dialog.xml) | 46 Б | `34ab1b6c2833` |
+| [ui&#95;hf&#95;creativemode&#95;dialog&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_hf_creativemode_dialog_16.xml) | 601 Б | `d4c95c496633` |
+| [ui&#95;hf&#95;placement&#95;hud.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_hf_placement_hud.xml) | 40 Б | `96201bea6eeb` |
+| [ui&#95;hf&#95;placement&#95;hud&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_hf_placement_hud_16.xml) | 312 Б | `580b1ce3bc7b` |
+| [ui&#95;radial&#95;menu.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_radial_menu.xml) | 35 Б | `978243a66d55` |
+| [ui&#95;radial&#95;menu&#95;16.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/configs/ui/ui_radial_menu_16.xml) | 1.1 КБ | `c09cfb01ab64` |

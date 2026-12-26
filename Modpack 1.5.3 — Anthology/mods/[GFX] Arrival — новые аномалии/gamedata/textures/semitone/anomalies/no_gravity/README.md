@@ -1,0 +1,20 @@
+[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+
+# no&#95;gravity
+
+**2.2.8** · Файлов с подпапками — 12 · 3.64 МБ
+
+| Файл | Размер | SHA-256 · начало |
+|:---|---:|:---|
+| [bitsleaves01anim&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/bitsleaves01anim_d.dds) | 349.7 КБ | `69c41f40b74a` |
+| [bitssmallrocky&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/bitssmallrocky_d.dds) | 87.5 КБ | `4cf37372b3ab` |
+| [branch&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/branch_02.dds) | 2.9 КБ | `f02abb77d891` |
+| [bushtrimmings&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/bushtrimmings_d.dds) | 22.0 КБ | `a5b4ff5f8fd3` |
+| [cumulus&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/cumulus_02.dds) | 1.40 МБ | `18306458279c` |
+| [distort&#95;anomaly&#95;01.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/distort_anomaly_01.dds) | 1.40 МБ | `5f80c50173d7` |
+| [distort&#95;anomaly&#95;small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/distort_anomaly_small.dds) | 5.6 КБ | `0897ff205c05` |
+| [ffff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/ffff.dds) | 264.3 КБ | `f5c66972ed52` |
+| [leaf&#95;10.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/leaf_10.dds) | 2.9 КБ | `22af043b00db` |
+| [pfx&#95;distortion.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/pfx_distortion.dds) | 87.5 КБ | `af6c530ef0f6` |
+| [pfx&#95;distortion.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/pfx_distortion.thm) | 138 Б | `a700df415135` |
+| [smoke128&#95;3w.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/no_gravity/smoke128_3w.dds) | 22.0 КБ | `621eddd80ed2` |
