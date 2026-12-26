@@ -1,18 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # greh
 
-**2.2.8** · Файлов с подпапками — 10 · 12.58 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [coat&#95;brezent&#95;v2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/coat_brezent_v2.dds) | 2.80 МБ | `9d3bc068976f` |
-| [coat&#95;brezent&#95;v2.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/coat_brezent_v2.thm) | 185 Б | `c630fb863cec` |
-| [free&#95;gasm&#95;1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/free_gasm_1.dds) | 1.40 МБ | `e55c6dc5f06a` |
-| [free&#95;gasm&#95;1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/free_gasm_1.thm) | 137 Б | `21ca68888426` |
-| [stalker&#95;gasmask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/stalker_gasmask.dds) | 2.80 МБ | `b1ceb9f4e96d` |
-| [stalker&#95;gasmask.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/stalker_gasmask.thm) | 169 Б | `17d3236e2ac9` |
-| [sta&#95;low&#95;up&#95;1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/sta_low_up_1.dds) | 2.80 МБ | `c22873767cbb` |
-| [sta&#95;low&#95;up&#95;1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/sta_low_up_1.thm) | 169 Б | `dd4c31617fbc` |
-| [sta&#95;rubashka.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/sta_rubashka.dds) | 2.80 МБ | `7991eb0c7554` |
-| [sta&#95;rubashka.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/greh/sta_rubashka.thm) | 169 Б | `1e67e47bb2c5` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>coat_brezent_v2.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>9d3bc068976fc6c6126f1ad1da9b7f5a8c69de4a60829084685f3bed68ea4336</code> |
+| <code>free_gasm_1.dds</code> | 1398256 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>e55c6dc5f06a9a806bcd5a28d2145c67154c2ffd8364c213dd8ae5594cef2270</code> |
+| <code>sta_low_up_1.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>c22873767cbbd4e7250cae341115afa92c95982e2870830173ff35764427e3f4</code> |
+| <code>sta_rubashka.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>7991eb0c755432adafcfee9078e0f62ec22b06cdf513ae709fd61b7300635ab3</code> |
+| <code>stalker_gasmask.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>b1ceb9f4e96d06a53416848d6989c0a37cf4bd091a37a14e2e8143ef0334c626</code> |

@@ -1,0 +1,40 @@
+[logic@storylines_brodyaga]
+active = beh@storylines_brodyaga
+suitable = {=target_squad_name(brodyaga_squad) =check_npc_name(brodyaga)} true
+prior = 250
+level_spot = quest_npc
+post_combat_time = 0, 0
+
+[beh@storylines_brodyaga]
+behavior_state = beh_move
+target = waypoint
+walk_dist = 100
+jog_dist = 220
+wait_anim = ward
+walk_anim = walk
+jog_anim = rush
+run_anim = rush
+delay_anim = ward
+; Ground-level AI node 1124894, southwest of the Jupiter factory.
+; Point reconstructed near the screenshot cursor; no saved waypoint exists.
+pt1 = 65000, ward | pos: 240.09999424219,28.247809947986,-455.00000691414 look: 240.09999424219,28.247809947986,-452.20000696182
+path_end = loop
+gather_items_enabled = false
+help_wounded_enabled = false
+corpse_detection_enabled = false
+invulnerable = {+cs_task3_start_done -brodyaga_cs_story_dialog2_bil} true, false
+meet = meet@storylines_brodyaga
+
+[meet@storylines_brodyaga]
+close_anim = nil
+close_victim = nil
+close_snd_hello = nil
+close_snd_bye = nil
+far_anim = nil
+far_victim = nil
+close_distance = 0
+far_distance = 0
+trade_enable = false
+abuse = false
+use = {=actor_enemy} false, true
+meet_on_talking = false

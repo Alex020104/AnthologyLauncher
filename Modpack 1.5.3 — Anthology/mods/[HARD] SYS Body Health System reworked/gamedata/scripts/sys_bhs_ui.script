@@ -1,0 +1,336 @@
+-- Shared 2D / wearable presentation. All coordinates are unscaled design units.
+local white = {255, 255, 255}
+local current = {style = "hard", scale = 1, anchor = "free", x = 5, y = 50, wearable = false}
+local version = 0
+local limbs = {"head", "torso", "leftarm", "rightarm", "leftleg", "rightleg"}
+
+function number(value, fallback, lo, hi)
+    value = tonumber(value)
+    if not value or value ~= value or value == math.huge or value == -math.huge then value = fallback end
+    return math.max(lo, math.min(hi, value))
+end
+
+function refresh()
+    local get = zzz_player_injuries_mcm.get_config
+    local style = get("hud_type")
+    if not sys_bhs_styles.styles[style] then style = "hard" end
+    current = {
+        style = style, scale = number(get("hud_scale"), 100, 25, 200) / 100,
+        anchor = get("hud_anchor") or "free",
+        x = number(get("position_x"), 5, 0, 1024),
+        y = number(get("position_y"), 50, 0, 768),
+        wearable = get("wearable_style") == true,
+        medik = get("medik_style") == true,
+        custom = get("custom_colors") == true,
+        main = {number(get("clr_main_r"),255,0,255),number(get("clr_main_g"),255,0,255),number(get("clr_main_b"),255,0,255)},
+        timed = {number(get("clr_timed_r"),255,0,255),number(get("clr_timed_g"),255,0,255),number(get("clr_timed_b"),255,0,255)},
+    }
+    version = version + 1
+end
+
+function settings() return current end
+function revision() return version end
+
+function geometry()
+    local style = sys_bhs_styles.styles[current.style]
+    local ratio = utils_xml.screen_ratio()
+    ratio = number(ratio, 0.75, 0.25, 2)
+    local scale = math.min(current.scale, 1008 / (style.width * ratio), 752 / style.height)
+    local sx, sy = scale * ratio, scale
+    local w, h = style.width * sx, style.height * sy
+    local x, y = current.x, current.y
+    local anchor = current.anchor
+    if anchor == "top_left" then x,y = 8,8
+    elseif anchor == "top_right" then x,y = 1016-w,8
+    elseif anchor == "bottom_left" then x,y = 8,760-h
+    elseif anchor == "bottom_right" then x,y = 1016-w,760-h
+    elseif anchor == "center" then x,y = (1024-w)/2,(768-h)/2 end
+    return {x = math.max(0,math.min(1024-w,x)), y = math.max(0,math.min(768-h,y)),
+        sx = sx, sy = sy, w = w, h = h, body_h = style.height, body_w = style.width}
+end
+
+local function window(parent)
+    local wnd = CUIWindow()
+    wnd:SetAutoDelete(true)
+    parent:AttachChild(wnd)
+    return wnd
+end
+
+local function new_sprite(view, spec)
+    local wnd = CUIStatic()
+    wnd:SetAutoDelete(true)
+    view.root:AttachChild(wnd)
+    if view.shader then wnd:InitTextureEx(spec.tex, view.shader) else wnd:InitTexture(spec.tex) end
+    wnd:SetStretchTexture(true)
+    local sprite = {wnd = wnd, box = spec.box, src = spec.src, group = spec.group,
+        vertical = spec.vertical, amount = 1, rgb = white, view = view, visible = true}
+    view.sprites[#view.sprites+1] = sprite
+    function sprite:place()
+        local b,s,v = self.box,self.src,self.view
+        local x,y,w,h = b[1],b[2],b[3],b[4]
+        local tx,ty,tw,th = s[1],s[2],s[3],s[4]
+        if self.vertical then
+            y,ty = y+h*(1-self.amount),ty+th*(1-self.amount)
+            h,th = h*self.amount,th*self.amount
+        else w,tw = w*self.amount,tw*self.amount end
+        self.wnd:SetWndPos(v.pos:set(x*v.sx,y*v.sy))
+        self.wnd:SetWndSize(v.size:set(w*v.sx,h*v.sy))
+        self.wnd:SetTextureRect(v.rect:set(tx,ty,tx+tw,ty+th))
+        self.wnd:Show(self.visible and self.amount > 0)
+    end
+    function sprite:SetProgressPos(value)
+        local amount = number(value,0,0,1)
+        if self.amount ~= amount then self.amount = amount; self:place() end
+    end
+    function sprite:SetColor(color) self.wnd:SetTextureColor(color) end
+    function sprite:Show(shown) self.visible = shown; self:place() end
+    function sprite:tint(rgb)
+        self.rgb = rgb
+        self.wnd:SetTextureColor(GetARGB(self.view.alpha,rgb[1],rgb[2],rgb[3]))
+    end
+    sprite:place()
+    sprite:tint(white)
+    return sprite
+end
+
+-- Translation strings use CP1251 in XRay; UTF-8 is accepted for external mods.
+local function next_char(text, index)
+    local a,b = text:byte(index,index+1)
+    if a == 208 and b and b >= 144 and b <= 191 then return b+48,index+2 end
+    if a == 209 and b and b >= 128 and b <= 143 then return b+112,index+2 end
+    if a == 208 and b == 129 then return 168,index+2 end
+    if a == 209 and b == 145 then return 184,index+2 end
+    return a,index+1
+end
+
+local function new_text(view, x, y, width, font_scale, lines)
+    font_scale,lines = font_scale or 1,lines or 1
+    local label = {text = "", color = {230,230,230}, glyphs = {}, shown = true}
+    function label:render()
+        local str,index,used,offset,row = self.text,1,0,0,0
+        local rgb = self.color
+        while index <= #str and used < 96 do
+            local first,last,r,g,b = str:find("%%c%[%d+,(%d+),(%d+),(%d+)%]",index)
+            if first == index then
+                rgb = {number(r,255,0,255),number(g,255,0,255),number(b,255,0,255)}
+                index = last+1
+            else
+                local code
+                code,index = next_char(str,index)
+                if code == 10 or code == 13 then break end
+                if code < 32 then code = 32 end
+                local advance = (sys_bhs_styles.font_advance[code] or 10)*font_scale
+                if offset+advance > width then
+                    row,offset = row+1,0
+                    if row >= lines then break end
+                end
+                used = used+1
+                local glyph = self.glyphs[used]
+                local cell = code-32
+                local src = {(cell%16)*32,math.floor(cell/16)*32,32,32}
+                if not glyph then
+                    glyph = new_sprite(view,{tex="ui\\sys_bhs\\font",box={x+offset,y+row*21*font_scale,32*font_scale,32*font_scale},src=src})
+                    self.glyphs[used] = glyph
+                else glyph.box[1],glyph.box[2] = x+offset,y+row*21*font_scale; glyph.src = src end
+                glyph.visible = self.shown
+                glyph:place()
+                glyph:tint(rgb)
+                offset = offset+advance
+            end
+        end
+        for i=used+1,#self.glyphs do self.glyphs[i]:Show(false) end
+    end
+    function label:SetText(value)
+        value = tostring(value or ""):sub(1,2048)
+        if value ~= self.text then self.text = value; self:render() end
+    end
+    function label:SetTextColor(color)
+        if self.argb == color then return end
+        self.argb = color
+        self.color = {math.floor(color/65536)%256,math.floor(color/256)%256,color%256}
+        self:render()
+    end
+    function label:Show(shown)
+        if self.shown ~= shown then self.shown = shown; self:render() end
+    end
+    return label
+end
+
+function build(parent, style_id, shader, layout)
+    local style = sys_bhs_styles.styles[style_id] or sys_bhs_styles.styles.hard
+    if shader and style.devices then style = style.devices[layout or "compact"] end
+    local view = {root = window(parent), sprites = {}, shader = shader, sx = 1, sy = 1,
+        alpha = 255, pos = vector2(), size = vector2(), rect = Frect(), style = style_id, definition = style}
+    for _,spec in ipairs(style.nodes) do
+        if (not shader and not spec.device_only) or (shader and not spec.panel and not spec.hud_only) then
+            local sprite = new_sprite(view,spec)
+            view[spec.key] = sprite
+        end
+    end
+    for key,slot in pairs(style.labels) do view[key] = new_text(view,unpack(slot)) end
+    if shader then
+        view.device_labels = {}
+        for token,slot in pairs(style.device_labels) do
+            local label = new_text(view,unpack(slot))
+            label:SetText(game.translate_string(token))
+            local c = style.accent
+            label:SetTextColor(GetARGB(255,c[1],c[2],c[3]))
+            view.device_labels[token] = label
+        end
+    end
+    view.device_mode = shader ~= nil
+    function view:label(x,y,width,font_scale,lines) return new_text(self,x,y,width,font_scale,lines) end
+    function view:transform(x,y,sx,sy)
+        self.sx,self.sy = sx,sy
+        self.root:SetWndPos(self.pos:set(x,y))
+        self.root:SetWndSize(self.size:set(style.width*sx,style.height*sy))
+        for _,sprite in ipairs(self.sprites) do sprite:place() end
+    end
+    function view:repaint(alpha)
+        alpha = number(alpha,255,0,255)
+        if self.painted_revision == version and self.alpha == alpha then return end
+        self.painted_revision = version
+        self.alpha = alpha
+        for _,sprite in ipairs(self.sprites) do
+            local rgb = sprite.rgb
+            if sprite.group == "radiation" then rgb = {230,205,65}
+            elseif sprite.group == "bleeding" then rgb = {205,45,45}
+            elseif sprite.group == "damaged" then rgb = {155,50,45}
+            elseif sprite.group == "track" then rgb = {60,60,60}
+            elseif sprite.group == "main" then rgb = current.custom and current.main or white
+            elseif sprite.group == "timed" then rgb = current.custom and current.timed or white end
+            sprite:tint(rgb)
+        end
+    end
+    function view:destroy(parent_wnd)
+        parent_wnd:DetachChild(self.root)
+        self.root = nil
+        self.sprites = {}
+    end
+    function view:update_effects(actor)
+        if self.style == "aura" and self.psi_bar then
+            local psy = self.psi_bar.amount
+            self.psi_bar:Show(psy < 0.999 and (psy >= 0.25 or time_global()%1000 < 500))
+        end
+        if self.bleeding_value then
+            local bleed = number(actor and actor.bleeding,0,0,1)
+            self.bleeding_value:SetText(bleed > 0 and not self.definition.bars.bleed and
+                (game.translate_string("sys_bhs_gauge_bleed").." "..math.ceil(bleed*100).."%") or "")
+            self.bleeding_value:SetTextColor(GetARGB(255,235,75,65))
+        end
+    end
+    view:repaint(255)
+    return view
+end
+
+function text_surface(parent)
+    local surface = {root = window(parent), sprites = {}, sx = 1, sy = 1, alpha = 255,
+        pos = vector2(), size = vector2(), rect = Frect()}
+    function surface:label(x,y,width) return new_text(self,x,y,width) end
+    function surface:transform(sx,sy)
+        self.sx,self.sy = sx,sy
+        for _,sprite in ipairs(self.sprites) do sprite:place() end
+    end
+    return surface
+end
+
+function attach_hud(hud)
+    local view = build(hud,current.style)
+    hud.presentation = view
+    hud.bg,hud.hud_bg = view.root,view.root
+    for _,key in ipairs({"health_bar","stamina_bar","psi_bar","radiation_bar","bleeding_bar","cold_label","cold_value","sickness_label","sickness_value","advice_value"}) do hud[key] = view[key] end
+    for _,limb in ipairs(limbs) do hud[limb],hud[limb.."_green"] = view[limb],view[limb.."_green"] end
+    place_hud(hud)
+    if zzzz_sys_bhs_followers and zzzz_sys_bhs_followers.attach then
+        zzzz_sys_bhs_followers.attach(view)
+    end
+end
+
+function place_hud(hud)
+    if not hud.presentation then return end
+    local g = geometry()
+    hud.presentation:transform(g.x,g.y,g.sx,g.sy)
+end
+
+function update_device_status(view)
+    local f = fatigue
+    if f and tonumber(f.fatigue_var) then
+        view.fatigue_value:SetText(game.translate_string("sys_bhs_fatigue_short").." "..math.floor(f.fatigue_var*100).."%")
+    else view.fatigue_value:SetText("") end
+    local toxins = system_of_toxins
+    if toxins and type(toxins.sys_bhs_toxine_level) == "function" then
+        view.toxin_value:SetText(game.translate_string("sys_bhs_toxin_short").." "..math.floor(toxins.sys_bhs_toxine_level()).."%")
+    else view.toxin_value:SetText("") end
+    local c = view.definition.accent
+    local max_fatigue = fatigue_mcm and fatigue_mcm.get_config and tonumber(fatigue_mcm.get_config("max_fatigue")) or 100
+    local exhausted = f and tonumber(f.fatigue_var) and f.fatigue_var*100 >= max_fatigue*0.75
+    view.fatigue_value:SetTextColor(exhausted and GetARGB(255,230,70,70) or GetARGB(255,c[1],c[2],c[3]))
+    local toxin = toxins and toxins.sys_bhs_toxine_level and toxins.sys_bhs_toxine_level() or 0
+    local color = toxin >= 60 and GetARGB(255,235,70,60) or toxin >= 40 and GetARGB(255,235,145,55)
+        or toxin > 21 and GetARGB(255,225,205,95) or GetARGB(255,c[1],c[2],c[3])
+    view.toxin_value:SetTextColor(color)
+end
+
+-- A device keeps its stock row only when the selected skin lacks that gauge.
+function stock_mask(view)
+    return view.definition.bars
+end
+
+function wheel_preview()
+    local mcm = haru_quick_action_wheel_mcm
+    local gui = mcm and mcm.GUI
+    if not gui or (gui.IsShown and not gui:IsShown()) then return end
+    local index = tonumber(gui.hovered_idx)
+    local option = index and index > 0 and gui.options and gui.options[index]
+    return option and option.section
+end
+
+-- Restore before the stock update so its blanking/blinking/config still wins.
+function visibility_filter()
+    local hidden = {}
+    return {
+        restore = function()
+            for wnd,shown in pairs(hidden) do wnd:Show(shown); hidden[wnd] = nil end
+        end,
+        hide = function(wnd)
+            if wnd then
+                if hidden[wnd] == nil then hidden[wnd] = wnd:IsShown() end
+                wnd:Show(false)
+            end
+        end,
+    }
+end
+
+-- Save geometry once and restore it exactly when the optional adapter is disabled.
+function layout_filter()
+    local windows,bars = {},{}
+    local pos,size = vector2(),vector2()
+    local function place(wnd,x,y,w,h)
+        if not wnd then return end
+        if not windows[wnd] then
+            local p = wnd:GetWndPos()
+            windows[wnd] = {p.x,p.y,wnd:GetWidth(),wnd:GetHeight()}
+        end
+        wnd:SetWndPos(pos:set(x,y)); wnd:SetWndSize(size:set(w,h))
+    end
+    return {
+        place = place,
+        bar = function(entry,x,y,w,h)
+            if not entry then return end
+            if not bars[entry] then bars[entry] = {entry.bx,entry.by,entry.full_w,entry.h} end
+            local ratio = number(entry.wnd:GetWidth()/(entry.full_w or 1),0,0,1)
+            place(entry.wnd,x,y,w*ratio,h)
+            entry.bx,entry.by,entry.full_w,entry.h = x,y,w,h
+        end,
+        restore = function()
+            for wnd,b in pairs(windows) do
+                wnd:SetWndPos(pos:set(b[1],b[2])); wnd:SetWndSize(size:set(b[3],b[4]))
+                windows[wnd] = nil
+            end
+            for entry,b in pairs(bars) do
+                entry.bx,entry.by,entry.full_w,entry.h = unpack(b)
+                bars[entry] = nil
+            end
+        end,
+    }
+end

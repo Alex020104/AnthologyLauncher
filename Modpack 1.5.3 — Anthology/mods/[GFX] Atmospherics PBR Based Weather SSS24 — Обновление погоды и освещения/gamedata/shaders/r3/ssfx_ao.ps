@@ -1,0 +1,265 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: AO implementation
+ * @ Modified time: 2026-10-16 23:07:17
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#ifndef SSFX_READY
+    #include "screenspace_common.h"
+#endif
+
+#include "settings_screenspace_AO.h"
+#include "atmos_shared.h"
+#include "dlss_contract.h"
+uniform float4 ssfx_issvp;
+#include "screenspace_materials.h"
+
+// Internal values
+uniform float4 ao_setup;        // Res, Intensity, -, Radius
+uniform float4 ssfx_ao_setup2;  // Distance, HUD, Flora, MaxOcc
+uniform float4 ssfx_timedelta;
+
+Texture2D ssfx_ao;
+Texture2D s_motion_vectors;
+Texture2D s_pos_special;
+
+sampler smp_jitter;
+
+float4 ogse_c_screen;
+
+#define AO_SELF_BIAS          0.9992f
+#define AO_HUD_DEPTH          1.0f
+#define AO_HUD_RADIUS         0.13f
+#define AO_HUD_THICKNESS      0.1f
+#define AO_FLORA_THICKNESS    0.25f
+
+#define AO_VB_THICKNESS       0.3f
+#define AO_HISTORY            0.85f
+#define AO_HIST_DEPTH_LO      0.1f
+#define AO_HIST_DEPTH_HI      0.3f
+
+#define AO_DEPTH_LOG_MIN   (-4.321928f)
+#define AO_DEPTH_LOG_RANGE 12.550747f
+
+float2 ao_encode_depth(float z)
+{
+    float e  = 1.0f + 65534.0f * saturate((log2(z) - AO_DEPTH_LOG_MIN) / AO_DEPTH_LOG_RANGE);
+    float hi = floor(e / 256.0f);
+    return float2(hi, e - hi * 256.0f) / 255.0f;
+}
+
+float4 ao_depth_log2(float4 hi, float4 lo)
+{
+    float4 e = round(hi * 255.0f) * 256.0f + round(lo * 255.0f);
+    return (e - 1.0f) * (AO_DEPTH_LOG_RANGE / 65534.0f) + AO_DEPTH_LOG_MIN;
+}
+
+float ao_fast_acos(float x)
+{
+    float ax  = saturate(abs(x));
+    float res = (-0.156583f * ax + 1.5707964f) * sqrt(1.0f - ax);
+    return (x >= 0.0f) ? res : 3.1415927f - res;
+}
+
+float2 ao_slice_odd(float2 c, float2 c2)
+{
+    return c * (1.983696f + c2 * (-0.238066f - 0.172115f * c2));
+}
+
+float2 calc_GTAO(float3 P, float3 N, float2 tc, float2 noise, bool hud, int first, int stride)
+{
+    const float PI_F      = 3.1415927f;
+    const float HALF_PI_F = 1.5707964f;
+
+    const int SLICES = max(SSFX_AO_QUALITY / 4, 1);
+    const int STEPS  = SSFX_AO_QUALITY;
+
+    bool   worldRx = !hud;
+    float  hs      = worldRx ? 1.0f : atmos_hud_view_scale();
+    P.xy *= hs;
+    float3 Pb = P * AO_SELF_BIAS;
+    float3 V  = -normalize(Pb);
+
+    float  radius    = worldRx ? ao_setup.w : AO_HUD_RADIUS;
+    float  radius2   = radius * radius;
+    float  thickness = worldRx ? AO_VB_THICKNESS : AO_HUD_THICKNESS;
+
+    float  proj      = (screen_res.y) / (ogse_c_screen.z * 2.0f) * 0.5f;
+    float  radius_px = min(radius * proj / (Pb.z * hs), 0.18f * screen_res.y);
+
+    float vis  = 0.0f;
+    float norm = 0.0f;
+
+    [loop]
+    for (int s = first; s < SLICES; s += stride)
+    {
+        float  phi   = (s + noise.x) * (PI_F / SLICES);
+        float2 dirPx = float2(cos(phi), sin(phi));
+        float3 dir   = normalize(float3(dirPx * pos_decompression_params.zw, 0.0f));
+        float3 ortho = dir - dot(dir, V) * V;
+        float3 axis  = normalize(cross(ortho, V));
+        float3 pN    = N - axis * dot(N, axis);
+        float  pLen  = length(pN);
+        float  cosN  = saturate(dot(pN, V) / max(pLen, 1e-5f));
+        float  n     = ((dot(ortho, pN) >= 0.0f) ? 1.0f : -1.0f) * ao_fast_acos(cosN);
+        float  sinN  = sin(n);
+
+        float total    = cosN + n * sinN;
+        float rcpTotal = rcp(max(total, 1e-5f));
+        float cdfLo    = 0.5f * (cosN + (n - HALF_PI_F) * sinN) * rcpTotal;
+        uint  sB0      = (uint)max(floor(cdfLo * 32.0f) - 1.0f, 0.0f);
+        uint  sB1      = (uint)min(ceil(cdfLo * 32.0f) + 1.0f, 32.0f);
+        float k2       = 0.5f * sinN * rcpTotal;
+        uint  occluded = 0u;
+
+        [loop]
+        for (int sd = 0; sd < 2; sd++)
+        {
+            float sgn      = (sd == 0) ? 1.0f : -1.0f;
+            float k1       = 0.5f * sgn * cosN * rcpTotal;
+            float k0       = cdfLo + k1 + HALF_PI_F * k2;
+            float cEdge    = -sgn * sinN;
+            uint  sideBits = (sd == 0) ? (0xFFFFFFFFu << sB0)
+                                       : ((sB1 >= 32u) ? 0xFFFFFFFFu : ((1u << sB1) - 1u));
+
+            [loop]
+            for (int j = 0; j < STEPS; j++)
+            {
+                float  t     = (j + noise.y) / STEPS;
+                float  offPx = max(t * t * radius_px, j + 1.0f);
+                float2 stc   = tc + sgn * dirPx * offPx * screen_res.zw;
+
+                if (any(stc < 0.0f) || any(stc >= 1.0f))
+                    break;
+
+                float4 spc   = s_pos_special.Load(int3(stc * screen_res.xy, 0));
+                float  sz    = worldRx ? spc.y : spc.z;
+                bool   s_hud = !worldRx && ssfx_check_MATID(spc.w, SSFX_MAT_HUD);
+
+                if (sz <= SKY_EPS)
+                    continue;
+
+                float3 sp   = sz * float3((stc * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+                sp.xy *= s_hud ? hs : 1.0f;
+                float3 dlt  = sp - Pb;
+                float  d2   = dot(dlt, dlt);
+                if (d2 >= radius2 || d2 < 1e-10f)
+                    continue;
+
+                float  cs   = dot(dlt, V) * rsqrt(d2);
+                if (cs > 0.9999f)
+                    continue;
+
+                float  th  = (worldRx && ssfx_check_MATID(spc.w, SSFX_MAT_FLORA)) ? AO_FLORA_THICKNESS : thickness;
+                float3 bk  = dlt - V * th;
+                float  csb = dot(bk, V) * rsqrt(max(dot(bk, bk), 1e-10f));
+                float2 ce  = max(clamp(float2(cs, csb), -1.0f, 1.0f), cEdge);
+                float2 ce2 = ce * ce;
+                float2 u   = saturate(k0 - k1 * ce2 - k2 * ao_slice_odd(ce, ce2));
+                uint   s0  = min((uint)round(min(u.x, u.y) * 32.0f), 32u);
+                uint   e0  = min((uint)round(max(u.x, u.y) * 32.0f), 32u);
+                uint   cnt = (e0 > s0) ? e0 - s0 : 0u;
+                occluded  |= (cnt == 0u) ? 0u : (cnt >= 32u) ? 0xFFFFFFFFu : (((1u << cnt) - 1u) << s0);
+                if ((occluded & sideBits) == sideBits)
+                    break;
+            }
+        }
+
+        float open = total * (countbits(~occluded) * (1.0f / 32.0f));
+
+        vis  += pLen * open;
+        norm += pLen * total;
+    }
+
+    return float2(vis, norm);
+}
+
+#include "atmos_ao_flora.h"
+
+float4 main(p_screen I) : SV_Target
+{
+    float2 tc = I.tc0.xy * ao_setup.x;
+    float2 Pos2D = I.hpos.xy * ao_setup.x;
+
+    #ifndef USE_MSAA
+        float4 Pos = s_position.Sample( smp_nofilter, tc );
+    #else
+        float4 Pos = s_position.Load( int3( Pos2D, 0 ), 0 );
+    #endif
+
+    bool   active = !(Pos.z >= ssfx_ao_setup2.x || Pos.z <= SKY_EPS);
+    float  pz_ok  = active ? Pos.z : 0.0f;
+    float3 P      = float3( pz_ok * ( Pos2D * pos_decompression_params.zw - pos_decompression_params.xy ), pz_ok );
+    float3 N      = active ? atmos_ao_normal(gbuf_unpack_normal(Pos.xy), P, Pos2D, Pos.w) : float3(0.0f, 0.0f, 1.0f);
+
+    float4 Motion_Vectors = s_motion_vectors.SampleLevel(smp_nofilter, tc, 0);
+    float  WeaponFactor   = saturate(Motion_Vectors.z);
+    bool   mat_flora      = ssfx_check_MATID(Motion_Vectors.z, SSFX_MAT_FLORA);
+    bool   hud            = WeaponFactor > 0.5f;
+
+    float  qx    = fmod(floor(I.hpos.x), 2.0f);
+    float  sgx   = 1.0f - 2.0f * qx;
+    float3 dn    = ddx_fine(N);
+    float  fa    = active ? 1.0f : 0.0f;
+    bool   split = active && (fa + sgx * ddx_fine(fa) > 0.5f)
+                   && (abs(ddx_fine(pz_ok)) < 0.10f * pz_ok) && (dot(dn, dn) < 0.25f)
+                   && (ddx_fine(mat_flora ? 1.0f : 0.0f) == 0.0f)
+                   && (ddx_fine(hud ? 1.0f : 0.0f) == 0.0f);
+
+    float2 vn = 0.0f;
+    [branch]
+    if (active)
+    {
+        float2 npix     = I.hpos.xy - float2(split ? qx : 0.0f, 0.0f);
+        float2 ao_noise = float2(SSFX_IGN_Noise(npix, ssfx_timedelta.y), SSFX_IGN_Noise(npix + float2(47.0f, 17.0f), ssfx_timedelta.y));
+        if (!split)
+            ao_noise.x *= 2.0f;
+        vn = calc_GTAO(P, N, tc, ao_noise, hud, split ? (int)qx : 0, 2);
+    }
+    float2 vp = vn + (vn + sgx * ddx_fine(vn));
+    vn = split ? vp : vn;
+
+    if (!active)
+        return float4(0,0,0,1);
+
+    float HUD_Multiply = clamp(1.0 - WeaponFactor, ssfx_ao_setup2.y, 1.0f);
+
+    float occ = saturate(vn.x / max(vn.y, 1e-5f));
+
+    if (mat_flora)
+        occ = lerp(1.0, occ, ssfx_ao_setup2.z);
+
+    occ = lerp(1.0, occ, HUD_Multiply);
+
+    occ = pow(occ, ao_setup.y * 0.2f);
+
+    float Fadeoff = smoothstep(ssfx_ao_setup2.x * 0.7f, ssfx_ao_setup2.x, P.z);
+    occ = saturate(occ + Fadeoff);
+
+    float2 ptc  = dlss_reproject(tc - Motion_Vectors.xy);
+    bool   off  = any(ptc < 0.0f) || any(ptc > 1.0f);
+    [branch] if (!off && ssfx_issvp.x < 0.5f)
+    {
+        // Keep the full 2x2 history footprint inside this camera's active AO rectangle.
+        float2 activePx = max(floor(screen_res.xy / ao_setup.x + 0.4999f),1.0f);
+        float2 huv = clamp(ptc / ao_setup.x, 0.5f * screen_res.zw, (activePx - 0.5f) * screen_res.zw);
+        float4 prev   = ssfx_ao.SampleLevel(smp_rtlinear, huv, 0);
+        float4 hHi    = ssfx_ao.GatherRed  (smp_rtlinear, huv);
+        float4 hLo    = ssfx_ao.GatherGreen(smp_rtlinear, huv);
+        float4 dz4    = abs(ao_depth_log2(hHi, hLo) - log2(P.z));
+        float  dz     = max(max(dz4.x, dz4.y), max(dz4.z, dz4.w));
+        bool   stored = all((hHi + hLo) > 0.0f) && all(huv * screen_res.xy < activePx - 0.51f);
+        float  valid  = stored ? 1.0f - smoothstep(AO_HIST_DEPTH_LO, AO_HIST_DEPTH_HI, dz) : 0.0f;
+        float  vel    = length(Motion_Vectors.xy) * 10.0f;
+        float  weight = saturate(AO_HISTORY - vel) * valid;
+        if (mat_flora) weight *= 1.0f - 0.70f * smoothstep(0.06f,0.32f,abs(prev.w-occ));
+        occ = lerp(occ, prev.w, weight);
+    }
+
+    // Limit AO maximum occlusion
+    occ = clamp(occ, ssfx_ao_setup2.w, 1.0f);
+
+    return float4(ao_encode_depth(P.z), 0.0f, occ);
+}

@@ -1,0 +1,49 @@
+local defaults = {
+    place_radius = 3,
+    dot_dist_diff = 0.4,
+    transition_delete_items = true,
+}
+
+function get_config(key)
+    if defaults[key] == nil then return nil end
+    if ui_mcm and ui_mcm.get then
+        local value = ui_mcm.get("campfire_placeable/" .. key)
+        if value ~= nil then return value end
+    end
+    if axr_main and axr_main.config then
+        return axr_main.config:r_value("campfires_anthology", key, type(defaults[key]) == "boolean" and 1 or 2, defaults[key])
+    end
+    return defaults[key]
+end
+
+function set_config(key, value)
+    if defaults[key] == nil then return false end
+    if type(defaults[key]) == "boolean" then
+        value = value == true
+    else
+        value = tonumber(value)
+        if not value or value ~= value then return false end
+        local minimum, maximum = key == "place_radius" and 0.5 or 0.1, 5
+        value = math.max(minimum, math.min(maximum, math.floor(value * 100 + 0.5) / 100))
+    end
+    if ui_mcm and ui_mcm.set then
+        ui_mcm.set("campfire_placeable/" .. key, value)
+    elseif axr_main and axr_main.config then
+        axr_main.config:w_value("campfires_anthology", key, value)
+        axr_main.config:save()
+    else
+        return false
+    end
+    return true
+end
+
+function on_mcm_load()
+    return {id = "campfire_placeable", sh = true, gr = {
+        {id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_campfire_placeable_title", size = {512, 50}, spacing = 20},
+        {id = "divider", type = "line"},
+        {id = "place_radius", type = "track", val = 2, min = 0.5, max = 5, step = 0.25, def = 3},
+        {id = "dot_dist_diff", type = "track", val = 2, min = 0.1, max = 5, step = 0.05, def = 0.4},
+        {id = "transition_delete_items", type = "check", val = 1, def = true},
+        {id = "pda_actions", type = "desc", text = "st_cf_pda_mcm_help"},
+    }}
+end

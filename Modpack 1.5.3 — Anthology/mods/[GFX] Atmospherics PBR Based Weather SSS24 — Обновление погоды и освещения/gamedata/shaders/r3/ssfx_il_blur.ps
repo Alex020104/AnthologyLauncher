@@ -1,0 +1,52 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: IL - Blur Phase
+ * @ Modified time: 2025-02-07 19:18
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+#include "settings_screenspace_IL.h"
+#include "ssfx_il_shared.h"
+
+uniform float4 blur_setup;
+uniform float4 ao_setup;
+
+Texture2D ao_image;
+
+#define IL_BLUR_TOL_BASE 0.03f
+#define IL_BLUR_TOL_STEP 0.02f
+
+float4 main(p_screen I) : SV_Target
+{
+	int2   p = int2(I.hpos.xy);
+	float4 c = ao_image.Load(int3(p, 0));
+	if (c.a < IL_DEPTH_VALID)
+		return c;
+
+	float passIdx = round(blur_setup.y * 4.0f) - 1.0f;
+	int   stride  = (int)round(exp2(passIdx) * ao_setup.w * 0.2f);
+	if (stride <= 0)
+		return c;
+
+	int2  pmax = max(int2(ceil(blur_setup.zw - 0.5f)), int2(1,1)) - 1;
+	float rtol_a = (255.0f * IL_DEPTH_LOG_RANGE / 254.0f) / (IL_BLUR_TOL_BASE + IL_BLUR_TOL_STEP * stride);
+
+	float3 sum  = il_decode_x(c.rgb) * 0.25f;
+	float  wsum = 0.25f;
+	bool   diag = (((int)passIdx & 1) != 0);
+
+	[unroll]
+	for (int i = 0; i < 4; i++)
+	{
+		int2 d = diag ? int2((i & 1) ? 1 : -1, (i & 2) ? 1 : -1)
+		              : ((i == 0) ? int2(-1, 0) : (i == 1) ? int2(1, 0) : (i == 2) ? int2(0, -1) : int2(0, 1));
+		float4 s = ao_image.Load(int3(clamp(p + d * stride, 0, pmax), 0));
+		float  w = (s.a >= IL_DEPTH_VALID) ? 0.1875f * exp2(-abs(s.a - c.a) * rtol_a) : 0.0f;
+		sum  += il_decode_x(s.rgb) * w;
+		wsum += w;
+	}
+
+	return float4(il_encode_x(sum / wsum), c.a);
+}

@@ -1,0 +1,70 @@
+-- Presentation only; the original Medik update owns the device and boosters.
+local limbs = {"head","torso","leftarm","rightarm","leftleg","rightleg"}
+local systems = {"health","psy","stam","rad"}
+
+function before_update(monitor)
+    if monitor.sys_bhs_filter then monitor.sys_bhs_filter.restore() end
+    if monitor.sys_bhs_layout and not sys_bhs_ui.settings().medik then monitor.sys_bhs_layout.restore() end
+end
+
+function after_update(monitor)
+    local view = monitor.sys_bhs_view
+    if not sys_bhs_ui.settings().medik then
+        if view then view.root:Show(false) end
+        return
+    end
+    if not monitor.sys_bhs_filter then monitor.sys_bhs_filter = sys_bhs_ui.visibility_filter() end
+    if not monitor.sys_bhs_layout then monitor.sys_bhs_layout = sys_bhs_ui.layout_filter() end
+    local filter = monitor.sys_bhs_filter
+    local layout = monitor.sys_bhs_layout
+    local revision = sys_bhs_ui.revision()
+    if not view or monitor.sys_bhs_revision ~= revision then
+        if view then view:destroy(monitor) end
+        view = sys_bhs_ui.build(monitor,sys_bhs_ui.settings().style,"hud\\p3d","medik")
+        monitor.sys_bhs_view,monitor.sys_bhs_revision = view,revision
+        view:transform(0.0195,-0.0265,0.052/600,0.098/1120)
+    end
+    local actor = db and db.actor
+    local shown = actor and actor:alive() and not monitor._blanked
+    view.root:Show(shown == true)
+    filter.hide(monitor.sil)
+    for _,limb in ipairs(limbs) do
+        filter.hide(monitor["lbl_"..limb])
+        for _,suffix in ipairs({"","_temp","_track"}) do
+            local entry = monitor["bar_"..limb..suffix]
+            if entry then filter.hide(entry.wnd) end
+        end
+    end
+    local mask = sys_bhs_ui.stock_mask(view)
+    local function seat(wnd,x,y,w,h)
+        layout.place(wnd,0.0195+x*view.sx,-0.0265+y*view.sy,w*view.sx,h*view.sy)
+    end
+    for _,system in ipairs(systems) do
+        filter.hide(monitor["ico_"..system])
+        if mask[system] then
+            for _,suffix in ipairs({"","_track"}) do
+                local entry = monitor["bar_"..system..suffix]
+                if entry then filter.hide(entry.wnd) end
+            end
+        else
+            local b = view.definition.gauges[system]
+            for _,suffix in ipairs({"","_track"}) do
+                layout.bar(monitor["bar_"..system..suffix],0.0195+b[1]*view.sx,-0.0265+b[2]*view.sy,b[3]*view.sx,b[4]*view.sy)
+            end
+        end
+    end
+    seat(monitor.ico_faction,28,20,64,64)
+    for i,slot in ipairs(monitor.tm or {}) do seat(slot.wnd,372+(i-1)*32,32,28,40) end
+    for i,slot in ipairs(monitor.bo or {}) do
+        local x = 4+((i-1)%4)*150
+        local y = 950+math.floor((i-1)/4)*86
+        -- Use the spare column width for the timer, leaving room for a larger icon.
+        seat(slot.icon,x,y,84,84)
+        for digit=1,3 do seat(slot["d"..digit],x+88+(digit-1)*18,y+29,18,26) end
+    end
+    if not shown then return end
+    view:repaint(255)
+    zzz_player_injuries.update_display_bars(view,sys_bhs_ui.wheel_preview())
+    zzz_player_injuries.update_display_status(view)
+    sys_bhs_ui.update_device_status(view)
+end

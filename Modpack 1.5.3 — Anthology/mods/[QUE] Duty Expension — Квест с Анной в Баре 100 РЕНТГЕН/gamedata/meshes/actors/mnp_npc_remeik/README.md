@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# mnp_npc_remeik
 
-# mnp&#95;npc&#95;remeik
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 2.29 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [duty&#95;girl.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Duty%20Expension%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D1%81%20%D0%90%D0%BD%D0%BD%D0%BE%D0%B9%20%D0%B2%20%D0%91%D0%B0%D1%80%D0%B5%20100%20%D0%A0%D0%95%D0%9D%D0%A2%D0%93%D0%95%D0%9D/gamedata/meshes/actors/mnp_npc_remeik/duty_girl.ogf) | 2.29 МБ | `5084ac9efbc3` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>duty_girl.ogf</code> | 2292034 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>5084ac9efbc3c3e609278409579781da43d2b39d54fd9e93ecb6a3243d2fe1e0</code> |

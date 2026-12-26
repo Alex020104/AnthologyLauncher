@@ -1,24 +1,14 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # coat
 
-**2.2.8** · Файлов с подпапками — 16 · 22.37 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [bpasta1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/bpasta1.dds) | 2.80 МБ | `edc383f3b3cc` |
-| [bpasta1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/bpasta1.thm) | 169 Б | `5b90efd93f9b` |
-| [gasmask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/gasmask.dds) | 2.80 МБ | `f9f53cc36862` |
-| [gasmask.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/gasmask.thm) | 169 Б | `583751809613` |
-| [gloves1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/gloves1.dds) | 2.80 МБ | `16c50fd85769` |
-| [gloves1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/gloves1.thm) | 169 Б | `54bad55e4b66` |
-| [kapushn.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/kapushn.dds) | 2.80 МБ | `7fc1a7d00d66` |
-| [kapushn.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/kapushn.thm) | 169 Б | `752fa28656eb` |
-| [kopita1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/kopita1.dds) | 2.80 МБ | `81d47b13818d` |
-| [kopita1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/kopita1.thm) | 169 Б | `c25824de488e` |
-| [lowyubk.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/lowyubk.dds) | 2.80 МБ | `a8fd86ee3ed0` |
-| [lowyubk.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/lowyubk.thm) | 169 Б | `cfed44c0c251` |
-| [razgruz.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/razgruz.dds) | 2.80 МБ | `e9153832fc1f` |
-| [razgruz.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/razgruz.thm) | 169 Б | `e8529b5cece3` |
-| [up&#95;body.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/up_body.dds) | 2.80 МБ | `85942b798e45` |
-| [up&#95;body.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/coat/up_body.thm) | 169 Б | `727b97f5d2da` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>bpasta1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>edc383f3b3ccca000e5c85eb3cca0f7812d6aa91b56772214f9ffff035d144da</code> |
+| <code>gasmask.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>f9f53cc36862cc2f30687b06ee4e91885d6fdcdfb8ce808441c4c34264de0fee</code> |
+| <code>gloves1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>16c50fd85769158483bf82fa874dce5ed99b7acd764ad7ba827612e7efbb34d0</code> |
+| <code>kapushn.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>7fc1a7d00d6697f4ec882a59740c488de9bc0c2c7be2c2c8d467e8bc0977c071</code> |
+| <code>kopita1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>81d47b13818db2c60ea314bd80470919e9702287ac7c948b9bb6698937cad325</code> |
+| <code>lowyubk.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>a8fd86ee3ed07c1910c01c961ac2d24e3aebe4e8fff693d38ab2cb62321f9270</code> |
+| <code>razgruz.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e9153832fc1ffd032a35374176c2a4089c5775dc7d8aea64f90d07f17e69b5d0</code> |
+| <code>up_body.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>85942b798e45a2f7bf1ae0db71b5ac6268a89d00042307e50a91d532f950ae44</code> |

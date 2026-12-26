@@ -1,0 +1,34 @@
+-- Separate marker names avoid collisions with the existing NPC search and task spots.
+local xml=[[
+<pda_scam_npc><level_map spot="pda_scam_npc_spot"/><mini_map spot="pda_scam_npc_mini"/></pda_scam_npc>
+<pda_scam_npc_spot width="19" height="19" alignment="c" stretch="1" location_level="5">
+    <texture r="255" g="220" b="0">ui_inGame2_PDA_icon_Stalker_VIP</texture>
+</pda_scam_npc_spot>
+<pda_scam_npc_mini width="14" height="14" alignment="c" stretch="1" location_level="5">
+    <texture r="255" g="220" b="0">ui_inGame2_PDA_icon_Stalker_VIP</texture>
+</pda_scam_npc_mini>
+<pda_scam_stash><level_map spot="pda_scam_stash_spot"/><mini_map spot="pda_scam_stash_mini"/></pda_scam_stash>
+<pda_scam_stash_spot width="16" height="16" alignment="c" stretch="1">
+    <texture r="255" g="220" b="0">ui_inGame2_PDA_icon_secret</texture>
+</pda_scam_stash_spot>
+<pda_scam_stash_mini width="10" height="10" alignment="c" stretch="1">
+    <texture r="255" g="220" b="0">ui_inGame2_PDA_icon_secret</texture>
+</pda_scam_stash_mini>
+]]
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read",function(filename,dom)
+        if type(filename)~="string" then return end
+        local name=filename:lower():gsub("/","\\")
+        if name=="gameplay\\dialogs.xml" then
+            if #dom:query('dialog[id="pda_scam_recovery_dialog"]')==0 then
+                dom:insertFromXMLString([[<dialog id="pda_scam_recovery_dialog">
+                    <precondition>pda_inter_recovery_dialogs.can_talk</precondition>
+                    <init_func>pda_inter_recovery_dialogs.init</init_func>
+                </dialog>]])
+            end
+            return
+        end
+        if name~="ui\\map_spots.xml" and name~="ui\\map_spots_16.xml" then return end
+        if #dom:query("pda_scam_npc")==0 then dom:insertFromXMLString(xml) end
+    end)
+end

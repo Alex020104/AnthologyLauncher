@@ -1,0 +1,29 @@
+{
+  "version": "0.5.0",
+  "changes": [
+    "Separate Save, Continue and New Game+ tabs; clear export confirmation, timestamps and inventory/stash counts",
+    "Resolve the actual disk path of a saved file with GetFinalPathNameByHandleA; open its folder only on explicit button click",
+    "Continue creates the destination UINewGame without showing it and invokes its native OnStartGame method automatically",
+    "New-game setup offers a cargo profile picker, inventory/stashes/both choices and cancellation",
+    "Persist cargo scope in the pending request, import queue and completion journal"
+  ],
+  "verified": [
+    "Existing exported ACP1 files decode with the current codec; user source data was read only",
+    "GetFinalPathNameByHandleA uses pointer-sized handles, bounded buffers and closes handles on success and error",
+    "Native storage probe covers empty folders, real-file physical paths, repeated resolution and failure cleanup",
+    "Actual vanilla UINewGame.OnStartGame is executed with controlled native interfaces in the launch regression",
+    "Each cargo scope creates items under the correct actor/stash parent, without applying character state in NG+",
+    "Cancellation, ordinary New Game and return to the picker preserve/reset selection as intended"
+  ],
+  "windows_api_reference": "https://github.com/MicrosoftDocs/sdk-api/blob/docs/sdk-api-src/content/fileapi/nf-fileapi-getfinalpathnamebyhandlea.md",
+  "game_runtime_tested": false,
+  "mo2_gui_tested": false,
+  "engine_files_changed": false,
+  "save_files_modified": false,
+  "limitations": [
+    "Native GUI rendering, shell folder opening and the full MO2-to-game flow still require an in-game test",
+    "Automatic launch does not add missing story adapters or make unsupported scene/NPC logic fully portable",
+    "Full continuation uses current destination difficulty/economy defaults; challenge modes are not inherited automatically",
+    "MO2 may keep new files in overwrite; default virtual path remains character_profiles in the game root"
+  ]
+}

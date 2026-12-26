@@ -1,0 +1,99 @@
+-- Match Western Goods barter rates; EUR/USD are debited from the saved wallet.
+local rates = {eur=68,usd=70}
+
+function is_foreign(offer)
+    if offer.market == "heades" then return true end
+    local se = offer.id and alife_object(offer.id)
+    return se and se:section_name() == "stalker_western_goods_trader" or false
+end
+
+local function valid_price(value)
+    return type(value) == "number" and value > 0 and value < math.huge
+end
+
+function price_text(offer)
+    if not valid_price(offer.price) then return "?" end
+    if is_foreign(offer) then
+        return math.ceil(offer.price/rates.eur).." EUR / "..math.ceil(offer.price/rates.usd).." USD"
+    end
+    return tostring(offer.price).." RU"
+end
+
+local function bills_text(plan)
+    local parts = {}
+    if plan.eur > 0 then parts[#parts+1] = plan.eur.." EUR" end
+    if plan.usd > 0 then parts[#parts+1] = plan.usd.." USD" end
+    return table.concat(parts," + ")
+end
+
+-- Called only when presenting or accepting an offer, never from actor update.
+function quote(offer)
+    local actor = db and db.actor
+    if not actor or not valid_price(offer.price) then return nil,"pda_market_unavailable" end
+    if not is_foreign(offer) then
+        if actor:money() < offer.price then return nil,"pda_market_no_money" end
+        return {roubles=offer.price,text=price_text(offer)}
+    end
+    return pda_inter_wallet.quote(offer.price)
+end
+
+function describe(offer)
+    local plan = quote(offer)
+    if is_foreign(offer) then
+        -- Persist amounts, never inventory objects or their transient IDs.
+        offer.payment = plan and {eur=plan.eur,usd=plan.usd} or nil
+    end
+    return plan and plan.text or price_text(offer)
+end
+
+function pay(offer)
+    local actor = db and db.actor
+    if not actor then return false,"pda_market_unavailable" end
+    if offer.paid then return false,"pda_market_unavailable" end
+    local plan,reason = quote(offer)
+    if not plan then return false,reason end
+    if plan.roubles then
+        actor:give_money(-plan.roubles)
+    else
+        local quoted = offer.payment
+        if not quoted or quoted.eur ~= plan.eur or quoted.usd ~= plan.usd then
+            return false,"pda_market_currency_changed"
+        end
+        if not pda_inter_wallet.debit(plan) then return false,"pda_market_currency_changed" end
+    end
+    offer.paid = true
+    return true
+end
+
+function quote_many(offers)
+    if type(offers) ~= "table" or #offers < 1 or #offers > 32 then return nil,"pda_market_unavailable" end
+    local total,foreign = 0,0
+    for _,offer in ipairs(offers) do
+        if offer.paid or not valid_price(offer.price) then return nil,"pda_market_unavailable" end
+        if is_foreign(offer) then foreign=foreign+offer.price else total=total+offer.price end
+    end
+    if not db or not db.actor then return nil,"pda_market_unavailable" end
+    if db.actor:money() < total then return nil,"pda_market_no_money" end
+    local plan = {roubles=total,foreign=foreign,eur=0,usd=0,notes={}}
+    if foreign > 0 then
+        local bills_plan,reason = quote({market="heades",price=foreign})
+        if not bills_plan then return nil,reason end
+        plan.eur,plan.usd,plan.notes = bills_plan.eur,bills_plan.usd,bills_plan.notes
+    end
+    local text = {}
+    if total > 0 then text[#text+1]=tostring(total).." RU" end
+    if foreign > 0 then text[#text+1]=bills_text(plan) end
+    plan.text=table.concat(text," + ")
+    return plan
+end
+
+function pay_many(offers,quoted)
+    local plan,reason = quote_many(offers)
+    if not plan then return false,reason end
+    if not quoted or quoted.roubles~=plan.roubles or quoted.foreign~=plan.foreign
+        or quoted.eur~=plan.eur or quoted.usd~=plan.usd then return false,"pda_market_currency_changed" end
+    if plan.foreign>0 and not pda_inter_wallet.debit(plan) then return false,"pda_market_currency_changed" end
+    if plan.roubles>0 then db.actor:give_money(-plan.roubles) end
+    for _,offer in ipairs(offers) do offer.paid=true end
+    return true
+end

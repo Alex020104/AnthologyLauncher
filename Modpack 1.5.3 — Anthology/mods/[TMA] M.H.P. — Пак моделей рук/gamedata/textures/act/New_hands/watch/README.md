@@ -1,21 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # watch
 
-**2.2.8** · Файлов с подпапками — 13 · 7.69 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [watch.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch.dds) | 1.40 МБ | `84ac60f5b638` |
-| [watch.ltx](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch.ltx) | 35 Б | `b71d45b6d7fb` |
-| [watch.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch.thm) | 137 Б | `f02739ad756b` |
-| [watch&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [watch&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_bump.dds) | 349.7 КБ | `e451fedc2d3c` |
-| [watch&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_bump.thm) | 107 Б | `53597f8b4b29` |
-| [watch&#95;linza.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_linza.dds) | 349.7 КБ | `cc73191f4682` |
-| [watch&#95;remeshok.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok.dds) | 2.80 МБ | `306bc5328134` |
-| [watch&#95;remeshok.ltx](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok.ltx) | 35 Б | `b71d45b6d7fb` |
-| [watch&#95;remeshok.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok.thm) | 146 Б | `5521b7fe6315` |
-| [watch&#95;remeshok&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [watch&#95;remeshok&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok_bump.dds) | 2.80 МБ | `9d75728512cc` |
-| [watch&#95;remeshok&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/watch/watch_remeshok_bump.thm) | 107 Б | `53597f8b4b29` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>watch.dds</code> | 1398256 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>84ac60f5b63832ed6e42280e0657f7253c1127e92a6283fc93125ce4ce8a9928</code> |
+| <code>watch_remeshok.dds</code> | 2796368 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>306bc53281341e27fa8bb5a907d466b40cea345587194ec3124038caf72df965</code> |
+| <code>watch_remeshok_bump.dds</code> | 2796368 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>9d75728512cc4761ec15094980b91f58ffbca324a3c7a90ac18eef2eb25d1695</code> |

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<game_dialogs>
+    <dialog id="pb_tech_charge_dialog">
+        <precondition>powerbank_charge.can_tech_charge_pb</precondition>
+        <phrase_list>
+            <phrase id="0">
+                <text>st_pb_tech_dlg_0</text>
+                <action>powerbank_quest.say_tech_dlg_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <script_text>powerbank_charge.get_tech_charge_quote_text</script_text>
+                <action>powerbank_quest.say_tech_dlg_1</action>
+                <next>2</next>
+                <next>3</next>
+            </phrase>
+            <phrase id="2">
+                <precondition>powerbank_charge.has_money_for_tech_charge</precondition>
+                <text>st_pb_tech_dlg_2</text>
+                <action>powerbank_quest.say_tech_dlg_2</action>
+                <action>powerbank_charge.perform_tech_charge</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="3">
+                <text>st_pb_tech_dlg_3</text>
+                <action>powerbank_quest.say_tech_dlg_3</action>
+            </phrase>
+            <phrase id="4">
+                <text>st_pb_tech_dlg_4</text>
+                <action>powerbank_quest.say_tech_dlg_4</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+</game_dialogs>

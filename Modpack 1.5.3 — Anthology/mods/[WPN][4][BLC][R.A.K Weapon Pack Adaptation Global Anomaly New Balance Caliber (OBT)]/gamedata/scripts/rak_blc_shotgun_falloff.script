@@ -1,0 +1,309 @@
+local ammo_falloff = {
+	ammo_12x70_buck = "buck",
+	ammo_12x70_buck_bad = "buck",
+	ammo_12x70_buck_verybad = "buck",
+	ammo_12x70_buck_self = "buck",
+	ammo_23x75_shrapnel = "shrapnel",
+	ammo_23x75_shrapnel_bad = "shrapnel",
+	ammo_23x75_shrapnel_verybad = "shrapnel",
+	ammo_23x75_barrikada = "barrikada",
+	ammo_23x75_barrikada_bad = "barrikada",
+	ammo_23x75_barrikada_verybad = "barrikada",
+}
+
+local last_hits = {}
+
+local MELEE_DAMAGE = {
+	light = 0.75,
+	medium = 0.52,
+	heavy = 0.21,
+	mutant = 0.10,
+}
+
+local HEAVY_ARMOR_MARKERS = {
+	"class4",
+	"class5",
+	"skat",
+	"exo",
+	"nosorog",
+	"psz",
+	"iba3",
+	"proto_exo",
+}
+
+local MEDIUM_ARMOR_MARKERS = {
+	"class2",
+	"class3",
+	"sci",
+	"seva",
+	"ecolog",
+	"berill",
+}
+
+local function read_string(section, key)
+	if (not section) or (not ini_sys) or (not ini_sys:section_exist(section)) then
+		return nil
+	end
+
+	local ok, value = pcall(ini_sys.r_string_ex, ini_sys, section, key)
+	return ok and value or nil
+end
+
+local function read_float(section, key)
+	local raw = read_string(section, key)
+	return raw and tonumber(raw:match("^[^,]+")) or nil
+end
+
+local function csv_number(raw, index)
+	if not raw then
+		return nil
+	end
+
+	local current = 0
+	for value in tostring(raw):gmatch("[^,]+") do
+		current = current + 1
+		if current == index then
+			return tonumber(value)
+		end
+	end
+
+	return nil
+end
+
+local function has_marker(value, markers)
+	value = value and value:lower() or ""
+	for i = 1, #markers do
+		if value:find(markers[i], 1, true) then
+			return true
+		end
+	end
+
+	return false
+end
+
+
+local function weapon_from_hit(hit_obj)
+	local weapon_id = hit_obj and tonumber(hit_obj.weapon_id)
+	if weapon_id and weapon_id > 0 and level and level.object_by_id then
+		local weapon = level.object_by_id(weapon_id)
+		if weapon then
+			return weapon
+		end
+	end
+
+	local owner = hit_obj and hit_obj.draftsman
+	return owner and owner.active_item and owner:active_item() or nil
+end
+
+local function is_melee_weapon(weapon)
+	return weapon and IsMelee(weapon) or false
+end
+
+local function is_large_mutant_knife(weapon)
+	local section = weapon:section()
+	if not section:find("knife", 1, true) then
+		return false
+	end
+
+	local primary = read_float(section, "hit_power") or 0
+	local secondary = read_float(section, "hit_power_2") or 0
+	return math.max(primary, secondary) >= 0.70
+end
+
+local function visual_section(target)
+	if (not target) or (not target.get_visual_name) then
+		return nil
+	end
+
+	local ok, visual = pcall(target.get_visual_name, target)
+	if (not ok) or (not visual) then
+		return nil
+	end
+
+	visual = tostring(visual):gsub("\\", "/")
+	return visual:match("([^/]+)%.ogf$") or visual:match("([^/]+)$")
+end
+
+local function actor_armor_section(target)
+	if (not db) or (not db.actor) or target:id() ~= db.actor:id() then
+		return nil
+	end
+
+	local outfit = target:item_in_slot(7)
+	return outfit and read_string(outfit:section(), "bones_koeff_protection") or nil
+end
+
+local function human_armor_class(target)
+	local armor_section = actor_armor_section(target)
+	if armor_section then
+		if has_marker(armor_section, HEAVY_ARMOR_MARKERS) then
+			return "heavy"
+		elseif has_marker(armor_section, MEDIUM_ARMOR_MARKERS) then
+			return "medium"
+		end
+
+		local armor = csv_number(read_string(armor_section, "bip01_spine"), 2)
+		if armor and armor >= 0.43 then
+			return "heavy"
+		elseif armor and armor >= 0.30 then
+			return "medium"
+		end
+		return "light"
+	end
+
+	local visual = visual_section(target)
+	local armor = csv_number(read_string(visual, "bip01_spine"), 2)
+	if armor then
+		if armor >= 0.35 then
+			return "heavy"
+		elseif armor >= 0.15 then
+			return "medium"
+		end
+		return "light"
+	end
+
+	if has_marker(visual, HEAVY_ARMOR_MARKERS) then
+		return "heavy"
+	elseif has_marker(visual, MEDIUM_ARMOR_MARKERS) then
+		return "medium"
+	end
+
+	return "light"
+end
+
+local function bone_factor(target, bone_id)
+	local function is_bone(name)
+		local id = target:get_bone_id(name)
+		return id and id >= 0 and id == bone_id
+	end
+
+	if is_bone("bip01_head") or is_bone("eye_left") or is_bone("eye_right") or is_bone("eyelid_1") or is_bone("jaw_1") then
+		return 1.6
+	elseif is_bone("bip01_neck") then
+		return 1.35
+	elseif is_bone("bip01_l_hand") or is_bone("bip01_r_hand") or is_bone("bip01_l_foot") or is_bone("bip01_r_foot") then
+		return 0.45
+	elseif is_bone("bip01_l_forearm") or is_bone("bip01_r_forearm") or is_bone("bip01_l_calf") or is_bone("bip01_r_calf") then
+		return 0.60
+	elseif is_bone("bip01_l_upperarm") or is_bone("bip01_r_upperarm") or is_bone("bip01_l_thigh") or is_bone("bip01_r_thigh") then
+		return 0.75
+	end
+
+	return 1.0
+end
+
+local function apply_melee_balance(hit_obj, target, bone_id)
+	local weapon = weapon_from_hit(hit_obj)
+	if not is_melee_weapon(weapon) then
+		return
+	end
+
+	if IsMonster(target) then
+		if not is_large_mutant_knife(weapon) then
+			hit_obj.power = MELEE_DAMAGE.mutant
+		end
+		return
+	end
+
+	if IsStalker(target) then
+		local armor_class = human_armor_class(target)
+		hit_obj.power = MELEE_DAMAGE[armor_class] * bone_factor(target, bone_id)
+	end
+end
+
+local function buck_falloff(distance)
+	if distance <= 18 then
+		return 1
+	elseif distance <= 20 then
+		return 1 - ((distance - 18) / 2) * 0.55
+	elseif distance <= 30 then
+		return 0.45 - ((distance - 20) / 10) * 0.27
+	end
+
+	return 0.12
+end
+
+local function shrapnel_falloff(distance)
+	if distance <= 18 then
+		return 1
+	elseif distance <= 20 then
+		return 1 - ((distance - 18) / 2) * 0.65
+	elseif distance <= 30 then
+		return 0.35 - ((distance - 20) / 10) * 0.27
+	end
+
+	return 0.08
+end
+
+local function barrikada_falloff(distance)
+	if distance <= 50 then
+		return 1
+	elseif distance <= 70 then
+		return 1 - ((distance - 50) / 20) * 0.55
+	elseif distance <= 100 then
+		return 0.45 - ((distance - 70) / 30) * 0.33
+	end
+
+	return 0.10
+end
+
+local function falloff(mode, distance)
+	if mode == "shrapnel" then
+		return shrapnel_falloff(distance)
+	elseif mode == "barrikada" then
+		return barrikada_falloff(distance)
+	end
+
+	return buck_falloff(distance)
+end
+
+function on_bullet_hit(section, obj, pos, dir, mtl, speed, wpn_id)
+	local mode = ammo_falloff[section]
+	if (not mode) or (not obj) or (not pos) then
+		return
+	end
+
+	local shooter = db and db.actor
+	if not shooter then
+		return
+	end
+
+	last_hits[obj:id()] = {
+		section = section,
+		mode = mode,
+		weapon_id = wpn_id,
+		distance = shooter:position():distance_to(pos),
+		time = time_global(),
+	}
+end
+
+function CBeforeHitAfterCalcs(hit_obj, target, bone_id)
+	if (not hit_obj) or (not target) then
+		return
+	end
+
+	apply_melee_balance(hit_obj, target, bone_id)
+
+	local data = last_hits[target:id()]
+	if not data then
+		return
+	end
+
+	if (time_global() - data.time) > 250 then
+		return
+	end
+
+	if data.weapon_id and hit_obj.weapon_id and data.weapon_id ~= hit_obj.weapon_id then
+		return
+	end
+
+	local scale = falloff(data.mode, data.distance)
+	if scale < 1 then
+		hit_obj.power = hit_obj.power * scale
+		hit_obj.impulse = hit_obj.impulse * scale
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("bullet_on_hit", on_bullet_hit)
+end

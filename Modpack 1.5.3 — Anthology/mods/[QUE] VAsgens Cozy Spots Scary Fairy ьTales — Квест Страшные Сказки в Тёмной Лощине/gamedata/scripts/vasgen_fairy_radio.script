@@ -1,0 +1,171 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- Радио у избы (k01_darkscape). Музыкальная часть радио Бара из Wormhole.
+--   * непрерывный плейлист (24 трака), случайный порядок;
+--   * вкл/выкл — мьют/анмьют (музыка идёт в реальном времени, как у бара);
+--   * объект fairy_radio3 = physic_destroyable_object с пустой [logic]
+--     (паттерн bar_radio_item): движок даёт «use» — рука + подсказка,
+--     DotMarks сам вешает точку. Переключение: physic_object_on_use_callback,
+--     текст точки подменяет dotmarks_on_setup_pri_interact.
+-- ======================================================================
+
+local LEVEL         = "k01_darkscape"
+local RADIO_SECTION = "fairy_radio3"
+-- Источник звука поднят над радио (~0.7 м): низкий у неровного грунта
+-- источник движок глушит неравномерно -> громкость «гуляет» даже на месте
+-- (как на баре: объект на 4.39, а RADIO_POS звука — 4.70).
+local RADIO_POS     = vector():set(-57.04, 1.6, -280.57)
+
+local N_TRACKS = 32
+local TRACKS = {}
+for i = 0, N_TRACKS - 1 do
+    TRACKS[#TRACKS + 1] = [[vasgen\radio\mus_]] .. i
+end
+
+local radio_enabled   = false
+local radio_snd       = nil
+local radio_cached_id = nil
+-- ОПТИМИЗАЦИЯ (2026-07-30): пока радио не найдено, полный перебор 65534
+-- серверных объектов шёл каждые 500 мс. Теперь не чаще раза в 20 секунд —
+-- объект спавнит vasgen_fairy_spawn, и ждать его больше нечего.
+local radio_scan_next = 0
+local RADIO_SCAN_MS   = 20000
+local last_update     = 0
+local last_toggle     = 0
+local radio_seen_at   = nil
+
+function is_fairy_radio_enabled()
+    return radio_enabled
+end
+
+local function pick_track()
+    return TRACKS[math.random(1, #TRACKS)]
+end
+
+local function radio_tip(enabled)
+    local key = enabled and "st_fairy_radio_off" or "st_fairy_radio_on"
+    local s = game.translate_string(key)
+    if not s or s == "" or s == key then
+        s = enabled and "Turn off the radio ($$ACTION_USE$$)"
+                     or "Turn on the radio ($$ACTION_USE$$)"
+    end
+    return s
+end
+
+-- Основное действие: переключить радио (с защитой от двойного срабатывания,
+-- т.к. на GAMMA могут прилететь и DotMarks-func, и обработчик клавиши).
+local function toggle_radio()
+    local tg = time_global()
+    if tg < last_toggle + 300 then return end
+    last_toggle = tg
+
+    radio_enabled = not radio_enabled
+    if radio_snd then radio_snd.volume = radio_enabled and 1.0 or 0.0 end
+
+    local pos = RADIO_POS
+    local obj = radio_cached_id and level.object_by_id(radio_cached_id)
+    if obj then pos = obj:position() end
+    local snd = sound_object(radio_enabled and [[radio_on]] or [[radio_off]])
+    if snd then snd:play_at_pos(db.actor, pos, 0, sound_object.s3d) end
+end
+
+-- ----------------------------------------------------------------------
+-- Плейлист: держать музыку играющей, громкость = состояние вкл/выкл
+-- ----------------------------------------------------------------------
+local cur_level = nil
+local function here()
+    if cur_level == nil then cur_level = level.name() end
+    return cur_level == LEVEL
+end
+
+local function manage()
+    if not here() then return end
+    if not (db.actor and db.actor:alive()) then return end
+    local tg = time_global()
+    if tg < last_update + 500 then return end
+    last_update = tg
+
+    if not radio_cached_id then
+        if tg < radio_scan_next then return end
+        radio_scan_next = tg + RADIO_SCAN_MS
+        local sim = alife()
+        if not sim then return end
+        for _aoe_index, id in ipairs(aoe_id32_queries.object_ids(false)) do
+            local se = sim:object(id)
+            if se and se:section_name() == RADIO_SECTION then
+                radio_cached_id = id
+                break
+            end
+        end
+        if not radio_cached_id then return end
+    end
+
+    local obj = level.object_by_id(radio_cached_id)
+    if not obj then
+        if radio_snd then radio_snd:stop(); radio_snd = nil end
+        return
+    end
+    pcall(function() obj:set_tip_text(radio_tip(radio_enabled)) end)
+    -- заморозка физики (паттерн Hideout Furniture): через секунду после
+    -- появления (дать упасть на опору) и далее каждый тик идемпотентно —
+    -- касания/попадания не сдвинут и не раскачают приёмник
+    if not radio_seen_at then radio_seen_at = time_global() end
+    if time_global() > radio_seen_at + 1000 then
+        pcall(function()
+            local sh = obj:get_physics_shell()
+            if sh then sh:freeze() end
+        end)
+    end
+
+    if not radio_snd or not radio_snd:playing() then
+        radio_snd = sound_object(pick_track())
+        if radio_snd then
+            radio_snd:play_at_pos(obj, RADIO_POS, 0, sound_object.s3d)
+            radio_snd.volume = radio_enabled and 1.0 or 0.0
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------
+-- GAMMA: DotMarks — подменяем primary-interact (текст + действие)
+-- ----------------------------------------------------------------------
+function fairy_radio_dotmarks(args, mark)
+    if not (args and args.id) then return end
+    local obj = level.object_by_id(args.id)
+    if not (obj and obj:section() == RADIO_SECTION) then return end
+    args.name = game.translate_string("st_fairy_radio_name") or "Radio"
+    -- статичная подпись «Вкл/выкл радио» (как st_bar_radio_toggle у бара):
+    -- текст из radio_tip тянул за собой «Включить радио (F)» с дублем клавиши
+    local txt = game.translate_string("st_fairy_radio_toggle")
+    if not txt or txt == "" or txt == "st_fairy_radio_toggle" then
+        txt = "On/Off radio"
+    end
+    args.text = txt
+    -- args.func НЕ ставим: у физобъекта интеракт = движковый use
+    -- (physic_object_on_use_callback), func давал бы двойное срабатывание
+end
+
+-- ----------------------------------------------------------------------
+-- Движковый «use» по радио (рука + подсказка, как у радио бара)
+-- ----------------------------------------------------------------------
+local function on_radio_use(obj, who)
+    if not radio_cached_id then return end
+    if not (obj and obj:id() == radio_cached_id) then return end
+    toggle_radio()
+    pcall(function() obj:set_tip_text(radio_tip(radio_enabled)) end)
+end
+
+local function stop_all()
+    if radio_snd then radio_snd:stop(); radio_snd = nil end
+    radio_cached_id = nil
+    radio_seen_at = nil
+end
+
+function on_game_start()
+    math.randomseed(device():time_global())
+    RegisterScriptCallback("actor_on_update", manage)
+    RegisterScriptCallback("actor_on_net_destroy", stop_all)
+    RegisterScriptCallback("physic_object_on_use_callback", on_radio_use)
+    -- DotMarks (если установлен) вызовет этот колбэк по имени
+    RegisterScriptCallback("dotmarks_on_setup_pri_interact", fairy_radio_dotmarks)
+end

@@ -1,0 +1,353 @@
+--[[
+  GENESIS Cold System Overhaul v1.75 - seasons
+
+  Cold System used to have one "Winter" switch (on by default), so the Zone ran on
+  winter rules all year: doubled wind chill, a harsh night curve and a Promin reading
+  that hovered around 0-5 C even under green summer trees.
+
+  This module picks the season and hands the rest of the mod a climate profile:
+
+    1. MCM "Season" option. Anything other than Auto forces that season.
+    2. Auto: Anthology's own season script. On the first update every script
+       whose file name contains "season" is loaded and asked for its season
+       (get_season(), current_season, ...). The answer is matched by name
+       (winter / spring / summer / autumn / "dead" = bare trees). Everything
+       found is written to the log once, under [GENESIS Cold Seasons].
+    3. Auto, nothing found: the in-game calendar month.
+
+  Profiles blend over BLEND_S real seconds, so a season change never makes the
+  temperature jump. Winter keeps the exact numbers the old Winter mode used, so
+  winter balance is unchanged.
+
+  Co-op: every player reads their own machine. Game time and Anthology's season
+  are shared by the session, so all players land on the same season.
+]]
+
+local LOG = "[GENESIS Cold Seasons]"
+
+---------------------------------------------------------------------------
+-- Profiles
+---------------------------------------------------------------------------
+--   day_c / night_c  Promin air temperature at 15:00 / 03:00, clear sky (Celsius)
+--   wind             wind-chill multiplier (old Winter mode = 2, old normal = 1)
+--   winter_curve     0 = mild night curve (0..0.75), 1 = winter curve (0.5..2)
+--   time             multiplier on the time-of-day cold
+--   rain             multiplier on rain exposure
+--   wet              multiplier on the chill from wet clothes
+--   warmth           mild-air warmth, cold points per tick (works like sunshine,
+--                    and also under a roof)
+PROFILES = {
+	winter       = { day_c = -2, night_c = -10, wind = 2.0, winter_curve = 1, time = 1.0,  rain = 1.0, wet = 1.0, warmth = 0    },
+	early_spring = { day_c =  6, night_c =  -2, wind = 1.5, winter_curve = 0, time = 1.4,  rain = 1.0, wet = 1.0, warmth = 0    },
+	spring       = { day_c = 14, night_c =   4, wind = 1.0, winter_curve = 0, time = 1.0,  rain = 0.9, wet = 0.9, warmth = 0.15 },
+	summer       = { day_c = 24, night_c =  14, wind = 0.5, winter_curve = 0, time = 0.35, rain = 0.6, wet = 0.5, warmth = 0.5  },
+	autumn       = { day_c = 12, night_c =   4, wind = 1.0, winter_curve = 0, time = 1.0,  rain = 1.0, wet = 1.0, warmth = 0.1  },
+	late_autumn  = { day_c =  5, night_c =  -1, wind = 1.5, winter_curve = 0, time = 1.4,  rain = 1.0, wet = 1.0, warmth = 0    },
+}
+
+ORDER = { "winter", "early_spring", "spring", "summer", "autumn", "late_autumn" }
+
+NAMES = {
+	winter = "WINTER", early_spring = "EARLY SPRING", spring = "SPRING",
+	summer = "SUMMER", autumn = "AUTUMN", late_autumn = "LATE AUTUMN",
+}
+
+-- In-game month -> season (Chernobyl region climate)
+MONTHS = {
+	"winter", "winter", "early_spring", "spring", "spring", "summer",
+	"summer", "summer", "autumn", "autumn", "late_autumn", "winter",
+}
+
+BLEND_S     = 20      -- real seconds to move fully into a new season's profile
+POLL_MS     = 5000    -- how often the season itself is re-read
+PEAK_HOUR   = 15      -- warmest hour of the day
+RAIN_COOL_C = 3       -- degrees a downpour takes off the air temperature
+BREATH_C    = 7       -- visible breath below this air temperature (outdoors)
+
+---------------------------------------------------------------------------
+-- State
+---------------------------------------------------------------------------
+local cur = nil              -- blended profile in use
+local target_id = nil        -- season being blended towards
+local source = "none"        -- where the season came from (for the log)
+local anth = nil             -- { read = function() -> raw } once Anthology's season is found
+local probed = false
+local next_poll = 0
+local last_tg = nil
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+local function mcm_season()
+	local ok, v = pcall(function() return ui_mcm and ui_mcm.get("cold_system/season") end)
+	if ok and type(v) == "string" and PROFILES[v] then return v end
+	return "auto"
+end
+
+-- Match any season-like name; bare-tree states count as late autumn.
+local MATCH = {
+	{ "early", "early_spring" }, { "late", "late_autumn" }, { "dead", "late_autumn" }, { "bare", "late_autumn" },
+	{ "winter", "winter" }, { "snow", "winter" },
+	{ "spring", "spring" },
+	{ "summer", "summer" }, { "green", "summer" },
+	{ "autumn", "autumn" }, { "fall", "autumn" },
+}
+
+local calendar_season
+
+-- Texture styles are shared by two seasons: bare trees ("dead") are early spring
+-- in Feb-Apr and late autumn otherwise; green trees are spring in Mar-May.
+local function by_month(id)
+	if id ~= "late_autumn" and id ~= "summer" then return id end
+	local _, month = calendar_season()
+	if not month then return id end
+	if id == "late_autumn" and month >= 2 and month <= 4 then return "early_spring" end
+	if id == "summer" and month >= 3 and month <= 5 then return "spring" end
+	return id
+end
+
+function normalize(raw)
+	local id = match_name(raw)
+	return id and by_month(id) or nil
+end
+
+function match_name(raw)
+	if type(raw) == "table" then
+		raw = raw.name or raw.id or raw.season or raw.current
+	end
+	if type(raw) ~= "string" then return nil end
+	local s = string.lower(raw)
+	if PROFILES[s] then return s end
+	for _, m in ipairs(MATCH) do
+		if string.find(s, m[1], 1, true) then return m[2] end
+	end
+	return nil
+end
+
+function calendar_season()
+	local ok, M = pcall(function()
+		local Y, M, D, h, m, s, ms = 0, 0, 0, 0, 0, 0, 0
+		Y, M, D, h, m, s, ms = game.get_game_time():get(Y, M, D, h, m, s, ms)
+		return M
+	end)
+	if ok and type(M) == "number" and MONTHS[M] then return MONTHS[M], M end
+	return nil
+end
+
+---------------------------------------------------------------------------
+-- Anthology season discovery
+---------------------------------------------------------------------------
+-- Anthology 2.2: anthology_runtime_seasons.get_style() returns the texture set on screen
+local GETTERS = { "get_season", "get_current_season", "current_season", "get_cur_season",
+	"get_season_name", "season_name", "get_current", "get_season_id", "get_style" }
+local FIELDS = { "season", "current_season", "cur_season", "CURRENT_SEASON", "CUR_SEASON", "season_name" }
+
+local function try_module(name, m)
+	if type(m) ~= "table" then return nil end
+	for _, fn in ipairs(GETTERS) do
+		local f = rawget(m, fn)
+		if type(f) == "function" then
+			local ok, v = pcall(f)
+			if ok and normalize(v) then
+				return function() local o, r = pcall(f) return o and r or nil end, name .. "." .. fn .. "()", v
+			end
+		end
+	end
+	for _, field in ipairs(FIELDS) do
+		local v = rawget(m, field)
+		if normalize(v) then
+			return function() return rawget(m, field) end, name .. "." .. field, v
+		end
+	end
+	return nil
+end
+
+local function describe(m)
+	local keys = {}
+	for k, v in pairs(m) do
+		if type(k) == "string" and (type(v) == "function" or type(v) == "string" or type(v) == "number") then
+			keys[#keys + 1] = k .. (type(v) == "function" and "()" or ("=" .. tostring(v)))
+		end
+		if #keys >= 40 then keys[#keys + 1] = "..." break end
+	end
+	table.sort(keys)
+	return table.concat(keys, ", ")
+end
+
+local function season_script_names()
+	local names = {}
+	local ok = pcall(function()
+		local list = getFS():file_list_open("$game_scripts$", 1)
+		if not list then return end
+		for i = 0, list:Size() - 1 do
+			local file = string.lower(tostring(list:GetAt(i)))
+			file = string.gsub(file, "^.*[\\/]", "")
+			local base = string.match(file, "^(.-)%.script$")
+			if base and string.find(base, "season", 1, true)
+				and base ~= "cold_system_season" then
+				names[#names + 1] = base
+			end
+		end
+		if list.Free then list:Free() end
+	end)
+	if not ok then printf("%s could not list scripts", LOG) end
+	return names
+end
+
+function probe()
+	probed = true
+	anth = nil
+	local tried = {}
+
+	-- scripts named *season*
+	for _, name in ipairs(season_script_names()) do
+		local okl, m = pcall(function() return _G[name] end)
+		if okl and type(m) == "table" then
+			tried[name] = true
+			local read, label, raw = try_module(name, m)
+			if read then
+				anth = { read = read, label = label }
+				printf("%s found Anthology season: %s = %s", LOG, label, tostring(raw))
+				return
+			end
+			local f = rawget(m, "get_style") or rawget(m, "get_season")
+			local okv, v = false, nil
+			if type(f) == "function" then okv, v = pcall(f) end
+			printf("%s script %s has no readable season (returned %s); exports: %s", LOG, name,
+				okv and tostring(v) or "-", describe(m))
+		end
+	end
+
+	-- already-loaded globals with "season" in their name
+	for k, v in pairs(_G) do
+		if type(k) == "string" and not tried[k] and k ~= "cold_system_season"
+			and string.find(string.lower(k), "season", 1, true) then
+			if type(v) == "table" then
+				local read, label, raw = try_module(k, v)
+				if read then
+					anth = { read = read, label = label }
+					printf("%s found Anthology season: %s = %s", LOG, label, tostring(raw))
+					return
+				end
+			elseif normalize(v) then
+				anth = { read = function() return rawget(_G, k) end, label = k }
+				printf("%s found Anthology season: %s = %s", LOG, k, tostring(v))
+				return
+			else
+				printf("%s global %s = %s (not a season name)", LOG, k, tostring(v))
+			end
+		end
+	end
+
+	printf("%s Anthology season not found; using the in-game calendar", LOG)
+end
+
+---------------------------------------------------------------------------
+-- Season choice and blending
+---------------------------------------------------------------------------
+function pick()
+	local forced = mcm_season()
+	if forced ~= "auto" then return forced, "MCM" end
+	if not probed then
+		local ok, err = pcall(probe)
+		if not ok then probed = true printf("%s season probe failed: %s", LOG, tostring(err)) end
+	end
+	if anth then
+		local raw = anth.read()
+		local id = normalize(raw)
+		if id then return id, "Anthology " .. anth.label end
+	end
+	local id, month = calendar_season()
+	if id then return id, "calendar month " .. tostring(month) end
+	return "autumn", "default"
+end
+
+local function copy(p)
+	local t = {}
+	for k, v in pairs(p) do t[k] = v end
+	return t
+end
+
+local function refresh(snap)
+	local id, src = pick()
+	if id ~= target_id or src ~= source then
+		printf("%s season: %s (%s)", LOG, id, src)
+	end
+	target_id, source = id, src
+	if snap or not cur then cur = copy(PROFILES[id]) end
+end
+
+local function blend(dt)
+	local goal = PROFILES[target_id]
+	if not (cur and goal) then return end
+	local k = math.min(1, dt / BLEND_S)
+	for key, v in pairs(goal) do
+		cur[key] = (cur[key] or v) + (v - (cur[key] or v)) * k
+	end
+end
+
+-- The blended profile. Safe to call any time (falls back to the calendar).
+function get()
+	if not cur then refresh(true) end
+	return cur
+end
+
+function get_id() get() return target_id end
+function get_name() return NAMES[get_id()] or "" end
+function get_source() return source end
+function is_winter() return get_id() == "winter" end
+
+---------------------------------------------------------------------------
+-- Air temperature (Promin readout and breath; not used for gameplay chill)
+---------------------------------------------------------------------------
+function get_air_c()
+	local p = get()
+	local hours = level.get_time_hours() + level.get_time_minutes() / 60
+	local mid = (p.day_c + p.night_c) / 2
+	local amp = (p.day_c - p.night_c) / 2
+	local daily = math.cos(2 * math.pi * (hours - PEAK_HOUR) / 24)	-- 1 at the peak, -1 at night
+
+	-- overcast days stay closer to the daily mean
+	if daily > 0 then
+		local ok, sun = pcall(cold_system_utils.calc_sun)
+		local clear = (ok and type(sun) == "number") and clamp(sun / 0.6, 0, 1) or 1
+		daily = daily * (0.4 + 0.6 * clear)
+	end
+
+	local t = mid + amp * daily
+	local okr, rain = pcall(function() return weather.get_value_numric("rain_density") or 0 end)
+	if okr and type(rain) == "number" then t = t - clamp(rain, 0, 1) * RAIN_COOL_C end
+	return t
+end
+
+---------------------------------------------------------------------------
+-- Callbacks
+---------------------------------------------------------------------------
+local function actor_on_first_update()
+	refresh(true)
+	last_tg = time_global()
+	next_poll = last_tg + POLL_MS
+end
+
+local function actor_on_update()
+	local tg = time_global()
+	if not last_tg then last_tg = tg end
+	local dt = (tg - last_tg) / 1000
+	if dt < 0.5 then return end
+	last_tg = tg
+	if tg >= next_poll then
+		next_poll = tg + POLL_MS
+		refresh(false)
+	end
+	blend(dt)
+end
+
+function on_option_change()
+	if db.actor then refresh(true) end
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("on_option_change", on_option_change)
+end

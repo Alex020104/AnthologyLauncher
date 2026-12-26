@@ -1,0 +1,62 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- Фикс вылета торговли «Busy Hands» (luabind fatal) у ЛЮБЫХ торговцев.
+--
+-- Причина: a_faction_prices (G.A.M.M.A. UI) на колбэке
+-- ActorMenu_on_trade_started получает фракцию торговца через
+-- faction_stocks.get_trader_community. Если модуль faction_stocks
+-- заглушен/битый и функция возвращает nil, этот nil уходит в движковый
+-- relation_registry.community_goodwill(nil, 0) — luabind fatal
+-- («parameter mismatch», перехватывается защитой Busy Hands МИМО pcall):
+-- торговое окно не открывается, движок делает tempsave и показывает
+-- экран ошибки. В стоковой GAMMA модуля faction_stocks нет вовсе —
+-- там a_faction_prices просто не грузится, и торговля живёт.
+--
+-- Фикс: на старте игры проверяем get_trader_community; если её нет или
+-- она молча возвращает nil — подменяем безопасной реализацией (фракция
+-- NPC -> фракция сквада -> фракция актора -> stalker). На здоровых
+-- сборках ничего не трогаем.
+-- ======================================================================
+
+local blacklisted_comms = {
+    ["trader"]  = true,
+    ["monster"] = true,
+    ["zombied"] = true,
+}
+
+local function safe_get_trader_community(npc, actor_faction)
+    local comm = npc and character_community(npc)
+    if comm and not blacklisted_comms[comm] then
+        return comm
+    end
+    local squad = npc and get_object_squad(npc)
+    local sc = squad and squad:get_squad_community()
+    if sc and not blacklisted_comms[sc] then
+        return sc
+    end
+    return actor_faction or "stalker"
+end
+
+function on_game_start()
+    -- pcall: в стоковой GAMMA a_faction_prices может вовсе не загрузиться
+    -- (нет faction_stocks) — обращение к модулю не должно ронять нас
+    local ok, afp = pcall(function() return a_faction_prices end)
+    if not (ok and afp) then return end
+
+    local gtc = afp.get_trader_community
+    local broken = (gtc == nil)
+    if gtc then
+        -- дискриминатор: dummy-заглушка на (nil, "stalker") молча вернёт
+        -- nil; настоящая реализация либо упадёт внутри pcall (nil-NPC),
+        -- либо вернёт строку
+        local ok2, res = pcall(gtc, nil, "stalker")
+        if ok2 and res == nil then
+            broken = true
+        end
+    end
+
+    if broken then
+        afp.get_trader_community = safe_get_trader_community
+        printf("[fairy_fix] a_faction_prices.get_trader_community was nil/dummy - installed safe fallback (fixes Busy Hands on trade start)")
+    end
+end

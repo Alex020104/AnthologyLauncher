@@ -1,0 +1,944 @@
+--[[
+  Cold System 0.72 (original author), bundled with GENESIS Cold System Overhaul v1.47
+  (no separate Cold System install needed). Changes from 0.72 are marked
+  "GENESIS:":
+    - Western Goods' Chateau Latour wine warms you (7%)
+    - Tea "The Beak" (drink_crow) is sold hot by traders and cools down like
+      cooked food (up to 10% cold at its hottest), and always cures 5 fever
+    - food warmth is kept in the save table xrRazom syncs per item, and is
+      only forgotten once the item is gone on this machine (co-op safe)
+    - small accessors for the GENESIS modules (get_item_effects, get_lists)
+  v1.47:
+    - every consumable works over its Effect Duration (cold_system_effects),
+      values live in cold_system_balance
+    - catching a cold: chill builds an exposure dose, then a few game hours
+      of incubation before the first fever; warmth (fire, hot drink) beats
+      it while it is still early (0-5 fever)
+    - multi-use hot items (a brewed mate) keep their warmth between sips
+]]
+if zz_item_cooking_keep_crafting_window_open then end
+local tmr
+tmr_delta = 0.5
+local tmr_meals
+local meals = {}
+local trader_meals = {}
+local trade_opened = false
+local function cold_state_defaults(state)
+	if type(state) ~= "table" then state = {} end
+	if type(state.val) ~= "number" or state.val ~= state.val then state.val = 0 end
+	if type(state.sickness) ~= "number" or state.sickness ~= state.sickness then state.sickness = 0 end
+	return state
+end
+
+-- A fresh co-op peer may update before first-update initialization completes.
+cold = cold_state_defaults()
+max_cold = 2000
+max_wind_velocity = 0
+local outfit_mult = 0
+hud_env_temp_blue = 0
+hud_env_temp_red = 0
+hud_prot_temp_offset = 0
+hud_prot_temp = 0
+hud_freeze_step = 0
+local gc = game.translate_string
+local cutils = cold_system_utils
+
+local cold_factors = {
+	["wind"] = {},
+	["rain"] = {},
+	["time"] = {},
+	["sun"] = {},
+	["outfit"] = {},
+	["campfire"] = {},
+	["movement"] = {},
+	["artefact"] = {},
+	["emission"] = { mcm = 1 },	-- GENESIS v1.46: regular-emission heat (psi-storms give none)
+	["season"] = { mcm = 1 },	-- GENESIS v1.75: mild-air warmth of the current season
+}
+
+local outfit_kind = {
+	["no_outfit"] = 0.10, -- civilian clothes, not naked
+	["o_light"] = 0.3,
+	["o_medium"] = 0.6,
+	["o_sci"] = 0.8,
+	["o_heavy"] = 0.9,
+}
+
+-- GENESIS v1.47: alcohol, hot drinks and medicine are in cold_system_balance
+local BAL = cold_system_balance
+local FX = cold_system_effects
+local alcohol = BAL.ALCOHOL
+local medicine = BAL.MEDICINE
+HOT_DRINKS = BAL.hot_drinks()
+
+hot_artefacts = { "af_itcher", "af_pin", "af_cristall", "af_fireball", "af_dummy_glassbeads", "af_eye", "af_fire", "af_lobster_eyes" }
+cold_artefacts = { "af_electra_sparkler", "af_sponge", "af_ring", "af_electra_flash", "af_dummy_battery", "af_dummy_dummy", "af_ice", "af_electra_moonlight" }
+
+hides = {
+	["hide_chimera"] = true,
+	["hide_pseudogiant"] = true,
+	["hide_psy_dog"] = true,
+	["hide_pseudodog"] = true,
+	["hide_burer"] = true,
+	["hide_controller"] = true,
+	["hide_bloodsucker"] = true,
+	["hide_psysucker"] = true,
+	["hide_lurker"] = true,
+	["hide_boar"] = true,
+	["hide_flesh"] = true,
+}
+
+local compatibility_t = {
+    ["i_arty"] = true,
+    ["i_arty_cont"] = true,
+    ["i_arty_junk"] = true,
+    ["i_attach"] = true,
+    ["i_mutant_belt"] = true,
+}
+
+----------------------------------------------------------
+----------------------- freeze funcs xd -------------------
+----------------------------------------------------------
+
+--------------------- init ---------------------
+function save_state(m_data)
+	m_data.meals = meals
+    m_data.cold = cold
+end
+
+-- GENESIS: keep m_data.meals and our table the same object, so xrRazom's
+-- per-item rider (declared as "meals") reads and writes food warmth directly.
+function load_state(m_data)
+	m_data.meals = m_data.meals or {}
+	meals = m_data.meals
+    cold = cold_state_defaults(m_data.cold)
+    m_data.cold = cold
+end
+
+function actor_on_first_update()
+	cold = cold_state_defaults(cold)
+
+	-- get config names then iterate each section and set max wind velocity
+	max_wind_velocity = cutils.get_max_wind()
+	pr("max_wind_velocity: [ %s ]", max_wind_velocity)
+
+	-- first outfit check
+	outfit_check()
+end
+
+--------------------- outfit ---------------------
+function slot_in_out(obj)
+	if not IsOutfit(obj) then return end
+	local outfit = db.actor:item_in_slot(7)
+	local kind = outfit and ini_sys:r_string_ex(outfit:section(), "kind") or nil
+	outfit_mult = kind and outfit_kind[kind] or outfit_kind["no_outfit"]
+end
+
+function outfit_check()
+	local outfit = db.actor:item_in_slot(7)
+	local no_outfit_val = outfit_kind["no_outfit"]
+	if not (outfit) then
+		outfit_mult = no_outfit_val
+	else
+		for i = 1, 13 do
+			local obj = db.actor:item_in_slot(i)
+			slot_in_out(obj)
+		end
+	end
+
+end
+
+
+----------------------------------------------------------
+---------------------- misc ------------------------------
+----------------------------------------------------------
+
+------------------- water step and fire anomalies ------------------
+-- GENESIS: wading soaks your clothes. Wetness [0;1] builds with every step in
+-- water and keeps chilling you after you climb out until you dry off.
+-- Drying is slow in the rain and much faster next to a fire.
+wetness = 0
+local WET_PER_STEP = 0.04	-- about 25 steps to get soaked through
+local WET_CHILL = 1.5		-- cold points per tick when soaked (heavy rain gives up to 1)
+local DRY_TIME = 300		-- seconds to dry from soaked with no fire
+
+local RAIN_SOAK_TIME = 240	-- seconds in heavy rain to get soaked through
+
+-- GENESIS v1.62/v1.63/v1.65: gentler, less sudden chill build-up (v1.65: 5 %; v1.63: 10 %; v1.62: 15 %). Only GAINING chill is
+-- affected; warming (fire, sun, movement, food, sleep, anomalies) is applied
+-- exactly as before and immediately.
+--  * CHILL_GAIN: every chill gain is 5 % softer (environment, wet clothes,
+--    wading).
+--  * CHILL_RISE_S: when the conditions turn colder (wind, rain, nightfall,
+--    leaving a fire, getting soaked) the chill rate climbs to its new level
+--    over about this many seconds instead of jumping there. When conditions
+--    turn warmer the rate drops at once.
+CHILL_GAIN = 0.95
+CHILL_RISE_S = 20
+chill_rate = 0			-- smoothed chill gain per tick (cold points)
+
+local function waterproof()
+	local ok, v = pcall(function() return cold_system_waterproof.worn_waterproof() end)
+	return ok and v or false
+end
+
+function actor_on_footstep(mat)
+	if type(mat)=="string" and mat:find("water",1,true) then
+		local f=waterproof() and 0.25 or 1
+		cold.val=cold.val+3*f*CHILL_GAIN
+		cold_system_clothing.wade(WET_PER_STEP*f)
+		wetness=cold_system_clothing.current()
+	end
+end
+
+function calc_wet()
+	wetness=cold_system_clothing.current()
+	local m=cold_system_mcm.get_config("rain")
+	-- GENESIS v1.75: wet clothes chill less in warm seasons
+	local okp,p=pcall(cold_system_season.get)
+	local season=(okp and p and p.wet) or 1
+	return wetness*WET_CHILL*(type(m)=="number" and m or 1)*season
+end
+
+function actor_on_before_hit(s_hit)
+	local draftsman = s_hit.draftsman
+	if not (draftsman and IsAnomaly(draftsman)) then return end
+	if s_hit.type ~= 10 then return end
+
+	cold.val = cold.val - s_hit.power * 500
+	cold.val = cold.val > 0 and cold.val or 0
+end
+
+--------------------- sleep ---------------------
+function actor_on_sleep(hours)
+	local mcm_sleep = cold_system_mcm.get_config("sleep")
+	local sleep_mult = db.actor:object("beadspread") and 150 or 100
+	local sleep_cold_reduction = sleep_mult * hours * mcm_sleep
+	cold.val = cold.val - sleep_cold_reduction
+	cold.val = cold.val > 0 and cold.val or 0
+
+	cold.sickness = cold.sickness - hours
+	cold.sickness = cold.sickness > 0 and cold.sickness or 0
+	-- GENESIS v1.47: the incubation clock keeps running while you sleep
+	if cold.incubation then
+		cold.incubation = cold.incubation - hours * 3600
+		if cold.incubation <= 0 then fever_onset() end
+	end
+	if cold.sickness <= 0 and not cold.incubation then cold.infected = nil end
+end
+
+--------------------- consumables ---------------------
+-- cook
+local cook = item_cooking.UICook.OnCook
+local max_food_warmth = 1000
+
+-- GENESIS: share of max cold a hot item gives at its hottest
+-- (v1.47: a total over the item's effect duration, see cold_system_balance)
+function get_meal_base_reduction(sec)
+	return BAL.food_base(sec)
+end
+
+-- GENESIS: share of max cold for a warmth value (very hot / hot / warm / cold)
+function get_meal_reduction(sec, warmth)
+	return get_meal_base_reduction(sec) * BAL.stage(warmth, max_food_warmth)
+end
+
+-- GENESIS v1.47: effect duration (s) Cold System uses for this item
+function get_item_time(sec)
+	if alcohol[sec] then return BAL.duration(sec, BAL.ALCOHOL_TIME) end
+	local d = HOT_DRINKS[sec]
+	if d then return BAL.duration(sec, d.time or BAL.HOT_FOOD_TIME) end
+	if medicine[sec] then return BAL.duration(sec, BAL.MED_TIME) end
+	return BAL.duration(sec, BAL.HOT_FOOD_TIME)
+end
+
+-- GENESIS: warmth of an item id (inventory or trader stock), or nil
+function get_meal_warmth(id)
+	return id and (meals[id] or trader_meals[id])
+end
+
+-- GENESIS: cold (% of max cold), fever (points) an item gives right now in
+-- total over its effect duration (3rd value, seconds), MCM sliders applied.
+function get_item_effects(obj, sec)
+	sec = sec or (obj and obj:section())
+	if not sec then return 0, 0 end
+	local mcm_consumables = cold_system_mcm.get_config("consumables")
+	local cold_v, fever_v = 0, 0
+	if alcohol[sec] then cold_v = cold_v + BAL.alcohol_total(sec) end
+	local warmth = obj and get_meal_warmth(obj:id())
+	if warmth then cold_v = cold_v + get_meal_reduction(sec, warmth) end
+	cold_v = cold_v * 100 * mcm_consumables
+	local mcm_medicine = cold_system_mcm.get_config("medicine")
+	if medicine[sec] then fever_v = fever_v + math.ceil(BAL.med_fever_total(sec) * mcm_medicine) end
+	if HOT_DRINKS[sec] then fever_v = fever_v + math.ceil(BAL.hot_fever_total(sec) * mcm_medicine) end
+	return cold_v, fever_v, get_item_time(sec)
+end
+
+function get_lists()
+	return alcohol, medicine, HOT_DRINKS
+end
+
+-- GENESIS: should traders' stock of this section be hot?
+local function sold_hot(sec)
+	local d = HOT_DRINKS[sec]
+	if d then return d.sold_hot ~= false end
+	local meal_kind = SYS_GetParam(0, sec, "kind", nil)
+	return meal_kind and meal_kind == "i_mutant_cooked"
+end
+
+function item_cooking.UICook:OnCook()
+	local meal = self:GetSelectedMeal()
+	if (not meal) then
+		return
+	end
+
+	cook(self)
+
+	if meal.sec then
+		CreateTimeEvent("cold_cook_ev", "cold_cook_act", 0.3, make_food_hot, meal.sec)
+		pr("- last cooked meal: [ %s ]", meal.sec)
+	end
+
+end
+
+function make_food_hot(meal_sec)
+	db.actor:iterate_inventory( function(actor, item)
+		if meal_sec and item:section() == meal_sec and not (meals[item:id()]) then
+			meals[item:id()] = max_food_warmth		-- set warmth value
+			return true
+		end
+	end)
+
+	return true
+end
+
+-- GENESIS v1.47: make an item freshly hot (used for a brewed mate)
+function set_meal_hot(id)
+	if id then meals[id] = max_food_warmth end
+end
+
+function manage_meal_table()
+	local tg = time_global()
+	if (tmr_meals and tg < tmr_meals) then return end
+	tmr_meals = tg + 10000
+
+	pr("-------- Food table ----------")
+	local cooling_down_rate = 3
+	local mcm_food_cooling = cold_system_mcm.get_config("food_cooling")
+	for id, value in pairs(meals) do
+		-- GENESIS: in co-op a client may have no server object for an item it
+		-- holds; only forget it once it's gone both ways.
+		local lobj = level.object_by_id(id)
+		local sobj = alife_object(id)
+		local exists = sobj or lobj
+		-- GENESIS v1.47: some drinks cool faster than food (a mate gourd)
+		local isec = lobj and lobj:section() or (sobj and sobj:section_name())
+		local drink = isec and HOT_DRINKS[isec]
+		local mult = drink and drink.cooling or 1
+		meals[id] = value - cooling_down_rate * mcm_food_cooling * mult		-- default: 	very hot = 16 mins; 	hot = 33 mins; 	warm = 55 mins
+
+		if (meals[id] <= 0) or not (exists) then
+			meals[id] = nil
+		end
+		pr("food id: [ %s ] || warmth: [ %s ]", id, value)
+	end
+
+	pr("-------- Traders food ----------")
+	for id, value in pairs(trader_meals) do
+		pr("trade food id: [ %s ] || warmth: [ %s ]", id, value)
+	end
+
+end
+
+function ui_inventory.UIInventory:Picker_Toggle(bag, idx, update_mode, force_hide)
+	
+--	if (not enable_item_picker) then
+--		return
+--	end
+	
+	if force_hide then
+		self:Picker_Update(true)
+		return
+	end
+	
+	-- This is needed to avoid resetting picker when we click on item property
+	-- (300 ms should be fine because low time scope might not be enough)
+	local no_hide = self.item_props.action_moment and (time_continual() < self.item_props.action_moment + 300)
+	
+	-- Avoid hiding picker if we are scrolling a pad
+	for bag,cc in pairs(self.CC) do
+		if cc:IsShown() and cc.pad:IsShown() and cc.pad:IsCursorOverWindow() then
+			no_hide = true
+			break
+		end
+	end
+	
+	local cc = self.CC["picker"]
+	
+	if (update_mode) then
+		if (not cc:IsShown()) then
+			return
+		end
+		
+		bag = cc.parent.bag
+		idx = cc.parent.idx
+		if not (bag and idx) then
+			return
+		end
+		
+		no_hide = true
+	else
+		if no_hide then
+			self:Print(nil, "Picker_Toggle(%s, %s) | clicked item property -> continue", bag, idx)
+			return
+		end
+		
+		-- Interacting with picker: hide if clicking outside
+		if cc:IsShown() then
+			if cc:IsCursorOverWindow() then
+				self:Print(nil, "Picker_Toggle(%s, %s) | dealing with picker -> continue", bag, idx)
+				return
+
+			elseif (cc.hold.ico:IsShown()) then
+				self:Print(nil, "Picker_Toggle(%s, %s) | was holding cell -> continue", bag, idx)
+				return
+			else
+				self:Print(nil, "Picker_Toggle(%s, %s) | clicking outside picker area -> hide", bag, idx)
+				self:Picker_Update(true)
+				return
+			end
+		end
+		
+		-- Nothing to interact with
+		if not (bag and idx) then
+			self:Print(nil, "Picker_Toggle(%s, %s) | nothing to deal with -> hide", bag, idx)
+			self:Picker_Update(true)
+			return
+		end
+
+		-- Interacting with picker cell
+		if (bag == "picker") then
+			self:Print(nil, "Picker_Toggle(%s, %s) | dealing with picker -> continue", bag, idx)
+			return
+		end
+	end
+	
+	-- Interacting with cell 
+	local ci = self.CC[bag].cell[idx]
+	if not (ci and ci:HasChild() and ( cc:IsCursorOverWindow() or ci:IsCursorOverWindow() or no_hide )) then
+		self:Print(nil, "Picker_Toggle(%s, %s) | cell has no childs or not focused-> hide", bag, idx)
+		self:Picker_Update(true)
+		return
+	end
+	
+	local obj = level.object_by_id(ci.ID)
+	if (not obj) then
+		self:Print(nil, "Picker_Toggle(%s, %s) | cell has no object -> hide", bag, idx)
+		self:Picker_Update(true)
+		return
+	end
+	
+	-- cold system meals
+	local meal_kind = SYS_GetParam(0, obj:section(), "kind", nil)
+	local is_cooked_food = (meal_kind and meal_kind == "i_mutant_cooked") or HOT_DRINKS[obj:section()]
+	-- compatibility
+	local stuff_for_comp = meal_kind and compatibility_t[meal_kind]
+	-- No picker for items without condition bar
+	local clsid = obj:clsid()
+	local use_cond = SYS_GetParam(1,ci.section,"use_condition") or IsWeapon(nil,clsid) or IsOutfit(nil,clsid) or IsHeadgear(nil,clsid) or is_cooked_food or stuff_for_comp
+	if not (use_cond or IsAmmo(nil,clsid)) then
+		self:Print(nil, "Picker_Toggle(%s, %s) | cell has no condition -> hide", bag, idx)
+		self:Picker_Update(true)
+		return
+	end
+	
+	-- Prepare picker
+	local t = {}
+	t[#t+1] = obj
+	for id,_ in pairs(ci.childs) do
+		t[#t+1] = level.object_by_id(id)
+	end
+
+	if self.mode == "trade" then
+		cc.trade_profile = dup_table( self.CC[bag].trade_profile )
+	end
+	cc:Reinit(t)
+	cc:Show(true)
+	cc.parent.bag = bag
+	cc.parent.idx = idx
+	
+	-- For closing picker if player clicked M1 in outer areas
+	self.tg_m1 = time_global()
+	
+	self:Print(nil, "Picker_Toggle(%s, %s) | started picker -> stop", bag, idx)
+end
+
+-- traders
+function open_trade(mode)
+	if mode ~= "trade" then return end
+	trade_opened = true
+
+	local npc = mob_trade.GetTalkingNpc()
+	local is_trader = npc and trade_manager.get_trade_profile(npc:id(), "cfg_ltx")
+	if is_trader then
+		npc:iterate_inventory( function(owner, item)
+			if sold_hot(item:section()) and not trader_meals[item:id()] and not meals[item:id()] then
+				trader_meals[item:id()] = max_food_warmth
+			end
+		end)
+	end
+
+end
+
+function close_trade()
+	if not (trade_opened) then return end
+	trade_opened = false
+	trader_meals = {}
+end
+
+function actor_on_item_buy(item)
+	if trader_meals[item:id()] and not meals[item:id()] then
+		meals[item:id()] = trader_meals[item:id()]
+	end
+end
+
+function ActorMenu_on_trade_started()
+	RegisterScriptCallback("actor_on_item_take", actor_on_item_buy)
+end
+
+function ActorMenu_on_trade_closed()
+	UnregisterScriptCallback("actor_on_item_take", actor_on_item_buy)
+end
+
+-- ui
+BuildHeader = ui_item.build_desc_header
+-- GENESIS: same lines as 0.72, built in one place; hot drinks use their own
+-- value and can show a fever line too.
+function ui_item.build_desc_header(obj, sec, str)
+	str = str or gc(ini_sys:r_string_ex(sec, "description"))
+	if (not str) then return "" end
+
+	local _str = ""
+	local obj_id = obj and obj:id()
+	local gray = utils_xml.get_color("ui_gray_1")
+	local tail = "\\n \\n" .. gray
+
+	local mcm_consumables = cold_system_mcm.get_config("consumables")
+	-- GENESIS v1.47: totals over the effect duration, e.g. "(Cold: -14% / 90 s)"
+	local secs = get_item_time(sec)
+	local over = " / " .. math.floor(secs + 0.5) .. " " .. gc("st_cold_sec")
+	local function cold_txt(share)
+		return " (" .. gc("st_cold_cold") .. ": -" .. round_idp(share * 100 * mcm_consumables, 1) .. "%" .. over .. ")"
+	end
+
+	if obj then
+		local warmth = meals[obj_id] or trader_meals[obj_id]
+		if warmth and warmth > 0 then
+			-- hot food / drink
+			local label, clr
+			if warmth > (max_food_warmth * 0.7) then
+				label, clr = "st_food_very_hot", utils_xml.get_color("d_red")
+			elseif warmth > (max_food_warmth * 0.4) then
+				label, clr = "st_food_hot", utils_xml.get_color("d_orange")
+			else
+				label, clr = "st_food_warm", utils_xml.get_color("yellow")
+			end
+			_str = clr .. gc(label) .. cold_txt(get_meal_reduction(sec, warmth)) .. tail
+		elseif alcohol[sec] then
+			_str = utils_xml.get_color("d_red") .. cold_txt(BAL.alcohol_total(sec)) .. tail
+		end
+
+		-- medicine (sickness) and hot drinks' fever cure
+		local fever_v = 0
+		local mcm_medicine = cold_system_mcm.get_config("medicine")
+		if medicine[sec] then fever_v = fever_v + math.ceil(BAL.med_fever_total(sec) * mcm_medicine) end
+		if HOT_DRINKS[sec] then fever_v = fever_v + math.ceil(BAL.hot_fever_total(sec) * mcm_medicine) end
+		if fever_v > 0 then
+			local pink_clr = strformat("%c[%s,%s,%s,%s]", 255, 200, 100, 255)
+			_str = _str .. pink_clr .. gc("st_cold_fever") .. ": -" .. fever_v .. "%" .. over .. tail
+		end
+	end
+
+	return _str .. BuildHeader(obj, sec, str)
+end
+
+-- GENESIS: trader and loot containers too, so hot stock shows its warmth
+local bags = {actor_bag = true, actor_trade_bag = true, actor_trade = true, picker = true,
+	npc_bag = true, npc_trade = true, npc_trade_bag = true}
+function tint_functor(cell)
+	if not (cell.container and bags[cell.container.ID]) then return end
+	local warmth = get_meal_warmth(cell.ID)
+	if not (warmth and warmth > 0) then return end
+
+	local stage_very_hot = warmth > (max_food_warmth * 0.7)
+	local stage_hot = warmth > (max_food_warmth * 0.4)
+	local stage_warm = warmth > 0
+
+	if stage_very_hot then
+		return GetARGB(240, 250, 0, 0)
+	elseif stage_hot then
+		return GetARGB(240, 250, 180, 0)
+	elseif stage_warm then
+		return GetARGB(240, 250, 250, 0)
+	end
+
+end
+
+-- GENESIS v1.47: everything works over the item's effect duration (see
+-- cold_system_effects). The same item doesn't stack with itself; different
+-- items add up (consumable warming is capped as a whole).
+function actor_on_item_use(item)
+	local mcm_consumables = cold_system_mcm.get_config("consumables")
+	local mcm_medicine = cold_system_mcm.get_config("medicine")
+
+	local sec = item:section()
+	local id = item:id()
+	if not sec then return end
+
+	-- alcohol
+	local a = BAL.alcohol_total(sec)
+	if a then
+		FX.add("alc:" .. sec, { cold = max_cold * a * mcm_consumables, time = BAL.duration(sec, BAL.ALCOHOL_TIME), kind = "alcohol" })
+	end
+
+	-- hot food / hot drinks: warmth by temperature, drinks' fever cure always
+	local drink = HOT_DRINKS[sec]
+	local warmth = meals[id]
+	local cold_pts = warmth and (max_cold * get_meal_reduction(sec, warmth) * mcm_consumables) or 0
+	local fever_pts = drink and (BAL.hot_fever_total(sec) * mcm_medicine) or 0
+	if cold_pts > 0 or fever_pts > 0 then
+		FX.add("hot:" .. sec, { cold = cold_pts, fever = fever_pts,
+			time = BAL.duration(sec, drink and drink.time or BAL.HOT_FOOD_TIME), kind = "hot" })
+	end
+	-- a multi-use item (a mate: 3 sips) stays hot for the next use; it's
+	-- forgotten by manage_meal_table once it cools or is gone
+	if warmth and not (drink and drink.multi) and (ini_sys:r_float_ex(sec, "max_uses") or 1) <= 1 then
+		meals[id] = nil
+	end
+
+	-- medicine (fever)
+	if medicine[sec] then
+		FX.add("med:" .. sec, { fever = BAL.med_fever_total(sec) * mcm_medicine, time = BAL.duration(sec, BAL.MED_TIME), kind = "med" })
+	end
+end
+
+----------------------------------------------------------
+----------------------- penalties -------------------------
+----------------------------------------------------------
+-- GENESIS v1.47: catching a cold takes time.
+--   1. exposure: every second at >= 30 % body chill adds chill to a dose
+--      (MCM "sickness" scales it); being warmer slowly lets it fade
+--   2. incubation: once the dose is reached, a few game hours pass with no
+--      symptoms (cold.incubation, game seconds)
+--   3. fever: the first point of fever, then Cold System's usual growth
+--      while you stay cold. Warmth beats it early (early_cure).
+local function tip(id)
+	if news_manager and news_manager.send_tip and db.actor then
+		pcall(news_manager.send_tip, db.actor, gc(id), nil, nil, 6000)
+	end
+end
+
+function fever_onset()
+	cold.incubation = nil
+	cold.exposure = 0
+	cold.infected = true
+	cold.warm_t = nil
+	if (cold.sickness or 0) < 1 then cold.sickness = 1 end
+	tip("st_cold_fever_onset")
+end
+
+local function cured()
+	cold.sickness = 0
+	cold.infected = nil
+	cold.incubation = nil
+	cold.exposure = 0
+	cold.warm_t = nil
+	tip("st_cold_fever_beaten")
+end
+
+local function time_factor()
+	local ok, v = pcall(level.get_time_factor)
+	return (ok and type(v) == "number" and v > 0) and v or 1
+end
+
+function add_sickness()
+	local cold_delta = cold.val / max_cold
+	local mcm_sickness = cold_system_mcm.get_config("sickness")
+	cold.sickness = cold.sickness or 0
+
+	-- saves from before v1.47: an existing fever is a running illness
+	if cold.sickness > 0 and not cold.infected and not cold.incubation then cold.infected = true end
+
+	if cold.incubation then
+		cold.incubation = cold.incubation - tmr_delta * time_factor()
+		if cold.incubation <= 0 then fever_onset() end
+		return
+	end
+
+	if cold.infected then
+		-- fever stage: Cold System 0.72 growth while you stay cold
+		if cold_delta >= BAL.CHILL_THRESHOLD then
+			local base_chance = 0.1 * tmr_delta * mcm_sickness * cold_delta		-- 33 mins - 10 mins
+			if base_chance > math.random() then
+				cold.sickness = cold.sickness + 1
+			end
+		end
+		cold.sickness = cold.sickness > 100 and 100 or cold.sickness
+		if cold.sickness <= 0 then cold.sickness = 0 cold.infected = nil end
+		return
+	end
+
+	-- healthy: build or lose exposure
+	local dose = cold.exposure or 0
+	if cold_delta >= BAL.CHILL_THRESHOLD then
+		dose = dose + tmr_delta * cold_delta * mcm_sickness
+	else
+		dose = math.max(0, dose - BAL.DOSE_RECOVERY * tmr_delta)
+	end
+	cold.exposure = dose
+	if dose >= BAL.INFECT_DOSE then
+		cold.exposure = 0
+		cold.incubation = BAL.INCUBATION_HOURS * 3600
+	end
+end
+
+-- GENESIS v1.47: a cold caught early can be beaten by warmth alone: body
+-- chill under 20 % and a fire nearby or a hot drink/meal working. Both
+-- together work twice as fast. Alcohol doesn't count.
+function early_cure()
+	local early = cold.incubation or (cold.infected and (cold.sickness or 0) <= BAL.EARLY_FEVER)
+	if not early then cold.warm_t = nil return end
+	if cold.val / max_cold >= BAL.WARM_CHILL then cold.warm_t = nil return end
+	-- asked directly: Cold Resistance replaces calc_freeze
+	local okf, heat = pcall(function() return (cutils.calc_campfire() or 0) + (cutils.calc_anomaly_heat and cutils.calc_anomaly_heat() or 0) end)
+	local fire = okf and type(heat) == "number" and heat > 0
+	local hot = FX.active("hot")
+	if not (fire or hot) then return end
+	cold.warm_t = (cold.warm_t or 0) + tmr_delta * ((fire and hot) and 2 or 1)
+	if cold.incubation then
+		if cold.warm_t >= BAL.WARM_CLEAR_S then cured() end
+		return
+	end
+	while cold.warm_t >= BAL.WARM_CURE_S and cold.sickness > 0 do
+		cold.sickness = cold.sickness - 1
+		cold.warm_t = cold.warm_t - BAL.WARM_CURE_S
+	end
+	if cold.sickness <= 0 then cured() end
+end
+
+function manage_penalties()
+	local delta = cold.val / max_cold
+	local stamina_cap = 1
+	local hp_regen_koef = 0
+	local health_cap = 1
+	local satiety = db.actor.satiety
+	local satiety_critical = ini_sys:r_float_ex("actor_condition", "satiety_critical")
+	local satiety_health_v = ini_sys:r_float_ex("actor_condition", "satiety_health_v")
+
+	local critical_something = db.actor.satiety >= satiety_critical and 1 - satiety_critical or satiety_critical
+	local satiety_health_koef = (db.actor.satiety - satiety_critical) / critical_something
+	local delta_health = satiety_health_v * satiety_health_koef * 6 * tmr_delta		-- hp regen according to engine (per our 0.5 irl sec update)
+
+	if cold.sickness >= 10 then
+		stamina_cap = -0.004 * cold.sickness + 1
+		hp_regen_koef = 0.01 * cold.sickness
+		health_cap = -0.0025 * cold.sickness + 1
+	end
+
+	pr("~sickness: [ %s ]", cold.sickness)
+	db.actor.power = db.actor.power > stamina_cap and stamina_cap or db.actor.power
+	db.actor.health = hp_regen_koef > 0 and db.actor.health - hp_regen_koef * delta_health or db.actor.health
+	db.actor.health = db.actor.health > health_cap and health_cap or db.actor.health
+
+
+-- v1.57: whitening retired; clear its legacy effector even in older saves.
+	-- Cold mist is rendered separately and changes no gameplay penalties.
+	level.remove_pp_effector(573829)
+
+end
+
+function damage_actor()
+	local delta = cold.val / max_cold
+	if delta < 0.9 then return end
+
+	local hit_power = delta * 0.00166 * tmr_delta		-- max delta 10% per irl min	(0.00166 per sec)
+	db.actor.health = db.actor.health - hit_power
+
+end
+
+function speed_slow()
+	local delta = cold.val / max_cold
+	local speed_reduction = -0.25 * delta + 1											-- delta: 0, 1 = speed: 1, 0.75
+	local run_coef = (-0.007 * cold.sickness + 1) * speed_reduction			-- sickness: 0, 50, 100 = speed: 1, 0.65, 0.3
+	speed.add_speed("freeze_speed_run", run_coef, false, true)
+
+	if not (cold_system_mcm.get_config("debugx")) then return end
+	local vec = db.actor:get_movement_speed()
+	local ms = (vec.x)^2 + (vec.y)^2 + (vec.z)^2
+	if ms <= 0 then return end
+	news_manager.send_tip(db.actor, string.format("Move Speed: [ %s ]", r(ms)), 0, nil, 1500)
+end
+
+----------------------------------------------------------
+---------------------- calc ------------------------------
+----------------------------------------------------------
+function calc_freeze()
+	-- negative
+	cold_factors["wind"].base = cutils.calc_wind()						-- winter (0; 2], others (0; 1]
+	cold_factors["rain"].base = cutils.calc_rain()							-- [0; 1]
+	cold_factors["time"].base = cutils.calc_time()						-- winter [0.5; 2], others [0; 0.75]
+	-- positive
+	cold_factors["sun"].base = -cutils.calc_sun() 							-- [0.01; 1]
+	cold_factors["outfit"].base = -outfit_mult								-- [0; 0.9]
+	cold_factors["campfire"].base = -(cutils.calc_campfire() + (cutils.calc_anomaly_heat and cutils.calc_anomaly_heat() or 0)) 			-- [0; 3]
+	cold_factors["movement"].base = -cutils.calc_movement() 	-- [0; 0.75]
+	cold_factors["artefact"].base = -cutils.calc_artefacts()			-- [-1; 1]
+	-- GENESIS v1.46: regular emissions heat the local player by exposure [0; 2]
+	local okh, eh = pcall(function() return cold_system_emission.actor_heat() end)
+	cold_factors["emission"].base = -((okh and type(eh) == "number") and eh or 0)
+	cold_factors["season"].base = -cutils.calc_season_warmth()			-- GENESIS v1.75: winter 0, summer 0.5
+
+-- add mcm
+	for name, _ in pairs(cold_factors) do
+		cold_factors[name].new = cold_factors[name].mcm > 0 and cold_factors[name].base * cold_factors[name].mcm or 0
+	end
+
+-- calc hud
+	-- GENESIS v1.46: emission heat is a local environmental condition, so it raises the ambient reading
+	local env_hud = cold_factors["wind"].new + cold_factors["rain"].new + cold_factors["time"].new + cold_factors["sun"].new + cold_factors["emission"].new + cold_factors["season"].new
+	hud_env_temp_blue = env_hud
+	hud_env_temp_red = -env_hud
+
+	local prot_hud = cold_factors["outfit"].new + cold_factors["campfire"].new + cold_factors["movement"].new + cold_factors["artefact"].new
+--	hud_prot_temp_offset = clamp(math.ceil(13.45 * -(prot_hud)), 0 , 76)			-- 1	=	max (y = +76)	;	0 = min (y = +0)	;	
+	hud_prot_temp_offset = -prot_hud / 5
+	hud_prot_temp = prot_hud
+
+-- calc cold value step
+	local freeze_step = 0
+	for name, _ in pairs(cold_factors) do
+		freeze_step = freeze_step + cold_factors[name].new
+	end
+	hud_freeze_step = freeze_step / tmr_delta
+
+	if (cold_system_mcm.get_config("debugx")) then
+		actor_menu.set_msg(1, strformat("Wind: +%s | Rain: +%s | Time: +%s | Sun: %s | Outfit: %s | Campfire: %s | Move: %s | Attachments: %s | Emission: %s | Season: %s || TOTAL: %s", r(cold_factors["wind"].new), r(cold_factors["rain"].new), r(cold_factors["time"].new), r(cold_factors["sun"].new), r(cold_factors["outfit"].new), r(cold_factors["campfire"].new), r(cold_factors["movement"].new), r(cold_factors["artefact"].new), r(cold_factors["emission"].new), r(cold_factors["season"].new), r(freeze_step)))
+	end
+
+	return freeze_step
+end
+
+--------------------------------------------------------------------------------------------------------------------
+function actor_on_update()
+	local tg = time_global()
+	if (tmr and tg < tmr) then return end
+	tmr = tg + 1000 * tmr_delta
+
+	local freeze_step = calc_freeze()
+	local wet_step = calc_wet()
+	freeze_step = freeze_step + wet_step
+	-- GENESIS v1.62: soften and ramp chill gain (see CHILL_GAIN / CHILL_RISE_S)
+	if freeze_step > 0 then
+		local target = freeze_step * CHILL_GAIN
+		if target > chill_rate then
+			chill_rate = chill_rate + (target - chill_rate) * math.min(1, tmr_delta / CHILL_RISE_S)
+		else
+			chill_rate = target
+		end
+		freeze_step = chill_rate
+	else
+		chill_rate = 0
+	end
+	hud_freeze_step = freeze_step / tmr_delta
+	cold.val = cold.val + freeze_step
+
+	-- GENESIS v1.47: timed consumable effects (warming, chills, fever cure)
+	local fx_cold, fx_fever = FX.tick(tmr_delta)
+	cold.val = cold.val - fx_cold
+	if fx_fever > 0 and (cold.sickness or 0) > 0 then
+		cold.sickness = math.max(0, cold.sickness - fx_fever)
+		if cold.sickness <= 0 and cold.infected then cold.infected = nil end
+	end
+	cold.val = clamp(cold.val, 0, max_cold)
+
+	-- Anthology unified breath effects: treat environment, not accumulated hypothermia,
+	-- as the source of visible condensation. The GENESIS environmental reading is a
+	-- gameplay-relative cold index, NOT a physical Celsius temperature.
+	if breath_particles and breath_particles.on_update and db and db.actor then
+		local outdoors = not (GetEvent and GetEvent("current_safe_cover"))
+		if outdoors and cutils and cutils.actor_rain_indoors then
+			local ok, indoors = pcall(cutils.actor_rain_indoors)
+			if ok and indoors then outdoors = false end
+		end
+		-- GENESIS v1.75: breath shows when the season's air is cold, not from the chill index
+		local okc, air = pcall(cold_system_season.get_air_c)
+		local cold_air = okc and type(air) == "number" and air < cold_system_season.BREATH_C
+		breath_particles.BREATH_ENABLED = outdoors and cold_air and true or false
+		if breath_particles.BREATH_ENABLED then breath_particles.on_update() end
+	end
+
+	manage_meal_table()
+
+	add_sickness()
+	early_cure()
+	manage_penalties()
+	damage_actor()
+	speed_slow()
+
+	if not (cold_system_mcm.get_config("debugx")) then return end
+	news_manager.send_tip(db.actor, string.format("Cold Value: [ %s ]", r(cold.val)), 0, nil, 1500)
+end
+
+----------------------------------------------------------
+----------------------- misc ------------------------------
+----------------------------------------------------------
+function pr(...)
+	if not (cold_system_mcm.get_config("debugx")) then return end
+	printf(...)
+end
+
+function r(val)
+	return round_idp(val, 2)
+end
+
+function on_option_change()
+	cold_factors["wind"].mcm = cold_system_mcm.get_config("wind")
+	cold_factors["rain"].mcm = cold_system_mcm.get_config("rain")
+	cold_factors["time"].mcm = cold_system_mcm.get_config("time")
+	cold_factors["sun"].mcm = cold_system_mcm.get_config("sun")
+	cold_factors["outfit"].mcm = cold_system_mcm.get_config("outfit")
+	cold_factors["campfire"].mcm = cold_system_mcm.get_config("campfire")
+	cold_factors["movement"].mcm = cold_system_mcm.get_config("move")
+	cold_factors["artefact"].mcm = cold_system_mcm.get_config("artefact")
+	-- GENESIS v1.46: the emission slider is applied inside cold_system_emission
+	cold_factors["emission"].mcm = 1
+
+	if cold_system_hud and cold_system_hud.HUD then
+		cold_system_hud.HUD:Refresh()
+	end
+end
+
+function on_game_start()
+	BAL.reset_cache()
+	HOT_DRINKS = BAL.hot_drinks()
+	cold_system_clothing.on_game_start()
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_item_to_slot", slot_in_out)
+	RegisterScriptCallback("actor_item_to_ruck", slot_in_out)
+	RegisterScriptCallback("actor_on_item_drop", slot_in_out)
+	RegisterScriptCallback("actor_on_footstep", actor_on_footstep)
+	RegisterScriptCallback("actor_on_before_hit", actor_on_before_hit)
+	RegisterScriptCallback("actor_on_sleep", actor_on_sleep)
+	RegisterScriptCallback("ActorMenu_on_before_init_mode", open_trade)
+	RegisterScriptCallback("GUI_on_hide", close_trade)
+	RegisterScriptCallback("ActorMenu_on_trade_started", ActorMenu_on_trade_started)
+	RegisterScriptCallback("ActorMenu_on_trade_closed", ActorMenu_on_trade_closed)
+	RegisterScriptCallback("actor_on_item_use", actor_on_item_use)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("on_option_change", on_option_change)
+
+	on_option_change()
+	rax_icon_tint.register("xcvb_meal_tint", tint_functor)
+end

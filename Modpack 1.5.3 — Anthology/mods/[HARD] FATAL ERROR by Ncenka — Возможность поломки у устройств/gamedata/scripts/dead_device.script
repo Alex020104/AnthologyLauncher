@@ -1,0 +1,24 @@
+function actor_on_hud_animation_play(animation, item)
+    if not item or not animation or animation.anm_name ~= "anm_show" then return end
+    if not fe_anthology.has_animation(item, "anm_show_dead") then return end
+    if item:condition() <= 0.05 or not item:is_device_enabled() or fe_utils.is_broken(item) then
+        animation.anm_name = "anm_show_dead"
+    end
+end
+
+function actor_on_update(...)
+    if not db.actor then return end
+    local detector = db.actor:active_detector()
+    if detector and detector:section():find("flashlight", 1, true) then return end
+    if zz_glowstick_mcm and zz_glowstick_mcm.actor_on_update then
+        return zz_glowstick_mcm.actor_on_update(...)
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_hud_animation_play", actor_on_hud_animation_play)
+    if zz_glowstick_mcm and zz_glowstick_mcm.actor_on_update then
+        UnregisterScriptCallback("actor_on_update", zz_glowstick_mcm.actor_on_update)
+        RegisterScriptCallback("actor_on_update", actor_on_update)
+    end
+end

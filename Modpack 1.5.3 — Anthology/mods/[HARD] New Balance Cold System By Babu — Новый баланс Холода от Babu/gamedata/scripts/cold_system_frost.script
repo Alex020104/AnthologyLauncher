@@ -1,0 +1,137 @@
+-- GENESIS Cold System v1.57: integrated B3/B4 cold mist, local cosmetic state.
+local overlay, render_hud = nil, nil
+local active, failed = false, false
+local opacity, next_retry = 0, 0
+local last_tick = nil
+local defaults = { enabled = true, intensity = 0.7, onset = 0.3 }
+local keys = { enabled = "frost_enabled", intensity = "frost_intensity", onset = "frost_onset" }
+local function config(key)
+    local ok, value = pcall(cold_system_mcm.get_config, keys[key])
+    if ok and value ~= nil then return value end
+    return defaults[key]
+end
+local function declare_local_preferences()
+    local auth = rawget(_G, "xrr_mcm_authority")
+    if auth and type(auth.declare) == "function" then
+        for _, key in pairs(keys) do pcall(auth.declare, "cold_system/" .. key, "local") end
+    end
+end
+local function clamp01(x)
+    if type(x) ~= "number" or x ~= x then return 0 end
+    return math.max(0, math.min(1, x))
+end
+function target_opacity(chill, onset, strength)
+    chill = clamp01(chill)
+    onset = math.max(0, math.min(0.8, tonumber(onset) or 0.3))
+    strength = clamp01(strength)
+    local x = math.max(0, math.min(1, (chill - onset) / (0.95 - onset)))
+    return x * x * (3 - 2 * x) * strength
+end
+local function alive() return db and db.actor and db.actor:alive() and db.actor.health > 0 end
+local function level_ready()
+    if level and type(level.present) == "function" then
+        local ok, value = pcall(level.present)
+        return ok and value
+    end
+    return alive()
+end
+local function menu_open()
+    if db.actor:is_talking() then return true end
+    if level and type(level.main_input_receiver) == "function" then
+        local ok, wnd = pcall(level.main_input_receiver)
+        if ok and wnd then return true end
+    end
+    local inv = rawget(_G, "ui_inventory")
+    if inv and inv.GUI then
+        local ok, shown = pcall(function() return inv.GUI:IsShown() end)
+        if ok and shown then return true end
+    end
+    return false
+end
+class "GENESISColdFrostHUD" (CUIScriptWnd)
+function GENESISColdFrostHUD:__init() super()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    self:SetAutoDelete(true)
+    self.xml = CScriptXmlInit()
+    self.xml:ParseFile("ui_genesis_cold_frost.xml")
+    self.edge = self.xml:InitStatic("frost", self)
+    self.edge:SetTextureColor(GetARGB(0, 255, 255, 255))
+    self.edge:Show(false)
+end
+function GENESISColdFrostHUD:Update() CUIScriptWnd.Update(self) end
+local function detach()
+    local old = overlay
+    overlay = nil
+    if old then
+        pcall(function() old.edge:Show(false) end)
+        if render_hud then pcall(function() render_hud:RemoveDialogToRender(old) end) end
+    end
+    render_hud = nil
+    opacity = 0
+    last_tick = nil
+end
+local function attach()
+    if overlay or failed then return end
+    local hud = get_hud()
+    if not hud then return end
+    local window = GENESISColdFrostHUD()
+    hud:AddDialogToRender(window)
+    overlay, render_hud = window, hud
+end
+local function update_visual()
+    if not active or failed or not alive() or not level_ready() then
+        if overlay then detach() end
+        return
+    end
+    if not config("enabled") then
+        opacity = 0
+        last_tick = time_global()
+        if overlay then overlay.edge:Show(false) end
+        return
+    end
+    local now = time_global()
+    local dt = last_tick and math.max(0, math.min(0.25, (now - last_tick) / 1000)) or 0
+    last_tick = now
+    local state = cold_system and cold_system.cold
+    local maximum = cold_system and tonumber(cold_system.max_cold)
+    local value = state and tonumber(state.val)
+    local chill = (maximum and maximum > 0 and value) and clamp01(value / maximum) or 0
+    local target = target_opacity(chill, config("onset"), config("intensity"))
+    local tau = target > opacity and 2.5 or 6
+    opacity = clamp01(opacity + (target - opacity) * (1 - math.exp(-dt / tau)))
+    if not overlay and now >= next_retry then
+        next_retry = now + 1000
+        attach()
+    end
+    if not overlay then return end
+    local alpha = math.floor(opacity * 255 + 0.5)
+    overlay.edge:SetTextureColor(GetARGB(alpha, 255, 255, 255))
+    overlay.edge:Show(alpha > 0 and not menu_open())
+end
+local function update()
+    local ok, err = pcall(update_visual)
+    if not ok and not failed then
+        failed = true
+        detach()
+        printf("![GENESIS Frost] disabled for this session after UI error: " .. tostring(err))
+    end
+end
+local function first_update()
+    detach()
+    declare_local_preferences()
+    failed, active = false, true
+    next_retry, last_tick = 0, time_global()
+    printf("[GENESIS Cold] integrated local cold mist active; legacy whitening retired")
+    update()
+end
+local function destroy() active = false; detach() end
+local function before_death() detach() end
+local function option_change() update() end
+function on_game_start()
+    declare_local_preferences()
+    RegisterScriptCallback("actor_on_first_update", first_update)
+    RegisterScriptCallback("actor_on_update", update)
+    RegisterScriptCallback("actor_on_before_death", before_death)
+    RegisterScriptCallback("actor_on_net_destroy", destroy)
+    RegisterScriptCallback("on_option_change", option_change)
+end

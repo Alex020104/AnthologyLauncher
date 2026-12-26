@@ -1,0 +1,63 @@
+-- The bundled legacy lfs.dir truncates Win64 search handles to a 32-bit long.
+-- Keep native handles pointer-sized and close them before returning to the caller.
+local native
+
+local function api()
+    if native then return native end
+    local ok,ffi=pcall(require,"ffi")
+    assert(ok and ffi.os=="Windows","acp_storage_unavailable")
+    if not pcall(ffi.typeof,"acp_find_data_v1") then ffi.cdef[[
+        typedef struct {
+            unsigned long attributes;
+            unsigned long creation_low, creation_high;
+            unsigned long access_low, access_high;
+            unsigned long write_low, write_high;
+            unsigned long size_high, size_low;
+            unsigned long reserved0, reserved1;
+            char filename[260];
+            char alternate[14];
+        } acp_find_data_v1;
+        void* __stdcall FindFirstFileA(const char* pattern, void* data);
+        int __stdcall FindNextFileA(void* handle, void* data);
+        int __stdcall FindClose(void* handle);
+        unsigned long __stdcall GetLastError(void);
+    ]] end
+    assert(ffi.sizeof("acp_find_data_v1")==320,"acp_storage_unavailable")
+    native={ffi=ffi,win=ffi.load("kernel32"),invalid=ffi.cast("void*",-1)}
+    return native
+end
+
+function list(root,limit)
+    assert(type(root)=="string" and not root:find("%z") and not root:find("[*?]"),"acp_storage_invalid")
+    limit=tonumber(limit) or 8192
+    assert(limit>=1 and limit<=8192,"acp_storage_limit")
+    local n=api()
+    local data=n.ffi.new("acp_find_data_v1[1]")
+    local buffer=n.ffi.cast("void*",data)
+    local handle=n.win.FindFirstFileA(root:gsub("/","\\"):gsub("\\+$","").."\\*",buffer)
+    if handle==n.invalid then
+        if n.win.GetLastError()==2 then return {} end
+        error("acp_storage_unavailable")
+    end
+    handle=n.ffi.gc(handle,function(value) n.win.FindClose(value) end)
+    local ok,result=pcall(function()
+        local names,count={},0
+        repeat
+            count=count+1
+            assert(count<=limit,"acp_storage_limit")
+            local entry=data[0]
+            if math.floor(tonumber(entry.attributes)/16)%2==0 then
+                names[#names+1]=n.ffi.string(entry.filename)
+            end
+            if n.win.FindNextFileA(handle,buffer)==0 then
+                assert(n.win.GetLastError()==18,"acp_storage_unavailable")
+                return names
+            end
+        until false
+    end)
+    n.ffi.gc(handle,nil)
+    local closed=n.win.FindClose(handle)
+    assert(ok,result)
+    assert(closed~=0,"acp_storage_unavailable")
+    return result
+end

@@ -1,0 +1,245 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- БАБА ЯГА — периодический скример у избы (k01_darkscape).
+--   * каждые CYCLE_MS появляется в случайной точке на LIFE_MS и исчезает
+--   * при спавне разворачивается корпусом к игроку (только yaw)
+--   * на каждый спавн разово играет случайный звук sq1..sq4 в точке спавна
+--   * если игрок ближе PSI_RADIUS в момент появления или подойдёт,
+--     пока она стоит — мощный удар по пси-здоровью (один за цикл)
+-- ======================================================================
+
+local LEVEL   = "k01_darkscape"
+local SECTION = "fairy_yaga2"
+
+-- Точки спавна (координаты из SDK LE); yaw из LE игнорируем — смотрим на игрока
+local POINTS = {
+    vector():set(-69.51, -0.20, -284.96),
+    vector():set(-69.23,  0.02, -275.04),
+    vector():set(-77.86, -1.46, -292.68),
+    vector():set(-90.54, -0.63, -293.99),
+    vector():set(-89.82, -0.52, -280.01),
+    vector():set(-67.71, -0.45, -296.39),
+    vector():set(-58.26, -0.11, -289.20),
+}
+
+local CYCLE_MS     = 60000   -- период цикла, мс
+local LIFE_MS      = 3000    -- сколько стоит, мс
+local PSI_RADIUS   = 1.2     -- радиус «касания» (коллизии нет — эмулируем контакт)
+local PSI_DRAIN    = 0.5     -- гарантированная просадка пси-здоровья (0..1)
+local ACTIVE_RANGE = 50.0    -- игрок дальше от спота — цикл спит
+                             -- (= RANGE_SPAWN спавнера: вся композиция
+                             -- проявляется при подходе на 50 м)
+local SPOT_CENTER  = vector():set(-70.86, -0.70, -287.81)
+
+-- Выведено из двух размещений в LE: yaw_игры = -atan2(dx,dz) + OFFSET.
+-- Прошлые варианты (+atan2) были зеркальными — ошибка зависела от позиции
+-- игрока (то «спиной», то «полубоком»). Если снова не лицом — крутить OFFSET.
+local YAW_OFFSET = math.pi
+
+local SOUNDS = { [[vasgen\sq1]], [[vasgen\sq2]], [[vasgen\sq3]], [[vasgen\sq4]] }
+
+-- Партиклы появления/исчезновения — ванильные эффекты фантома
+local FX_BIRTH  = [[monsters\phantom_birth]]
+local FX_DEATH  = [[monsters\phantom_death]]
+local FX_HEIGHT = 1.0    -- центр эффекта на уровне корпуса
+local fx_refs = {}       -- живые particles_object (до конца проигрывания)
+
+local function fx_play(name, pos)
+    local po = particles_object(name)
+    if po then
+        po:play_at_pos(vector():set(pos.x, pos.y + FX_HEIGHT, pos.z))
+        table.insert(fx_refs, po)
+    end
+end
+
+local function fx_gc(force)
+    for i = #fx_refs, 1, -1 do
+        local po = fx_refs[i]
+        local ok, playing = pcall(function() return po:playing() end)
+        if force or not (ok and playing) then
+            if ok and playing then pcall(function() po:stop() end) end
+            table.remove(fx_refs, i)
+        end
+    end
+    if force then collectgarbage("collect") end
+end
+
+local next_spawn  = 0        -- time_global следующего появления
+local active_id   = nil      -- server-id живой яги
+local active_pos  = nil
+local despawn_at  = 0
+local psi_done    = false
+local snd_ref     = nil      -- держим ссылку, чтобы GC не оборвал звук
+local min_dist    = 999      -- диагностика: насколько близко подходил игрок
+
+-- Отложенное удаление: release онлайновой «лампы» = pure virtual call.
+-- Сначала offline (исчезает с глаз), release — когда объект ушёл оффлайн.
+local pending_release = {}   -- [id] = time_global
+
+local function queue_release(id)
+    local sim = alife()
+    if not (sim and id) then return end
+    sim:set_switch_online(id, false)
+    sim:set_switch_offline(id, true)
+    pending_release[id] = time_global()
+end
+
+local function process_pending()
+    local sim = alife()
+    if not sim then return end
+    for id, t0 in pairs(pending_release) do
+        local se = sim:object(id)
+        if not se then
+            pending_release[id] = nil
+        elseif (not se.online) or (time_global() - t0 > 15000) then
+            sim:release(se, true)
+            pending_release[id] = nil
+        end
+    end
+end
+
+local function release_yaga()
+    if active_id then
+        queue_release(active_id)
+        if active_pos then fx_play(FX_DEATH, active_pos) end
+    end
+    active_id, active_pos = nil, nil
+end
+
+-- Подчистить осиротевших яг (после вылета/загрузки посреди цикла)
+local function cleanup_orphans()
+    local sim = alife()
+    if not sim then return end
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and se:section_name() == SECTION and not pending_release[i] then
+            queue_release(i)
+        end
+    end
+end
+
+-- Контакт с Ягой = контакт с фантомом: телепатический хит. Психикой
+-- управляет arszi_psy — он перехватит хит, спишет урон с учётом
+-- пси-защиты и обнулит движковый эффект (искажения не будет).
+local function psi_strike()
+    local actor = db.actor
+    local h = hit()
+    h.power     = 1.0
+    h.impulse   = 0
+    h.draftsman = actor
+    h.type      = hit.telepatic
+    h.direction = vector():set(0, 0, 0)
+    actor:hit(h)
+    -- худ-вспышка пси-урона (как sr_psy_antenna)
+    pcall(function() get_hud():update_fake_indicators(3, 1.0) end)
+    printf("[fairy_yaga] ПСИ-УДАР (телепатик 1.0 через arszi_psy)")
+end
+
+local function spawn_yaga()
+    local sim = alife()
+    local actor = db.actor
+    local pos = POINTS[math.random(#POINTS)]
+
+    -- yaw на игрока: heading вокруг Y, вертикаль не трогаем
+    local dx = actor:position().x - pos.x
+    local dz = actor:position().z - pos.z
+    local yaw = -math.atan2(dx, dz) + YAW_OFFSET
+
+    local lvid = level.vertex_id(pos)
+    local ok, res = pcall(function()
+        return sim:create(SECTION, pos, lvid, actor:game_vertex_id())
+    end)
+    if not (ok and res) then
+        printf("[fairy_yaga] !!! ОШИБКА спавна: %s", tostring(res))
+        return
+    end
+    res.angle = vector():set(0, yaw, 0)
+
+    active_id  = res.id
+    active_pos = vector():set(pos)
+    despawn_at = time_global() + LIFE_MS
+    psi_done   = false
+    min_dist   = 999
+
+    -- разовый звук чётко в точке спавна + фантомное «рождение»
+    snd_ref = sound_object(SOUNDS[math.random(#SOUNDS)])
+    if snd_ref then
+        snd_ref:play_at_pos(actor, pos, 0, sound_object.s3d)
+    end
+    fx_play(FX_BIRTH, pos)
+end
+
+local cur_level = nil
+local function here()
+    if cur_level == nil then cur_level = level.name() end
+    return cur_level == LEVEL
+end
+
+local function yaga_update()
+    if not here() then
+        if active_id then release_yaga() end
+        return
+    end
+    local actor = db.actor
+    if not (actor and actor:alive()) then return end
+    local tg = time_global()
+
+    process_pending()
+    fx_gc(false)   -- отпускаем отыгравшие партиклы
+
+    if active_id then
+        -- класс SO_HLAMP: погасить движковый свет лампы, как только вышла в онлайн
+        local lobj = level.object_by_id(active_id)
+        if lobj then
+            local ok, lamp = pcall(function() return lobj:get_hanging_lamp() end)
+            if ok and lamp and lamp:is_on() then
+                pcall(function() lamp:turn_off() end)
+            end
+        end
+        -- пси-проверка всё время, пока стоит
+        if active_pos then
+            local d = actor:position():distance_to(active_pos)
+            if d < min_dist then min_dist = d end
+            if not psi_done and d <= PSI_RADIUS then
+                psi_done = true
+                psi_strike()
+            end
+        end
+        if tg >= despawn_at then
+            printf(string.format("[fairy_yaga] исчезла; мин. дистанция игрока: %.2f м", min_dist))
+            release_yaga()
+        end
+        return
+    end
+
+    if next_spawn == 0 then
+        -- первый заход на уровень: подчистка + отсчёт цикла
+        cleanup_orphans()
+        next_spawn = tg + CYCLE_MS
+        return
+    end
+
+    if tg >= next_spawn then
+        if actor:position():distance_to(SPOT_CENTER) <= ACTIVE_RANGE then
+            spawn_yaga()
+        end
+        next_spawn = tg + CYCLE_MS
+    end
+end
+
+local function on_net_destroy()
+    -- уровень выгружается: партиклы стопим и отпускаем ДО unload
+    -- (иначе double-free и краш), объекты не release'им — движок сам,
+    -- хвосты подчистит cleanup_orphans при следующем входе на уровень
+    fx_gc(true)
+    active_id, active_pos = nil, nil
+    pending_release = {}
+    next_spawn = 0
+    snd_ref = nil
+end
+
+function on_game_start()
+    math.randomseed(device():time_global())
+    RegisterScriptCallback("actor_on_update", yaga_update)
+    RegisterScriptCallback("actor_on_net_destroy", on_net_destroy)
+end

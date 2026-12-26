@@ -1,0 +1,153 @@
+-- Third-party adapters opt in explicitly. Never copy an addon's entire save table.
+local registry = {}
+local function wallet()
+    if not getFS():exist("$game_scripts$","pda_inter_wallet.script") then return end
+    local mod=pda_inter_wallet
+    if mod and type(mod.balance)=="function" and type(mod.credit)=="function" and type(mod.debit)=="function" then return mod end
+end
+local function amount(n)
+    return acp_codec.finite(n) and n>=0 and n<=2000000000 and n==math.floor(n)
+end
+
+function credited_banknote(se)
+    local mod=wallet()
+    if not mod or type(mod.note)~="function" or not mod.note(se:section_name()) or type(mod.save_state)~="function" then return false end
+    local data={}; mod.save_state(data)
+    local state=data.pda_currency_wallet
+    return state and state.version==1 and state.redeemed and state.redeemed[se.id]==se:section_name() or false
+end
+
+function register(id, adapter)
+    assert(type(id)=="string" and id:match("^[%w_]+$"), "invalid adapter id")
+    assert(type(adapter)=="table" and type(adapter.present)=="function", "invalid adapter")
+    assert(not registry[id], "duplicate adapter " .. id)
+    registry[id] = adapter
+end
+
+local function call(adapter, name, ...)
+    if type(adapter[name]) ~= "function" then return nil end
+    return acp_world.try("adapter " .. name, adapter[name], ...)
+end
+
+local function capture(kind, ...)
+    local result = {}
+    for id, adapter in pairs(registry) do
+        local present,err=call(adapter,"present")
+        if err and kind=="export_character" then error("acp_export_incomplete") end
+        if present then
+            local payload,capture_error = call(adapter,kind,...)
+            if capture_error and kind=="export_character" then
+                acp_world.log("character export failed: "..id..": "..capture_error)
+                error("acp_export_incomplete")
+            end
+            if payload ~= nil then
+                local copy,copy_error = acp_world.try("serialize adapter "..id,acp_codec.copy,payload)
+                if copy_error and kind=="export_character" then error("acp_export_incomplete") end
+                if copy then result[id] = {version=adapter.version or 1, payload=copy} end
+            end
+        end
+    end
+    return result
+end
+
+local function restore(kind, data, object, report)
+    for id, entry in pairs(data or {}) do
+        local adapter = registry[id]
+        if adapter and call(adapter,"present") and entry.version == (adapter.version or 1) then
+            local _, err = acp_world.try("restore adapter "..id, function()
+                if adapter[kind] then return adapter[kind](entry.payload,object,report) end
+            end)
+            if err and report then report("adapter_error",id) end
+        elseif report then report("missing_adapter",id) end
+    end
+end
+
+function capture_character() return capture("export_character") end
+function capture_item(se,obj) return capture("export_item",se,obj) end
+function restore_character(data,report) restore("import_character",data,nil,report) end
+function finalize_character(data,report) restore("import_character_late",data,nil,report) end
+function restore_item(se,data) restore("import_item",data,se) end
+
+function init()
+    if registry.anomaly_statistics then return end
+    if acp_progress then acp_progress.install() end
+    register("pda_currency_wallet",{
+        present=function() return wallet()~=nil end,
+        export_character=function()
+            local mod=wallet()
+            local eur,usd=mod.balance("eur"),mod.balance("usd")
+            assert(amount(eur) and amount(usd),"invalid currency balance")
+            return {eur=eur,usd=usd}
+        end,
+        import_character=function(data,_,report)
+            assert(type(data)=="table" and amount(data.eur) and amount(data.usd),"invalid saved currency balance")
+            local mod=wallet()
+            local eur,usd=mod.balance("eur"),mod.balance("usd")
+            assert(amount(eur) and amount(usd),"invalid current currency balance")
+            assert(mod.debit({eur=math.max(0,eur-data.eur),usd=math.max(0,usd-data.usd)}),"currency debit failed")
+            assert(mod.credit("eur",math.max(0,data.eur-eur)),"EUR restore failed")
+            assert(mod.credit("usd",math.max(0,data.usd-usd)),"USD restore failed")
+            if report then report("restored_currency_wallet","EUR="..data.eur.." USD="..data.usd) end
+        end,
+    })
+    register("anomaly_statistics", {
+        present=function() return game_statistics and type(game_statistics.actor_statistics)=="table" end,
+        export_character=function()
+            local result = {}
+            for key, entry in pairs(game_statistics.actor_statistics) do
+                if type(key)=="string" and type(entry)=="table" and acp_codec.finite(entry.count) then result[key]=entry.count end
+            end
+            return result
+        end,
+        import_character=function(data)
+            for key, count in pairs(data) do
+                if game_statistics.actor_statistics[key] and acp_codec.finite(count) then
+                    game_statistics.actor_statistics[key].count=count
+                end
+            end
+        end,
+    })
+    register("anomaly_routes", {
+        present=function() return txr_routes and type(txr_routes.maps)=="table" end,
+        export_character=function()
+            local result = {}
+            for _,a in ipairs(txr_routes.maps) do
+                for _,b in ipairs(txr_routes.maps) do
+                    if a~=b and txr_routes.is_route_discovered(a,b) then result[#result+1]={a,b} end
+                end
+            end
+            return result
+        end,
+        import_character=function(data)
+            local maps = {}
+            for _,name in ipairs(txr_routes.maps) do maps[name]=true end
+            for _,pair in ipairs(data) do
+                local a,b=pair[1],pair[2]
+                local routes=txr_routes.routes or {}
+                if maps[a] and maps[b] and ((routes[a] and routes[a][b]) or (routes[b] and routes[b][a])) then
+                    txr_routes.open_route(pair[1],pair[2],true)
+                end
+            end
+        end,
+    })
+    register("anomaly_item_parts", {
+        present=function() return item_parts and type(item_parts.get_parts_con)=="function" end,
+        export_item=function(se,obj)
+            local parts = item_parts.get_parts_con(obj,se.id,obj~=nil)
+            local result = {}
+            for section,condition in pairs(parts or {}) do
+                if type(section)=="string" and acp_codec.finite(condition) then result[section]=condition end
+            end
+            return next(result) and result or nil
+        end,
+        import_item=function(data,se)
+            local result = {}
+            for section,condition in pairs(data) do
+                if acp_world.item_section(section) and acp_codec.finite(condition) then
+                    result[section]=math.max(0,math.min(100,condition))
+                end
+            end
+            if next(result) then item_parts.set_parts_con(se.id,result) end
+        end,
+    })
+end

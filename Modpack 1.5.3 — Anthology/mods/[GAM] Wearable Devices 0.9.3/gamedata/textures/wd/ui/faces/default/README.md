@@ -1,15 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # default
 
-**2.2.8** · Файлов с подпапками — 7 · 5.27 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [arrow.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/arrow.dds) | 19.7 КБ | `5c97e23f642d` |
-| [bar&#95;fill.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/bar_fill.dds) | 3.2 КБ | `8163f392c9a8` |
-| [compass.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/compass.dds) | 1.05 МБ | `5a595dfd0e31` |
-| [face.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/face.dds) | 1.05 МБ | `3ceb791975ab` |
-| [face&#95;hp.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/face_hp.dds) | 1.05 МБ | `9f69eb38cbe9` |
-| [face&#95;toxic.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/face_toxic.dds) | 1.05 МБ | `d297f440fa58` |
-| [time&#95;digits.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/default/time_digits.dds) | 1.05 МБ | `b8f7a661c984` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>compass.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5a595dfd0e31f9f93f319653e62238141e5aba1764601f58a18784746938ceb0</code> |
+| <code>face.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>3ceb791975ab606cf449b4a26e7d20de4d5a87d257533dc49f8e7fe3296e6edb</code> |
+| <code>face_hp.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>9f69eb38cbe987401b431621cd3a65a53e5a359289e17e42f1ed722169616e41</code> |
+| <code>face_toxic.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d297f440fa583c143774c5ccd4f513d30cdc5df5945969fb28cf0a5da7093ba3</code> |
+| <code>time_digits.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>b8f7a661c9840f256c9bcb53e4d24090aa6995cbfaaa04933fb0a62267d31626</code> |

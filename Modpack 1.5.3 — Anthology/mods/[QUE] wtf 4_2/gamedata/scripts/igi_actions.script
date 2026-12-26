@@ -1,0 +1,95 @@
+local trace_dbg = igi_helper.trace_dbg
+
+function update_actions(CACHE)
+	for _, entity in pairs(CACHE.entities) do
+		process_actions(entity.actions, igi_text_processor.get_link_context(CACHE, entity))
+	end
+
+	process_actions(CACHE.actions, igi_text_processor.get_link_context(CACHE))
+end
+
+function process_actions(actions, link_context)
+	if type(actions) ~= "table" then return end
+	for _, action in pairs(actions) do
+		if (not action._done) then
+			if igi_text_processor.eval_logic_macro(action.when, link_context) then
+				trace_dbg("Run action", action)
+				action._done = not igi_text_processor.eval_logic_macro(action.run, link_context)
+			end
+		end
+	end
+end
+
+local function safe_online_object(id)
+	if type(id) ~= "number" or id <= 0 or id == 65535 or id > 4294967294 then return end
+	return level and level.object_by_id and level.object_by_id(id)
+end
+
+function change_faction(id, faction)
+	local se_squad = alife_object(id)
+	if not se_squad or not se_squad.squad_members then
+		return
+	end
+	for npc in se_squad:squad_members() do
+		local member = safe_online_object(npc.id)
+		if member then
+			pcall(function()
+				member:set_character_community(faction, 0, 0)
+			end)
+		end
+	end
+end
+
+function is_online(id)
+	local se_obj = alife_object(id)
+	if not se_obj then return end
+
+	if se_obj.squad_members then
+		se_obj = se_obj:squad_members()()	-- stateful iterator, returns function
+		for _,v in ipairs(db.OnlineStalkers) do
+			if (v == se_obj.id) then
+				return true
+			end
+		end
+		return false
+	end
+	return se_obj.online
+end
+
+function is_low_condition(id, max_condition)
+	local item = safe_online_object(id)
+	if not item then
+		return false
+	end
+	local ok, cond = pcall(function()
+		return item:condition()
+	end)
+	if not ok or type(cond) ~= "number" then
+		return false
+	end
+	local threshold = (tonumber(max_condition) or 100) / 100
+	return cond < threshold
+end
+
+function set_condition(id, condition)
+	local item = safe_online_object(id)
+	if not item or not item.set_condition then
+		return false
+	end
+	local ok = pcall(function()
+		item:set_condition(condition)
+	end)
+	return ok
+end
+
+update_mark = function(id, mark)
+	local has_spot = level.map_has_object_spot(id, mark) == 1
+	local se_obj = alife_object(id)
+	local object_in_world = se_obj and se_obj.parent_id == 65535
+
+	if object_in_world and not has_spot then
+		level.map_add_object_spot(id, mark, game.translate_string(mark))
+	elseif (not object_in_world) and has_spot then
+		level.map_remove_object_spot(id, mark)
+	end
+end

@@ -1,0 +1,287 @@
+-- World work is bounded by the three selected orders; never scan numeric ID ranges.
+local B=pda_inter_business
+local function actor() return db and db.actor end
+local function current_level() return level and level.name and level.name() end
+local warned,warned_count={},0
+local function call(fn,...)
+    local ok,result=pcall(fn,...)
+    if not ok then
+        local text=tostring(result)
+        if not warned[text] and warned_count<32 then warned[text]=true;warned_count=warned_count+1;printf("! [Monolith service] %s",text) end
+        return nil
+    end
+    return result
+end
+function identity(se)
+    return se and {id=se.id,name=se:name(),section=se:section_name()} or nil
+end
+function server(row)
+    if type(row)~="table" or not B.object_id(row.id) then return nil end
+    local se=alife_object(row.id)
+    return se and se:name()==row.name and se:section_name()==row.section and se or nil
+end
+function restore(value)
+    local budget=1024
+    local function copy(v,depth)
+        budget=budget-1
+        if budget<0 or depth>10 then error("invalid mission state size") end
+        if type(v)=="number" then if not B.number(v,nil,-1e12,1e12) then error("invalid mission number") end;return v end
+        if type(v)=="string" then if #v>256 then error("invalid mission text") end;return v end
+        if type(v)=="boolean" then return v end
+        if type(v)~="table" then error("invalid mission state type") end
+        local out={}
+        for k,x in pairs(v) do
+            if type(k)~="string" and type(k)~="number" then error("invalid mission key") end
+            out[k]=copy(x,depth+1)
+        end
+        return out
+    end
+    local ok,result=pcall(copy,value,0)
+    return ok and result or nil
+end
+function valid_identity(row)
+    return type(row)=="table" and B.object_id(row.id) and type(row.name)=="string" and type(row.section)=="string"
+end
+function valid_group(row)
+    if not valid_identity(row) or type(row.members)~="table" or #row.members>32 then return false end
+    for _,member in ipairs(row.members) do if not valid_identity(member) then return false end end
+    return true
+end
+function valid_job(job)
+    local world=job.world
+    if world then
+        if type(world)~="table" then return false end
+        if job.kind~="artifact" then
+            if not valid_identity(world.site) or type(world.groups)~="table" or #world.groups>10 then return false end
+            for _,group in ipairs(world.groups) do if not valid_group(group) then return false end end
+            if job.kind=="device" and not valid_identity(world.device) then return false end
+            if job.kind=="rescue" and (not B.integer(world.frequency,1,1000000) or not B.number(world.progress,nil,0,1e9)) then return false end
+            if job.kind=="assault" and not B.integer(world.required_groups,1,10) then return false end
+            if job.kind=="defend" and (not valid_identity(world.attack_site) or not B.number(world.progress,nil,0,1e9)
+                or not B.integer(world.waves,0,10) or world.away and not B.number(world.away,nil,0,1e9)) then return false end
+        end
+    end
+    if job.turn_in then
+        if type(job.turn_in)~="table" or #job.turn_in>10 then return false end
+        for _,row in ipairs(job.turn_in) do if not valid_identity(row) then return false end end
+    end
+    return true
+end
+local function level_of(se)
+    if not se or not se.m_game_vertex_id then return nil end
+    local graph=game_graph()
+    if graph.valid_vertex_id and not graph:valid_vertex_id(se.m_game_vertex_id) then return nil end
+    local vertex=graph:vertex(se.m_game_vertex_id)
+    local sim=alife and alife()
+    return vertex and sim and sim:level_name(vertex:level_id()) or nil
+end
+local function distance(se)
+    local a=actor()
+    return se and se.position and a and a:position():distance_to_sqr(se.position) or math.huge
+end
+local function friendly_site(smart)
+    if smart.owning_faction=="monolith" then return true end
+    local entry=SIMBOARD.smarts and SIMBOARD.smarts[smart.id]
+    for id in pairs(entry and entry.squads or {}) do
+        local squad=alife_object(id)
+        if squad and squad.player_id=="monolith" then return true end
+    end
+    return false
+end
+local function sites(friendly,away)
+    local out={}
+    for _,smart in pairs(SIMBOARD and SIMBOARD.smarts_by_names or {}) do
+        if smart.position and smart.m_level_vertex_id and level_of(smart)==current_level()
+            and not smart.disabled and (not friendly or friendly_site(smart))
+            and (not away or distance(smart)>=away*away) then out[#out+1]=smart end
+    end
+    table.sort(out,function(a,b) local da,dbb=distance(a),distance(b);return da==dbb and a.id<b.id or da<dbb end)
+    return out
+end
+local function squad_section(friendly,elite)
+    local pool=friendly and (elite and {"monolith_sim_squad_sniper_elite_mlr","monolith_sim_squad_advanced"}
+        or {"monolith_sim_squad_advanced","monolith_sim_squad_novice"})
+        or {"army_sim_squad_veteran","army_sim_squad_advanced","bandit_sim_squad_veteran"}
+    for _,sec in ipairs(pool) do if ini_sys:section_exist(sec) then return sec end end
+end
+local function spawn_group(smart,friendly,elite,target)
+    local sec=squad_section(friendly,elite)
+    if not sec or not smart or not SIMBOARD then return nil end
+    local squad=call(SIMBOARD.create_squad,SIMBOARD,smart,sec)
+    if not squad then return nil end
+    local row=identity(squad);row.members={}
+    for member in squad:squad_members() do
+        local se=member.object or alife_object(member.id)
+        if se then row.members[#row.members+1]=identity(se) end
+    end
+    squad.scripted_target=target or smart:name()
+    squad:set_squad_relation(friendly and "friend" or "enemy")
+    return row
+end
+local function living(group)
+    local n=0
+    for _,member in ipairs(group.members or {}) do
+        local se=server(member)
+        if se and se.alive and se:alive() then n=n+1 end
+    end
+    return n
+end
+local function mark(world)
+    if world.site and level and level.map_add_object_spot_ser then
+        level.map_add_object_spot_ser(world.site.id,"secondary_task_location",game.translate_string("pda_ms_title"))
+    end
+end
+function prepare(job)
+    if job.world then return true end
+    local candidates=sites(job.kind=="defend",job.kind~="defend" and 100 or nil)
+    local smart=candidates[1]
+    if job.kind=="artifact" then
+        if not job.section or not ini_sys:section_exist(job.section) then return false,"pda_ms_no_site" end
+        job.world={};return true
+    end
+    if not smart then return false,"pda_ms_no_site" end
+    local world={site=identity(smart),level=current_level(),groups={},progress=0,waves=0}
+    if job.kind=="device" then
+        local sec=ini_sys:section_exist("device_pda_1") and "device_pda_1" or "device_pda_2"
+        if not ini_sys:section_exist(sec) then return false,"pda_ms_no_site" end
+        local sim=alife()
+        local item=call(sim.create,sim,sec,smart.position,smart.m_level_vertex_id,smart.m_game_vertex_id)
+        if not item then return false,"pda_ms_no_site" end
+        world.device=identity(item)
+    elseif job.kind=="rescue" then
+        local radio=rawget(_G,"item_radio")
+        if not radio or type(radio.add_target)~="function" then return false,"pda_ms_no_radio" end
+        world.frequency=radio.get_random_freq()
+        local group=spawn_group(smart,true,false,smart:name())
+        if not group then return false,"pda_ms_no_site" end
+        world.groups[1]=group
+    elseif job.kind=="defend" then
+        local attackers=sites(false,120)
+        for _,candidate in ipairs(attackers) do
+            if candidate.id~=smart.id and not friendly_site(candidate) then world.attack_site=identity(candidate);break end
+        end
+        if not world.attack_site then return false,"pda_ms_no_site" end
+    elseif job.kind=="assault" then
+        -- Spawn one squad per tick until the configured difficulty is ready.
+        world.required_groups=job.count
+    end
+    job.world=world
+    if job.kind~="rescue" then mark(world) end
+    return true
+end
+local function register_radio(world)
+    local radio=rawget(_G,"item_radio")
+    if not radio then return end
+    for _,group in ipairs(world.groups) do
+        for _,member in ipairs(group.members) do
+            local se=server(member)
+            if se and se.alive and se:alive() then radio.add_target(member.id,world.frequency,1200);return se end
+        end
+    end
+end
+function tick(job,dt)
+    local a=actor()
+    if not a then return "pending" end
+    local world=job.world
+    if not world then return "pending" end
+    if job.kind=="artifact" then
+        local n=0
+        a:iterate_inventory(function(_,obj) if obj:section()==job.section and not B.quest_item(obj) then n=n+1 end end,a)
+        job.progress=math.min(n,job.count);return n>=job.count and "ready" or "active"
+    elseif job.kind=="device" then
+        local se=server(world.device)
+        if not se then return "failed" end
+        return se.parent_id==a:id() and "ready" or "active"
+    elseif job.kind=="assault" then
+        if #world.groups<world.required_groups then
+            local group=spawn_group(server(world.site),false,true)
+            if not group then return "pending" end
+            world.groups[#world.groups+1]=group
+        end
+        local alive=0
+        for _,group in ipairs(world.groups) do alive=alive+living(group) end
+        job.progress=#world.groups.."/"..world.required_groups.." | "..alive
+        return #world.groups>=world.required_groups and alive==0 and "ready" or "active"
+    elseif job.kind=="rescue" then
+        local leader=register_radio(world)
+        if not leader then return "failed" end
+        local radio=rawget(_G,"item_radio")
+        if level_of(leader)==current_level() and distance(leader)<=100 and radio
+            and radio.actor_has_valid_device() and math.abs(radio.get_freq()-world.frequency)<=1 then
+            world.progress=world.progress+dt
+        end
+        job.progress=math.floor(world.progress)
+        return world.progress>=5 and "ready" or "active"
+    elseif job.kind=="defend" then
+        local smart=server(world.site)
+        if not smart then return "pending" end
+        local near=world.level==current_level() and distance(smart)<=35*35
+        if near then
+            world.started=true;world.away=0;world.progress=world.progress+dt
+            local waves=job.count
+            if world.waves<waves and world.progress>=world.waves*job.duration/waves then
+                local group=spawn_group(server(world.attack_site),false,true,smart:name())
+                if not group then return "pending" end
+                world.groups[#world.groups+1]=group;world.waves=world.waves+1
+            end
+        elseif world.started then
+            world.away=(world.away or 0)+dt
+            if world.away>=30 then return "failed" end
+        end
+        local alive=0
+        for _,group in ipairs(world.groups) do alive=alive+living(group) end
+        job.progress=math.floor(world.progress)
+        return world.progress>=job.duration and world.waves>=job.count and alive==0 and "ready" or "active"
+    end
+    return "failed"
+end
+function turn_in(job)
+    local a=actor()
+    if not a then return false end
+    if job.kind~="artifact" and job.kind~="device" then return true end
+    if not job.turn_in then
+        local items={}
+        a:iterate_inventory(function(_,obj)
+            if job.kind=="artifact" and obj:section()==job.section and not B.quest_item(obj) and #items<job.count then
+                items[#items+1]=identity(alife_object(obj:id()))
+            elseif job.kind=="device" and job.world.device.id==obj:id() then items[1]=identity(alife_object(obj:id())) end
+        end,a)
+        if #items~=(job.kind=="artifact" and job.count or 1) then return false end
+        job.turn_in=items
+    end
+    local complete=true
+    for _,row in ipairs(job.turn_in) do
+        if not row.removed then
+            local se=server(row)
+            if se and se.parent_id==a:id() then
+                row.requested=true;call(alife_release,se)
+                if not server(row) then row.removed=true end
+            elseif row.requested and not se then row.removed=true end
+            if not row.removed then complete=false end
+        end
+    end
+    return complete
+end
+function retire(job)
+    local world=job.world
+    if not world then return end
+    if world.site and level and level.map_remove_object_spot then level.map_remove_object_spot(world.site.id,"secondary_task_location") end
+    local radio=rawget(_G,"item_radio")
+    for _,group in ipairs(world.groups or {}) do
+        for _,member in ipairs(group.members or {}) do if radio then radio.clear_target(member.id) end end
+        local squad=server(group)
+        if squad then squad.scripted_target=nil end
+    end
+end
+function hunt(existing)
+    if existing then return existing end
+    local candidates=sites(true,150)
+    if #candidates==0 then candidates=sites(false,150) end
+    local group=spawn_group(candidates[1],true,true,"actor")
+    local squad=group and server(group)
+    if squad then squad:set_squad_relation("enemy");return group end
+end
+function dismiss_hunt(group)
+    local squad=server(group)
+    if squad then squad.scripted_target=nil;squad:set_squad_relation("friend") end
+end

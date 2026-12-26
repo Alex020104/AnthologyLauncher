@@ -1,12 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# proso_serso_oso
 
-# proso&#95;serso&#95;oso
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 4 · 11.19 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/proso_serso_oso/1.dds) | 2.80 МБ | `d6a3c1d72699` |
-| [2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/proso_serso_oso/2.dds) | 2.80 МБ | `b2064fab07b3` |
-| [3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/proso_serso_oso/3.dds) | 2.80 МБ | `669f942f1b4e` |
-| [41.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/proso_serso_oso/41.dds) | 2.80 МБ | `f868ec450917` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>1.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>d6a3c1d72699e52282179c9527813d17c7f9d55bbae963008d5dd550ca7610f2</code> |
+| <code>2.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>b2064fab07b37e4b3ecbefddd93c2d15bb975b9bbe5ba3550eb41b52f08f5b3a</code> |
+| <code>3.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>669f942f1b4ea895649e7b030e83187020f9efe4a28b6ab6a73b9414fb3f31c6</code> |
+| <code>41.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>f868ec45091755c1961833585d813b9d23bc0ab4b5e88b9dbe2159714c709d7a</code> |

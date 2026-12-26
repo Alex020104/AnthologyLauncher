@@ -1,0 +1,891 @@
+#include "anomaly_shaders.h"
+#include "common.h"
+
+#include "lmodel.h"
+#include "hmodel.h"
+
+// Check Addons
+#include "check_screenspace.h"
+#include "atmos_features.h"
+#include "atmos_hud_hs.h"
+#include "atmos_dither.h"
+
+uniform float4 ssfx_timedelta;
+
+float3 atmos_ldr_dither(float3 c, float2 pix)
+{
+    float g = smoothstep(0.0f, 0.002f, dot(c, float3(0.299f, 0.587f, 0.114f)));
+    return c + atmos_tpdf(pix) * (1.0f / 255.0f) * g;
+}
+#if defined(SSFX_SSR) && ATMOS_SSR
+uniform float4 ssfx_ssr_2;
+#endif
+
+#ifdef SSFX_BEEFS_NVG
+    #include "night_vision.h"
+#endif
+
+#ifdef SSFX_FOG
+    #include "screenspace_fog.h"
+#endif
+
+#include "mip_fog.h"
+
+#ifdef SSFX_AO
+    #include "settings_screenspace_AO.h"
+
+    uniform float4 ssfx_ao_setup;
+    uniform float4 ssfx_ao_setup2;
+    Texture2D ssfx_ao;
+#endif
+
+#ifdef SSFX_INDIRECT_LIGHT
+    #include "settings_screenspace_IL.h"
+
+    Texture2D ssfx_il;
+    uniform float4 ssfx_il_setup;
+    uniform float4 ssfx_il_setup2;
+#endif
+
+#if defined(SSFX_INDIRECT_LIGHT) && ATMOS_IL
+    #include "ssfx_il_shared.h"
+
+    #define IL_UP_EDGE 0.15f
+    #define IL_UP_TOL  0.10f
+
+    float3 il_upsample(float2 uv, float lzP)
+    {
+        // IL occupies only the active subrectangle of a shared full-size texture.
+        int2 endIL = max(int2(ceil(screen_res.xy / ssfx_il_setup.x - 0.5f)), int2(1,1)) - 1;
+        uv = clamp(uv, 0.5f / screen_res.xy, (float2(endIL) + 0.5f) / screen_res.xy);
+        float4 bilinear = ssfx_il.Sample(smp_linear, uv);
+        if (abs(il_depth_log2(bilinear.a) - lzP) <= IL_UP_EDGE && bilinear.a >= IL_DEPTH_VALID)
+            return il_decode(bilinear.rgb);
+
+        float2 st = uv * screen_res.xy - 0.5f;
+        int2   t  = int2(floor(st));
+        float2 f  = st - floor(st);
+        float4 c00 = ssfx_il.Load(int3(clamp(t, int2(0,0), endIL), 0));
+        float4 c10 = ssfx_il.Load(int3(clamp(t + int2(1, 0), int2(0,0), endIL), 0));
+        float4 c01 = ssfx_il.Load(int3(clamp(t + int2(0, 1), int2(0,0), endIL), 0));
+        float4 c11 = ssfx_il.Load(int3(clamp(t + int2(1, 1), int2(0,0), endIL), 0));
+
+        float4 ga = float4(c00.a, c10.a, c01.a, c11.a);
+        float4 wb = float4((1.0f - f.x) * (1.0f - f.y), f.x * (1.0f - f.y), (1.0f - f.x) * f.y, f.x * f.y);
+        float4 wd = (ga >= IL_DEPTH_VALID) ? exp2(-abs(il_depth_log2(ga) - lzP) / IL_UP_TOL) : 0.0f;
+        float4 w  = wb * wd;
+
+        float wsum = dot(w, 1.0f);
+        if (wsum < 1e-4f)
+        {
+            float m = max(max(wd.x, wd.y), max(wd.z, wd.w));
+            w    = (wd >= m && m > 0.0f) ? 1.0f : 0.0f;
+            wsum = dot(w, 1.0f);
+        }
+        if (wsum <= 0.0f)
+            return 0;
+
+        return (il_decode(c00.rgb) * w.x + il_decode(c10.rgb) * w.y
+              + il_decode(c01.rgb) * w.z + il_decode(c11.rgb) * w.w) / wsum;
+    }
+#endif
+
+float4 sky_color;
+
+#if (!ATMOS_MIP_FOG && !defined(SSFX_FOG)) || (ATMOS_MIP_FOG && defined(SSFX_FOG))
+TextureCube sky_s0;
+TextureCube sky_s1;
+#endif
+
+#if ATMOS_MIP_FOG && defined(SSFX_FOG)
+#include "atmos_sky_horizon.h"
+#if ATMOS_FOG_SUN
+#define ATMOS_SSFX_FOG_DECLARED
+#include "atmos_fog_sun.h"
+#endif
+
+#define ATMOS_SKYBLEND_START   0.9f
+
+float3 atmos_sky_rotate(float3 dir_w)
+{
+    float sr, cr;
+    sincos(sky_color.w, sr, cr);
+    return float3(dir_w.x * cr - dir_w.z * sr, dir_w.y, dir_w.x * sr + dir_w.z * cr);
+}
+
+float3 atmos_sky_tint()
+{
+    return saturate(sky_color.bgr) * SKY_TINT_GAIN;
+}
+
+float3 atmos_sky_horizon(float3 dir_w)
+{
+    float3 d = atmos_sky_rotate(dir_w);
+    return atmos_horizon_eval(atmos_horizon_fit_blend(sky_s0, sky_s1, env_color.w, smp_linear), d) * atmos_sky_tint();
+}
+
+float3 atmos_sky_dome(float3 dir_w, float mip)
+{
+    float3 d = atmos_sky_rotate(dir_w);
+
+    float3 da = abs(d);
+    d /= max(da.x, max(da.y, da.z));
+    d.y = d.y * 2.0f - 1.0f;
+
+    float3 s0 = sky_s0.SampleLevel(smp_linear, d, mip).rgb;
+    float3 s1 = sky_s1.SampleLevel(smp_linear, d, mip).rgb;
+
+    return lerp(s0, s1, env_color.w) * atmos_sky_tint();
+}
+
+#if ATMOS_FOG_SUN
+float atmos_sky_height_fog(float3 P, float3 WorldP, float tm_scale, inout float3 color, out float3 fog_col, out float fog_amt)
+{
+    float dist      = length(P);
+    float fog       = saturate(dist * fog_params.w + fog_params.x);
+    bool  wide      = (ATMOS_FOG_HAZE > 0.0f) || (ATMOS_FOG_GROUND > 0.0f);
+    float fogheight = smoothstep(ssfx_fog.x, -ssfx_fog.x, WorldP.y);
+    float fogresult = atmos_fog_total(fog, fogheight, dist, eye_position.xyz, WorldP);
+
+    [branch]
+    if (wide ? (fogresult <= 0.0f) : (fog <= 0.0f))
+    {
+        fog_col = fog_color.rgb;
+        fog_amt = 0.0f;
+        return 0.0f;
+    }
+
+    float  sun_c  = dot(normalize(Ldynamic_dir.xyz), -normalize(P));
+    float  sun_el = -normalize(L_sun_dir_w.xyz).y;
+    float  w_sun  = saturate(atmos_fog_sun_w(sun_c));
+    float3 base   = atmos_fog_sun_fogcol(fog_color.rgb, L_sun_color.rgb, sun_c, sun_el, w_sun);
+
+    [branch]
+    if (wide ? (fog > 0.0f) : true)
+    {
+        float3 dir = normalize(mul((float3x3)m_inv_V, P));
+
+        float  tan_el = dir.y * rsqrt(max(dot(dir.xz, dir.xz), 1e-8f));
+        float  t_h    = smoothstep(ATMOS_HORIZON_ELEV, ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND, tan_el);
+
+        float3 sky = 0.0f;
+        [branch]
+        if (t_h > 0.0f)
+        {
+            float3 dl = dir;
+            dl.y      = max(dl.y, ATMOS_HORIZON_ELEV);
+            sky = atmos_sky_dome(normalize(dl), lerp(8.0f, 4.0f, fogresult * fogresult));
+        }
+        [branch]
+        if (t_h < 1.0f)
+        {
+            float3 hor = atmos_sky_horizon(dir);
+            sky = (t_h > 0.0f) ? lerp(hor, sky, t_h) : hor;
+        }
+
+        [branch]
+        if ((ATMOS_FOG_SKY_HAZE > 0.0f) || (ATMOS_SUN_GLOW > 0.0f) || (ATMOS_SUN_CORONA > 0.0f) || (ATMOS_SUN_REFRACT > 0.0f))
+        {
+            float3 fog_s = LinearTosRGB(SRGBToLinear(fog_color.rgb) * tm_scale);
+            float3 sun_s = LinearTosRGB(SRGBToLinear(L_sun_color.rgb) * tm_scale);
+            sky = atmos_fog_sky_apply(sky, atmos_fog_sky_fall(tan_el), fog_s, sun_s, w_sun, sun_c, sun_el, dir.y);
+        }
+
+        float  inv_scale = 1.0f / max(tm_scale, 1e-4f);
+        base = lerp(base, LinearTosRGB(SRGBToLinear(sky) * inv_scale), fog * fog);
+    }
+
+    [branch]
+    if ((ATMOS_SUN_GLOW > 0.0f) || (ATMOS_SUN_SCATTER > 0.0f))
+        fog_col = base;
+    else
+    {
+        float  sun     = saturate(sun_c);
+        float3 sun_col = lerp(base, Ldynamic_color.rgb, sun);
+        fog_col = lerp(base, sun_col, fogheight * ssfx_fog.z);
+    }
+    fog_amt = atmos_fog_mix_w(fogresult);
+    color   = lerp(color, SRGBToLinear(fog_col), fog_amt);
+    return fog;
+}
+#else
+float atmos_sky_height_fog(float3 P, float World_Py, float tm_scale, inout float3 color, out float3 fog_col, out float fog_amt)
+{
+    float fog = saturate(length(P) * fog_params.w + fog_params.x);
+    [branch]
+    if (fog <= 0.0f)
+    {
+        fog_col = fog_color.rgb;
+        fog_amt = 0.0f;
+        return 0.0f;
+    }
+
+    float3 dir = normalize(mul((float3x3)m_inv_V, P));
+
+    float fogheight = smoothstep(ssfx_fog.x, -ssfx_fog.x, World_Py);
+    float fogresult = saturate(fog + fogheight * (fog * ssfx_fog.y));
+
+    float  tan_el = dir.y * rsqrt(max(dot(dir.xz, dir.xz), 1e-8f));
+    float  t_h    = smoothstep(ATMOS_HORIZON_ELEV, ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND, tan_el);
+
+    float3 sky = 0.0f;
+    [branch]
+    if (t_h > 0.0f)
+    {
+        float3 dl = dir;
+        dl.y      = max(dl.y, ATMOS_HORIZON_ELEV);
+        sky = atmos_sky_dome(normalize(dl), lerp(8.0f, 4.0f, fogresult * fogresult));
+    }
+    [branch]
+    if (t_h < 1.0f)
+    {
+        float3 hor = atmos_sky_horizon(dir);
+        sky = (t_h > 0.0f) ? lerp(hor, sky, t_h) : hor;
+    }
+
+    float  inv_scale = 1.0f / max(tm_scale, 1e-4f);
+    float3 base      = lerp(fog_color.rgb, LinearTosRGB(SRGBToLinear(sky) * inv_scale), fog * fog);
+
+    float  sun       = saturate(dot(normalize(Ldynamic_dir.xyz), -normalize(P)));
+    float3 sun_col   = lerp(base, Ldynamic_color.rgb, sun);
+    fog_col = lerp(base, sun_col, fogheight * ssfx_fog.z);
+    fog_amt = fogresult;
+
+    color = lerp(color, fog_col, fogresult);
+    return fog;
+}
+#endif
+#endif
+
+#if defined(SSFX_FOG) && !ATMOS_MIP_FOG
+float atmos_ssfx_fog_terms(float3 P, float World_Py, out float3 fog_col)
+{
+    float  sun       = saturate(dot(normalize(Ldynamic_dir), -normalize(P)));
+    float3 sun_col   = lerp(fog_color, Ldynamic_color.rgb, sun);
+    float  fog       = saturate(length(P) * fog_params.w + fog_params.x);
+    float  fogheight = smoothstep(ssfx_fog.x, -ssfx_fog.x, World_Py);
+    fog_col = lerp(fog_color, sun_col, fogheight * ssfx_fog.z);
+    return saturate(fog + fogheight * (fog * ssfx_fog.y));
+}
+#endif
+
+#if !ATMOS_MIP_FOG && !defined(SSFX_FOG)
+
+float3 get_fog_color(float3 view_position)
+{
+    float3 temp = mul(m_inv_V, float4(view_position, 1.0)).xyz;
+    temp -= eye_position;
+    temp  = normalize(temp);
+
+    float2 rot;
+    sincos(sky_color.w, rot.x, rot.y);
+    temp.xz = float2(temp.x * rot.y - temp.z * rot.x,
+                     temp.x * rot.x + temp.z * rot.y);
+
+    float3 vabs = abs(temp);
+    float vmax = max(vabs.x, max(vabs.y, vabs.z));
+    temp /= vmax;
+    temp.y = temp.y * 2.0f - 1.0f;
+
+    return lerp(sky_s0.SampleLevel(smp_linear, temp, 8).xyz,
+                sky_s1.SampleLevel(smp_linear, temp, 8).xyz,
+                env_color.w) * sky_color.zyx;
+}
+#endif
+
+uniform float4 ssfx_hud_hemi;
+Texture2D s_motion_vectors;
+#ifdef SSFX_SSS
+Texture2D s_ssfx_sss;
+#endif
+
+Texture2D s_half_depth;
+
+#include "ssao.ps"
+
+#ifdef HDAO
+#define USE_HDAO 1
+#endif
+
+#ifdef SM_5
+Texture2D<float> s_occ;
+#endif // SM_5
+
+#if SSAO_QUALITY <=3
+#else
+#ifndef USE_HDAO
+#define USE_HDAO
+#endif
+#endif
+
+#ifdef USE_HDAO
+#if SSAO_QUALITY > 3
+#include "ssao_hdao_new.ps"
+#endif
+#define USE_HDAO_CODE
+#if SSAO_QUALITY <=3
+#define  g_f2RTSize ( screen_res.xy )
+
+#define g_txDepth s_position
+#define g_txNormal s_position
+
+#include "ssao_hdao.ps"
+#endif
+#else // USE_HDAO
+#ifdef    USE_HBAO
+#include "ssao_hbao.ps"
+#endif    //    USE_HBAO
+#endif // USE_HDAO
+
+struct    _input
+{
+    float4    tc0    : TEXCOORD0;    // tc.xy, tc.w = tonemap scale
+    float2    tcJ    : TEXCOORD1;    // jitter coords
+    float4 pos2d : SV_Position;
+};
+
+struct    _out
+{
+    float4    low        : SV_Target0;
+    float4    high    : SV_Target1;
+};
+
+float4 skin_ld_acc(int2 px)
+{
+#ifndef USE_MSAA
+    return s_accumulator.Load(int3(px, 0));
+#else
+    return s_accumulator.Load(int3(px, 0), 0);
+#endif
+}
+float4 skin_ld_pos(int2 px)
+{
+#ifndef USE_MSAA
+    return s_position.Load(int3(px, 0));
+#else
+    return s_position.Load(int3(px, 0), 0);
+#endif
+}
+float4 skin_ld_dif(int2 px)
+{
+#ifndef USE_MSAA
+    return s_diffuse.Load(int3(px, 0));
+#else
+    return s_diffuse.Load(int3(px, 0), 0);
+#endif
+}
+
+float3 atmos_bnc_rd_c1(float m, float4 C)
+{
+    bool   is_pbr = atmos_world_pbr(m) || hud_mtl_pbr(m);
+    float  met_a  = is_pbr ? atmos_pbr_metal(C) : 0.0f;
+    float3 c_b    = is_pbr ? saturate(C.rgb) : saturate(calc_albedo_boost(C.rgb, met_a));
+    return SRGBToLinear(c_b) * ((1.0f - met_a) * 0.92f);
+}
+
+static const float3 fth_tap[16] =
+{
+    float3(-0.2257722f,  0.2068258f, 0.8290291f), float3( 0.2845713f,  0.3711727f, 0.6456485f),
+    float3( 0.4946953f, -0.3146848f, 0.5028316f), float3(-0.3155616f, -0.6075943f, 0.3916056f),
+    float3(-0.7122560f,  0.2940091f, 0.3049828f), float3( 0.2537305f,  0.8089319f, 0.2375208f),
+    float3( 0.8971339f, -0.1972327f, 0.1849814f), float3(-0.1264872f, -0.9760896f, 0.1440637f),
+    float3( 0.1767767f,  0.0000000f, 0.9394131f), float3( 0.0345580f, -0.3937712f, 0.7316156f),
+    float3(-0.5222232f, -0.0923739f, 0.5697828f), float3(-0.1654658f,  0.6155250f, 0.4437473f),
+    float3( 0.6846422f,  0.2500301f, 0.3455908f), float3( 0.3433543f, -0.7337287f, 0.2691463f),
+    float3(-0.7647461f, -0.4431856f, 0.2096114f), float3(-0.5475066f,  0.7787725f, 0.1632455f)
+};
+
+static const uint  fth_list[16] = { 3, 5, 8, 14, 0, 2, 13, 15, 4, 6, 9, 11, 1, 7, 10, 12 };
+static const float fth_c0[4]    = { 0.5144505f, 0.5104294f, 0.4818086f, 0.4933115f };
+
+float3 atmos_bnc_quad(float4 L, float4 P, float3 Nn, float4 D, float2 pos2d)
+{
+    const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
+    float  sh      = saturate(-normalize(L_sun_dir_w.xyz).y);
+    float3 sun_lin = SRGBToLinear(max(L_sun_color.rgb * 3.5f, 0.0f));
+    float  E_cap   = max(dot(ATMOS_BNC_GROUND * 0.8f * sun_lin, LUM) * sh * 1.85f, 0.12f);
+    float3 Ls      = normalize(-L_sun_dir_e.xyz);
+    float3 Rd      = atmos_bnc_rd_c1(P.w, D);
+    float3 irr     = L.rgb / max(Rd, 0.015f);
+    bool   c       = L.a < 1e-5f && P.z > SKY_EPS && P.z < 20.0f
+                  && abs(P.w - MAT_FLORA_SENTINEL) > MAT_FLORA_SENTINEL_E && (SSFX_IS_TERRAIN(P.w) || !atmos_is_hud_mtl(P.w))
+                  && dot(Rd, LUM) >= 1e-3f && dot(irr, LUM) < E_cap;
+    float  cw = c ? 1.0f : 0.0f;
+    float  fx = ((uint(pos2d.x) & 1u) == 0u) ? 1.0f : -1.0f;
+    float  fy = ((uint(pos2d.y) & 1u) == 0u) ? 1.0f : -1.0f;
+    float4 a0 = float4(irr * cw, cw);
+    float3 a1 = P.xyz;
+    float3 a2 = Nn;
+    float4 h0 = a0 + fx * ddx_fine(a0);
+    float3 h1 = a1 + fx * ddx_fine(a1);
+    float3 h2 = a2 + fx * ddx_fine(a2);
+    float4 v0 = a0 + fy * ddy_fine(a0);
+    float3 v1 = a1 + fy * ddy_fine(a1);
+    float3 v2 = a2 + fy * ddy_fine(a2);
+    float4 d0 = h0 + fy * ddy_fine(h0);
+    float3 d1 = h1 + fy * ddy_fine(h1);
+    float3 d2 = h2 + fy * ddy_fine(h2);
+    bool   back_sun = (dot(Nn, Ls) <= 0.02f);
+    float  tolp = max(0.05f, 0.015f * P.z);
+    float  tolz = 0.20f * P.z;
+    float3 sum = a0.rgb;
+    float  n   = cw;
+    [unroll]
+    for (int q = 0; q < 3; q++)
+    {
+        float4 o0 = (q == 0) ? h0 : (q == 1) ? v0 : d0;
+        float3 o1 = (q == 0) ? h1 : (q == 1) ? v1 : d1;
+        float3 o2 = (q == 0) ? h2 : (q == 1) ? v2 : d2;
+        bool ok = o0.w > 0.5f && abs(o1.z - P.z) <= tolz && dot(o2, Nn) >= 0.78f
+               && !(back_sun && dot(o2, Ls) > 0.05f) && abs(dot(o1 - P.xyz, Nn)) <= tolp;
+        sum += ok ? o0.rgb : 0.0f;
+        n   += ok ? 1.0f : 0.0f;
+    }
+    return (n > 1.5f) ? sum / n : irr;
+}
+
+float3 atmos_bnc_denoise(float4 L0, float2 pos2d, float4 P, float3 Nn0, float4 D, float3 irr_q)
+{
+    const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
+    float3 up      = normalize(mul((float3x3)m_V, float3(0.0f, 1.0f, 0.0f)));
+    if (dot(Nn0, up) > 0.90f) return L0.rgb;
+    float  sh      = saturate(-normalize(L_sun_dir_w.xyz).y);
+    if (sh <= 0.0f) return L0.rgb;
+    float3 Ls      = normalize(-L_sun_dir_e.xyz);
+    float3 sun_lin = SRGBToLinear(max(L_sun_color.rgb * 3.5f, 0.0f));
+    if (dot(sun_lin, LUM) <= 1e-4f) return L0.rgb;
+    bool   back_sun = (dot(Nn0, Ls) <= 0.02f);
+    float  bnc_max  = dot(ATMOS_BNC_GROUND * 0.8f * sun_lin, LUM) * sh;
+    float  E_cap    = max(bnc_max * 1.85f, 0.12f);
+    float3 Rd0      = atmos_bnc_rd_c1(P.w, D);
+    if (dot(Rd0, LUM) < 1e-3f) return L0.rgb;
+    float3 irr0     = L0.rgb / max(Rd0, 0.015f);
+    float  lum0     = dot(irr0, LUM);
+    if (lum0 >= E_cap) return L0.rgb;
+    irr0 = irr_q;
+    lum0 = dot(irr0, LUM);
+    uint   fs   = uint(ssfx_timedelta.y) & 3u;
+    float  c0   = fth_c0[fs];
+    int2   pmax = int2(screen_res.xy) - 1;
+    float  R    = clamp(0.20f / max(P.z * abs(pos_decompression_params.z), 1e-5f), 4.0f, screen_res.y * 0.024f) * 1.50f;
+    float  tolp = max(0.05f, 0.015f * P.z);
+    float  tolz = 0.20f * P.z;
+    float3 sum  = irr0 * c0;
+    float  wsum = c0;
+    float3 sum_g  = irr0 * c0;
+    float  wsum_g = c0;
+    int2   pb[4];
+    float4 Pb[4], Lb[4], Cb[4];
+    [unroll]
+    for (int j = 0; j < 4; j++)
+    {
+        pb[j] = clamp(int2(round(pos2d + fth_tap[fth_list[fs * 4u + uint(j)]].xy * R)), int2(0, 0), pmax);
+        Pb[j] = skin_ld_pos(pb[j]);
+        Lb[j] = skin_ld_acc(pb[j]);
+        Cb[j] = skin_ld_dif(pb[j]);
+    }
+    [unroll]
+    for (int k = 0; k < 4; k++)
+    {
+        int    i   = int(fth_list[fs * 4u + uint(k)]);
+        int2   px  = pb[k];
+        float4 Pn  = Pb[k];
+        if (Pn.z <= SKY_EPS || abs(Pn.z - P.z) > tolz) continue;
+        float3 Nn = gbuf_unpack_normal(Pn.xy);
+        if (dot(Nn, Nn0) < 0.78f) continue;
+        if (back_sun && dot(Nn, Ls) > 0.05f) continue;
+        float3 Pn_pos = float3(Pn.z * ((float2(px) + 0.5f) * pos_decompression_params.zw - pos_decompression_params.xy), Pn.z);
+        if (abs(dot(Pn_pos - P.xyz, Nn0)) > tolp) continue;
+        float  mn = gbuf_unpack_mtl(Pn.w);
+        if (abs(mn - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E || (!SSFX_IS_TERRAIN(mn) && atmos_is_hud_mtl(mn))) continue;
+        float4 Ln = Lb[k];
+        if (Ln.a > 1e-5f) continue;
+        float4 Cn  = Cb[k];
+        float3 Rdn = atmos_bnc_rd_c1(mn, Cn);
+        if (dot(Rdn, LUM) < 1e-3f) continue;
+        float3 irrn = Ln.rgb / max(Rdn, 0.015f);
+        float  lumn = dot(irrn, LUM);
+        if (lumn >= E_cap) continue;
+        float  dlum = abs(lumn - lum0) / max(max(lum0, lumn), 0.03f);
+        float  w_g  = fth_tap[i].z;
+        sum_g  += w_g * irrn;
+        wsum_g += w_g;
+        if (dlum > 0.70f) continue;
+        float w = w_g * exp(-dlum * dlum * 4.0f);
+        sum  += w * irrn;
+        wsum += w;
+    }
+    float3 irr_f = lerp(sum_g / wsum_g, sum / wsum, saturate((wsum / wsum_g - 0.15f) * 5.0f));
+    return irr_f * Rd0;
+}
+
+float3 skin_blur(float4 L0, float2 pos2d, float4 P, float4 D)
+{
+    const float3 LUM = float3(0.2126f, 0.7152f, 0.0722f);
+    float3 alb0 = max(SRGBToLinear(saturate(D.rgb)), 0.02f);
+    float3 irr0 = L0.rgb / alb0;
+
+    bool   hud = atmos_is_hud_mtl(P.w);
+    float  hs  = hud ? atmos_hud_view_scale() : 1.0f;
+    float  fp  = max(P.z * abs(pos_decompression_params.z) * hs, 1e-7f);
+    float  R   = clamp(SKIN_BLUR_MM * 1e-3f * (hud ? SKIN_HUD_SCALE : 1.0f) / fp, 1.0f, 48.0f);
+    float3 sg  = max(R * 0.5f * skin_spread(), 0.35f);
+    float  tol = 0.02f * P.z + 2.0f * R * fp;
+
+    float2 q   = floor(pos2d) + 5.588238f * floor(frac(timers.x * 0.25f) * 240.0f);
+    float  n   = frac(52.9829189f * frac(dot(q, float2(0.06711056f, 0.00583715f))));
+    int2   p0  = int2(floor(pos2d));
+
+    float3 sum  = irr0;
+    float3 wsum = 1.0f;
+    [loop]
+    for (int i = 0; i < 16; i++)
+    {
+        float  r  = sqrt((i + 0.5f) / 16.0f) * R;
+        float  a  = (i + n) * 2.39996323f;
+        int2   o  = int2(round(float2(cos(a), sin(a)) * r));
+        int2   px = p0 + o;
+        float4 Pn = skin_ld_pos(px);
+        float4 Cn = skin_ld_dif(px);
+        if (abs(Pn.z - P.z) > tol || !atmos_skin_sun_pass(gbuf_unpack_mtl(Pn.w), Cn))
+            continue;
+        float3 irr = skin_ld_acc(px).rgb / max(SRGBToLinear(saturate(Cn.rgb)), 0.02f);
+        float3 w   = exp(-dot((float2)o, (float2)o) / (2.0f * sg * sg));
+        sum  += w * irr;
+        wsum += w;
+    }
+
+    float  li   = dot(irr0, LUM);
+    float3 tint = (li > 1e-5f) ? irr0 / li : 1.0f.xxx;
+    return (sum / wsum) * alb0 + L0.a * tint;
+}
+
+#ifndef MSAA_OPTIMIZATION
+_out main ( _input I )
+#else
+_out main ( _input I, uint iSample : SV_SAMPLEINDEX )
+#endif
+{
+    gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc0, I.pos2d, ISAMPLE) );
+
+    // Sample the buffers:
+    float4    P = float4( gbd.P, gbd.mtl );    // position.(mtl or sun)
+    float4    N = float4( gbd.N, gbd.hemi );        // normal.hemi
+    float4    D = float4( gbd.C, gbd.gloss );        // rgb.gloss
+
+    hm_specaa_setup(N.xyz, P.w);
+
+#if ATMOS_HORIZON
+#ifndef USE_MSAA
+    [branch]
+    if (!(abs(P.w - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E))
+#endif
+        hm_geo_setup(P.xyz, I.pos2d.xy);
+#endif
+
+#ifndef USE_MSAA
+    float4    L = s_accumulator.Sample( smp_nofilter, I.tc0);    // diffuse.specular
+#else
+    float4   L = s_accumulator.Load( int3( I.tc0 * screen_res.xy, 0 ), ISAMPLE );
+#endif
+
+    float3 bnc_q = atmos_bnc_quad(L, P, normalize(N.xyz), D, I.pos2d.xy);
+
+    // static sun
+    float mtl = P.w;
+
+#ifdef USE_R2_STATIC_SUN
+    float sun_occ = P.w*2;
+
+    mtl = xmaterial;
+    L.rgb += SRGBToLinear(D.rgb * Ldynamic_color.rgb * sun_occ) * plight_infinity    (mtl, P.xyz, N.xyz, D.xyzw, Ldynamic_dir);
+#endif
+
+    //  Calculate SSAO
+
+#ifdef USE_MSAA
+    int2    texCoord = I.pos2d;
+#endif
+
+    float3 occ = float3(1.0,1.0,1.0);
+
+#ifdef USE_HDAO
+#ifdef SM_5
+#if SSAO_QUALITY > 3
+     occ = s_occ.Sample( smp_nofilter, I.tc0);
+#else // SSAO_QUALITY > 3
+     occ = calc_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
+#endif // SSAO_QUALITY > 3
+#else // SM_5
+#if SSAO_QUALITY > 3
+     occ = calc_new_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
+#else // SSAO_QUALITY > 3
+     occ = calc_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
+#endif // SSAO_QUALITY > 3
+#endif // SM_5
+#else // USE_HDAO
+#ifdef USE_HBAO
+     occ = calc_hbao( P.z, N, I.tc0, I.pos2d );
+#else // USE_HBAO
+    occ = 0;//calc_ssdo(P, N, I.tc0, I.pos2d, ISAMPLE);
+#endif
+#endif // USE_HDAO
+
+#ifdef SSAO_QUALITY
+    occ = compute_colored_ao(occ.x, D.xyz);
+#endif
+
+#ifndef USE_R2_STATIC_SUN
+    [branch]
+    if (atmos_skin_sun_pass(P.w, D))
+    {
+        L.rgb = skin_blur(L, I.pos2d.xy, P, D);
+        L.a   = 0.0f;
+    }
+    else if (L.a < 1e-5f && P.z > SKY_EPS && P.z < 20.0f
+             && abs(P.w - MAT_FLORA_SENTINEL) > MAT_FLORA_SENTINEL_E && (SSFX_IS_TERRAIN(P.w) || !atmos_is_hud_mtl(P.w)))
+    {
+        L.rgb = atmos_bnc_denoise(L, I.pos2d.xy, P, normalize(N.xyz), D, bnc_q);
+    }
+#endif
+
+    float bladeShade = 0.0f;
+    bool grassReceiver = abs(mtl - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E && flora_is_grass(D,mtl);
+#ifndef USE_R2_STATIC_SUN
+    if (grassReceiver)
+    {
+        bladeShade = saturate(-L.a);
+        L.a = max(L.a,0.0f);
+#ifdef SSFX_SSS
+        // Local lights can overwrite accumulator alpha. Read this camera's
+        // contact visibility separately, only for matching scene depth.
+        float4 contact = s_ssfx_sss.Load(int3(int2(I.pos2d.xy),0));
+        float guide = saturate(log2(1.0f + max(P.z,0.0f)) * 0.1f);
+        if (contact.g > 0.0f && abs(contact.g-guide) < 1.5f/255.0f && contact.b < 0.994f)
+            bladeShade = max(bladeShade,1.0f-saturate(contact.b));
+#endif
+    }
+#endif
+    L.rgb += L.a * SRGBToLinear(D.rgb); //illum in alpha
+
+    // HUD Mask
+    float HudMask = atmos_is_hud_id(s_motion_vectors.Sample(smp_nofilter, I.tc0).b) ? 1.0f : 0.0f;
+
+    // HUD hemi
+    float env_fac = 1.0 - saturate(dot(env_color.rgb, 0.15f));
+    float hud_hemi = N.w + ssfx_hud_hemi.x * env_fac;
+
+    // hemisphere
+    float3 hdiffuse, hspecular;
+#if defined(SSFX_INDIRECT_LIGHT) && defined(GB_ENABLE) && GB_ENABLE && GB_FOLLOW_IL_INTENSITY
+  #if ATMOS_IL
+    gb_il_scale    = ssfx_il_setup.y / GB_IL_INTENSITY_REF * lerp(1.0f, ssfx_il_setup2.y, HudMask);
+  #else
+    gb_il_scale    = lerp(1.0f, ssfx_il_setup2.y, HudMask);
+  #endif
+    gb_flora_scale = ssfx_il_setup2.z;
+    gb_vibrance    = ssfx_il_setup.z;
+#endif
+#if defined(SSFX_INDIRECT_LIGHT) && ATMOS_IL && defined(GB_ENABLE) && GB_ENABLE
+    gb_ss_weight = (1.0f - smoothstep(ssfx_il_setup2.x * 0.7f, ssfx_il_setup2.x, P.z)) * (1.0f - HudMask);
+#endif
+#ifdef SSFX_AO
+    hm_ao = max(ssfx_ao.Sample(smp_linear, I.tc0).w, saturate(ssfx_ao_setup2.w));
+#else
+    hm_ao = occ.x;
+#endif
+    // Thin alpha-tested blades occlude less sky than opaque geometry.
+    if (grassReceiver) hm_ao = lerp(1.0f,saturate(hm_ao),0.60f);
+#if defined(SSFX_SSR) && ATMOS_SSR
+    hm_ssr_intensity = saturate(ssfx_ssr_2.x);
+#else
+    hm_ssr_intensity = 0.0f;
+#endif
+    atmos_hud_hs_load(int2(I.pos2d.xy), mtl);
+    g_hm_sky_lin = SRGBToLinear(saturate(sky_color.bgr) * SKY_TINT_GAIN);
+    hmodel    (hdiffuse, hspecular, mtl, lerp(N.w, hud_hemi, HudMask), D, P.xyz, N.xyz);
+
+#if defined(SSFX_INDIRECT_LIGHT) && ATMOS_IL
+    float3 il_in = 0;
+    if (P.z < ssfx_il_setup2.x && P.z > 1e-3f)
+        il_in = il_upsample(I.tc0 / ssfx_il_setup.x, log2(P.z));
+    il_in *= lerp(1.0f, ssfx_il_setup2.y, HudMask);
+    il_in  = max(0.0f, vibrance(il_in, ssfx_il_setup.z)) * ssfx_il_setup.y;
+    float3 il_add = hm_bounce_response * il_in;
+#elif defined(SSFX_INDIRECT_LIGHT)
+    float3 IL_sample = ssfx_il.Sample(smp_linear, clamp(I.tc0 / ssfx_il_setup.x, 0.5f / screen_res.xy, (max(ceil(screen_res.xy / ssfx_il_setup.x - 0.5f), 1.0f) - 0.5f) / screen_res.xy)).rgb;
+
+    // Lower highs ~ Higher lows.
+    IL_sample *= 1.0f / (1.0 + IL_sample);
+
+    // Apply HUD intensity
+    IL_sample *= lerp(1.0f, ssfx_il_setup2.y, HudMask);
+
+    // Vibrance
+    IL_sample = vibrance( IL_sample, ssfx_il_setup.z );
+
+    hdiffuse *= lerp(1.0f, IL_sample * (30.0f * ssfx_il_setup.y), IL_sample); // 30
+#endif
+
+    hdiffuse.rgb  = max(0.0f, hdiffuse.rgb);
+    hspecular.rgb = max(0.0f, hspecular.rgb);
+
+#if defined(SSFX_INDIRECT_LIGHT) && ATMOS_IL
+    hdiffuse.rgb += il_add;
+#endif
+
+    // Use the shadow receiver's visibility, independent of blade albedo,
+    // normal, local lights and the brightness of nearby terrain.
+#ifndef USE_R2_STATIC_SUN
+    float sunEnergy = dot(SRGBToLinear(max(L_sun_color.rgb * 3.5f,0.0f)),float3(0.2126f,0.7152f,0.0722f));
+    float shade = bladeShade * smoothstep(0.015f,0.35f,sunEnergy);
+    // Direct light already includes sun visibility. Retain the sky fill.
+    hdiffuse *= 1.0f - 0.16f * shade;
+    hspecular *= 1.0f - 0.25f * shade;
+#endif
+    float3 color = L.rgb + hdiffuse.rgb + hspecular.rgb;
+
+    color = max(0.0f, color);
+
+#ifdef SSFX_BEEFS_NVG
+    float lua_param_nvg_generation = floor(shader_param_8.x);            // 1, 2, or 3
+    float lua_param_nvg_num_tubes = frac(shader_param_8.x) * 10.0f;        // 1, 2, 4, 1.1, or 1.2
+    float lua_param_nvg_gain_current = floor(shader_param_8.y) / 10.0f;
+    float lua_param_vignette_current = floor(shader_param_8.z) / 100.0f;
+
+    // NVG reduces gloss to 0 inside mask
+    D.a *= (1.0 - compute_lens_mask(aspect_ratio_correction(I.tc0), lua_param_nvg_num_tubes));
+#endif
+
+    float3 atmos_nofog_lin = color;
+    float3 atmos_fog_col   = fog_color.rgb;
+    float  atmos_fog_amt   = 0.0f;
+
+    // here should be distance fog
+#ifdef SSFX_FOG
+    float  fog_lin = saturate(length(P.xyz) * fog_params.w + fog_params.x);
+    float3 WorldP  = 0.0f;
+    float  fog     = 0.0f;
+  #if ATMOS_FOG_SUN
+    [branch]
+    if (((HudMask < 0.5f) && ((ATMOS_FOG_HAZE > 0.0f) || (ATMOS_FOG_GROUND > 0.0f))) ? true : (fog_lin > 0.0f))
+    {
+        WorldP = mul(m_inv_V, float4(P.xyz, 1));
+        fog    = atmos_sky_height_fog(P.xyz, WorldP, I.tc0.w, color, atmos_fog_col, atmos_fog_amt);
+    }
+  #else
+    [branch]
+    if (fog_lin > 0.0f)
+    {
+        color  = LinearTosRGB(color);
+        WorldP = mul(m_inv_V, float4(P.xyz, 1));
+  #if ATMOS_MIP_FOG
+        fog    = atmos_sky_height_fog(P.xyz, WorldP.y, I.tc0.w, color, atmos_fog_col, atmos_fog_amt);
+  #else
+        fog    = SSFX_HEIGHT_FOG(P.xyz, WorldP.y, color);
+  #endif
+        color  = SRGBToLinear(color);
+    }
+  #endif
+#elif ATMOS_MIP_FOG
+    color = Calc_Fog_Linear(P.xyz, color);
+
+    float fog = saturate(length(P.xyz) * fog_params.w + fog_params.x);
+#else
+    float3 WorldP   = mul(m_inv_V, float4(P.xyz, 1));
+    float  distance = length(P.xyz);
+    float  fogD     = saturate(distance * fog_params.w + fog_params.x);
+    float  fogH     = saturate(exp(-WorldP.y * 0.002));
+    float  fog      = fogD * fogH;
+
+    color = SRGBToLinear(lerp(LinearTosRGB(color), get_fog_color(P.xyz), fog));
+#endif
+
+#if defined(SSFX_FOG) && ATMOS_MIP_FOG
+    float skyblend = smoothstep(ATMOS_SKYBLEND_START, 1.0f, fog);
+#else
+    float skyblend = saturate(fog * fog * fog);
+#endif
+
+    float        tm_scale        = I.tc0.w; // interpolated from VS
+
+    _out        o;
+
+#ifndef SSFX_BEEFS_NVG
+
+    tonemap_linear(o.low, o.high, color, tm_scale);
+    o.low.rgb = atmos_ldr_dither(o.low.rgb, I.pos2d.xy);
+    o.low.a = skyblend;
+    o.high.a = skyblend;
+
+    return o;
+
+#else
+    bool nvg_lens = false;
+    [branch] if (lua_param_nvg_generation > 0.0f)
+        nvg_lens = compute_lens_mask(aspect_ratio_correction(I.tc0), lua_param_nvg_num_tubes) > 0.5f;
+    if (nvg_lens)
+    {
+        float lua_param_nvg_gain_offset = floor(shader_param_8.w) / 10.0f;
+#ifdef SSFX_FOG
+        tonemap_linear(o.low, o.high, atmos_nofog_lin, 10.0f * lua_param_nvg_gain_offset);
+#else
+        tonemap_linear(o.low, o.high, color, 10.0f * lua_param_nvg_gain_offset);
+#endif
+
+        // Turn split tonemapping data to YUV and discard UV
+        o.low.r = dot(o.low.rgb, luma_conversion_coeff);
+        o.high.r = dot(o.high.rgb, luma_conversion_coeff);
+
+        o.low.r *= 4.0f;
+        o.high.r *= 4.0f;
+
+        // Turn s_accumulator data in to YUV and discard UV
+        o.low.g = pow(dot(L.rgb, luma_conversion_coeff),2.0f)*1.3f;
+        o.high.g = o.low.g;
+
+        // Turn albedo into YUV and discard UV
+        o.low.b = dot(D.rgb, luma_conversion_coeff);
+        o.high.b = o.low.b;
+
+#ifdef SSFX_FOG
+  #if !ATMOS_MIP_FOG
+        atmos_fog_amt = atmos_ssfx_fog_terms(P.xyz, WorldP.y, atmos_fog_col);
+  #endif
+        float4 fog_low, fog_high;
+        tonemap(fog_low, fog_high, atmos_fog_col, tm_scale);
+
+        o.low.r  = lerp(o.low.r,  dot(fog_low.rgb  * 5.0f, luma_conversion_coeff) * sky_brightness_factor, atmos_fog_amt);
+        o.high.r = lerp(o.high.r, dot(fog_high.rgb * 5.0f, luma_conversion_coeff) * sky_brightness_factor, atmos_fog_amt);
+        o.low.gb  *= 1.0f - atmos_fog_amt;
+        o.high.gb *= 1.0f - atmos_fog_amt;
+#endif
+
+        o.low *= lua_param_nvg_gain_current;
+        o.high *= lua_param_nvg_gain_current;
+
+        // Extra
+        o.low.a = skyblend;
+        o.high.a = skyblend;
+
+        // APPLY VIGNETTE
+        float vignette = calc_vignette(lua_param_nvg_num_tubes, I.tc0, lua_param_vignette_current+0.02);
+
+        o.high = clamp(o.high,0.0,1.0);
+        o.low= clamp(o.low,0.0,1.0);
+
+        o.high.rgb *= vignette;
+        o.low.rgb *= vignette;
+
+    }
+    else
+    {
+        tonemap_linear(o.low, o.high, color, tm_scale);
+        o.low.rgb = atmos_ldr_dither(o.low.rgb, I.pos2d.xy);
+        o.low.a = skyblend;
+        o.high.a = skyblend;
+    }
+    return o;
+#endif
+
+}

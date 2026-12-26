@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # configs
 
-**2.2.8** · Файлов с подпапками — 1 · 2.87 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [z&#95;rak&#95;global&#95;base&#95;configs.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B0%5D%5BWPN%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20Anomaly%20BASE%20%28OBT%29%5D/db/configs/z_rak_global_base_configs.xdb0) | 2.87 МБ | `cc003f019592` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>z_rak_global_base_configs.xdb0</code> | 2869416 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>cc003f0195926add1bc48792a1d59c59cc17be282e099c3d0e1aba0b23b3c36e</code> |

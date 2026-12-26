@@ -1,0 +1,42 @@
+-- mag support wrapper
+
+local function supports_mags(wpn)
+    if wuut_mags then
+		local defaultMagSection = wuut_mags.WeaponGetDefaulMagSection(wpn)
+		local defaultMagSectionExists = system_ini():section_exist(defaultMagSection)
+		return defaultMagSectionExists
+    elseif magazines then
+        return magazine_binder.is_supported_weapon(wpn)
+    else return false
+    end
+end
+
+-- Detached weapons have no inventory to receive an ejected magazine.
+-- The ground action must remove it first, even when it contains zero rounds.
+function is_mag_loaded(wpn)
+    if not wpn then return false end
+    if wuut_mags then
+        return supports_mags(wpn) and wuut_mags.MagazineInWeaponIsValid(wpn)
+    end
+    if magazines and magazine_binder and magazine_binder.is_supported_weapon(wpn) then
+        local mag = magazine_binder.get_mag_loaded(wpn:id())
+        return mag and mag.section and mag.section ~= "no_mag" or false
+    end
+    return false
+end
+
+function eject_mag(wpn)
+    if not supports_mags(wpn) then 
+        wpn:force_unload_magazine(true) 
+        return
+    end
+    
+    if wuut_mags and wuut_mags.MagazineInWeaponIsValid(wpn) then
+        return wuut_mags.weapon_eject_mag_functor(wpn)
+    elseif magazines then
+        local ok = pcall(magazines.eject_magazine, wpn)
+        if not ok then
+            wpn:force_unload_magazine(true)
+        end
+    else wpn:force_unload_magazine(true) end
+end

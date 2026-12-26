@@ -1,12 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # item
 
-**2.2.8** · Файлов с подпапками — 4 · 4.19 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [item&#95;pornmax.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Pinup%20Collect%20%E2%80%94%20%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%86%D0%B8%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%BE%D0%B2/gamedata/textures/item/item_pornmax.dds) | 1.05 МБ | `ad138f062f58` |
-| [item&#95;porn&#95;pb.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Pinup%20Collect%20%E2%80%94%20%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%86%D0%B8%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%BE%D0%B2/gamedata/textures/item/item_porn_pb.dds) | 1.05 МБ | `ef2162bda1fa` |
-| [item&#95;xx&#95;mil1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Pinup%20Collect%20%E2%80%94%20%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%86%D0%B8%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%BE%D0%B2/gamedata/textures/item/item_xx_mil1.dds) | 1.05 МБ | `ece8c3f56f2c` |
-| [item&#95;xx&#95;mil2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Pinup%20Collect%20%E2%80%94%20%D0%9A%D0%BE%D0%BB%D0%BB%D0%B5%D0%BA%D1%86%D0%B8%D1%8F%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D0%BE%D0%B2/gamedata/textures/item/item_xx_mil2.dds) | 1.05 МБ | `142197df5c68` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>item_porn_pb.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>ef2162bda1fa905684614326b957b79661280fe7ee2954994cece0b304db3e56</code> |
+| <code>item_pornmax.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>ad138f062f5834cff3058082f9b30fa3588779872276be7b0523b52e52602de4</code> |
+| <code>item_xx_mil1.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>ece8c3f56f2c235eb5ffda66984e0c8736efe3fd399c73fe10ed8b0b17a2b707</code> |
+| <code>item_xx_mil2.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>142197df5c6809f434a0e668019795dd32dffdc62807dc54f26a623c31c7ffe7</code> |

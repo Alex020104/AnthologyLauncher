@@ -1,0 +1,183 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: SSR - Gloss Phase
+ * @ Modified time: 2026-11-02 08:24:48
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+#include "settings_screenspace_SSR.h"
+#include "atmos_ssr_pack.h"
+#include "atmos_hud_hs.h"
+
+uniform float4 ssfx_ssr_2;
+uniform float4 ssfx_is_underground;
+uniform float4 ssfx_hud_hemi;
+
+Texture2D s_motion_vectors;
+
+#ifndef TERRAIN_PUDDLE_GLOSS_LO
+#define TERRAIN_PUDDLE_GLOSS_LO 0.45f
+#define TERRAIN_PUDDLE_GLOSS_HI 0.75f
+#endif
+
+#define SSR_WATER_IOR          1.333f
+
+#define SSR_ROUGH_MAX          0.35f
+#define SSR_ROUGH_TRACE_MAX    0.65f
+#define SSR_ROUGH_WEIGHT_LO    0.04f
+#define SSR_ROUGH_WEIGHT_HI    0.15f
+
+float FresnelDielectric(float cos_i, float eta)
+{
+    float g2 = eta * eta - 1.0f + cos_i * cos_i;
+    if (g2 < 0.0f)
+        return 1.0f;
+    float g = sqrt(g2);
+    float A = (g - cos_i) / (g + cos_i);
+    float B = (cos_i * (g + cos_i) - 1.0f) / (cos_i * (g - cos_i) + 1.0f);
+    return 0.5f * A * A * (1.0f + B * B);
+}
+
+float3 SSR_VisibleSky(float3 dir, float intensity)
+{
+    dir = SSFX_yaw_vector(dir, -sky_color.w);
+    dir.y = (dir.y - max(cos(dir.x) * 0.65f, cos(dir.z) * 0.65f)) * 2.1f;
+    dir.y -= -0.35f;
+
+    float3 sky = lerp(sky_s0.SampleLevel(smp_base, dir, 0).xyz, sky_s1.SampleLevel(smp_base, dir, 0).xyz, L_ambient.w);
+    sky *= saturate(sky_color.bgr) * SKY_TINT_GAIN;
+
+    float4 lo, hi;
+    tonemap(lo, hi, sky, intensity);
+    return lo.rgb;
+}
+
+float4 main(p_screen I) : SV_Target
+{
+#ifndef USE_MSAA
+    float4 Pos = s_position.Sample(smp_nofilter, I.tc0);
+    float4 D   = s_diffuse.Sample(smp_nofilter, I.tc0);
+#else
+    float4 Pos = s_position.Load(int3(I.hpos.xy, 0), 0);
+    float4 D   = s_diffuse.Load(int3(I.hpos.xy, 0), 0);
+#endif
+    float gloss = D.a;
+
+    float ssr_master = saturate(ssfx_ssr_2.x);
+
+    float3 P    = float3(Pos.z * (I.hpos.xy * pos_decompression_params.zw - pos_decompression_params.xy), Pos.z);
+#ifdef USE_MSAA
+    hm_geo_setup(P, I.hpos.xy);
+#endif
+
+    if (Pos.z < SKY_EPS || ssr_master <= 0.0f)
+        return 0;
+
+    float3 N    = normalize(gbuf_unpack_normal(Pos.xy));
+    float  mtl  = gbuf_unpack_mtl(Pos.w);
+    g_atmos_gbuf_n = Pos.xy;
+    float  hemi = saturate(gbuf_unpack_hemi(Pos.w));
+
+    bool m_terrain = abs(mtl - MAT_TERRAIN_SENTINEL) <= MAT_TERRAIN_SENTINEL_E;
+    float water_t  = m_terrain ? terrain_puddle(D, mtl) : 0.0f;
+    if (m_terrain)
+    {
+        if (water_t <= 0.0f)
+            return 0;
+    }
+    else
+    {
+        bool is_pbr_m = atmos_world_pbr(mtl) || hud_mtl_pbr(mtl) || atmos_flora_pbr(mtl);
+        if (is_pbr_m ? (gloss <= (1.0f - SSR_ROUGH_TRACE_MAX)) : (gloss < 0.04f))
+            return 0;
+        if ((atmos_world_pbr(mtl) || hud_mtl_pbr(mtl)) && atmos_pbr_cloth(D))
+            return 0;
+    }
+
+    float3 inVec     = normalize(P.xyz);
+    float3 nw        = normalize(mul((float3x3)m_inv_V, N));
+    float3 v2point   = normalize(mul((float3x3)m_inv_V, inVec));
+    float3 v2reflect = reflect(v2point, nw);
+    float  NdotV     = saturate(dot(nw, -v2point));
+
+    float3 WorldP     = mul(m_inv_V, float4(P.xyz, 1.0f)).xyz;
+    float  fogD       = saturate(length(P.xyz) * fog_params.w + fog_params.x);
+    float  fogH       = saturate(exp(-WorldP.y * 0.002f));
+    float  visibility = 1.0f - fogD * fogH;
+
+
+    if (m_terrain)
+    {
+        float water = water_t;
+
+    #ifdef G_SSR_CHEAP_SKYBOX
+        float3 sky = SSFX_calc_env(v2reflect) * ssfx_ssr_2.y * !ssfx_is_underground.x;
+    #else
+        float3 sky = SSR_VisibleSky(v2reflect, ssfx_ssr_2.y) * !ssfx_is_underground.x;
+    #endif
+
+        return float4(sky, sqrt(water * FresnelDielectric(NdotV, SSR_WATER_IOR) * visibility * ssr_master));
+    }
+
+    HmMaterial M = hm_material(mtl, D);
+
+    [branch]
+    if (M.rough >= SSR_ROUGH_TRACE_MAX || M.cloth)
+        return 0;
+
+    float3 Rd, Rs;
+    hm_response(M, D, -v2point, nw, Rd, Rs);
+
+    float  env_fac = 1.0f - saturate(dot(env_color.rgb, 0.15f));
+    float  h       = M.hud ? hemi + ssfx_hud_hemi.x * env_fac : hemi;
+    float  vis_ssr = M.hud ? saturate(h / ATMOS_BHUD_OPEN) : hemi;
+    float spec_occ = SpecularOcclusion(NdotV, vis_ssr, M.rough * M.rough);
+    Rs *= lerp(0.35f, 1.0f, spec_occ);
+
+    float glossy = 1.0f - smoothstep(0.5f * SSR_ROUGH_MAX, SSR_ROUGH_MAX, M.rough);
+    float strong = smoothstep(SSR_ROUGH_WEIGHT_LO, SSR_ROUGH_WEIGHT_HI, max(Rs.r, max(Rs.g, Rs.b)))
+                 * (1.0f - smoothstep(SSR_ROUGH_TRACE_MAX * (5.0f / 6.0f), SSR_ROUGH_TRACE_MAX, M.rough));
+    float3 W = Rs * max(glossy, strong);
+    float3 W_eff, W_rem;
+
+    [branch]
+    if (M.hud)
+    {
+        float wi = max(ssfx_ssr_2.z, 0.0f);
+        W_eff = min(W * wi, max(ssfx_ssr_2.w, 0.0f)) * visibility;
+        W_rem = min(W * min(wi, 1.0f) * visibility, W_eff);
+    }
+    else
+    {
+        W_eff = W * visibility * ssr_master;
+        W_rem = W_eff;
+    }
+
+    if (M.hud || P.z < 1.0f)
+    {
+        float k = smoothstep(0.7f, 0.95f, reflect(normalize(P), N).z);
+        W_eff *= k;
+        W_rem *= k;
+    }
+
+    if (max(W_eff.r, max(W_eff.g, W_eff.b)) <= 0.0f)
+        return 0;
+#ifndef USE_MSAA
+    hm_geo_setup(P, I.hpos.xy);
+#endif
+
+    float3 env_col_lin, amb_col_lin;
+    hm_weather_colors(env_col_lin, amb_col_lin);
+    if (M.hud)
+        atmos_hud_hs_load(int2(I.hpos.xy), mtl);
+    g_hm_sky_lin = SRGBToLinear(saturate(sky_color.bgr) * SKY_TINT_GAIN);
+    float3 env_refl_lin = g_hm_sky_lin * ATMOS_REFL_LEVEL;
+    float3 env_s = hm_reflection_ssr(M, h, P, N, env_refl_lin, amb_col_lin);
+
+    float3 F     = env_s / lerp(0.35f, 1.0f, spec_occ);
+    float  share = dot(W_rem, LUMINANCE_VECTOR) / max(dot(W_eff, LUMINANCE_VECTOR), 1e-6f);
+    float  f_rel = dot(F, LUMINANCE_VECTOR) / max(dot(env_col_lin, LUMINANCE_VECTOR), 1e-4f) * share;
+    return ssr_pack(W_eff, M.rough, f_rel, I.hpos.xy);
+}

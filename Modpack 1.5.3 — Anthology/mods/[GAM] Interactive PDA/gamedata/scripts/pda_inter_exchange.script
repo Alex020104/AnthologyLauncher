@@ -1,0 +1,51 @@
+-- PDA-only currency purchase, credited directly to the saved wallet.
+local currencies={
+    {section="wg_euros_100",currency="EUR",key="eur",amount=1},
+    {section="wg_dollars_100",currency="USD",key="usd",amount=1},
+}
+local config,next_purchase
+local function settings()
+    if config then return config end
+    local ini=ini_file("plugins\\pda_exchange.ltx")
+    -- Read the decimal string: r_float rounds 1.2 to a float32 value above 1.2.
+    local markup=ini:line_exist("exchange","markup") and tonumber(ini:r_string("exchange","markup")) or 1.2
+    local limit=ini:line_exist("exchange","max_amount") and tonumber(ini:r_string("exchange","max_amount")) or 1000000
+    if not (markup>=1 and markup<=100) then markup=1.2 end
+    if not (limit>=1 and limit<=1000000) then limit=1000000 end
+    config={markup=markup,limit=math.floor(limit)}
+    return config
+end
+function options() return currencies end
+function limit() return settings().limit end
+function quote(section,quantity)
+    local definition
+    for _,currency in ipairs(currencies) do if currency.section==section then definition=currency;break end end
+    if not definition or not ini_sys:section_exist(section) then return nil,"pda_fx_unavailable" end
+    local amount=tonumber(quantity)
+    if not amount or amount~=math.floor(amount) or amount<1 or amount>limit() then return nil,"pda_fx_bad_quantity" end
+    local base=tonumber(ini_sys:r_string_ex(section,"cost"))
+    if not base or not (base>0 and base<100000000) then return nil,"pda_fx_unavailable" end
+    local rate=base/100*settings().markup
+    local total=math.ceil(rate*amount-0.000001)
+    if total>2000000000 or not pda_inter_wallet.can_credit(definition.key,amount) then return nil,"pda_fx_unavailable" end
+    return {section=section,quantity=amount,currency=definition.currency,key=definition.key,amount=amount,
+        base_rate=base/100,rate=rate,unit=rate,total=total}
+end
+function buy(section,quantity)
+    local actor=db and db.actor
+    if next_purchase and time_global()<next_purchase then return false,"pda_fx_busy" end
+    if not actor then return false,"pda_fx_unavailable" end
+    local plan,reason=quote(section,quantity)
+    if not plan then return false,reason end
+    if actor:money()<plan.total then return false,"pda_market_no_money" end
+    if not pda_inter_wallet.credit(plan.key,plan.amount) then return false,"pda_fx_unavailable" end
+    actor:give_money(-plan.total)
+    next_purchase=time_global()+500
+    return true,plan
+end
+function load_state()
+    next_purchase=nil
+end
+function on_game_start()
+    RegisterScriptCallback("load_state",load_state)
+end

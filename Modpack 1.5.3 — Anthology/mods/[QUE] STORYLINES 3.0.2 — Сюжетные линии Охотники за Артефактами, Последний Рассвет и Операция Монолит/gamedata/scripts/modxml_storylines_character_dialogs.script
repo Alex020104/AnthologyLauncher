@@ -1,0 +1,37 @@
+-- Add only the STORYLINES dialog links to Anthology's current character file.
+-- Keeping the original addon's full character_desc_*.xml replacements here
+-- removed NPCs and dialogs introduced by Anthology's own story campaigns.
+
+local marsh_dialogs = {
+	mar_base_owl_stalker_trader = [[
+		<actor_dialog>information_about_stash_aslan</actor_dialog>
+		<actor_dialog>information_about_stash_aslan1</actor_dialog>
+		<actor_dialog>cs_task0_dialog</actor_dialog>
+		<actor_dialog>cs_task0_dialog1</actor_dialog>
+		<actor_dialog>cs_task2_dialog</actor_dialog>
+	]],
+	mar_smart_terrain_base_stalker_leader_marsh = [[
+		<actor_dialog>cs_task0_ambush_renegade</actor_dialog>
+		<actor_dialog>cs_task0_ambush_renegade_vip</actor_dialog>
+		<actor_dialog>cs_task0_ambush_renegade_vip2</actor_dialog>
+		<actor_dialog>cs_task0_ambush_renegade_vip3</actor_dialog>
+		<actor_dialog>cs_task3_cold_dialog</actor_dialog>
+		<actor_dialog>holod_end_cs_story</actor_dialog>
+	]],
+}
+
+function on_xml_read()
+	RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+		if xml_file_name ~= [[gameplay\character_desc_marsh.xml]] then return end
+
+		for character_id, dialogs_xml in pairs(marsh_dialogs) do
+			local result = xml_obj:query("specific_character[id=" .. character_id .. "]")
+			if type(result) == "table" and size_table(result) == 1 then
+				local character = result[1]
+				xml_obj:insertFromXMLString(dialogs_xml, character, #character.kids)
+			else
+				printf("STORYLINES Anthology: DXML character [%s] was not found", character_id)
+			end
+		end
+	end)
+end

@@ -1,0 +1,434 @@
+;--------------------------------------------------------------------------------------------------
+; HomesteadHF: Custom Placeable Furniture for Homestead (Stalker Settlement Builder)
+;--------------------------------------------------------------------------------------------------
+
+;--------------------------
+;--- Moonshine Distiller (Самогонный Аппарат)
+;--------------------------
+
+[homestead_distiller]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\distiller.ogf
+description                             = st_homestead_distiller_descr
+inv_name                                = st_homestead_distiller
+inv_name_short                          = st_homestead_distiller
+inv_grid_x                              = 0
+inv_grid_y                              = 0
+inv_grid_height                         = 3
+inv_grid_width                          = 3
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 8500
+inv_weight                              = 24.5
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_distiller
+
+
+[placeable_distiller]:physic_object
+visual                                  = dynamics\HomesteadHF\distiller.ogf
+inv_weight                              = 55.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = pantry
+item_section                            = homestead_distiller
+
+bounding_box_size                       = 1.547147, 0.819330, 1.674037
+bounding_box_origin                     = 0.004936, 0.937018, -0.046450
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Ammunition Crafting Bench (Верстак для снаряжения патронов)
+;--------------------------
+
+[homestead_ammo_bench]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\ammo_bench.ogf
+description                             = st_homestead_ammo_bench_descr
+inv_name                                = st_homestead_ammo_bench
+inv_name_short                          = st_homestead_ammo_bench
+inv_grid_x                              = 3
+inv_grid_y                              = 0
+inv_grid_height                         = 3
+inv_grid_width                          = 3
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 14500
+inv_weight                              = 38.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_ammo_bench
+
+
+[placeable_ammo_bench]:physic_object
+visual                                  = dynamics\HomesteadHF\ammo_bench.ogf
+inv_weight                              = 85.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = crafter
+item_section                            = homestead_ammo_bench
+
+bounding_box_size                       = 1.300000, 0.961285, 1.272500
+bounding_box_origin                     = 0.000000, 0.736250, -0.150642
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Woodcutter & Charcoal Station (Лесопилка и углевыжигательная печь)
+;--------------------------
+
+[homestead_wood_station]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\wood_station.ogf
+description                             = st_homestead_wood_station_descr
+inv_name                                = st_homestead_wood_station
+inv_name_short                          = st_homestead_wood_station
+inv_grid_x                              = 6
+inv_grid_y                              = 0
+inv_grid_height                         = 3
+inv_grid_width                          = 3
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 11200
+inv_weight                              = 32.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_wood_station
+
+
+[placeable_wood_station]:physic_object
+visual                                  = dynamics\HomesteadHF\wood_station.ogf
+inv_weight                              = 75.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = stove
+item_section                            = homestead_wood_station
+
+bounding_box_size                       = 2.194761, 1.380000, 1.481058
+bounding_box_origin                     = 0.077381, 0.769471, 0.050000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.071
+
+;--------------------------
+;--- Battery Charging & Generator Relay Station (Зарядная станция и генератор)
+;--------------------------
+
+[homestead_generator_station]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\generator_station.ogf
+description                             = st_homestead_generator_station_descr
+inv_name                                = st_homestead_generator_station
+inv_name_short                          = st_homestead_generator_station
+inv_grid_x                              = 0
+inv_grid_y                              = 3
+inv_grid_height                         = 3
+inv_grid_width                          = 3
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 18500
+inv_weight                              = 45.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_generator_station
+
+
+[placeable_generator_station]:physic_object
+visual                                  = dynamics\HomesteadHF\generator_station.ogf
+inv_weight                              = 95.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = tech
+item_section                            = homestead_generator_station
+
+bounding_box_size                       = 1.755272, 0.910721, 1.410000
+bounding_box_origin                     = 0.392228, 0.805000, -0.064442
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+
+[homestead_repair_bench]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\repair_bench.ogf
+description                             = st_homestead_repair_bench_descr
+inv_name                                = st_homestead_repair_bench
+inv_name_short                          = st_homestead_repair_bench
+inv_grid_x                              = 3
+inv_grid_y                              = 3
+inv_grid_height                         = 3
+inv_grid_width                          = 4
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 24000
+inv_weight                              = 55.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_repair_bench
+
+
+[placeable_repair_bench]:physic_object
+visual                                  = dynamics\HomesteadHF\repair_bench.ogf
+inv_weight                              = 110.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = tech
+item_section                            = homestead_repair_bench
+
+bounding_box_size                       = 2.247447, 0.826988, 1.942585
+bounding_box_origin                     = -0.048723, 1.071293, -0.008494
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Hunter Butchering & Tanning Station (Охотничий разделочный стан)
+;--------------------------
+
+[homestead_hunter_station]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\hunter_station.ogf
+description                             = st_homestead_hunter_station_descr
+inv_name                                = st_homestead_hunter_station
+inv_name_short                          = st_homestead_hunter_station
+inv_grid_x                              = 0
+inv_grid_y                              = 6
+inv_grid_height                         = 3
+inv_grid_width                          = 4
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 18500
+inv_weight                              = 48.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_hunter_station
+
+
+[placeable_hunter_station]:physic_object
+visual                                  = dynamics\HomesteadHF\hunter_station.ogf
+inv_weight                              = 150.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                            = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = pantry, crafter
+item_section                            = homestead_hunter_station
+
+bounding_box_size                       = 4.465149, 2.502267, 2.264005
+bounding_box_origin                     = 0.206453, 1.219552, -0.063507
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.012
+
+;--------------------------
+;--- Farmer's Raised Beds & Field Oven (Огородные грядки и полевая печь)
+;--------------------------
+
+[homestead_farmer_station]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\farmer_station.ogf
+description                             = st_homestead_farmer_station_descr
+inv_name                                = st_homestead_farmer_station
+inv_name_short                          = st_homestead_farmer_station
+inv_grid_x                              = 4
+inv_grid_y                              = 6
+inv_grid_height                         = 3
+inv_grid_width                          = 4
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 16500
+inv_weight                              = 42.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_farmer_station
+
+
+[placeable_farmer_station]:physic_object
+visual                                  = dynamics\HomesteadHF\farmer_station.ogf
+inv_weight                              = 90.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                             = link
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = pantry
+item_section                            = homestead_farmer_station
+
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 2.344000, 1.835000, 1.401000
+bounding_box_origin                     = 0.000000, 0.800000, 0.061500
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.001
+
+;--------------------------
+;--- Farm produce (Картофель, Зерно пшеницы)
+;--- Built on the vanilla `corn` food item so they stack, store, sell and cook like any other food.
+;--- The potato name must keep the word "potato": the Brewer's mash test matches it.
+;--------------------------
+
+[homestead_potato]:corn
+inv_grid_scale                          = 1
+visual                                  = dynamics\HomesteadHF\farm_potato.ogf
+description                             = st_homestead_potato_descr
+inv_name                                = st_homestead_potato
+inv_name_short                          = st_homestead_potato
+inv_grid_x                              = 8
+inv_grid_y                              = 6
+inv_grid_width                          = 1
+inv_grid_height                         = 1
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 60
+inv_weight                              = 0.2
+
+[homestead_grain]:corn
+inv_grid_scale                          = 1
+visual                                  = dynamics\HomesteadHF\farm_grain.ogf
+description                             = st_homestead_grain_descr
+inv_name                                = st_homestead_grain
+inv_name_short                          = st_homestead_grain
+inv_grid_x                              = 9
+inv_grid_y                              = 6
+inv_grid_width                          = 1
+inv_grid_height                         = 2
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 45
+inv_weight                              = 0.3
+
+;--------------------------
+;--- Trader's Market Stall (Торговая лавка)
+;--- A solid physic_object (so it has collision) with a hidden stash for the goods to sell.
+;--- Using it opens the stash; the settlement Trader sells what is in it, and the RU waits in
+;--- the settlement's till until the player collects it from the Trader.
+;--------------------------
+
+[homestead_market_stall]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\market_stall.ogf
+description                             = st_homestead_market_stall_descr
+inv_name                                = st_homestead_market_stall
+inv_name_short                          = st_homestead_market_stall
+inv_grid_x                              = 0
+inv_grid_y                              = 9
+inv_grid_height                         = 3
+inv_grid_width                          = 4
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 12000
+inv_weight                              = 38.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_market_stall
+
+[placeable_market_stall]:physic_object
+visual                                  = dynamics\HomesteadHF\market_stall.ogf
+inv_weight                              = 90.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                             = link
+script_binding                          = homestead_market_stall.init
+ui_on_simple_interaction                = homestead_market_stall.use_stall
+item_section                            = homestead_market_stall
+
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 2.440000, 1.427000, 2.134000
+bounding_box_origin                     = 0.000000, 1.167000, -0.257500
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+; the goods the Trader sells: a hidden box kept under the map, opened by using the stall
+[market_stash]:hidden_box
+capacity                                = 150
+
+; a work station's storage: a hidden box under the station, opened by using the station.
+; homestead_storage marks a box as settlement storage (only those are camp storage; see
+; stalker_camp_builder.is_settlement_storage)
+[station_stash]:hidden_box
+capacity                                = 300
+homestead_storage                       = station
+
+;--------------------------
+;--- Water Purifier (Очиститель воды)
+;--------------------------
+
+[homestead_water_purifier]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\water_purifier.ogf
+description                             = st_homestead_water_purifier_descr
+inv_name                                = st_homestead_water_purifier
+inv_name_short                          = st_homestead_water_purifier
+inv_grid_x                              = 0
+inv_grid_y                              = 12
+inv_grid_height                         = 3
+inv_grid_width                          = 3
+icons_texture                           = ui\ui_icon_homestead_workstations
+cost                                    = 6500
+inv_weight                              = 10.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_water_purifier
+
+
+[placeable_water_purifier]:physic_object
+visual                                  = dynamics\HomesteadHF\water_purifier.ogf
+inv_weight                              = 40.0
+placeable_type                          = prop
+base_rotation                           = 0
+fixed_bones                             = link
+; no storage: the binder only retires the stash that purifiers placed in older saves still hold
+script_binding                          = homestead_station_storage.init_purifier
+item_section                            = homestead_water_purifier
+
+; width, depth, height / origin x, y (up), z: measured from the above-ground mesh bounds (mesh scaled 2x), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.396000, 1.620000, 2.192000
+bounding_box_origin                     = -0.028000, 1.196000, 0.000000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.060

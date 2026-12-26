@@ -1,14 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # dalinplus
 
-**2.2.8** · Файлов с подпапками — 6 · 8.39 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [sci&#95;rubashka.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_rubashka.dds) | 2.80 МБ | `3041894fa546` |
-| [sci&#95;rubashka.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_rubashka.thm) | 137 Б | `f747f7b9e295` |
-| [sci&#95;shoes&#95;black.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_shoes_black.dds) | 2.80 МБ | `a0a59e3bbacc` |
-| [sci&#95;shoes&#95;black.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_shoes_black.thm) | 144 Б | `8f0874104246` |
-| [sci&#95;slacks&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_slacks_d.dds) | 2.80 МБ | `87a4d6d3baea` |
-| [sci&#95;slacks&#95;d.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sci/dalinplus/sci_slacks_d.thm) | 137 Б | `73c8fa5e9ff4` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>sci_rubashka.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>3041894fa5467ef76c9b7040e18909ac59ccaba8dad203c9ac6af7f600c86e38</code> |
+| <code>sci_shoes_black.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>a0a59e3bbacc5e0c1a5dc06996fd759e4850ed84b696f548b45bf698f811d21d</code> |
+| <code>sci_slacks_d.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>87a4d6d3baeac147366348edfe01773752a9feb736fa6264aa287fab9901a41d</code> |

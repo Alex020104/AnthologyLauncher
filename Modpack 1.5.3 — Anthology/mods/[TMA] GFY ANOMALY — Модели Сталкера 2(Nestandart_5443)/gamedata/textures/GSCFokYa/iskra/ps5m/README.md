@@ -1,20 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ps5m
 
-**2.2.8** · Файлов с подпапками — 12 · 14.68 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [dolg&#95;body&#95;ballon.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_ballon.dds) | 2.80 МБ | `18bc9ce9a146` |
-| [dolg&#95;body&#95;ballon.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_ballon.thm) | 169 Б | `643d7b83ac9d` |
-| [dolg&#95;body&#95;gloves.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_gloves.dds) | 2.80 МБ | `e1b48e2dd1b2` |
-| [dolg&#95;body&#95;gloves.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_gloves.thm) | 169 Б | `f18b737136ad` |
-| [dolg&#95;body&#95;grudak.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_grudak.dds) | 2.80 МБ | `876a05e4791b` |
-| [dolg&#95;body&#95;grudak.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_grudak.thm) | 169 Б | `8cfd62e5f796` |
-| [dolg&#95;body&#95;melochi.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_melochi.dds) | 2.80 МБ | `afca417ad5f7` |
-| [dolg&#95;body&#95;melochi.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_melochi.thm) | 169 Б | `aa9897d3250c` |
-| [dolg&#95;body&#95;sandali.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_sandali.dds) | 699.2 КБ | `93c29848e72b` |
-| [dolg&#95;body&#95;sandali.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_sandali.thm) | 169 Б | `107f9554f7d6` |
-| [dolg&#95;body&#95;vstavki.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_vstavki.dds) | 2.80 МБ | `55978891916e` |
-| [dolg&#95;body&#95;vstavki.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/iskra/ps5m/dolg_body_vstavki.thm) | 169 Б | `e68669d5ccec` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>dolg_body_ballon.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>18bc9ce9a14689f5802e421b8ad0fe8d06cc05620f6643e4e208f12fbcec68ad</code> |
+| <code>dolg_body_gloves.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>e1b48e2dd1b259ec46d81d54ee6a05522dd25631c62c71283725b781f69f8cc1</code> |
+| <code>dolg_body_grudak.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>876a05e4791b65228959344fd45efd841027660de73eb4dfd61416263b3a9c57</code> |
+| <code>dolg_body_melochi.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>afca417ad5f794d91f585a421bb96824cb61daf5f583e503e92ad986e3b4f676</code> |
+| <code>dolg_body_vstavki.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>55978891916e58686e4662572e7627544e58502986c5a4c4fb208ac73f1f8adb</code> |

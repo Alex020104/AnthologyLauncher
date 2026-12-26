@@ -1,0 +1,188 @@
+-- If you don't use MCM, change your defaults from here.
+local gc = game.translate_string
+local defaults = {
+ ["cold_fatigue"] = true,
+ ["cold_fatigue_strength"] = 1,
+	["season"] = "auto",	-- GENESIS v1.75: replaces the old always-on "winter" switch
+	["wind"] = 1,
+	["rain"] = 1,
+	["time"] = 1,
+	["sun"] = 1,
+	["campfire"] = 1,
+	["move"] = 1,
+	["outfit"] = 1,
+	["artefact"] = 1,
+	["emission"] = 1,	-- GENESIS v1.46: regular-emission heat
+
+	-- Text rows sit beside the compact BHS; Promin also has a THERMAL page.
+	["legacy_text"] = true,
+	["main_hud_position_x"] = 160,
+	["main_hud_position_y"] = 680,
+	["main_hud_font"] = 7,
+	["main_hud_descr_type"] = 2,
+	["thermo_hud_position_x"] = 160,
+	["thermo_hud_position_y"] = 724,
+	["thermo_hud_font"] = 7,
+	["thermo_hud_descr_type"] = 1,
+
+	["sickness"] = 1,
+	["medicine"] = 1,
+	["sleep"] = 1,
+	["food_cooling"] = 1,
+	["consumables"] = 1,
+	-- Anthology 2.2 unified cold-breath defaults (always installed).
+	["breath_actor"] = false,
+	["breath_npc"] = false,
+	["breath_preset"] = 3,
+	["breath_radius"] = 15,
+	["breath_actor_min"] = 3,
+	["breath_actor_max"] = 5,
+	["breath_npc_min"] = 3,
+	["breath_npc_max"] = 5,
+	["frost_enabled"] = true,
+	["frost_intensity"] = 0.7,
+	["frost_onset"] = 0.3,
+	["debugx"] = false,
+}
+
+local hud_font_table = {
+	{1, "Small"},
+	{2, "Medium"},
+	{3, "DI"},
+	{4, "Letterica 16"},
+	{5, "Letterica 18"},
+	{6, "Letterica 25"},
+	{7, "Graffiti 19"},
+	{8, "Graffiti 22"},
+	{9, "Graffiti 32"},
+	{10, "Graffiti 50"},
+}
+
+function get_config(key)
+    -- Compatibility callers may still query ppe; whitening is permanently retired.
+    if key == "ppe" then return false end
+    -- GENESIS v1.75: "winter" now means "the current season is winter"
+    if key == "winter" then
+        local ok, w = pcall(function() return cold_system_season.is_winter() end)
+        return ok and w or false
+    end
+    local value = ui_mcm and ui_mcm.get("cold_system/"..key) or nil
+    if value == nil then value = defaults[key] end
+    return value
+end
+
+-- Anthology's actor effect density presets, localized in ui_st_cold_system.xml.
+local breath_preset_table = {
+    {1, gc("cold_breath_preset_100")},
+    {2, gc("cold_breath_preset_50")},
+    {3, gc("cold_breath_preset_30")},
+}
+
+-- GENESIS v1.75: Auto follows Anthology's seasons (or the in-game calendar)
+function season_table()
+    local t = { {"auto", gc("ui_mcm_cold_system_season_auto")} }
+    for _, id in ipairs({ "winter", "early_spring", "spring", "summer", "autumn", "late_autumn" }) do
+        t[#t + 1] = { id, gc("ui_mcm_cold_system_season_" .. id) }
+    end
+    return t
+end
+
+function on_mcm_load()
+	op = { id= "cold_system",sh=true ,gr={
+			{ id= "title",type= "slide",link= "ui_options_slider_player",text="ui_mcm_cold_system_title",size= {512,50},spacing= 20 },
+
+			{ id= "title"				   ,type= "title"	 ,text= "ui_mcm_cold_system_header_main" 			,align= "l"	,clr= {255,200,200,200}	},
+			{id = "season", type = "list", val = 0, def = "auto", content = season_table(), no_str = true},
+			{id= "divider", type = "line" },
+			{id = "wind", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "rain", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "time", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "sun", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "campfire", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "move", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "outfit", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "artefact", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "emission", type = "track", val = 2, min=0,max=3,step=0.05, def = 1},	-- GENESIS v1.46
+
+			{id= "divider", type = "line" },
+            -- Anthology breathing effects. These are controls, not optional installation modules.
+            {id = "divider", type = "line"},
+            {id = "title", type = "title", text = "ui_mcm_cold_system_header_breath", align = "l", clr = {255,200,200,200}},
+            {id = "breath_actor", type = "check", val = 1, def = false},
+            {id = "breath_npc", type = "check", val = 1, def = false},
+            {id = "breath_preset", type = "list", val = 2, def = 3, content = breath_preset_table, no_str = true},
+            {id = "breath_radius", type = "track", val = 2, min = 15, max = 50, step = 1, def = 15},
+            {id = "breath_actor_min", type = "track", val = 2, min = 1, max = 10, step = 0.5, def = 3},
+            {id = "breath_actor_max", type = "track", val = 2, min = 1, max = 10, step = 0.5, def = 5},
+            {id = "breath_npc_min", type = "track", val = 2, min = 1, max = 10, step = 0.5, def = 3},
+            {id = "breath_npc_max", type = "track", val = 2, min = 1, max = 10, step = 0.5, def = 5},
+            {id = "divider", type = "line"},
+			{ id= "title"				   ,type= "title"	 ,text= "ui_mcm_cold_system_header_hud" 			,align= "l"	,clr= {255,200,200,200}	},
+			{id = "legacy_text", type = "check", val = 1, def = true},
+
+			{id= "divider", type = "line" },
+			{id = "main_hud_position_x", type = "track", val = 2, min=0,max=1024,step=1, def = 160},
+			{id = "main_hud_position_y", type = "track", val = 2, min=0,max=768,step=1, def = 680},
+			{ id= "main_hud_font"	,type= "list", val = 2, def = 7, content = hud_font_table, no_str = true},
+			{ id= "main_hud_descr_type"	,type= "list", val = 2, def = 2, content = { {1, gc("cold_main_hud_value")}, {2, gc("cold_main_hud_percent")} }, no_str = true},
+
+			{id= "divider", type = "line" },
+			{id = "thermo_hud_position_x", type = "track", val = 2, min=0,max=1024,step=1, def = 160},
+			{id = "thermo_hud_position_y", type = "track", val = 2, min=0,max=768,step=1, def = 724},
+			{ id= "thermo_hud_font"	,type= "list", val = 2, def = 7, content = hud_font_table, no_str = true},
+			{ id= "thermo_hud_descr_type"	,type= "list", val = 2, def = 1, content = { {1, gc("cold_thermo_hud_short")}, {2, gc("cold_thermo_hud_long")} }, no_str = true},
+
+            {id = "divider", type = "line"},
+            {id = "title", type = "title", text = "ui_mcm_cold_system_header_frost", align = "l", clr = {255,200,200,200}},
+            {id = "frost_enabled", type = "check", val = 1, def = true},
+            {id = "frost_intensity", type = "track", val = 2, min = 0, max = 1, step = 0.05, def = 0.7},
+            {id = "frost_onset", type = "track", val = 2, min = 0, max = 0.8, step = 0.05, def = 0.3},
+
+			{id= "divider", type = "line" },
+			{ id= "title"				   ,type= "title"	 ,text= "ui_mcm_cold_system_header_misc" 			,align= "l"	,clr= {255,200,200,200}	},
+
+			{id = "sickness", type = "track", val = 2, min=0.05,max=5,step=0.05, def = 1},
+			{id = "medicine", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "sleep", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+ {id = "cold_fatigue", type = "check", val = 1, def = true},
+ {id = "cold_fatigue_strength", type = "track", val = 2, min=0,max=1,step=0.05, def = 1},
+			{id = "food_cooling", type = "track", val = 2, min=0.05,max=5,step=0.05, def = 1},
+			{id = "consumables", type = "track", val = 2, min=0,max=5,step=0.05, def = 1},
+			{id = "debugx", type = "check", val = 1, def = false},
+		}
+	}
+
+	return op
+end
+-- Upgrade known old placements once; preserve other custom positions.
+local function migrate_hud_layout()
+    if not axr_main or not axr_main.config or not ui_mcm then return end
+    local config = axr_main.config
+    if config:r_value("mcm", "cold_system/layout_version", 2, 0) >= 2 then return end
+    local changed = false
+    local function move(prefix, old)
+        local x = ui_mcm.get("cold_system/" .. prefix .. "_position_x")
+        local y = ui_mcm.get("cold_system/" .. prefix .. "_position_y")
+        for _, pos in ipairs(old) do
+            if x == pos[1] and y == pos[2] then
+                for _, axis in ipairs({"x", "y"}) do
+                    local key = prefix .. "_position_" .. axis
+                    config:w_value("mcm", "cold_system/" .. key, defaults[key])
+                end
+                changed = true
+                break
+            end
+        end
+    end
+    move("main_hud", {{160,710}, {70,722}, {940,190}, {884,190}})
+    move("thermo_hud", {{160,734}, {200,722}, {990,50}, {0,725}})
+    config:w_value("mcm", "cold_system/layout_version", 2)
+    config:save()
+    if changed and cold_system_hud and cold_system_hud.HUD then
+        cold_system_hud.HUD:Refresh()
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update", migrate_hud_layout)
+end

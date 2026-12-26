@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 1 · 2.10 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [new&#95;tasks&#95;addon&#95;icons.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20iTheon%20Quest%20Pack%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82%D0%BE%D0%B2%20%D0%BE%D1%82%20iTheon%20%28Fixed%29/gamedata/textures/ui/new_tasks_addon_icons.dds) | 2.10 МБ | `870b1a4472e9` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>new_tasks_addon_icons.dds</code> | 2101376 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>870b1a4472e9225ae3479f1b6146a46f2b42e1f736ca7a0c65c73a97b88d0b89</code> |

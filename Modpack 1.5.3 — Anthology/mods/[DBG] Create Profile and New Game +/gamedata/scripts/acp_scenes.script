@@ -1,0 +1,322 @@
+-- Named restrictors only. Native NPC schemes, packets and object IDs are not portable.
+local VERSION, MAX_RECORDS, MAX_SIGNALS = 1,4096,128
+local MAX_REAL, MAX_GAME = 2147483647,315360000
+local hooks={}
+
+local function state()
+    local root=acp_profile.current_state()
+    if type(root.scenes)~="table" or root.scenes.version~=VERSION then
+        root.scenes={version=VERSION,records={},pending={},issues={}}
+    end
+    return root.scenes
+end
+
+local function note(reason,detail)
+    if acp_profile.note then acp_profile.note(reason,detail) else acp_world.log(reason..": "..tostring(detail)) end
+end
+
+local function key(name,map)
+    if type(name)=="string" and #name<=256 and type(map)=="string" and #map<=128 then return map.."/"..name end
+end
+
+local function bounded(value,maximum)
+    return acp_codec.finite(value) and value>=0 and value<=maximum
+end
+
+local function path(value)
+    return type(value)=="string" and #value<=260 and value~="" and not value:find("..",1,true)
+        and not value:find(":",1,true) and not value:match("^[/\\]") and value:sub(1,1)~="*"
+end
+
+local function stamp()
+    return utils_data.CTime_to_table(game.get_game_time())
+end
+
+local function game_age(record)
+    local age=record.game_age
+    if record.observed then
+        local elapsed=acp_compat.age(utils_data.CTime_from_table(record.observed))
+        if not elapsed or elapsed<0 then return nil end
+        age=age+elapsed
+    end
+    return bounded(age,MAX_GAME) and age or nil
+end
+
+-- Compare the receiving INI, including inherited fields, before selecting a section.
+function signature(ini)
+    if not ini or ini:section_count()>512 then return nil end
+    local data,lines={},0
+    for _,section in ipairs(acp_world.ini_sections(ini,512)) do
+        data[section]={}
+        for j=0,ini:line_count(section)-1 do
+            lines=lines+1
+            if lines>4096 then return nil end
+            local ok,k,v=ini:r_line(section,j,"","")
+            if not ok or type(k)~="string" or type(v)~="string" then return nil end
+            data[section][k]=v
+        end
+    end
+    local encoded=acp_codec.encode(data)
+    if #encoded>262144 then return nil end
+    return encoded:match("^ACP1\n(%d+)\n")..":"..#encoded
+end
+
+local function supported(section)
+    local scheme=type(section)=="string" and section:match("^([^@]+)")
+    return section=="nil" or scheme=="sr_idle" or scheme=="sr_timer"
+end
+
+local function signals(source)
+    local out,n={},0
+    for k,v in pairs(source or {}) do
+        n=n+1
+        if n>MAX_SIGNALS or type(k)~="string" or #k>128 or type(v)~="boolean" then return nil end
+        out[k]=v
+    end
+    return out
+end
+
+local function capture_object(obj)
+    local st=db.storage[obj:id()]
+    if not st or st.stype~=modules.stype_restrictor or not st.ini or not st.section_logic then return nil end
+    local name,map=obj:name(),level.name()
+    local address=key(name,map)
+    if not address then return nil end
+    local section=st.active_section or "nil"
+    if not supported(section) then return nil,"unsupported_scene_scheme",address end
+    if not path(st.ini_filename) and st.ini_filename~="<customdata>" then return nil,"dynamic_scene_config",address end
+    local sig=signature(st.ini)
+    local real=time_global()-(st.activation_time or time_global())
+    local age=acp_compat.age(st.activation_game_time) or 0
+    local active=st.active_scheme and st[st.active_scheme]
+    local saved_signals=signals(active and active.signals)
+    if not sig or not saved_signals or not bounded(real,MAX_REAL) or not bounded(age,MAX_GAME) then
+        return nil,"invalid_scene_state",address
+    end
+    -- Unknown object-local persistence may contain IDs or additional scheme state.
+    for k in pairs(st.pstor or {}) do
+        if k~="path_index" then return nil,"scene_private_state",address end
+    end
+    return {name=name,level=map,section=obj:section(),position=acp_world.position(obj:position()),
+        active=section,logic=st.section_logic,file=st.ini_filename,signature=sig,
+        real_age=real,game_age=age,signals=saved_signals,observed=stamp()},nil,address
+end
+
+local function count(values)
+    local n=0
+    for _ in pairs(values) do n=n+1 end
+    return n
+end
+
+function remember(obj)
+    if acp_profile.busy() then return end
+    local saved,reason,address=capture_object(obj)
+    if not address then return end
+    local data=state()
+    if data.pending[address] then return end
+    if saved then
+        if not data.records[address] and count(data.records)>=MAX_RECORDS then
+            note("scene_limit",address); return
+        end
+        data.records[address]=saved
+        data.issues[address]=nil
+    else
+        data.records[address]=nil
+        if count(data.issues)<MAX_RECORDS then data.issues[address]=reason end
+    end
+end
+
+function capture()
+    for _,obj in pairs(db.zone_by_name or {}) do acp_world.try("capture scene",remember,obj) end
+    local data=state()
+    local out={version=VERSION,records={},issues=acp_codec.copy(data.issues)}
+    local all={}
+    for address,record in pairs(data.records) do all[address]=record end
+    for address,record in pairs(data.pending) do all[address]=record end
+    local names={}
+    for address in pairs(all) do names[#names+1]=address end
+    table.sort(names)
+    for _,address in ipairs(names) do
+        assert(#out.records<MAX_RECORDS,"scene limit exceeded")
+        local copy=acp_codec.copy(all[address])
+        copy.game_age=game_age(copy)
+        copy.observed=nil
+        if copy.game_age then out.records[#out.records+1]=copy else out.issues[address]="invalid_scene_clock" end
+    end
+    return out
+end
+
+local function valid(record)
+    return type(record)=="table" and key(record.name,record.level) and type(record.section)=="string"
+        and type(record.logic)=="string" and #record.logic<=128 and supported(record.active)
+        and (path(record.file) or record.file=="<customdata>") and type(record.signature)=="string"
+        and bounded(record.real_age,MAX_REAL) and bounded(record.game_age,MAX_GAME)
+        and type(record.position)=="table" and acp_codec.distance2(record.position,record.position)==0
+        and type(record.signals)=="table" and signals(record.signals)~=nil
+end
+
+function prepare(payload,report)
+    if type(payload)~="table" or payload.version~=VERSION or type(payload.records)~="table" then
+        report("legacy_scene_state","export character again"); return
+    end
+    local data=state()
+    data.records,data.pending,data.issues={},{},{}
+    local wanted,index={},{}
+    for i,record in ipairs(payload.records) do
+        if i>MAX_RECORDS then report("scene_limit","import"); break end
+        if valid(record) then wanted[key(record.name,record.level)]=true else report("invalid_scene_state",i) end
+    end
+    acp_world.objects(function(se)
+        local address=key(se:name(),acp_world.level_name(se))
+        if address and wanted[address] then
+            if index[address] then index[address]=false; wanted[address]=nil else index[address]=se end
+        end
+    end)
+    for i,record in ipairs(payload.records) do
+        if i>MAX_RECORDS then break end
+        if valid(record) then
+            local address=key(record.name,record.level)
+            local se=index[address]
+            if not se then report("missing_scene_object",address)
+            elseif se:section_name()~=record.section or acp_codec.distance2(record.position,acp_world.position(se.position))>4 then
+                report("changed_scene_object",address)
+            elseif data.pending[address] then report("duplicate_scene_record",address)
+            else
+                local copy=acp_codec.copy(record)
+                copy.observed=stamp()
+                data.pending[address]=copy
+                report("pending_scene",address)
+            end
+        end
+    end
+    local n=0
+    for address,reason in pairs(type(payload.issues)=="table" and payload.issues or {}) do
+        n=n+1
+        if n>MAX_RECORDS then break end
+        report("source_scene_skipped",tostring(address)..": "..tostring(reason))
+    end
+end
+
+function finish()
+    -- Queue processing is not gameplay time. Offline scenes start aging after commit.
+    local observed=stamp()
+    for _,record in pairs(state().pending) do record.observed=acp_codec.copy(observed) end
+end
+
+-- Resolve only the destination object's own config. Imported paths are never opened.
+local function current_ini(obj)
+    local ini=obj:spawn_ini()
+    local file="<customdata>"
+    if not ini then return nil end
+    local custom=acp_world.ini_string(obj:section(),"custom_data")
+    local function link(source)
+        if source:section_exist("logic") and source:line_exist("logic","cfg") then return source:r_string("logic","cfg") end
+    end
+    local next_file=link(ini) or custom
+    for _=1,4 do
+        if not next_file then return ini,file end
+        if not path(next_file) or not getFS():exist("$game_config$",next_file) then return nil end
+        file=next_file
+        ini=ini_file(file)
+        next_file=link(ini)
+    end
+    return nil
+end
+
+function apply(binder)
+    if not db or not db.actor then return end
+    local obj,st=binder.object,binder.st
+    if not obj or not st then return end
+    local address=key(obj:name(),level.name())
+    local data=state()
+    local record=address and data.pending[address]
+    if not record then return end
+    local function reject(reason)
+        data.pending[address]=nil
+        data.issues[address]=reason
+        note(reason,address)
+    end
+    if not valid(record) or obj:section()~=record.section or acp_codec.distance2(record.position,acp_world.position(obj:position()))>4 then
+        reject("changed_scene_object"); return
+    end
+    local ini,file=current_ini(obj)
+    if not ini or file~=record.file or not ini:section_exist(record.logic) or signature(ini)~=record.signature
+        or (record.active~="nil" and not ini:section_exist(record.active)) then reject("changed_scene_definition"); return end
+    local age=game_age(record)
+    if not age then reject("invalid_scene_clock"); return end
+    -- Do not repeatedly retry a partially applied engine operation on every frame.
+    data.pending[address]=nil
+    -- configure_schemes deactivates the old action; activate_by_section(loading=true)
+    -- selects an exact section, without executing a transition's condlist effects.
+    local actual=xr_logic.configure_schemes(obj,ini,file,modules.stype_restrictor,record.logic,"")
+    if not actual then reject("scene_configure_failed"); return end
+    st.activation_time=time_global()-record.real_age
+    st.activation_game_time=acp_compat.from_age(age)
+    xr_logic.activate_by_section(obj,actual,record.active,"",true)
+    if (st.active_section or "nil")~=record.active then reject("scene_activate_failed"); return end
+    local active=st.active_scheme and st[st.active_scheme]
+    if active then active.signals=acp_codec.copy(record.signals) end
+    st.loaded_ini_filename,st.loaded_active_section,st.loaded_section_logic=nil,nil,nil
+    binder.initialized=true
+    data.pending[address],data.records[address],data.issues[address]=nil,nil,nil
+    note("restored_scene",address.." -> "..record.active)
+end
+
+local function pause(binder)
+    if not binder.acp_pause then binder.acp_pause={real=time_global(),game=stamp()} end
+end
+
+local function resume(binder)
+    local held=binder.acp_pause
+    if not held then return end
+    binder.acp_pause=nil
+    local st=binder.st
+    if not st then return end
+    local elapsed=time_global()-held.real
+    if st.activation_time and bounded(elapsed,MAX_REAL) then st.activation_time=st.activation_time+elapsed end
+    if st.activation_game_time then
+        local age=acp_compat.age(st.activation_game_time)
+        local wait=acp_compat.age(utils_data.CTime_from_table(held.game))
+        if age and wait and age>=wait then st.activation_game_time=acp_compat.from_age(age-wait) end
+    end
+end
+
+function install()
+    local cls=bind_restrictor and bind_restrictor.restrictor_binder
+    if not cls then return end
+    for _,name in ipairs({"update","save","net_destroy"}) do
+        local original=cls[name]
+        if type(original)=="function" and original~=hooks[name] then
+            local wrapper
+            if name=="update" then
+                wrapper=function(self,...)
+                    if acp_profile.busy() then pause(self); return end
+                    resume(self)
+                    local ok,err=pcall(apply,self)
+                    if not ok then
+                        local address=key(self.object:name(),level.name())
+                        if address then
+                            state().pending[address]=nil
+                            state().issues[address]="scene_apply_failed"
+                        end
+                        note("scene_apply_failed",tostring(err))
+                    end
+                    return original(self,...)
+                end
+            elseif name=="save" then
+                wrapper=function(self,...)
+                    if acp_profile.busy() then resume(self); pause(self) end
+                    acp_world.try("remember scene",remember,self.object)
+                    return original(self,...)
+                end
+            else
+                wrapper=function(self,...)
+                    acp_world.try("remember scene",remember,self.object)
+                    return original(self,...)
+                end
+            end
+            hooks[name]=wrapper
+            cls[name]=wrapper
+        end
+    end
+end

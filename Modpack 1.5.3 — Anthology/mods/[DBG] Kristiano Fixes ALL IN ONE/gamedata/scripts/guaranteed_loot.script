@@ -1,0 +1,221 @@
+-- ============================================================================
+-- Anthology Busy Hands Stability Fix v0.5.1 - ЗАДОКУМЕНТИРОВАННОЕ ИСКЛЮЧЕНИЕ
+-- ИЗ ПРАВИЛА "ТОЛЬКО ТОЧЕЧНЫЕ ПАТЧИ / НИКОГДА НЕ ПОДМЕНЯТЬ ВЕНДОРСКИЙ ФАЙЛ".
+--
+-- Причина ДРУГАЯ, чем у mon_sleep.script: здесь check()/load_state() -
+-- обычные ГЛОБАЛЬНЫЕ функции (в отличие от action_sleep:execute(), их можно
+-- было бы monkey-patch снаружи). Проблема в том, что они делят ИЗМЕНЯЕМОЕ
+-- СОСТОЯНИЕ (local drop_table/counters/abort, строки 1-4) с npc_on_use() и
+-- make_drop_table() - функциями, которые НЕ патчатся. Замыкания Lua
+-- привязываются лексически к месту объявления: если переопределить check()
+-- извне, новая версия получит СВОЮ отдельную переменную counters, не
+-- связанную с той, что инкрементирует npc_on_use(). Результат - не фикс, а
+-- тихий разрыв состояния между функциями одного модуля (счётчики перестанут
+-- совпадать, гарантированный лут перестанет работать корректно).
+--
+-- Единственный правильный способ пропатчить check()/load_state() без разрыва
+-- состояния - оставить их в том же файле, где объявлены общие upvalue.
+--
+-- Риски full-file override те же, что и у mon_sleep.script: апдейты
+-- Anthology на этот файл будут молча проигнорированы, конфликт с другим
+-- модом, патчащим guaranteed_loot.script, решается порядком в MO2 без
+-- предупреждения.
+-- ============================================================================
+local drop_table = {}
+local used_npc = {}
+local counters = {}
+local abort
+
+ANTHOLOGY_BUSYHANDS_GUARANTEED_LOOT_FIX_VERSION = "0.5.1"
+printf("[BusyHandsFix v0.5.1] Patched guaranteed_loot core loaded (documented full-file exception, see header)")
+
+function pr(x,...)
+	-- printf(strformat('[%s] guaranteed_loot: ',time_global())..x, ...)
+end
+
+function on_game_start()
+	RegisterScriptCallback("npc_on_use",npc_on_use)
+	RegisterScriptCallback("server_entity_on_unregister",server_entity_on_unregister)
+	RegisterScriptCallback("save_state",save_state)
+	RegisterScriptCallback("load_state",load_state)
+end 
+
+function save_state(md)
+	md.guaranteed_drops_data = {}
+	md.guaranteed_drops_data.counters = counters
+	md.guaranteed_drops_data.used_npc = used_npc
+end
+
+-- Anthology Busy Hands Stability Fix v0.4
+-- Counters are serialized in the save. If a mod update, profile change or
+-- configuration change removes an item from guaranteed_drops.ltx, the old
+-- counter remains and the original code later calls unpack(nil).
+local function sanitize_counters()
+	if type(counters) ~= "table" then
+		counters = {}
+		return
+	end
+
+	if type(drop_table) ~= "table" then
+		return
+	end
+
+	local stale = {}
+	for section, value in pairs(counters) do
+		if drop_table[section] == nil then
+			stale[#stale + 1] = section
+		elseif type(value) ~= "number" then
+			counters[section] = tonumber(value) or 0
+		end
+	end
+
+	for _, section in ipairs(stale) do
+		printf("[BusyHandsFix v0.4.1] Guaranteed Loot removed stale counter: %s", tostring(section))
+		counters[section] = nil
+	end
+end
+
+function load_state(md)
+	used_npc = md.guaranteed_drops_data and md.guaranteed_drops_data.used_npc or {}
+	counters = md.guaranteed_drops_data and md.guaranteed_drops_data.counters or {}
+	make_drop_table()
+	if not abort then
+		sanitize_counters()
+	end
+end
+
+function split_tonumber(str)
+	local x = split(str)
+	for i,v in ipairs(x) do
+		x[i] = tonumber(v)
+	end
+	return x
+end
+
+local _splitcache = {}
+function split(str)
+	if not _splitcache[str] then
+		_splitcache[str] = {}
+		for x in string.gmatch(str, '([^,]+)') do
+			x = x:gsub(' ','')
+			_splitcache[str][#_splitcache[str]+1] = x
+		end	
+	end
+	return _splitcache[str]
+end
+
+function make_drop_table()
+	local i = ini_file("plugins\\guaranteed_drops.ltx")
+	drop_table = i and utils_data.parse_ini_section_to_array(i, 'settings')
+	
+	if not drop_table then 
+		abort = true 
+		printf("!Warning: couldn't load file gamedata/configs/plugins/guaranteed_drops.ltx, feature disabled!")
+		return 
+	end
+
+	abort = false
+	
+	for k,v in pairs(drop_table) do
+		if string.find(v,',') then
+			local ret = split_tonumber(v)
+			drop_table[k] = {ret[1], ret[2]}
+		else
+			drop_table[k] = tonumber(v)
+		end
+	end
+end
+
+function check(obj_id, who_id)
+	pr('event start')
+	if not who_id then pr('quit because nil user id') return true end
+	if who_id > 0 then pr('quit because invalid user id %s', who_id) return true end
+	local npc = level.object_by_id(obj_id)
+	if not npc then pr('quit because victim id has no object %s', who_id) return true end
+	
+	local function itr(npc,item)
+		local item_sec = item:section()
+		if drop_table[item_sec] then
+			pr('item dropped legit, reset counter for %s', item_sec)
+			counters[item_sec] = 0
+		end
+	end
+	npc:iterate_inventory(itr,npc)
+
+	local stale = {}
+	for k,v in pairs(counters) do
+		local rule = drop_table[k]
+
+		if type(rule) == 'number' then
+			if v >= rule then
+				pr('guaranteed drop for %s', k)
+				counters[k] = 0
+				alife_create_item(k, npc)
+			end
+
+		elseif type(rule) == 'table' then
+			local start_ch_num, guaranteed_drop_num = unpack(rule)
+
+			if type(start_ch_num) ~= 'number'
+			or type(guaranteed_drop_num) ~= 'number'
+			or guaranteed_drop_num <= start_ch_num then
+				printf("[BusyHandsFix v0.4.1] Guaranteed Loot ignored invalid rule for %s", tostring(k))
+				stale[#stale + 1] = k
+
+			elseif v >= start_ch_num then
+				local step = 1 / (guaranteed_drop_num - start_ch_num)
+				local diff = v - start_ch_num + 1
+				pr('%s chance start is %s, we are at check %s, chance increase per step is %s', k, start_ch_num, v, step)
+				local roll = math.random()
+				pr('chance was %s, roll is %s', step * diff, roll)
+				if roll < (step*diff) then
+					pr('guaranteed drop for %s', k)
+					counters[k] = 0
+					alife_create_item(k, npc)
+				end
+			end
+
+		else
+			-- A serialized counter exists, but its current config entry does not.
+			-- Never call unpack(nil); remove it after traversal instead.
+			stale[#stale + 1] = k
+		end
+	end
+
+	for _, section in ipairs(stale) do
+		printf("[BusyHandsFix v0.4.1] Guaranteed Loot removed invalid counter: %s", tostring(section))
+		counters[section] = nil
+	end
+	
+	return true
+end
+
+
+function npc_on_use(obj,who)
+	pr('npc_on_use triggered')
+	
+	if abort then return end
+	
+	if used_npc[obj:id()] then
+		pr('npc already looted, quit')
+		return
+	end
+	
+	used_npc[obj:id()] = true
+	
+	pr('looting %s', obj:id())
+	
+	for k,v in pairs(drop_table) do
+		if counters[k] then 
+			counters[k] = counters[k] + 1
+		else
+			counters[k] = 1
+		end
+	end
+	
+	CreateTimeEvent(0, "guaranteed_loot_event", 0, check, obj and obj:id(), who and who:id())
+end
+
+function server_entity_on_unregister(se_obj, kind)
+	used_npc[se_obj.id] = nil
+end

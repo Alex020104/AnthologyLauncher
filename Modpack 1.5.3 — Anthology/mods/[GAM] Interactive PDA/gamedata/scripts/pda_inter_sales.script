@@ -1,0 +1,383 @@
+-- Exact-item outgoing parcels. No removal or payment until the complete parcel is present.
+local B=pda_inter_business
+local contracts,cart,next_id,revision,cursor={}, {},1,0,1
+local STATE_VERSION=1
+local pending_deposits={}
+local search_job,search_currency,search_destination
+local buyer_offers={}
+local search_state="editing"
+local function touch() revision=revision+1 end
+function version() return revision end
+function all() return contracts end
+function basket() return cart end
+function offers() return buyer_offers end
+function searching() return search_state=="searching" end
+function search_status() return search_state end
+function invalidate()
+    search_job=nil;buyer_offers={};search_state="editing";touch()
+end
+function reserved(id)
+    for _,c in ipairs(contracts) do
+        if c.state=="waiting" or c.state=="collecting" or c.state=="paying" then
+            for _,row in ipairs(c.items) do if row.id==id then return true end end
+        end
+    end
+    for _,row in ipairs(cart) do if row.id==id then return true end end
+    return false
+end
+function add(id)
+    if #cart>=64 then return false,"pda_biz_limit" end
+    local obj=B.item(id)
+    if not obj or reserved(id) or pda_inter_auction.reserved(id) then return false,"pda_biz_missing" end
+    local row,reason=B.item_record(obj)
+    if not row then return false,reason end
+    cart[#cart+1]=row;invalidate();return true
+end
+function remove(id)
+    for i,row in ipairs(cart) do if row.id==id then table.remove(cart,i);invalidate();return true end end
+    return false,"pda_biz_missing"
+end
+local function stack_key(row)
+    local obj=B.item(row.id)
+    if not obj or not B.same_item(row) then return "missing:"..row.id end
+    local upgrades={}
+    if utils_item and type(utils_item.get_upgrades_installed)=="function" then
+        local ok,result=pcall(utils_item.get_upgrades_installed,obj)
+        if not ok or type(result)~="table" then return "single:"..row.id end
+        for _,upgrade in ipairs(result) do upgrades[#upgrades+1]=tostring(upgrade) end
+        table.sort(upgrades)
+    elseif obj.has_any_upgrades and obj:has_any_upgrades() then return "single:"..row.id end
+    local ammo=""
+    if IsWeapon and IsWeapon(obj) then
+        ammo=tostring(obj:get_ammo_type())..":"..tostring(obj:get_ammo_in_magazine())
+            ..":"..tostring(obj:weapon_is_scope())..":"..tostring(obj:weapon_is_silencer())
+            ..":"..tostring(obj:weapon_is_grenadelauncher())
+    elseif IsAmmo and IsAmmo(obj) then
+        ammo=tostring(obj:ammo_get_count())
+    end
+    return table.concat({row.section,string.format("%.9g",row.condition),tostring(row.cost),
+        table.concat(upgrades,","),ammo},"|")
+end
+
+-- Group only the view; contracts and saves still hold every exact object ID.
+function groups(rows)
+    local result,by_key={},{}
+    for _,row in ipairs(rows or {}) do
+        local key=stack_key(row)
+        local group=by_key[key]
+        if not group then
+            group={id=key,section=row.section,condition=row.condition,cost=row.cost,members={},quantity=0}
+            by_key[key]=group;result[#result+1]=group
+        end
+        group.members[#group.members+1]=row;group.quantity=group.quantity+1
+    end
+    return result
+end
+
+function group_limit(group,removing)
+    if type(group)~="table" or type(group.members)~="table" then return 0 end
+    return math.min(#group.members,removing and 64 or math.max(0,64-#cart))
+end
+
+function add_group(group,amount)
+    amount=B.integer(amount,1,64)
+    if not amount or amount>group_limit(group,false) then return false,"pda_sale_quantity_invalid" end
+    local staged,seen={},{}
+    for i=1,amount do
+        local old=group.members[i]
+        local obj=B.item(old.id)
+        if seen[old.id] or not obj or not B.same_item(old) or reserved(old.id)
+            or pda_inter_auction.reserved(old.id) then return false,"pda_biz_missing" end
+        local row,reason=B.item_record(obj)
+        if not row then return false,reason end
+        if stack_key(row)~=group.id then return false,"pda_biz_missing" end
+        staged[#staged+1]=row;seen[row.id]=true
+    end
+    for _,row in ipairs(staged) do cart[#cart+1]=row end
+    invalidate();return true
+end
+
+function remove_group(group,amount)
+    amount=B.integer(amount,1,64)
+    if not amount or amount>group_limit(group,true) then return false,"pda_sale_quantity_invalid" end
+    local selected,found={},0
+    for i=1,amount do
+        local row=group.members[i]
+        if selected[row.id] then return false,"pda_biz_missing" end
+        selected[row.id]=row
+    end
+    for _,row in ipairs(cart) do if selected[row.id]==row then found=found+1 end end
+    if found~=amount then return false,"pda_biz_missing" end
+    for i=#cart,1,-1 do if selected[cart[i].id] then table.remove(cart,i) end end
+    invalidate();return true
+end
+local function active_count()
+    local n=0
+    for _,c in ipairs(contracts) do if c.state=="waiting" or c.state=="collecting" or c.state=="paying" then n=n+1 end end
+    return n
+end
+function quote(who,currency)
+    local total=0
+    if not B.allows_currency(who,currency) then return nil,"pda_sale_currency" end
+    if #cart==0 then return nil,"pda_biz_empty" end
+    for _,row in ipairs(cart) do
+        local price=B.sale_price(row,who,currency)
+        if not price then return nil,"pda_biz_missing" end
+        total=total+price
+    end
+    if not B.integer(total) then return nil,"pda_biz_price" end
+    return total
+end
+function start_search(destination,currency)
+    if #cart==0 then return false,"pda_biz_empty" end
+    if not B.rate(currency) then return false,"pda_biz_price" end
+    local stash,why=pda_inter_locations.pick(destination)
+    if not stash then return false,why end
+    for _,row in ipairs(cart) do
+        local obj=B.item(row.id)
+        if not obj or not B.same_item(row) or B.quest_item(obj) or obj:condition()+0.0001<row.condition then
+            return false,"pda_biz_missing"
+        end
+    end
+    invalidate();search_currency=currency;search_destination=destination
+    search_job={scanned=0,after=0,seen={}};search_state="searching";touch()
+    return true
+end
+function stop_search()
+    search_job=nil;search_state="ready";touch()
+end
+function search_step()
+    local job=search_job
+    if not job or time_global()<job.after then return end
+    job.after=time_global()+50
+    if not pda_inter_x_tasks.is_catalog_ready() then return end
+    local catalog=pda_inter_x_tasks.get_npc_catalog()
+    if job.cursor and not catalog[job.cursor] then job.cursor=nil end
+    for n=1,8 do
+        local id=next(catalog,job.cursor)
+        if not id or job.scanned>=8192 then stop_search();return end
+        job.cursor=id;job.scanned=job.scanned+1
+        local npc=not job.seen[id] and pda_inter_x_trade.cart_npc(id)
+        job.seen[id]=true
+        local companion=axr_companions and axr_companions.non_task_companions and axr_companions.non_task_companions[id]
+        local obj=npc and level and level.object_by_id(id)
+        if npc and not companion and (not obj or not obj:has_info("npcx_is_companion")) then
+            local who=B.identity(npc.se)
+            who.trader=npc.group~="stalker"
+            local pool=B.number(pda_inter_mcm.get_config("trade_stalker_pool"),100,0,100)/100
+            local chance=0
+            for _,row in ipairs(cart) do
+                chance=math.max(chance,pda_inter_x_trade.get_respond_chance(row.section,npc.group) or 0.05)
+            end
+            if B.allows_currency(who,search_currency) and (who.trader or math.random()<pool) and math.random()<chance then
+                local total=quote(who,search_currency)
+                if total then
+                    local factor=math.random(90,120)/100
+                    buyer_offers[#buyer_offers+1]={id=id,buyer=who,currency=search_currency,
+                        price=math.max(1,math.floor(total*factor)),quote=total,factor=factor,destination=search_destination}
+                    table.sort(buyer_offers,function(a,b) return a.price==b.price and a.id<b.id or a.price>b.price end)
+                    if #buyer_offers>24 then table.remove(buyer_offers) end
+                    touch()
+                end
+            end
+        end
+    end
+end
+function create(items,who,price,currency,destination,auction,scam)
+    if active_count()>=16 then return false,"pda_biz_limit" end
+    if scam and not auction and not pda_inter_recovery.available(1) then return false,"pda_scam_limit" end
+    if not B.npc(who) or not B.integer(price) or not B.allows_currency(who,currency) or #items==0 or #items>64 then
+        return false,"pda_biz_unavailable"
+    end
+    local stash,reason=pda_inter_locations.pick(destination)
+    if not stash then return false,reason end
+    for _,row in ipairs(items) do
+        local obj=B.item(row.id)
+        if not obj or not B.same_item(row) or B.quest_item(obj) then return false,"pda_biz_missing" end
+        if auction and not B.eligible(row.section,obj:condition(),true) then return false,"pda_biz_condition" end
+    end
+    local c={id=next_id,items=items,buyer=who,price=price,currency=currency,stash_id=stash.id,
+        stash_name=stash:name(),destination=destination,created=B.stamp(),state="waiting",auction=auction==true,
+        scam=not auction and scam==true}
+    if c.scam and not pda_inter_recovery.prepare_sale(c) then return false,"pda_biz_no_stash" end
+    next_id=next_id+1;contracts[#contracts+1]=c;touch()
+    level.map_add_object_spot_ser(stash.id,"secondary_task_location",B.text("pda_biz_parcel_marker",who.name))
+    B.notify(who,B.text("pda_biz_parcel_agreed",game.translate_string(destination),B.money(price,currency)))
+    return true,c
+end
+function sell(offer)
+    if searching() then return false,"pda_sale_searching" end
+    local found=false
+    for _,candidate in ipairs(buyer_offers) do if candidate==offer then found=true;break end end
+    if not found then return false,"pda_sale_search_first" end
+    local who,currency=offer.buyer,offer.currency
+    local npc=pda_inter_x_trade.cart_npc(who.id)
+    if not npc or not B.npc(who) then return false,"pda_biz_unavailable" end
+    local total,reason=quote(who,currency)
+    if not total then return false,reason end
+    if total~=offer.quote then invalidate();return false,"pda_market_quote_changed" end
+    -- The outcome is rolled once when agreeing the deal and survives save/load.
+    local scam=pda_inter_x_trade.is_scam(who.reputation,npc.group~="stalker")
+    local ok,result=create(cart,who,offer.price,currency,offer.destination,false,scam)
+    if ok then cart={};invalidate() end
+    return ok,result
+end
+local function unmark(c)
+    for _,other in ipairs(contracts) do
+        if other~=c and other.stash_id==c.stash_id and (other.state=="waiting" or other.state=="collecting") then return end
+    end
+    if not pda_inter_x_trade.delivered_stashes[c.stash_id] then level.map_remove_object_spot(c.stash_id,"secondary_task_location") end
+end
+function cancel(id)
+    for _,c in ipairs(contracts) do
+        if c.id==id and c.state=="waiting" then
+            c.state="cancelled";if c.auction then B.penalize(c.buyer) end
+            unmark(c);touch();return true
+        end
+    end
+    return false,"pda_biz_unavailable"
+end
+local function in_parcel(c,row)
+    local se=B.same_item(row)
+    if not se or se.parent_id~=c.stash_id then return false end
+    local condition=B.condition(row)
+    if not condition then return false end
+    if c.auction then return B.eligible(row.section,condition,true) end
+    -- The quote covers the original condition, not a substituted/damaged item.
+    return condition+0.0001>=row.condition
+end
+local function ready(c)
+    local stash=alife_object(c.stash_id)
+    if not stash or stash:name()~=c.stash_name then return false end
+    for _,row in ipairs(c.items) do if not row.removed and not in_parcel(c,row) then return false end end
+    return true
+end
+function tick(selected_id)
+    local removal_budget=64
+    for i=1,(selected_id and 1 or math.min(2,#contracts)) do
+        if #contracts==0 then break end
+        if cursor>#contracts then cursor=1 end
+        local c=contracts[cursor];cursor=cursor+1
+        if selected_id then
+            for _,candidate in ipairs(contracts) do
+                for _,row in ipairs(candidate.items) do if row.id==selected_id then c=candidate;break end end
+            end
+        end
+        if c.state=="waiting" then
+            if not B.npc(c.buyer) then c.state="cancelled";unmark(c);touch()
+            elseif B.age(c.created)>=B.setting("delivery_deadline_hours",72,1,720)*3600 then
+                c.state="failed";B.penalize(c.buyer);unmark(c);touch()
+                B.notify(c.buyer,B.text("pda_biz_parcel_failed"))
+            elseif ready(c) then
+                c.state="collecting";c.deposited=B.stamp();touch()
+                B.notify(c.buyer,B.text("pda_biz_parcel_received"))
+            end
+        elseif c.state=="collecting" then
+            if not B.npc(c.buyer) then c.state="cancelled";unmark(c);touch()
+            elseif not ready(c) then c.state="waiting";c.deposited=nil;touch()
+            elseif B.age(c.deposited)>=B.setting("pickup_hours",1,0,72)*3600 and (c.scam or B.can_credit(c.currency,c.price)) then
+                -- Validate the entire group before starting a bounded removal transaction.
+                c.state="paying";touch()
+            end
+        end
+        if c.state=="paying" then
+            local complete=true
+            for _,row in ipairs(c.items) do
+                if not row.removed then
+                    if removal_budget>0 and in_parcel(c,row) then
+                        local ok,released=pcall(alife_release,B.same_item(row))
+                        removal_budget=removal_budget-1
+                        if ok and released then row.removed=true;touch() end
+                    end
+                    if not row.removed then complete=false end
+                elseif B.same_item(row) and B.same_item(row).parent_id==c.stash_id and removal_budget>0 then
+                    -- Retry deferred engine deletion after save/load without paying twice.
+                    alife_release(B.same_item(row));removal_budget=removal_budget-1
+                end
+            end
+            if complete and (c.scam and pda_inter_recovery.register_sale(c) or not c.scam and B.credit(c.currency,c.price)) then
+                c.state=c.scam and "scammed" or "paid";c.finished=B.stamp();unmark(c);touch()
+                B.notify(c.buyer,c.scam and B.text("pda_sale_scammed") or B.text("pda_biz_paid",B.money(c.price,c.currency)))
+            end
+        end
+        -- Existing saved scam contracts still contain the buyer and exact unpaid amount.
+        if c.state=="scammed" and not c.recovery_id then pda_inter_recovery.register_sale(c) end
+        if (c.state=="paid" or c.state=="scammed") and removal_budget>0 then
+            for _,row in ipairs(c.items) do
+                if row.removed and not row.removal_verified then
+                    local se=B.same_item(row)
+                    if se and removal_budget>0 then alife_release(se);removal_budget=removal_budget-1 end
+                    if not B.same_item(row) then row.removal_verified=true end
+                end
+            end
+        end
+    end
+    -- Bounded history: active transactions are never evicted.
+    local i=1
+    while #contracts>48 and i<=#contracts do
+        local c=contracts[i]
+        if c.state=="paid" or c.state=="scammed" or c.state=="failed" or c.state=="cancelled" then table.remove(contracts,i) else i=i+1 end
+    end
+end
+local function process_deposits()
+    local count=0
+    for contract_id,item_id in pairs(pending_deposits) do
+        pending_deposits[contract_id]=nil;tick(item_id);count=count+1
+        if count>=2 then break end
+    end
+    if not next(pending_deposits) then return true end
+    ResetTimeEvent("pda_sales","deposit",0.1)
+    return false
+end
+function moved(_,obj)
+    if not obj then return end
+    -- One deferred check per parcel, even when the inventory moves 64 items at once.
+    local id=obj:id()
+    for _,c in ipairs(contracts) do
+        if c.state=="waiting" or c.state=="collecting" then
+            for _,row in ipairs(c.items) do
+                if row.id==id then
+                    pending_deposits[c.id]=id
+                    CreateTimeEvent("pda_sales","deposit",0.1,process_deposits)
+                    return
+                end
+            end
+        end
+    end
+end
+function save_state(data)
+    data.pda_business_sales={version=STATE_VERSION,contracts=contracts,cart=cart,next_id=next_id}
+end
+function load_state(data)
+    RemoveTimeEvent("pda_sales","deposit")
+    pending_deposits={}
+    contracts={};cart={};next_id=1;cursor=1;touch()
+    invalidate();search_currency=nil;search_destination=nil
+    local state=data and data.pda_business_sales
+    if type(state)~="table" or state.version~=STATE_VERSION then return end
+    for _,c in ipairs(type(state.contracts)=="table" and state.contracts or {}) do
+        if #contracts>=64 then break end
+        if type(c)=="table" and B.integer(c.id) and type(c.items)=="table" and #c.items<=64
+            and B.valid_npc(c.buyer) and B.integer(c.price) and B.rate(c.currency) and B.valid_time(c.created)
+            and B.object_id(c.stash_id) and type(c.stash_name)=="string" and type(c.destination)=="string" then
+            local valid=#c.items>0
+            for _,row in ipairs(c.items) do if not B.valid_item(row) then valid=false;break end end
+            local states={waiting=true,collecting=true,paying=true,paid=true,scammed=true,failed=true,cancelled=true}
+            if valid and states[c.state] then
+                c.scam=not c.auction and c.scam==true
+                c.recovery_id=B.integer(c.recovery_id)
+                if c.state=="collecting" and not B.valid_time(c.deposited) then c.state="waiting" end
+                contracts[#contracts+1]=c;next_id=math.max(next_id,c.id+1)
+            end
+        end
+    end
+    for _,row in ipairs(type(state.cart)=="table" and state.cart or {}) do
+        if #cart>=64 then break end
+        if B.valid_item(row) then cart[#cart+1]=row end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save_state);RegisterScriptCallback("load_state",load_state)
+    RegisterScriptCallback("actor_on_item_put_in_box",moved)
+    RegisterScriptCallback("ActorMenu_on_item_after_move",moved)
+end

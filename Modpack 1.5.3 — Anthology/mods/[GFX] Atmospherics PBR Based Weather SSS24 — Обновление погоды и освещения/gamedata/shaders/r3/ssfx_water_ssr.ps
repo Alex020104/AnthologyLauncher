@@ -1,0 +1,281 @@
+#include "dlss_contract.h"
+uniform float4 ssfx_issvp;
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: Water SSR
+ * @ Modified time: 2025-02-08 15:52
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "common.h"
+#include "anomaly_shaders.h"
+#include "reflections.h"
+#include "lmodel.h"
+
+// Screen space functions
+#include "check_screenspace.h"
+#include "screenspace_water.h"
+#include "atmos_sky_horizon.h"
+#include "atmos_water_mask.h"
+
+float3 atmos_water_sky(float3 dir_w)
+{
+	float sr, cr;
+	sincos(sky_color.w, sr, cr);
+	float3 d = float3(dir_w.x * cr - dir_w.z * sr, max(dir_w.y, 0.0f), dir_w.x * sr + dir_w.z * cr);
+	float3 da = abs(d);
+	float  m  = max(da.x, max(da.y, da.z));
+	float3 tc = d / max(m, 1e-6f);
+	tc.y = tc.y * 2.0f - 1.0f;
+
+	float  tan_el = d.y * rsqrt(max(dot(d.xz, d.xz), 1e-8f));
+	float  t_h    = smoothstep(ATMOS_HORIZON_ELEV, ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND, tan_el);
+
+	float3 s0 = sky_s0.SampleLevel(smp_linear, tc, 0.0f).rgb;
+	float3 s1 = sky_s1.SampleLevel(smp_linear, tc, 0.0f).rgb;
+	float3 sky = lerp(s0, s1, L_ambient.w);
+	[branch]
+	if (t_h < 1.0f)
+	{
+		float3 h = atmos_horizon_eval(atmos_horizon_fit_blend(sky_s0, sky_s1, L_ambient.w, smp_linear), d);
+		sky = lerp(h, sky, t_h);
+	}
+	float3 tint = saturate(sky_color.bgr) * SKY_TINT_GAIN;
+	return tonemap_sRGB(SRGBToLinear(sky * tint), PBRN_WHITE);
+}
+
+struct vf
+{
+	float2	tbase		: TEXCOORD0;	// base
+	float4	tnorm0		: TEXCOORD1;	// nm0
+	float3	position_w	: TEXCOORD2;	// nm1
+	float3	M1			: TEXCOORD3;
+	float3	M2			: TEXCOORD4;
+	float3	M3			: TEXCOORD5;
+	float3	v2point_w	: TEXCOORD6;
+	float4	tctexgen	: TEXCOORD7;
+	float4	c0			: COLOR0;
+	float	fog			: FOG;
+	float4	hpos		: SV_Position;
+};
+
+
+Texture2D s_bluenoise;
+Texture2D ssr_image;
+Texture2D s_prev_pos;
+
+uniform float4 ssfx_is_underground;
+
+uniform float4 ssfx_water; // Res, Blur, Blur Perlin, -
+
+// Used on `ssfx_water.ps` to setup the effect
+//uniform float4 ssfx_water_setup1; // Distortion, Turbidity, Softborder, Parallax Height
+//uniform float4 ssfx_water_setup2; // Reflection, Specular, Caustics, Ripples
+
+float4x4 m_current; // Current projection matrix of the water plane
+float4x4 m_previous; // Previous projection matrix of the water plane
+
+float4 main( vf I ) : SV_Target
+{
+
+// Prepare all requiered data --------------------------------------
+
+	// TC * resolution multiplier
+	float2 hpos = I.hpos.xy * ssfx_water.x;
+
+	// 3d view space pos reconstruction math
+	float3 Pv = float3(I.tctexgen.z * (hpos * pos_decompression_params.zw - pos_decompression_params.xy), I.tctexgen.z);
+	float2 PosTc = I.tctexgen.xy / I.tctexgen.z;
+
+	// Normal from xform
+	float3 Nw = normalize(float3(I.M1.z, I.M2.z, I.M3.z));
+	
+	// Some required vectors to calculate the SSR ( Incident, Reflected, etc. )
+	float3 v2point	= normalize (I.v2point_w);
+	float3 vreflect = reflect(v2point, Nw.xyz);
+
+	float3 eyedir = normalize(Pv);
+	float3 Nv = normalize(mul(m_V, Nw));
+
+// SSR -------------------------------------------------------------
+
+	// Some vars to put our reflection
+	float3 refl_ray, refl_skybox;
+	float3 reflection;
+	float3 ssr_hit_uv = 0.0f;
+
+	// Blue Noise
+    float blue_noise = 0.5f + (atmos_wtr_dither(I.hpos.xy + float2(17, 43)) - 0.5f) * lerp(0.32f,0.035f,saturate(ssfx_issvp.x));
+
+	float HitDepth = 0; 
+	float ray_state = 0.0f;
+
+	// Compute reflection bounce
+	float3 wreflect = reflect(eyedir, Nv);
+
+	// Don't trace rays which face the camera. Still worth to avoid the rays mess when you look down.
+	float edgeFade = smoothstep(-0.06f,0.54f,dot(eyedir,wreflect));
+	
+	float  scene_z  = SSFX_get_depth(dlss_raster_uv(PosTc), 0);
+	bool   in_view  = (scene_z <= SKY_EPS || scene_z >= Pv.z * 0.98f);
+	float  trace_ok = edgeFade * (in_view ? 1.0f : 0.0f);
+	float2 q        = fmod(floor(I.hpos.xy), 2.0f);
+	float2 sg       = 1.0f - 2.0f * q;
+	float  tx       = trace_ok + sg.x * ddx_fine(trace_ok);
+	float  ty       = trace_ok + sg.y * ddy_fine(trace_ok);
+	float  txy      = tx + sg.y * ddy_fine(tx);
+	float  quad_ok  = max(max(trace_ok, tx), max(ty, txy));
+
+	float vis_f   = in_view ? 1.0f : 0.0f;
+	float vis_x   = vis_f + sg.x * ddx_fine(vis_f);
+	float vis_y   = vis_f + sg.y * ddy_fine(vis_f);
+	float vis_xy  = vis_x + sg.y * ddy_fine(vis_x);
+	bool  no_refl = (max(max(vis_f, vis_x), max(vis_y, vis_xy)) < 0.5f);
+
+	// Trace a ray
+	if (edgeFade > 0.0001f && !no_refl)
+		ssr_hit_uv = SSFX_ssr_water_ray_ex(Pv, wreflect, blue_noise, HitDepth, PosTc, 0, quad_ok <= 0.02f, true, ray_state);
+
+	// Get current Skybox
+	refl_skybox = 0.0f;
+	float sky_vis = 1.0f;
+	bool  above_g = (ssfx_is_underground.x <= 0.0f) && !no_refl;
+
+	if (all(ssr_hit_uv.xy))
+	{
+		// Get reflection pixel from scene screen
+		float2 rayPixel = clamp(ssr_hit_uv.xy, screen_res.zw * 0.5f, 1.0f - screen_res.zw * 0.5f);
+#ifndef USE_MSAA
+        refl_ray = s_rimage.SampleLevel(smp_linear, rayPixel, 0).rgb;
+#else
+        refl_ray = SSFX_get_image(rayPixel, 0);
+#endif
+
+		if (ssfx_issvp.x > 0.5f)
+		{
+			// SVP has a different projection/update cadence. Keep real SSR rays,
+			// but reject the near-black invalid samples that show up as horizontal
+			// water bands inside the scope.
+			if (above_g)
+                refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+            float3 lens_image = SSFX_get_image(dlss_raster_uv(PosTc), 0);
+			float3 svp_fallback = lerp(lens_image, refl_skybox * !ssfx_is_underground.x, 0.12f);
+			float refl_luma = dot(refl_ray, float3(0.299f, 0.587f, 0.114f));
+			refl_ray = lerp(svp_fallback, refl_ray, smoothstep(0.009f, 0.027f, refl_luma));
+		}
+
+		// Adjust reflection intensity using ssr_hit_uv.y and edgeFade
+		// Do not amplify the slope and fog factors by the screen row.
+        float2 borders = min(ssr_hit_uv.xy,1.0f-ssr_hit_uv.xy);
+        float ray_fade = smoothstep(0.0f,0.105f,ssr_hit_uv.y)
+                       * smoothstep(0.0f,0.04f,min(borders.x,1.0f-ssr_hit_uv.y));
+		
+		// Reflection fog fadeout
+		float fog = 1.0 - saturate(( length(float3(Pv.x,Pv.y,ssr_hit_uv.z)) * fog_params.w + fog_params.x) * 1.4f);
+		
+		float refl_power = saturate(ray_fade * edgeFade * fog) * lerp(1.0f, 0.85f, saturate(ssfx_issvp.x));
+		sky_vis = 1.0f - refl_power;
+		[branch]
+		if (above_g && sky_vis > 0.0f && ssfx_issvp.x <= 0.5f)
+			refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+		
+		// Fallback to Skybox
+		reflection = lerp(refl_skybox * !ssfx_is_underground.x, refl_ray * G_SSR_WATER_MAP_REFLECTION, refl_power);
+	}
+	else
+	{
+		[branch]
+		if (above_g)
+			refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+		// No reflection data, we use only refl_skybox
+		reflection = refl_skybox * !ssfx_is_underground.x;
+	}
+
+// The lens uses its own projection and is not rendered every frame.
+    [branch] if (ssfx_issvp.x > 0.5f)
+    {
+        if (!in_view) discard;
+        float bit = ant_encode_sky(sky_vis);
+        return float4(reflection * (1.0f - bit), bit);
+    }
+
+    // Accumulation ----------------------------------------------------
+
+	// Reconstruction of ray hit position
+	float2 hitTC = ssr_hit_uv.xy - dlss_raster_uv(float2(0,0));
+    float3 Hit_Vs = float3(HitDepth * (hitTC * screen_res.xy * pos_decompression_params.zw - pos_decompression_params.xy), HitDepth);
+	float3 Hit_Pv = Pv + normalize(Pv) * length(Hit_Vs - Pv);
+	
+	// Position
+	float4 P4 = float4(Hit_Pv.xyz, 1.0);
+
+	// Sky Bounce
+	bool sky_miss = !all(ssr_hit_uv.xy) || (HitDepth <= SKY_EPS);
+	if (sky_miss)
+		P4.xyz = normalize(Pv) * 100000.0f;
+
+	// Get current
+	float4 p_current = mul(m_current, P4);
+	float2 current = p_current.xy / max(p_current.w, 1e-5f);
+	
+	// Get previous
+	float4 p_previous = mul(m_previous, P4);
+	float2 previous = p_previous.xy / max(p_previous.w, 1e-5f);
+
+	// UV Reprojection
+	float2 uv_rp = (current.xy - previous.xy) * float2(0.5, -0.5); // water_regular.vs writes an unjittered SSR history
+
+	// Sky weight
+	float sky_weight = sky_miss ? 0.2f : 0.0;
+
+	// Offscreen check	
+    int outoffsrc = (min(p_current.w,p_previous.w) <= 1e-5f) || any(PosTc - uv_rp < 0.0f) || any(PosTc - uv_rp > 1.0f);
+
+	// 0 Current frame ~ 1 Prev frame
+	float weight = saturate(0.97f - (sky_weight + outoffsrc));
+
+
+	// Previus frame sample
+	bool  hold   = (ray_state > 0.5f || wtr_ray_beside > 0.5f);
+	float2 lastPx = (max(ceil(screen_res.xy / ssfx_water.x - 0.5f), 1.0f) - 0.5f) / screen_res.xy;
+    float4 prev = ssr_image.SampleLevel(smp_linear, clamp((PosTc - uv_rp) / ssfx_water.x, 0.5f / screen_res.xy, lastPx), 0);
+
+	// Mix new frame with old ones
+	float4 cur4 = float4(reflection.rgb, sky_vis);
+	float  p_ok = 1.0f - prev.a;
+	prev.rgb   /= max(p_ok, 0.05f);
+	weight     *= smoothstep(0.5f, 0.9f, p_ok);
+	prev.a      = ant_decode_sky(prev.a);
+	
+	float  w_h    = hold ? 0.97f * smoothstep(0.5f, 0.9f, p_ok) * ((outoffsrc > 0) ? 0.0f : 1.0f) : 0.0f;
+	weight     *= 1.0f - smoothstep(0.25f, 0.75f, abs(prev.a - cur4.a));
+	float4 rx   = cur4 + sg.x * ddx_fine(cur4);
+	float4 ry   = cur4 + sg.y * ddy_fine(cur4);
+	float4 rxy  = rx + sg.y * ddy_fine(rx);
+	float  mv_p = length(uv_rp * screen_res.xy);
+	float4 s_cur = mul(m_current, float4(Pv, 1.0f));
+	float4 s_prv = mul(m_previous, float4(Pv, 1.0f));
+	float  mv_s = max(mv_p, length((s_cur.xy / max(s_cur.w, 1e-5f) - s_prv.xy / max(s_prv.w, 1e-5f)) * float2(0.5f, -0.5f) * screen_res.xy));
+	float mv_k = smoothstep(0.12f, 1.60f, mv_s);
+    // Also reject disoccluded history in the beside/hold path.
+    float3 change = abs(prev.rgb - cur4.rgb);
+    float changed = smoothstep(0.025f, 0.19f, max(change.x,max(change.y,change.z)));
+    float reject = max(mv_k,changed);
+    float3 holdRGB = clamp(prev.rgb, cur4.rgb - 0.075f, cur4.rgb + 0.075f);
+    w_h *= (1.0f - mv_k) * (1.0f - 0.80f * changed) * 0.93f;
+	float  pad  = lerp(0.10f, 0.05f, mv_k);
+	float4 mn   = min(min(cur4, rx), min(ry, rxy));
+	float4 mx   = max(max(cur4, rx), max(ry, rxy));
+	float  pad_c = pad * clamp(max(mx.r, max(mx.g, mx.b)) * 2.0f, 0.2f, 1.0f) * 0.25f;
+	mn         -= float4(pad_c, pad_c, pad_c, pad);
+	mx         += float4(pad_c, pad_c, pad_c, pad);
+	weight *= lerp(0.90f, 0.035f, reject);
+	prev        = clamp(prev, mn, mx);
+
+	float4 refl_out = hold ? lerp(cur4, float4(holdRGB,cur4.a), w_h) : lerp(cur4, prev, weight);
+    if (!in_view) discard;
+    float a_bit = ant_encode_sky(refl_out.a);
+    refl_out = float4(refl_out.rgb * (1.0f - a_bit), a_bit);
+    return refl_out;
+}

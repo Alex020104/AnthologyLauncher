@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wpn_fal
 
-# wpn&#95;fal
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 5.59 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wpn&#95;fal.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_fal/wpn_fal.dds) | 5.59 МБ | `e2f1ada047da` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wpn_fal.dds</code> | 5592560 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>e2f1ada047da59cc37c7b9b3641bfa7d3a2d28aaf76a12544da86bb4f149fde2</code> |

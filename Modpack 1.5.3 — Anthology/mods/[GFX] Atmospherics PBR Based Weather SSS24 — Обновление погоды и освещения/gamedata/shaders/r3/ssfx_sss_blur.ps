@@ -1,0 +1,42 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 22
+ * @ Description: SSS Blur
+ * @ Modified time: 2026-11-18 14:27:06
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+#include "settings_screenspace_SSS.h"
+
+Texture2D sss_image;
+
+uniform float4 blur_setup;
+
+float4 atmos_sss_out(float4 o)
+{
+	o.z = min(o.z, 254.0f / 255.0f);
+	return o;
+}
+
+float4 main ( p_screen I ) : SV_Target
+{
+	float4 base_image = sss_image[int2(I.hpos.xy)];
+	if (blur_setup.z > 1.5f)
+		return atmos_sss_out(base_image);
+
+	int2  p0 = int2(I.hpos.xy);
+	int2  mx = int2(screen_res.xy) - 1;
+	float s = 0.0f, w = 0.0f;
+	[unroll] for (int y = -1; y <= 1; y++)
+	[unroll] for (int x = -1; x <= 1; x++)
+	{
+		float4 t  = sss_image[clamp(p0 + int2(x, y), 0, mx)];
+		float  dg = (t.y - base_image.y) * 128.0f;
+		float  wt = (x == 0 ? 1.0f : 0.5f) * (y == 0 ? 1.0f : 0.5f) * exp2(-dg * dg);
+		s += t.x * wt;
+		w += wt;
+	}
+	s /= w;
+	return atmos_sss_out(float4(base_image.x, base_image.y, s, base_image.w));
+}

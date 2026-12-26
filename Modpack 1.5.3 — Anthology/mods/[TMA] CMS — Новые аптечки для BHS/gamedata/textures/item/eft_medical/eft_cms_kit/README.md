@@ -1,17 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# eft_cms_kit
 
-# eft&#95;cms&#95;kit
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 9 · 13.98 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;LOD0&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_LOD0_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;LOD0&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_LOD0_bump.dds) | 5.59 МБ | `a5400703b161` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;LOD0&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_LOD0_bump.thm) | 138 Б | `151f65440ec3` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;LOD0&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_LOD0_diff.dds) | 2.80 МБ | `bf5535a1632c` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;LOD0&#95;diff.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_LOD0_diff.thm) | 212 Б | `a92e10aacab1` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;MILI&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_MILI_diff.dds) | 2.80 МБ | `b9a826ac0dee` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;MILI&#95;diff.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_MILI_diff.thm) | 212 Б | `a92e10aacab1` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;SCI&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_SCI_diff.dds) | 2.80 МБ | `b4800aeafcfd` |
-| [item&#95;meds&#95;core&#95;medical&#95;surgical&#95;kit&#95;SCI&#95;diff.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/item/eft_medical/eft_cms_kit/item_meds_core_medical_surgical_kit_SCI_diff.thm) | 212 Б | `a92e10aacab1` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>item_meds_core_medical_surgical_kit_LOD0_bump.dds</code> | 5592560 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>a5400703b161db03130a205cdd6329403fc6cad5558edd3efd2ec55f50cb70a7</code> |
+| <code>item_meds_core_medical_surgical_kit_LOD0_diff.dds</code> | 2796344 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>bf5535a1632c02392bf0ce7ccfffc071e5d522c4c9f28b022958fda7725c1d82</code> |
+| <code>item_meds_core_medical_surgical_kit_MILI_diff.dds</code> | 2796344 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>b9a826ac0dee82c3394e7da4b98ec02257ee2b9835ff58a05ffc8736e1a62b54</code> |
+| <code>item_meds_core_medical_surgical_kit_SCI_diff.dds</code> | 2796344 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>b4800aeafcfdc073cdc3a83ddce8b51cc8bf759479cd72eeb9e3ec989515045a</code> |

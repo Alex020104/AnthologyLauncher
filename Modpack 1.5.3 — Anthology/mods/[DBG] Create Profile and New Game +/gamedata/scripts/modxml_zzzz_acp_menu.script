@@ -1,0 +1,79 @@
+-- Run after Anthology's menu theme; extend native lists and new-game options.
+local menu_groups={"menu_main","menu_main_last_save","menu_main_single","menu_main_single_dead","menu_main_logout"}
+local function first(xml,name,where)
+    local nodes=xml:findElement({name=name},where)
+    return nodes and nodes[1]
+end
+local function children(xml,node,name)
+    local result={}
+    for _,child in ipairs(node.kids or {}) do
+        if xml:getElementName(child)==name then result[#result+1]=child end
+    end
+    return result
+end
+local function patch_menu(xml)
+    local rows=0
+    for _,name in ipairs(menu_groups) do
+        local group=first(xml,name)
+        if group then
+            for _,entry in ipairs({{"btn_acp_profile","acp_profile"}}) do
+                local exists,anchor
+                for _,button in ipairs(children(xml,group,"btn")) do
+                    local id=xml:getElementAttr(button).name
+                    if id==entry[1] then exists=true end
+                    if id=="btn_options" then anchor=button end
+                end
+                if not exists then
+                    xml:insertFromXMLString('<btn name="'..entry[1]..'" caption="'..entry[2]..'"/>',group,
+                        anchor and xml:getElementPosition(anchor))
+                end
+            end
+            rows=math.max(rows,#children(xml,group,"btn"))
+        end
+    end
+    local window,button=first(xml,"shniaga_wnd"),first(xml,"button")
+    local region=window and first(xml,"buttons_region",window)
+    if not (window and button and region) or rows==0 then return end
+    local wa,ba,ra=xml:getElementAttr(window),xml:getElementAttr(button),xml:getElementAttr(region)
+    local height,y,region_y=tonumber(ba.h),tonumber(wa.y),tonumber(ra.y) or 0
+    if not (height and y) then return end
+    local needed=rows*(height+(tonumber(ra.vert_interval) or 0))+8
+    -- Preserve theme placement unless the added rows would cross the footer.
+    xml:setElementAttr(window,{y=math.min(y,math.max(0,730-region_y-needed)),
+        height=math.max(tonumber(wa.height) or 0,region_y+needed)})
+    xml:setElementAttr(region,{height=math.max(tonumber(ra.height) or 0,needed)})
+end
+local function patch_newgame(xml)
+    local main=first(xml,"main_dialog")
+    local options=main and first(xml,"options",main)
+    local template=main and first(xml,"templ_options",main)
+    if not (options and template) or first(xml,"acp_select",options) then return end
+    local ta=xml:getElementAttr(template)
+    local width=tonumber(ta.width) or 704
+    local offset=74
+    for _,child in ipairs(options.kids or {}) do
+        if xml:isElement(child) then
+            local y=tonumber(xml:getElementAttr(child).y)
+            if y then xml:setElementAttr(child,{y=y+offset}) end
+        end
+    end
+    xml:setElementAttr(template,{height=(tonumber(ta.height) or 180)+offset})
+    xml:insertFromXMLString('<acp_select x="48" y="4" width="310" height="26" stretch="1"><texture>ui_inGame2_button</texture><text font="letterica16">acp_select_cargo</text></acp_select>',options)
+    xml:insertFromXMLString('<acp_clear x="374" y="4" width="180" height="26" stretch="1"><texture>ui_inGame2_button</texture><text font="letterica16">acp_clear_cargo</text></acp_clear>',options)
+    xml:insertFromXMLString('<acp_caption x="48" y="36" width="'..math.max(200,width-96)..'" height="34"><text font="letterica16" r="170" g="170" b="170" complex_mode="1"/></acp_caption>',options)
+end
+function patch(filename,xml)
+    if type(filename)~="string" or not xml then return end
+    local name=filename:lower():gsub("/","\\")
+    if name=="ui\\ui_mm_main.xml" or name:match("^ui\\ui_mm_main_%d+%.xml$") then patch_menu(xml)
+    elseif name=="ui\\ui_mm_faction_select.xml" or name:match("^ui\\ui_mm_faction_select_%d+%.xml$") then patch_newgame(xml) end
+end
+local function menu_ready(menu)
+    -- DXML initializes before the first menu; on_game_start requires ALife.
+    acp_profile.install_menu_hooks()
+    acp_ui.menu_init(menu)
+end
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read",patch)
+    RegisterScriptCallback("main_menu_on_init",menu_ready)
+end

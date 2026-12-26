@@ -1,0 +1,69 @@
+--[[
+  GENESIS Cold System Overhaul - medic services: dialog definitions (DXML)
+  Adds two dialogs to gameplay\dialogs.xml; cold_system_medic.script attaches
+  them to every NPC that already offers healing.
+]]
+
+local DIALOGS = [[
+<dialog id="cs_medic_warm_up">
+	<precondition>cold_system_medic.can_offer_warm_up</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>cs_medic_warm_up_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<script_text>cold_system_medic.warm_up_offer_text</script_text>
+			<next>2</next>
+			<next>3</next>
+		</phrase>
+		<phrase id="2">
+			<text>cs_medic_warm_up_2</text>
+			<precondition>cold_system_medic.can_afford_warm_up</precondition>
+			<action>cold_system_medic.do_warm_up</action>
+			<next>4</next>
+		</phrase>
+		<phrase id="3">
+			<text>cs_medic_decline</text>
+		</phrase>
+		<phrase id="4">
+			<text>cs_medic_warm_up_4</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<dialog id="cs_medic_treat_fever">
+	<precondition>cold_system_medic.can_offer_fever</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>cs_medic_fever_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<script_text>cold_system_medic.fever_offer_text</script_text>
+			<next>2</next>
+			<next>3</next>
+		</phrase>
+		<phrase id="2">
+			<text>cs_medic_fever_2</text>
+			<precondition>cold_system_medic.can_afford_fever</precondition>
+			<action>cold_system_medic.do_treat_fever</action>
+			<next>4</next>
+		</phrase>
+		<phrase id="3">
+			<text>cs_medic_decline</text>
+		</phrase>
+		<phrase id="4">
+			<text>cs_medic_fever_4</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+]]
+
+function on_xml_read()
+	RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+		if xml_file_name == [[gameplay\dialogs.xml]] then
+			xml_obj:insertFromXMLString(DIALOGS)
+		end
+	end)
+end

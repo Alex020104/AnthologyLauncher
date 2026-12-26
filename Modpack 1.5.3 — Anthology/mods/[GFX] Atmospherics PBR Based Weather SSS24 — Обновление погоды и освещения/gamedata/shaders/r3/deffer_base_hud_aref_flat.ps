@@ -1,0 +1,126 @@
+#if ( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) ) 
+#define EXTEND_F_DEFFER
+#endif
+
+#include "common.h"
+#include "sload.h"
+#include "screenspace_mvectors.h"
+#include "atmos_hud_mtl.h"
+#include "screenspace_hud_raindrops.h"
+#include "atmos_hud_drops.h"
+
+#ifdef	ATOC
+
+float4 	main	( p_flat I ) : SV_Target
+{
+	float4 D 	= s_base.Sample (smp_linear, I.tcdh); //tbase (I.tcdh);
+	D.w = (D.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	return D;
+}
+
+#else	//	ATOC
+
+#ifdef	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_flat I, float4 pos2d : SV_Position )
+#else	//	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_flat I, float4 pos2d : SV_Position )
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+{
+  f_deffer	O;
+  
+#if !defined(MSAA_ALPHATEST_DX10_1)
+
+  float4 D 	= tbase	 	(I.tcdh);
+
+#if	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_0_ATOC) )
+	clip					(D.w-def_aref);
+#endif	//	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1_ATOC) )
+#ifdef 	MSAA_ALPHATEST_DX10_1_ATOC
+	float alpha = (D.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	uint mask = alpha_to_coverage ( alpha, pos2d );
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+
+#else
+  uint mask = 0x0;
+  float2 ddx_base = ddx( I.tcdh );
+  float2 ddy_base = ddy( I.tcdh );
+
+  float2 pixeloffset = MSAAOffsets[0]*(1.0/16.0);
+  
+  float2 texeloffset =  pixeloffset.x * ddx_base + pixeloffset.y * ddy_base;
+      	
+  float4 D 	= tbase(I.tcdh+texeloffset);
+	
+  if( D.w-def_aref >= 0 ) mask |= 0x1;
+	
+  [unroll] for( int i = 1; i < MSAA_SAMPLES; ++i )
+  {
+	pixeloffset = MSAAOffsets[i]*(1.0/16.0);
+	texeloffset =  pixeloffset.x * ddx_base + pixeloffset.y * ddy_base;
+	float4 DI 	= tbase(I.tcdh+texeloffset);
+	if( DI.w-def_aref >= 0 ) mask |= ( uint(0x1) << i );
+  }
+	
+  if( mask == 0x0 )
+	discard;
+#endif
+
+#ifdef	USE_TDETAIL
+//	D.rgb	= 2*D.rgb*tex2D	(s_detail, I.tcdbump).rgb;
+	D.rgb	= 2*D.rgb * s_detail.Sample( smp_base, I.tcdbump ).rgb;
+#endif
+
+	int   hud_r = (xmaterial >= 0.625f) ? 2
+	            : (xmaterial >= 0.375f) ? 1 : 0;
+	float ms    = 1.225806f + hud_r * 0.043011f;
+#ifdef USE_LM_HEMI
+//	float4	lm 	= tex2D			(s_hemi, I.lmh);
+	float4	lm 	= s_hemi.Sample( smp_rtlinear, I.lmh);
+//	float 	h  	= dot			(lm.rgb,1.h/3.h);
+	float 	h  	= get_hemi(lm);
+# ifdef USE_R2_STATIC_SUN
+//		 	ms 	= lm.w			;
+			ms 	= get_sun(lm);
+# endif
+#else
+	float 	h	= I.position.w	;
+# ifdef USE_R2_STATIC_SUN
+		 	ms	= I.tcdh.w		;
+# endif
+#endif
+
+float4 Ne = float4(normalize((float3)I.N.xyz), atmos_hemi_dither(h, pos2d.xy));
+	float film = atmos_hud_film(saturate(mul((float3x3)m_inv_V, Ne.xyz).y));
+	float hud_gl, ms_wet;
+	atmos_hud_wet(def_gloss, film, 0.0f, hud_gl, ms_wet);
+	if (atmos_hud_pbr())
+		hud_gl = atmos_pbr_wet_gloss(def_gloss, film / 0.2f);
+#if !defined(USE_R2_STATIC_SUN)
+	ms = ms_wet;
+	if (atmos_hud_pbr())
+		atmos_hud_encode_pbr(D.rgb, 0.0f.xx, 0.0f, 0.0f, 0.0f, 0.0f, ms);
+	else
+		atmos_hud_encode(D.rgb, pos2d.xy, ms);
+#endif
+#if !defined(USE_R2_STATIC_SUN) && !defined(USE_MSAA)
+	atmos_hud_hs_tag(hud_gl, pos2d.xy);
+#endif
+#if !( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) )
+	O = pack_gbuffer(
+		Ne,
+		float4(I.position.xyz + Ne.xyz*def_virtualh/2.h, ms),
+		float4(D.rgb, hud_gl));
+#else
+	O = pack_gbuffer(
+		Ne,
+		float4(I.position.xyz + Ne.xyz*def_virtualh/2.h, ms),
+		float4(D.rgb, hud_gl),
+		mask );
+#endif
+
+	O.velocity = ssfx_mv_calc(I.vel_curr, I.vel_prev, 1, 0);
+
+	return O;
+}
+
+#endif	//	ATOC

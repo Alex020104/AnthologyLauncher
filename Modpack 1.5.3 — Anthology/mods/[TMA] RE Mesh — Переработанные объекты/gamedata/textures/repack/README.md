@@ -1,13 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # repack
 
-**2.2.8** · Файлов с подпапками — 5 · 32.16 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [disel&#95;generator.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/repack/disel_generator.dds) | 5.59 МБ | `2638b1f03051` |
-| [kerosene.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/repack/kerosene.dds) | 1.40 МБ | `cf14725d1dd8` |
-| [multi&#95;fuel&#95;stove.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/repack/multi_fuel_stove.dds) | 1.40 МБ | `69b6ebbe0b5b` |
-| [prop&#95;electricalunit3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/repack/prop_electricalunit3.dds) | 1.40 МБ | `b75d88e3376b` |
-| [wood&#95;stove.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/repack/wood_stove.dds) | 22.37 МБ | `6ce670b1103e` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>disel_generator.dds</code> | 5592580 | <code>mo2-mods-052-4411ebae5f0be549.zip</code> | <code>2638b1f030511d25dd3c33770dc7c709994e2ddb5f02bad42a12556f96c4f555</code> |
+| <code>kerosene.dds</code> | 1398276 | <code>mo2-mods-052-4411ebae5f0be549.zip</code> | <code>cf14725d1dd85cd470fae1973c1f25f88e65dc5b77079078be9b5a1d5f58fe2c</code> |
+| <code>multi_fuel_stove.dds</code> | 1398276 | <code>mo2-mods-052-4411ebae5f0be549.zip</code> | <code>69b6ebbe0b5ba034b70d43b7afdba4eaec80d311d0fbddbaf8862ded8cea21dc</code> |
+| <code>prop_electricalunit3.dds</code> | 1398276 | <code>mo2-mods-052-4411ebae5f0be549.zip</code> | <code>b75d88e3376bf3fa09ab56917ef8b2881122cf62833d1739858136e506058a5b</code> |
+| <code>wood_stove.dds</code> | 22369796 | <code>mo2-mods-052-4411ebae5f0be549.zip</code> | <code>6ce670b1103edc643599d1a8012674fa6bd4cff26ac31dfa56710841d07c5f67</code> |

@@ -1,0 +1,179 @@
+-- Anthology integration. Object IDs remain Lua numbers; bone IDs are still u16.
+local npc_classes
+local contact_scan
+local next_contacts = 0
+local screen_key
+local screen_child
+local screen_damage
+
+function valid_id(id)
+    return type(id) == "number" and id == math.floor(id) and id >= 0
+        and id < 4294967295 and id ~= 65535
+end
+
+function owned_pair(first, second, slot_from, slot_to)
+    local actor = db.actor
+    if not (actor and first and second) or first:id() == second:id() then return false end
+    if slot_from ~= EDDListType.iActorBag or
+        (slot_to ~= EDDListType.iActorBag and slot_to ~= EDDListType.iActorSlot) then return false end
+    local a, b = first:parent(), second:parent()
+    return a and b and a:id() == actor:id() and b:id() == actor:id()
+end
+
+function npc_ids()
+    local sim = alife()
+    if not sim then return {} end
+    if level.addon_object_ids then
+        if not npc_classes then
+            npc_classes = {}
+            for _, id in pairs(clsid_table or {}) do
+                if type(id) == "number" and IsStalker(nil, id) then npc_classes[id] = true end
+            end
+        end
+        if next(npc_classes) then return level.addon_object_ids({classes = npc_classes}) end
+    end
+    local ids = {}
+    -- Registry iteration also handles sparse ID32 saves on older Anthology builds.
+    sim:iterate_objects(function(obj)
+        if obj and valid_id(obj.id) and IsStalker(nil, obj:clsid()) then ids[#ids + 1] = obj.id end
+        return false
+    end)
+    return ids
+end
+
+function reset_contacts()
+    contact_scan = nil
+    next_contacts = 0
+end
+
+function contact_count(radius)
+    local actor = db.actor
+    if not actor then reset_contacts() return nil end
+    local now = time_global()
+    radius = math.max(0, tonumber(radius) or 50)
+    if not contact_scan then
+        if now < next_contacts then return nil end
+        local position = actor:position()
+        local ids = level.addon_unseen_nearby and level.addon_unseen_nearby(position, radius, {}, false)
+            or db.OnlineStalkers or {}
+        contact_scan = {ids = ids, index = 1, count = 0, position = position, radius2 = radius * radius}
+    end
+    local scan = contact_scan
+    local finish = math.min(#scan.ids, scan.index + 31)
+    for i = scan.index, finish do
+        local id = scan.ids[i]
+        local obj = valid_id(id) and level.object_by_id(id)
+        if obj and id ~= actor:id() and IsStalker(obj) and obj:alive()
+            and scan.position:distance_to_sqr(obj:position()) <= scan.radius2 then
+            scan.count = scan.count + 1
+        end
+    end
+    scan.index = finish + 1
+    if scan.index <= #scan.ids then return nil end
+    contact_scan = nil
+    next_contacts = now + 500
+    return scan.count
+end
+
+function has_animation(obj, name)
+    if not obj then return false end
+    local hud = ini_sys:r_string_ex(obj:section(), "hud")
+    return hud and ini_sys:section_exist(hud) and ini_sys:line_exist(hud, name)
+end
+
+function hud_ready(obj, detector)
+    if not (db.actor and obj) or level.get_active_cam() ~= 0 or obj:get_state() ~= 0 then return false end
+    local active = detector and db.actor:active_detector() or db.actor:active_item()
+    return active and active:id() == obj:id()
+end
+
+function refresh_screen(obj)
+    if not hud_ready(obj, false) or not obj:section():find("pda", 1, true) then
+        screen_key, screen_child, screen_damage = nil, nil, nil
+        return
+    end
+    local key = obj:name() .. ":" .. obj:id() .. ":" .. (ini_sys:r_string_ex(obj:section(), "hud") or "")
+    if key ~= screen_key then
+        screen_key, screen_child, screen_damage = key, nil, nil
+        -- RAK uses child 0 for glass and child 1 for the body. Vanilla uses a different layout.
+        for id, material in pairs(obj:get_default_shaders(true)) do
+            if type(id) == "number" and type(material) == "table" then
+                local texture = tostring(material.texture or ""):lower()
+                if texture:find("pda", 1, true) and texture:find("glass", 1, true) then
+                    screen_child = id
+                    break
+                end
+            end
+        end
+    end
+    local damage = fe_utils.get_screen_damage(obj)
+    if screen_child == nil or screen_damage == damage then return end
+    if damage == 0 then
+        obj:reset_shader(screen_child, true)
+    else
+        obj:set_shader(screen_child, "pda_screen", "item\\item_pda2\\item_pda_glass_damage" .. damage, true)
+    end
+    screen_damage = damage
+end
+
+local function number(value, fallback, low, high)
+    if type(value) ~= "number" or value ~= value then return fallback end
+    return math.max(low, math.min(high, value))
+end
+
+function clean_device_state(data)
+    local clean = {}
+    for id, state in pairs(type(data) == "table" and data or {}) do
+        if valid_id(id) and type(state) == "table" then
+            local interface = state.interface
+            if interface ~= "pda" and interface ~= "pda_zero" and interface ~= "pda_one" and interface ~= "pda_two" then
+                interface = nil
+            end
+            clean[id] = {
+                s_cond = number(state.s_cond, 1, 0, 1),
+                screen_damage = math.floor(number(state.screen_damage, 0, 0, 5)),
+                is_bsod = state.is_bsod == true,
+                is_overclocked = state.is_overclocked == true,
+                interface = interface,
+                section = type(state.section) == "string" and state.section or nil,
+                name = type(state.name) == "string" and state.name or nil,
+            }
+        end
+    end
+    return clean
+end
+
+function clean_conditions(data)
+    local clean = {}
+    for id, value in pairs(type(data) == "table" and data or {}) do
+        if valid_id(id) and type(value) == "number" and value == value then
+            clean[id] = number(value, 1, 0, 1)
+        end
+    end
+    return clean
+end
+
+function reset_runtime()
+    reset_contacts()
+    screen_key, screen_child, screen_damage = nil, nil, nil
+end
+
+local function visual_tick()
+    ResetTimeEvent("fe_anthology", "visual_tick", 0.1)
+    if not db.actor then return false end
+    refresh_screen(db.actor:active_item())
+    detec_bone_hide.actor_on_update()
+    fatal_error_mcm.update_count()
+    return false
+end
+
+local function first_update()
+    reset_runtime()
+    RemoveTimeEvent("fe_anthology", "visual_tick")
+    CreateTimeEvent("fe_anthology", "visual_tick", 0.1, visual_tick)
+end
+
+function on_game_start()
+    RegisterScriptCallback("load_state", reset_runtime)
+    RegisterScriptCallback("actor_on_first_update", first_update)
+end

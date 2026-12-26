@@ -1,0 +1,17 @@
+-- Homestead registers its own app; MAC owns click routing and navigation.
+stalker_camp_builder_mac_flag = true
+
+local function get_ui()
+    return ui_stalker_camp_builder_pda.get_ui()
+end
+
+function on_game_start()
+    if mac_mcm and mac_mcm.add_app then
+        mac_mcm.add_app("app_settlement", {
+            name = "pda_btn_settlement",
+            texture = "app_settlement",
+            tab = "eptSettlement",
+            func = get_ui
+        })
+    end
+end

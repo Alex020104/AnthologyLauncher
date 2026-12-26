@@ -1,0 +1,529 @@
+Find_available_messages = {}		-- slowly add npcs to this table
+local potential_senders = {}			-- collect npcs here on trigger
+local tmr
+
+-- OPT1: spread the expensive ALife search and sender/target matching over frames.
+local scan_state
+local ALIFE_MAX_ID = 65534
+local OBJECT_SCAN_BUDGET = 512
+local PAIR_SCAN_BUDGET = 256
+
+local respond_chance_mult = pda_inter_mcm.get_config("find_respond_mult")
+local npc_see_target_radius = pda_inter_mcm.get_config("find_see_distance")		-- radius at which npc can see target and become a sender
+local npc_can_lie = pda_inter_mcm.get_config("find_can_lie")				-- based on faction, reputation and relations towards you
+local base_price_mult = pda_inter_mcm.get_config("find_base_price")
+
+local gt = game.translate_string
+
+-- multiplier to modify price
+local rarity_mult = {
+	["artefact"] = 2,
+	["mutant"] = 0.5,
+	["stalker"] = 1,
+}
+
+-- faction lie factor	(if actor from same faction it will be 0.1 lower)
+local comm_lie_t = {
+	["greh"] = 0,
+	["monolith"] = 0,
+	["isg"] = 0,
+	["army"] = 0.05,
+	["ecolog"] = 0.1,
+	["csky"] = 0.1,
+	["dolg"] = 0.15,
+	["trader"] = 0.15,
+	["stalker"] = 0.2,
+	["freedom"] = 0.3,	-- stoned phone prankers
+	["killer"] = 0.4,
+	["bandit"] = 0.55,
+	["renegade"] = 0.6,
+}
+
+-- blacklist ignored if actor from the same faction
+local senders_blacklist = {
+	["army"] = true,
+	["monolith"] = true,
+	["greh"] = true,
+	["zombied"] = true,
+}
+
+-- replacement for some scuffed encyclopedia strings
+local str_replace = {
+	["psydog"] = "psy_dog",
+	["pseudogiant"] = "gigant",
+}
+
+-- get all senders and check if any of them are in +-100m radius from target
+-- million loops coz target can be stalker (senders are stalkers too)
+local function collect_smarts_for_scan(state)
+	state.smarts = {}
+	state.smart_ids = {}
+	state.smart_ids_by_level = {}
+
+	local gg = game_graph()
+	local smart_ini = ini_file("misc\\simulation.ltx")
+	smart_ini:section_for_each(function(section)
+		local smart = SIMBOARD.smarts_by_names[section]
+		if smart then
+			local vertex = gg:vertex(smart.m_game_vertex_id)
+			if vertex then
+				local smart_level = vertex:level_id()
+				state.smarts[smart.id] = smart_level
+				state.smart_ids[#state.smart_ids + 1] = smart.id
+				local by_level = state.smart_ids_by_level[smart_level]
+				if not by_level then
+					by_level = {}
+					state.smart_ids_by_level[smart_level] = by_level
+				end
+				by_level[#by_level + 1] = smart.id
+			end
+		end
+	end)
+end
+
+local function get_smart_of_target_fast(target, target_level_id, state)
+	local nearest_smart_name
+	local target_level_name
+	local random_smart_id
+	local target_pos = target and target.position
+	local sim = alife()
+	local dist
+
+	local smart_ids = state.smart_ids_by_level[target_level_id]
+	if target_pos and smart_ids then
+		for i = 1, #smart_ids do
+			local smart = alife_object(smart_ids[i])
+			local smart_pos = smart and smart.position
+			if smart_pos then
+				local new_dist = target_pos:distance_to(smart_pos)
+				if (not dist) or new_dist < dist then
+					dist = new_dist
+					nearest_smart_name = smart:name()
+					target_level_name = sim:level_name(target_level_id)
+				end
+			end
+		end
+	end
+
+	if #state.smart_ids > 0 then
+		random_smart_id = state.smart_ids[math.random(#state.smart_ids)]
+	end
+
+	return nearest_smart_name, target_level_name, random_smart_id
+end
+
+local function save_potential_sender(sender, target, target_level_id, state)
+	if not sender or not target or potential_senders[sender.id] then
+		return
+	end
+
+	local nearest_target_smart, target_level, random_smart_id = get_smart_of_target_fast(target, target_level_id, state)
+	pr("received smarts: near: %s || level: %s || for lie: %s", nearest_target_smart, target_level, random_smart_id)
+
+	local relations = get_sender_relations(sender)
+
+	potential_senders[sender.id] = {}
+	potential_senders[sender.id].icon = sender:character_icon()
+	potential_senders[sender.id].name = sender.character_name and sender:character_name() or sender:name()
+	potential_senders[sender.id].comm = sender:community()
+	potential_senders[sender.id].reputation = sender:reputation()
+	potential_senders[sender.id].relation = relations
+	potential_senders[sender.id].target_smart = nearest_target_smart
+	potential_senders[sender.id].target_level = target_level
+
+	if random_smart_id then
+		local smart = alife_object(random_smart_id)
+		if smart then
+			pr("saving lie smart: %s", smart:name())
+			potential_senders[sender.id].lie_smart = smart:name()
+			local vertex = game_graph():vertex(smart.m_game_vertex_id)
+			if vertex then
+				local smart_lid = vertex:level_id()
+				potential_senders[sender.id].lie_level = alife():level_name(smart_lid)
+			end
+		end
+	end
+end
+
+local function finish_object_scan(state)
+	pr("senders_total: %s", #state.senders)
+	pr("targets_total: %s", state.targets_total)
+	collect_smarts_for_scan(state)
+	state.phase = "pairs"
+	state.sender_index = 1
+	state.target_index = 1
+end
+
+local function process_object_scan(state)
+	local gg = game_graph()
+	local processed = 0
+
+	while processed < OBJECT_SCAN_BUDGET and state.next_id <= ALIFE_MAX_ID do
+		local i = state.next_id
+		state.next_id = i + 1
+		processed = processed + 1
+
+		local se_obj = alife_object(i)
+		if se_obj then
+			local vertex = gg:vertex(se_obj.m_game_vertex_id)
+			if vertex then
+				local obj_level_id = vertex:level_id()
+				local is_stalker = IsStalker(se_obj) and se_obj:alive()
+
+				if is_stalker then
+					local comm = se_obj:community()
+					local char_name = se_obj.character_name and se_obj:character_name()
+					if state.str_is_stalker and char_name and string.find(char_name, state.item_str, 1, true) and comm ~= "zombied" then
+						local targets = state.targets_by_level[obj_level_id]
+						if not targets then
+							targets = {}
+							state.targets_by_level[obj_level_id] = targets
+						end
+						targets[#targets + 1] = se_obj.id
+						state.targets_total = state.targets_total + 1
+					elseif (not senders_blacklist[comm]) or (state.actor_comm == comm) then
+						state.senders[#state.senders + 1] = { id = se_obj.id, level = obj_level_id }
+					end
+				elseif IsMonster(se_obj) and se_obj:alive() and string.find(se_obj:section_name(), state.item_str) then
+					local targets = state.targets_by_level[obj_level_id]
+					if not targets then
+						targets = {}
+						state.targets_by_level[obj_level_id] = targets
+					end
+					targets[#targets + 1] = se_obj.id
+					state.targets_total = state.targets_total + 1
+				elseif state.item_is_artefact and se_obj.parent_id == 65535 and string.find(se_obj:section_name(), state.item_str) then
+					local targets = state.targets_by_level[obj_level_id]
+					if not targets then
+						targets = {}
+						state.targets_by_level[obj_level_id] = targets
+					end
+					targets[#targets + 1] = se_obj.id
+					state.targets_total = state.targets_total + 1
+				end
+			end
+		end
+	end
+
+	if state.next_id > ALIFE_MAX_ID then
+		finish_object_scan(state)
+	end
+end
+
+local function process_pair_scan(state)
+	local processed = 0
+
+	while processed < PAIR_SCAN_BUDGET and state.sender_index <= #state.senders do
+		local sender_data = state.senders[state.sender_index]
+		if potential_senders[sender_data.id] then
+			state.sender_index = state.sender_index + 1
+			state.target_index = 1
+		else
+			local targets = state.targets_by_level[sender_data.level]
+			if (not targets) or #targets == 0 then
+				state.sender_index = state.sender_index + 1
+				state.target_index = 1
+			else
+				local target_id = targets[state.target_index]
+				if not target_id then
+					state.sender_index = state.sender_index + 1
+					state.target_index = 1
+				else
+					state.target_index = state.target_index + 1
+					processed = processed + 1
+
+					local sender = alife_object(sender_data.id)
+					local target = alife_object(target_id)
+					if sender and target and sender.position and target.position and sender.position:distance_to(target.position) <= npc_see_target_radius then
+						save_potential_sender(sender, target, sender_data.level, state)
+						state.sender_index = state.sender_index + 1
+						state.target_index = 1
+					elseif state.target_index > #targets then
+						state.sender_index = state.sender_index + 1
+						state.target_index = 1
+					end
+				end
+			end
+		end
+	end
+
+	if state.sender_index > #state.senders then
+		pr("potential_senders: %s", size_table(potential_senders))
+		pr("PDA BuyInfo incremental scan: %s", os.clock() - state.start_time)
+		scan_state = nil
+	end
+end
+
+local function process_sender_scan()
+	local state = scan_state
+	if not state then return end
+
+	-- Abort stale work if the requested target changed while the scan was running.
+	local active_str = pda_inter_gui.pda_msg_states[2] and pda_inter_gui.pda_msg_states[2].active_str
+	if active_str ~= state.original_active_str then
+		scan_state = nil
+		return
+	end
+
+	if state.phase == "objects" then
+		process_object_scan(state)
+	elseif state.phase == "pairs" then
+		process_pair_scan(state)
+	end
+end
+
+-- Collect senders/targets asynchronously. The original implementation scanned all
+-- 65,534 ALife IDs and then all sender/target pairs in one call, which could stall
+-- the PDA/UI. OPT1 keeps the same search semantics but spreads both phases over frames.
+function store_senders()
+	local item_str = pda_inter_gui.pda_msg_states[2].active_str
+	local original_active_str = item_str
+	local str_is_stalker = false
+
+	if str_replace[item_str] then
+		item_str = str_replace[item_str]
+	end
+
+	if (not pda_inter_gui.pdax_mutant_list[item_str]) and (not pda_inter_gui.pdax_artefact_list[item_str]) then
+		str_is_stalker = true
+	end
+
+	scan_state = {
+		phase = "objects",
+		next_id = 1,
+		item_str = item_str,
+		original_active_str = original_active_str,
+		str_is_stalker = str_is_stalker,
+		item_is_artefact = string.find(item_str, "af_") ~= nil,
+		actor_comm = get_actor_true_community(),
+		senders = {},
+		targets_by_level = {},
+		targets_total = 0,
+		start_time = os.clock(),
+	}
+end
+
+function upd_find_gui()
+	process_sender_scan()
+	if scan_state then return end
+
+	local tg = time_global()
+	if (tmr and tg < tmr) then return end
+	tmr = tg + 3000
+
+	local state = pda_inter_gui.pda_msg_states[2] and pda_inter_gui.pda_msg_states[2].state
+	if (not state) or state ~= 5 then return end
+
+	-- try to add sender
+	add_sender()
+
+end
+
+function add_sender()
+	if #Find_available_messages >= 6 then return end
+
+	-- pick random potential sender id
+	local t = potential_senders
+
+	local sender_id = size_table(t) > 0 and rnd_key_table(t)
+	if not sender_id then return end
+
+	-- get target rarity
+	local item_str = pda_inter_gui.pda_msg_states[2].active_str
+	local rarity = pda_inter_gui.pdax_mutant_list[item_str] or pda_inter_gui.pdax_artefact_list[item_str] or (0.75)		-- (0.75) if stalker... for now
+
+	-- modify rarity cost for certain type of selected item
+	local rarity_cost_mult
+	if pda_inter_gui.pdax_artefact_list[item_str] then
+		rarity_cost_mult = rarity_mult["artefact"]
+	elseif pda_inter_gui.pdax_mutant_list[item_str] then
+		rarity_cost_mult = rarity_mult["mutant"]
+	else
+		rarity_cost_mult = rarity_mult["stalker"]
+	end
+
+	-- get relations and exclude enemies from sending messages
+	local relation = t[sender_id].relation
+	if (not relation) then return end
+
+	-- get reputation
+	local reputation = t[sender_id].reputation
+	if not reputation then return end
+
+	-- get name and faction (for message)
+	local sender_name = t[sender_id].name
+	local sender_comm = t[sender_id].comm
+
+	-- calculate price based on rarity and relation
+	local relation_val = (relation == "friend" and 0.5) or (relation == "neutral" and 1.25) or (relation == "enemy" and 2)
+	local price_range = math.random(7, 13) / 10		-- 70% to 130%
+	local price = rarity * rarity_cost_mult * relation_val * base_price_mult * price_range
+	price = math.floor(price)
+
+	-- chance to be added based on item (target) rarity
+	local chance = (1 - rarity) * respond_chance_mult
+	if chance <= math.random() then return end
+	pr("proced chance: %s", chance)
+
+	-- add message to "Find_available_messages"
+	table.insert(Find_available_messages, {})
+	Find_available_messages[#Find_available_messages].icon = t[sender_id].icon
+	Find_available_messages[#Find_available_messages].name = t[sender_id].name
+	Find_available_messages[#Find_available_messages].comm = t[sender_id].comm
+	Find_available_messages[#Find_available_messages].reputation = t[sender_id].reputation
+	Find_available_messages[#Find_available_messages].relation = t[sender_id].relation
+	Find_available_messages[#Find_available_messages].price = price
+
+	-- check if npc can lie and if they gonna do so
+	local comm_lie = comm_lie_t[t[sender_id].comm]
+	comm_lie = (get_actor_true_community() == sender_comm) and (comm_lie - 0.1) or comm_lie
+	pr("sender_id: %s || sender_comm: %s || comm_lie: %s || name: %s", sender_id, sender_comm, comm_lie, sender_name)
+	if not comm_lie then
+		comm_lie = 0.3
+	elseif comm_lie < 0 then
+		comm_lie = 0
+	end
+
+	reputation = normalize(reputation, 2000, -2000)
+	local lie_chance = comm_lie * reputation * relation_val / 2
+	pr("lie chance: %s * %s * %s / 2 = %s", comm_lie, reputation, relation_val, lie_chance)
+
+	if npc_can_lie and lie_chance > math.random() then
+		pr("lie smart proc: %s", t[sender_id].lie_smart)
+		Find_available_messages[#Find_available_messages].target_smart = t[sender_id].lie_smart
+		Find_available_messages[#Find_available_messages].target_level = t[sender_id].lie_level
+	else
+		pr("normal smart proc: %s", t[sender_id].target_smart)
+		Find_available_messages[#Find_available_messages].target_smart = t[sender_id].target_smart
+		Find_available_messages[#Find_available_messages].target_level = t[sender_id].target_level
+	end
+
+	-- send message from NPC (msg, header, timeout, showtime, sender, sound, icon_by)
+	local def_clr = strformat("%c[%s,%s,%s,%s]", 255, 190, 190, 190)
+	local inc_clr = strformat("%c[%s,%s,%s,%s]", 255, 0, 140, 180)
+	local msg = inc_clr .. gt("pda_private_msg") .. " " .. def_clr .. gt("pda_find_seen_" .. math.random(1, 5))
+	dynamic_news_helper.send_tip(msg, sender_name, nil, 5, t[sender_id].icon, "news", "npc")
+
+	-- and remove from "potential_senders"
+	potential_senders[sender_id] = nil
+
+	-- update GUI
+	pda_inter_gui.refresh_ui("UpdFindLowerMenu")
+
+end
+
+function send_accept_message(idx)
+	local item = pda_inter_gui.pda_msg_states[2].active_str
+	local lang = ini_sys:r_string_ex("string_table", "language") or ""		-- eng xml has locations, rus does not
+	local def_clr = strformat("%c[%s,%s,%s,%s]", 255, 190, 190, 190)
+	local inc_clr = strformat("%c[%s,%s,%s,%s]", 255, 0, 140, 180)
+	local sender_name = Find_available_messages[idx].name
+	local sender_comm = Find_available_messages[idx].comm
+
+	local str = gt("encyclopedia_mutants_" .. item)
+	local is_stalker = (not pda_inter_gui.pdax_mutant_list[item]) and (not pda_inter_gui.pdax_artefact_list[item])
+	local is_artefact = pda_inter_gui.pdax_artefact_list[item] and string.find(item, "af_")
+	if is_stalker then
+		str = item
+	elseif is_artefact then
+		str = gt("st_" .. item .. "_name")
+	end
+
+	local location_rus = gt("st_" .. Find_available_messages[idx].target_smart .. "_name") .. ". " .. gt(Find_available_messages[idx].target_level)
+	local location_eng = gt("st_" .. Find_available_messages[idx].target_smart .. "_name")
+
+	local msg = inc_clr .. gt("pda_private_msg") .. " " .. def_clr .. gt("pda_find_info_see_" .. math.random(1, 3)) .. " " .. str .. " " .. gt("pda_find_info_at_" .. math.random(1, 2)) .. " " .. (lang == "eng" and location_eng or location_rus)
+
+	dynamic_news_helper.send_tip(msg, sender_name, nil, 10, Find_available_messages[idx].icon, "danger", "npc")
+
+end
+
+function clear_find_tables()
+	scan_state = nil
+	Find_available_messages = {}
+	iempty_table(Find_available_messages)
+	empty_table(potential_senders)
+
+end
+
+function get_smart_of_target(target, target_level_id, t)
+	local nearest_smart_name		-- check if crashes
+	local target_level_name
+	local random_smart_id
+	local target_pos = target and target.position
+	local sim = alife()
+	local dist
+
+	for smart_id, smart_level_id in pairs(t) do
+		local smart = alife_object(smart_id)
+		local smart_pos = smart and smart.position
+		if smart_pos and target_pos then
+
+			-- get level names
+			local target_lid = target_level_id
+			local target_lname = sim:level_name(target_lid)
+			local smart_lid = smart_level_id
+
+			-- check distance
+			if (target_lid == smart_lid) and ( (not dist) or (target_pos:distance_to(smart_pos) < dist) ) then
+				dist = target_pos:distance_to(smart_pos)
+				nearest_smart_name = smart:name()
+				target_level_name = target_lname
+		--		pr("Smart check Target name: %s at %s, %s || distance: %s", target:name() or target:section_name(), smart:name(), sim:level_name(smart_lid), dist)
+			end
+
+		end
+	end
+
+	if size_table(t) > 0 then
+		random_smart_id = rnd_key_table(t)
+	end
+
+	return nearest_smart_name, target_level_name, random_smart_id
+end
+
+function get_sender_relations(sender)
+	local sender_comm = sender:community()
+	local ac_true_comm = get_actor_true_community()
+	local relation
+
+	if game_relations.is_factions_friends(sender_comm, ac_true_comm) then
+		relation = "friend"
+	elseif game_relations.is_factions_neutrals(sender_comm, ac_true_comm) then
+		relation = "neutral"
+	elseif game_relations.is_factions_enemies(sender_comm, ac_true_comm) then
+		relation = "enemy"
+	end
+
+	return relation
+end
+
+function rnd_key_table(t)		-- for 1.5.1
+	local check = t and type(t) == "table"
+	if not check then
+		return
+	end
+	local n = {}
+	for k,v in pairs(t) do
+		n[#n+1] = k
+	end
+	return #n > 0 and n[math.random(#n)] or nil
+end
+
+function pr(...)
+	if not pda_inter_gui.Custom_PDA_debug then return end
+	printf(...)
+end
+
+function on_option_change()
+	respond_chance_mult = pda_inter_mcm.get_config("find_respond_mult")
+	npc_see_target_radius = pda_inter_mcm.get_config("find_see_distance")
+	npc_can_lie = pda_inter_mcm.get_config("find_can_lie")
+	base_price_mult = pda_inter_mcm.get_config("find_base_price")
+end
+
+function on_game_start()
+	printf("[PDA BuyInfo Fix v1.1.0 OPT1] loaded; guarded GUI refresh + incremental ALife scan enabled")
+	RegisterScriptCallback("actor_on_update", upd_find_gui)
+	RegisterScriptCallback("on_option_change", on_option_change)
+end

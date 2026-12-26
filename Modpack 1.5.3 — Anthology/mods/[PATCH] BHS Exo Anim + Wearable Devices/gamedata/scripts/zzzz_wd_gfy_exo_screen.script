@@ -1,0 +1,252 @@
+-- GFY HoC / MHP screen bridge for the supplied Anthology Wearable Devices version.
+local ATT_NAME = "wd_promin"
+local BUILTIN_NAME = "wd_gfy_exo_monitor"
+local GLASS_TEXTURE = "act\\cod_ghosts_exo_computer_glass"
+local BLANK_SHADER = "wd_gfy_exo_blank"
+local POLL_MS = 200
+local installed = false
+local next_poll = 0
+local last_profile = nil
+local materials = {}
+local material_actor = nil
+local transforms = {}
+local warned_bone = false
+local builtin_profile = nil
+local last_status = nil
+
+local function log(message)
+    if type(printf) == "function" then
+        printf("[WD GFY Exo] %s", message)
+    end
+end
+
+local function get_profile()
+    local actor = db and db.actor
+    if not actor then
+        return nil
+    end
+    local key = wd_outfit.get_key()
+    local section = wd_outfit.get_hands_section(key)
+    local visual = wd_attach.get_visual_of(section)
+    if type(visual) ~= "string" then
+        return nil, tostring(key), "missing"
+    end
+    local stem = visual:lower():gsub("%.ogf$", ""):match("([^\\/]+)$")
+    local profile = wd_gfy_exo_profiles.get(stem, visual)
+    if profile and actor:bone_id(profile.bone, true) == 65535 then
+        if not warned_bone then
+            warned_bone = true
+            log("Screen bone is missing; using Wearable Devices fallback.")
+        end
+        return nil, tostring(key), stem .. ":missing_bone"
+    end
+    return profile, tostring(key), stem
+end
+
+local function get_transform(profile)
+    local result = transforms[profile]
+    if not result then
+        result = {
+            model_pos = profile.model_pos,
+            model_rot = profile.model_rot,
+            model_scale = 1,
+            ui_pos = { 0, 0, 0 },
+            ui_rot = { 0, 0, 0 },
+            ui_scale = profile.ui_scale,
+        }
+        transforms[profile] = result
+    end
+    return result
+end
+
+local function sync_material(active, force)
+    local actor = db and db.actor
+    if not actor then
+        materials = {}
+        material_actor = nil
+        return
+    end
+    if actor ~= material_actor then
+        materials = {}
+        material_actor = actor
+    end
+    if not active and not force and next(materials) == nil then
+        return
+    end
+    -- Poll only HUD materials, never inventory or world objects.
+    local shaders = actor:get_shaders(true)
+    if type(shaders) ~= "table" or shaders.error then
+        return
+    end
+    for id in pairs(materials) do
+        local current = shaders[id]
+        if not current or current.shader ~= BLANK_SHADER or current.texture ~= GLASS_TEXTURE then
+            materials[id] = nil
+        end
+    end
+    local defaults = nil
+    for id, entry in pairs(shaders) do
+        if type(id) == "number" and id >= 1 and type(entry) == "table"
+            and entry.texture == GLASS_TEXTURE then
+            if entry.shader == BLANK_SHADER then
+                local previous = materials[id]
+                if not previous then
+                    defaults = defaults or actor:get_default_shaders(true)
+                    previous = defaults and defaults[id]
+                end
+                if previous and previous.shader ~= BLANK_SHADER then
+                    if active then
+                        materials[id] = previous
+                    else
+                        actor:set_shader(id, previous.shader, previous.texture, true)
+                        materials[id] = nil
+                    end
+                end
+            elseif active then
+                materials[id] = { shader = entry.shader, texture = entry.texture }
+                actor:set_shader(id, BLANK_SHADER, GLASS_TEXTURE, true)
+            end
+        end
+    end
+end
+
+local function sync_builtin(profile, worn)
+    if not profile or worn then
+        if wd_attach.get(BUILTIN_NAME) then
+            wd_attach.detach(BUILTIN_NAME)
+        end
+        builtin_profile = nil
+        return nil
+    end
+    local attachment = wd_attach.get(BUILTIN_NAME)
+    if attachment and builtin_profile == profile then
+        return attachment
+    end
+    wd_attach.set_model_hidden(BUILTIN_NAME, true)
+    attachment = wd_attach.attach({
+        name = BUILTIN_NAME,
+        model = "wd\\promin\\promin_t1",
+        bone = profile.bone,
+        ui = "wd_gfy_exo_ui.get_ui",
+        ui_bone = "wpn_body",
+        transforms = get_transform(profile),
+    })
+    builtin_profile = attachment and profile or nil
+    return attachment
+end
+
+local function refresh()
+    if not installed or not (db and db.actor) then
+        return
+    end
+    local profile, outfit, visual = get_profile()
+    if profile then
+        -- WD blocks prototypes and Nosorogs; supported meshes have measured screens.
+        wd_attach.set_screen_hidden(ATT_NAME, false)
+    elseif wd_exo.is_exo() then
+        wd_attach.set_screen_hidden(ATT_NAME, true)
+    end
+    if profile ~= last_profile then
+        last_profile = profile
+        if d_promin.is_worn() then
+            d_promin.resync_attachment()
+        end
+    end
+    local worn = d_promin.is_worn()
+    local builtin = sync_builtin(profile, worn)
+    local native = worn and wd_attach.get(ATT_NAME) or nil
+    local active = profile and (builtin ~= nil or native ~= nil)
+    sync_material(active)
+    local mode = not profile and "unsupported" or (worn and "promin" or "builtin")
+    local status = string.format("outfit=%s visual=%s pack=%s mode=%s attached=%s",
+        outfit or "none", visual or "none", profile and profile.pack or "none",
+        mode, tostring(active and true or false))
+    if status ~= last_status then
+        last_status = status
+        log(status)
+    end
+end
+
+local function actor_on_update()
+    local now = time_global()
+    if now < next_poll then
+        return
+    end
+    next_poll = now + POLL_MS
+    refresh()
+end
+
+local function actor_on_first_update()
+    next_poll = 0
+    last_profile = nil
+    builtin_profile = nil
+    last_status = nil
+    wd_gfy_exo_ui.reset()
+    sync_material(false, true)
+    refresh()
+end
+
+function on_game_start()
+    if installed then
+        next_poll = 0
+        last_profile = nil
+        materials = {}
+        material_actor = nil
+        builtin_profile = nil
+        last_status = nil
+        RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+        RegisterScriptCallback("actor_on_update", actor_on_update)
+        return
+    end
+    if not (wd_attach and type(wd_attach.attach) == "function"
+        and type(wd_attach.reapply_transforms) == "function"
+        and wd_hands_left and wd_outfit and wd_gfy_exo_profiles
+        and wd_exo_model_probe and type(wd_exo_model_probe.screen_bone) == "function"
+        and type(wd_gfy_exo_profiles.get) == "function"
+        and wd_gfy_exo_ui and d_promin_health_ui
+        and type(d_promin_health_ui.build) == "function"
+        and wd_exo and type(wd_exo.is_exo) == "function"
+        and d_promin and type(d_promin.is_worn) == "function"
+        and type(d_promin.resync_attachment) == "function") then
+        log("Required Wearable Devices API is missing; bridge disabled.")
+        return
+    end
+
+    -- Keep the active hand pack instead of substituting WD's slim exoskeleton.
+    wd_hands_left.SLIM_VISUAL_DIR = "anomaly_weapons\\hands\\"
+
+    local base_attach = wd_attach.attach
+    wd_attach.attach = function(desc)
+        local profile = desc and desc.name == ATT_NAME and get_profile()
+        if not profile then
+            if desc and desc.name == ATT_NAME and wd_exo.is_exo() then
+                wd_attach.set_screen_hidden(ATT_NAME, true)
+            end
+            return base_attach(desc)
+        end
+        local adjusted = {}
+        for key, value in pairs(desc) do
+            adjusted[key] = value
+        end
+        adjusted.parent = nil
+        adjusted.bone = profile.bone
+        -- Fixed hidden carrier: both Promin tiers keep their own UI, modules and battery.
+        adjusted.model = "wd\\promin\\promin_t1"
+        adjusted.ui_bone = "wpn_body"
+        adjusted.transforms = get_transform(profile)
+        wd_attach.set_model_hidden(ATT_NAME, true)
+        wd_attach.set_screen_hidden(ATT_NAME, false)
+        return base_attach(adjusted)
+    end
+
+    local base_reapply = wd_attach.reapply_transforms
+    wd_attach.reapply_transforms = function(name, transform)
+        local profile = name == ATT_NAME and get_profile()
+        return base_reapply(name, profile and get_transform(profile) or transform)
+    end
+
+    installed = true
+    RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    log("Enabled v1.2.0: GFY/MHP built-in suit monitor + native Promin UI.")
+end

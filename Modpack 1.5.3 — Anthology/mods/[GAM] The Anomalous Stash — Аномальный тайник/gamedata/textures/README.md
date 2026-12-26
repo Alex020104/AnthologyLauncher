@@ -1,18 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # textures
 
-**2.2.8** · Файлов с подпапками — 7 · 7.41 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [ui](./ui/) | 1 | 65.7 КБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [lambert1&#95;base&#95;color.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_base_color.dds) | 4.19 МБ | `f0d93a59ca21` |
-| [lambert1&#95;base&#95;color.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_base_color.thm) | 188 Б | `501e8b784a76` |
-| [lambert1&#95;normal&#95;directx.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_normal_directx.dds) | 1.05 МБ | `e692a2d24795` |
-| [lambert1&#95;normal&#95;directxbump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_normal_directxbump%23.dds) | 1.05 МБ | `bd796ec34033` |
-| [lambert1&#95;normal&#95;directxbump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_normal_directxbump.dds) | 1.05 МБ | `81fbe6cdc6bd` |
-| [lambert1&#95;normal&#95;directxbump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20The%20Anomalous%20Stash%20%E2%80%94%20%D0%90%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D1%82%D0%B0%D0%B9%D0%BD%D0%B8%D0%BA/gamedata/textures/lambert1_normal_directxbump.thm) | 138 Б | `68366ab226ed` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>lambert1_base_color.dds</code> | 4194432 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>f0d93a59ca21205454c0922121dd07436d942f39b2d1193be334af10241cec19</code> |
+| <code>lambert1_normal_directx.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>e692a2d247950845f09c5a882ad57c6feec7ef77f20f4e4bcbac5cd5b8c64fb8</code> |
+| <code>lambert1_normal_directxbump#.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>bd796ec3403345d48789f5e274a9e8f8bfb45651bc70198ca28fbbba11c50a39</code> |
+| <code>lambert1_normal_directxbump.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>81fbe6cdc6bd09567c2e14aafc3277f49e8ebb7d4e9b764fd223d3479cc2b07a</code> |

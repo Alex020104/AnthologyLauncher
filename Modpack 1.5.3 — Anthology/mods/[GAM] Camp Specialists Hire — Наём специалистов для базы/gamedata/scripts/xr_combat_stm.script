@@ -1,0 +1,166 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+actid = 251001
+evaid = 251001
+
+--[[----------------------------------------------------------------------------------------------------
+	Evalutor
+------------------------------------------------------------------------------------------------------]]
+class "evaluator_combat_stm" (property_evaluator)
+function evaluator_combat_stm:__init(npc,name,storage) super (nil, name)
+	self.st = storage
+end
+
+function evaluator_combat_stm:evaluate()
+	-- Alive.
+	if not (self.object:alive()) then
+		return false
+	end
+	
+	-- Using emplacement.
+	local obj = self.object:get_attached_vehicle()
+	if not (obj and db.emplacements[obj:id()]) then
+		return false
+	end
+	
+	-- Has enemy.
+	local ene = self.object:best_enemy()
+	if not (ene and ene:alive()) then
+		return false
+	end
+	
+	--[[
+	if (IsWounded(self.object)) then
+		return false
+	end
+	
+	local st = db.storage[self.object:id()]
+	if (st) and (st.active_scheme == "camper" or st.rx_dont_shoot or st.help_wounded and st.help_wounded.selected_id ~= nil) then
+		return false
+	end
+	
+	local bd = self.object:best_danger()
+	if (bd and bd:type() == danger_object.grenade and st.danger_flag == true) then
+		return false
+	end
+	--]]
+	
+	return true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Action
+------------------------------------------------------------------------------------------------------]]
+class "action_combat_stm" (action_base)
+function action_combat_stm:__init (npc,name,storage) super (nil,name)
+	self.st = storage
+end
+
+function action_combat_stm:initialize()
+	action_base.initialize(self)
+end
+
+function action_combat_stm:execute()
+	action_base.execute(self)
+	local obj = self.object:get_attached_vehicle()
+	local ene = self.object:best_enemy()
+	STM_MGR:DEBUG("action_combat_stm:execute() [%s] stm:%s ene:%s",self.object:name(),obj and obj:name(),ene and ene:name())
+end
+
+function action_combat_stm:finalize()
+    action_base.finalize(self)
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Binder
+------------------------------------------------------------------------------------------------------]]
+--[[
+LoadScheme("xr_combat_stm","combat_stm",modules.stype_stalker)
+
+function setup_generic_scheme(npc,ini,scheme,section,stype,tmp)
+	local st = xr_logic.assign_storage_and_bind(npc,ini,scheme,section,tmp)
+end
+
+function add_to_binder(npc,ini,scheme,section,storage,tmp)
+	local mgr = npc:motivation_action_manager()
+	
+	if (npc:alive() == false) or (npc:character_community() == "zombied") or (npc:section() == "actor_visual_stalker") then
+		mgr:add_evaluator(evaid,property_evaluator_const(false))
+	else
+		mgr:add_evaluator(evaid,evaluator_combat_stm(npc,"eva_combat_stm",storage))
+	end
+	
+	tmp.action = action_combat_stm(npc,"act_combat_stm",storage)
+	
+	tmp.action:add_precondition(world_property(stalker_ids.property_alive,true))
+	tmp.action:add_precondition(world_property(stalker_ids.property_danger, false))
+	tmp.action:add_precondition(world_property(evaid,true))
+	
+	tmp.action:add_effect(world_property(evaid,false))
+	
+	mgr:add_action(actid,tmp.action)
+end
+
+function configure_actions(npc,ini,scheme,section,stype,tmp)
+	local mgr = npc:motivation_action_manager()
+	
+	-- add_precondition to this action.
+	tmp.action:add_precondition(world_property(xr_evaluators_id.sidor_wounded_base,false))
+	tmp.action:add_precondition(world_property(xr_evaluators_id.wounded_exist,false))
+	
+	if (false) then
+	if (_G.schemes["rx_ff"]) then
+		tmp.action:add_precondition(world_property(rx_ff.evaid,false))
+	end
+	
+	if (_G.schemes["gl"]) then
+		tmp.action:add_precondition(world_property(rx_gl.evid_gl_reload,false))
+	end
+	
+	if (_G.schemes["facer"]) then
+		tmp.action:add_precondition(world_property(xrs_facer.evid_facer,false))
+		tmp.action:add_precondition(world_property(xrs_facer.evid_steal_up_facer,false))
+	end
+	end
+	
+	-- add_precondition to other actions.
+	local p = {
+		xr_danger.actid, 
+		stalker_ids.action_combat_planner, 
+		stalker_ids.action_danger_planner, 
+		xr_actions_id.state_mgr + 1,
+		xr_actions_id.state_mgr + 2,
+		xr_actions_id.alife,
+		
+		rx_ff.evaid,
+		rx_gl.evid_gl_reload,
+		xrs_facer.evid_facer,
+		xrs_facer.evid_steal_up_facer,
+	}
+	for _,aid in ipairs(p) do
+		local action = mgr:action(aid)
+		if (action) then
+			action:add_precondition(world_property(evaid,false))
+		else
+			STM_MGR:DEBUG("No action: %s",aid)
+		end
+	end
+end
+
+function disable_generic_scheme(npc,scheme,stype)
+	local st = db.storage[npc:id()][scheme]
+	if (st) then
+		st.enabled = false
+	end
+end
+
+function npc_add_precondition(action)
+	if (action) then
+		action:add_precondition(world_property(evaid,false))
+	end
+end
+--]]

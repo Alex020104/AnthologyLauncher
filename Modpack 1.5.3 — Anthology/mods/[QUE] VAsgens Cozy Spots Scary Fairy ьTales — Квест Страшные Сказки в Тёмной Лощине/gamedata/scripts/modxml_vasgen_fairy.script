@@ -1,0 +1,682 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- DXML-инжект диалогов квеста «Чертовщина в Лощине»:
+--  * пять диалогов Дровосека -> gameplay\dialogs.xml;
+--  * пункты actor_dialog в профиль dasc_trade_mlr (character_desc_darkscape).
+-- Логика (precondition/action) — vasgen_fairy_quest.script.
+-- ======================================================================
+
+local DIALOGS = [[
+<dialog id="fairy_sidor_start">
+	<precondition>vasgen_fairy_quest.dlg_pre_sidor_start</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_sidor_start_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_task_about</text>
+			<next>2</next>
+			<next>4</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_sidor_start_accept</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_sidor_start_go</text>
+			<action>vasgen_fairy_quest.dlg_sidor_start</action>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_sidor_start_later</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+<dialog id="fairy_lesnik_meet_blind">
+	<precondition>vasgen_fairy_quest.dlg_pre_meet_blind</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_start_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_blind_1</text>
+			<give_info>fairy_q_talked</give_info>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_blind_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_blind_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_blind_4</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_blind_5</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_blind_6</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_blind_7</text>
+			<next>8</next>
+		</phrase>
+		<phrase id="8">
+			<text>st_flq_blind_8</text>
+			<next>9</next>
+		</phrase>
+		<phrase id="9">
+			<text>st_flq_blind_9</text>
+			<next>10</next>
+		</phrase>
+		<phrase id="10">
+			<text>st_flq_blind_10</text>
+			<next>11</next>
+		</phrase>
+		<phrase id="11">
+			<text>st_flq_blind_11</text>
+			<next>12</next>
+			<next>14</next>
+		</phrase>
+		<phrase id="12">
+			<text>st_flq_blind_agree</text>
+			<next>13</next>
+		</phrase>
+		<phrase id="13">
+			<text>st_flq_blind_agree_r</text>
+			<action>vasgen_fairy_quest.dlg_give_coords</action>
+		</phrase>
+		<phrase id="14">
+			<text>st_flq_blind_pass</text>
+			<next>15</next>
+		</phrase>
+		<phrase id="15">
+			<text>st_flq_blind_pass_r</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<dialog id="fairy_lesnik_meet_seen">
+	<precondition>vasgen_fairy_quest.dlg_pre_meet_seen</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_start_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_seen_1</text>
+			<give_info>fairy_q_talked</give_info>
+			<give_info>fairy_q_seen_first</give_info>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_seen_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_seen_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_seen_4</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_seen_5</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_seen_6</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_seen_7</text>
+			<next>8</next>
+		</phrase>
+		<phrase id="8">
+			<text>st_flq_seen_8</text>
+			<action>vasgen_fairy_quest.dlg_give_coords</action>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<dialog id="fairy_lesnik_meet_pda">
+	<precondition>vasgen_fairy_quest.dlg_pre_meet_pda</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_start_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_seen_1</text>
+			<give_info>fairy_q_talked</give_info>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_pda_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_pda_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_pda_4</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_pda_5</text>
+			<action>vasgen_fairy_quest.dlg_meet_pda_done</action>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<dialog id="fairy_lesnik_coords">
+	<precondition>vasgen_fairy_quest.dlg_pre_coords</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_coords_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_coords_1</text>
+			<action>vasgen_fairy_quest.dlg_give_coords</action>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<dialog id="fairy_lesnik_report">
+	<precondition>vasgen_fairy_quest.dlg_pre_report</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_rep_0</text>
+			<next>21</next>
+			<next>1</next>
+		</phrase>
+		<!-- игрок ветки B (бывал у аномалии ещё до знакомства): Дровосек
+		     уже знает, что ГГ туда вхож, — сомнений «был ли ты там» нет -->
+		<phrase id="21">
+			<text>st_flq_rep_1b</text>
+			<has_info>fairy_q_seen_first</has_info>
+			<next>2</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_rep_1</text>
+			<dont_has_info>fairy_q_seen_first</dont_has_info>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_rep_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_rep_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_rep_4</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_rep_5</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_rep_6</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_rep_7</text>
+			<next>8</next>
+		</phrase>
+		<phrase id="8">
+			<text>st_flq_rep_8</text>
+			<next>9</next>
+		</phrase>
+		<phrase id="9">
+			<text>st_flq_rep_9</text>
+			<next>10</next>
+		</phrase>
+		<phrase id="10">
+			<text>st_flq_rep_10</text>
+			<next>11</next>
+		</phrase>
+		<phrase id="11">
+			<text>st_flq_rep_11</text>
+			<next>12</next>
+		</phrase>
+		<phrase id="12">
+			<text>st_flq_rep_12</text>
+			<next>13</next>
+		</phrase>
+		<phrase id="13">
+			<text>st_flq_rep_13</text>
+			<action>vasgen_fairy_quest.dlg_report_done</action>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- ================= АКТ 2: Янтарь ================= -->
+
+<!-- Сахаров, знакомство: записка Дровосека, отправка к технику -->
+<dialog id="fairy_sakharov_intro">
+	<precondition>vasgen_fairy_quest.dlg_pre_sak1</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_sak1_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_sak1_1</text>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_sak1_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_sak1_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_sak1_4</text>
+			<action>vasgen_fairy_quest.dlg_sak1_note</action>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_sak1_5</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_sak1_6</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_sak1_7</text>
+			<give_info>fairy_q2_sakharov</give_info>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- Сапсан: взлом ПДА -->
+<dialog id="fairy_sapsan_decode">
+	<precondition>vasgen_fairy_quest.dlg_pre_sapsan</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_saps_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_saps_1</text>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_saps_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_saps_3</text>
+			<action>vasgen_fairy_quest.dlg_sapsan_swap</action>
+			<give_info>fairy_q2_decoded</give_info>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- Сахаров, теория: фото, иллюзия, сканер; развилка согласие/отказ -->
+<dialog id="fairy_sakharov_theory">
+	<precondition>vasgen_fairy_quest.dlg_pre_sak2</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_sak2_0</text>
+			<action>vasgen_fairy_quest.dlg_sak2_pda</action>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_sak2_1</text>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_sak2_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_sak2_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_sak2_4</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_sak2_5</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_sak2_6</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_sak2_7</text>
+			<next>8</next>
+		</phrase>
+		<phrase id="8">
+			<text>st_flq_sak2_8</text>
+			<next>9</next>
+		</phrase>
+		<phrase id="9">
+			<text>st_flq_sak2_9</text>
+			<next>10</next>
+		</phrase>
+		<phrase id="10">
+			<text>st_flq_sak2_10</text>
+			<next>11</next>
+		</phrase>
+		<phrase id="11">
+			<text>st_flq_sak2_11</text>
+			<next>12</next>
+		</phrase>
+		<phrase id="12">
+			<text>st_flq_sak2_12</text>
+			<next>13</next>
+		</phrase>
+		<phrase id="13">
+			<text>st_flq_sak2_13</text>
+			<next>14</next>
+		</phrase>
+		<phrase id="14">
+			<text>st_flq_sak2_14</text>
+			<next>15</next>
+		</phrase>
+		<phrase id="15">
+			<text>st_flq_sak2_15</text>
+			<next>16</next>
+		</phrase>
+		<phrase id="16">
+			<text>st_flq_sak2_16</text>
+			<next>17</next>
+		</phrase>
+		<phrase id="17">
+			<text>st_flq_sak2_17</text>
+			<action>vasgen_fairy_quest.dlg_reveal_name</action>
+			<next>18</next>
+			<next>30</next>
+		</phrase>
+		<!-- согласие -->
+		<phrase id="18">
+			<text>st_flq_sak2_yes</text>
+			<next>19</next>
+		</phrase>
+		<phrase id="19">
+			<text>st_flq_sak2_yes_r</text>
+			<action>vasgen_fairy_quest.dlg_give_scanner</action>
+			<give_info>fairy_q2_agreed</give_info>
+			<next>20</next>
+		</phrase>
+		<phrase id="20">
+			<text>st_flq_sak2_yes_end</text>
+		</phrase>
+		<!-- отказ -->
+		<phrase id="30">
+			<text>st_flq_sak2_no</text>
+			<next>31</next>
+		</phrase>
+		<phrase id="31">
+			<text>st_flq_sak2_no_r</text>
+			<give_info>fairy_q2_declined</give_info>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- Сахаров: передумал после отказа -->
+<dialog id="fairy_sakharov_retry">
+	<precondition>vasgen_fairy_quest.dlg_pre_sak3</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_sak3_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_sak3_1</text>
+			<action>vasgen_fairy_quest.dlg_give_scanner</action>
+			<give_info>fairy_q2_agreed</give_info>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- ================= ФИНАЛ: Сидорович ================= -->
+
+<!-- Разобрался с Грехом и принёс ПДА -->
+<dialog id="fairy_sidor_final_pda">
+	<precondition>vasgen_fairy_quest.dlg_pre_sidor_pda</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_fin_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_fin_1</text>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_fin_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_fin_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_fin_4a</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_fin_5a</text>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_fin_6a</text>
+			<action>vasgen_fairy_quest.dlg_sidor_take_pda</action>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_fin_7a</text>
+			<next>8</next>
+		</phrase>
+		<phrase id="8">
+			<text>st_flq_fin_8a</text>
+			<next>9</next>
+		</phrase>
+		<phrase id="9">
+			<text>st_flq_fin_9a</text>
+			<action>vasgen_fairy_quest.dlg_sidor_done</action>
+			<next>10</next>
+		</phrase>
+		<phrase id="10">
+			<text>st_flq_fin_10</text>
+			<next>11</next>
+		</phrase>
+		<phrase id="11">
+			<text>st_flq_fin_11</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- Сбежал, ПДА не добыл -->
+<dialog id="fairy_sidor_final_nopda">
+	<precondition>vasgen_fairy_quest.dlg_pre_sidor_nopda</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_fin_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_fin_1</text>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_fin_2</text>
+			<next>3</next>
+		</phrase>
+		<phrase id="3">
+			<text>st_flq_fin_3</text>
+			<next>4</next>
+		</phrase>
+		<phrase id="4">
+			<text>st_flq_fin_4b</text>
+			<next>5</next>
+		</phrase>
+		<phrase id="5">
+			<text>st_flq_fin_5b</text>
+			<action>vasgen_fairy_quest.dlg_sidor_done</action>
+			<next>6</next>
+		</phrase>
+		<phrase id="6">
+			<text>st_flq_fin_10</text>
+			<next>7</next>
+		</phrase>
+		<phrase id="7">
+			<text>st_flq_fin_11</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+
+<!-- Благодарность Дровосека (после финала, задание не выдаётся) -->
+<dialog id="fairy_lesnik_thanks">
+	<precondition>vasgen_fairy_quest.dlg_pre_thanks</precondition>
+	<phrase_list>
+		<phrase id="0">
+			<text>st_flq_thx_0</text>
+			<next>1</next>
+		</phrase>
+		<phrase id="1">
+			<text>st_flq_thx_1</text>
+			<action>vasgen_fairy_quest.dlg_thanks_done</action>
+			<next>2</next>
+		</phrase>
+		<phrase id="2">
+			<text>st_flq_thx_2</text>
+		</phrase>
+	</phrase_list>
+</dialog>
+]]
+
+local LESNIK_DIALOG_REFS = [[
+<actor_dialog>fairy_lesnik_meet_blind</actor_dialog>
+<actor_dialog>fairy_lesnik_meet_seen</actor_dialog>
+<actor_dialog>fairy_lesnik_meet_pda</actor_dialog>
+<actor_dialog>fairy_lesnik_coords</actor_dialog>
+<actor_dialog>fairy_lesnik_report</actor_dialog>
+<actor_dialog>fairy_lesnik_thanks</actor_dialog>
+]]
+
+local SIDOR_DIALOG_REFS = [[
+<actor_dialog>fairy_sidor_start</actor_dialog>
+<actor_dialog>fairy_sidor_final_pda</actor_dialog>
+<actor_dialog>fairy_sidor_final_nopda</actor_dialog>
+]]
+
+local SAKHAROV_DIALOG_REFS = [[
+<actor_dialog>fairy_sakharov_intro</actor_dialog>
+<actor_dialog>fairy_sakharov_theory</actor_dialog>
+<actor_dialog>fairy_sakharov_retry</actor_dialog>
+]]
+
+local SAPSAN_DIALOG_REFS = [[
+<actor_dialog>fairy_sapsan_decode</actor_dialog>
+]]
+
+-- Бойцы заслона (монолитовский визуал/голос; community различается —
+-- диагностика фракционной чистки + запасной вариант, см. quest script)
+local MONO_NPC_PROFILES = [[
+<character id="fairy_mono_a">
+	<class>fairy_mono_a</class>
+</character>
+<character id="fairy_mono_b">
+	<class>fairy_mono_b</class>
+</character>
+]]
+
+local function mono_char_desc(profile, community)
+    return string.format([[
+<specific_character id="%s_default_0" team_default="1">
+	<name>GENERATE_NAME_stalker</name>
+	<icon>ui_inGame2_monolit_2</icon>
+	<map_icon x="1" y="0"></map_icon>
+	<bio>Experienced stalker. No detailed information available.</bio>
+	<class>%s</class>
+	<community>%s</community>
+	<money min="1000" max="3000" infinitive="0"/>
+	<rank min="2000" max="4000"/>
+	<reputation min="-1000" max="1000"/>
+	<snd_config>characters_voice\human\greh_1\</snd_config>
+	<visual>actors\stalker_greh\stalker_greh_0a_1</visual>
+	<supplies>
+		[spawn] \n
+		wpn_ak74u \n
+		ammo_5.45x39_fmj = 2 \n
+	</supplies>
+	<terrain_sect>stalker_terrain</terrain_sect>
+</specific_character>
+]], profile, profile, community)
+end
+
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        if xml_file_name == [[gameplay\dialogs.xml]] then
+            xml_obj:insertFromXMLString(DIALOGS)
+        end
+
+        if string.find(xml_file_name, "character_desc_darkscape") then
+            local res = xml_obj:query("specific_character")
+            for _, el in ipairs(res) do
+                local attr = xml_obj:getElementAttr(el)
+                if attr.id == "dasc_trade_mlr" then
+                    xml_obj:insertFromXMLString(LESNIK_DIALOG_REFS, el, #el.kids)
+                end
+            end
+        end
+
+        -- строго ТОЧНОЕ имя файла: по подстроке инжект попадает во все
+        -- файлы профилей сборки сразу -> «duplicate item id» и вылет
+        if xml_file_name == [[gameplay\character_desc_darkscape.xml]] then
+            -- профили бойцов заслона
+            -- бойцы заслона — «Грех»: чокнутые сектанты, которых почти
+            -- никто не знает в лицо, — игрок видит просто «неизвестных»
+            xml_obj:insertFromXMLString(mono_char_desc("fairy_mono_a", "greh"))
+            xml_obj:insertFromXMLString(mono_char_desc("fairy_mono_b", "renegade"))
+        end
+
+        if xml_file_name == [[gameplay\npc_profile.xml]] then
+            xml_obj:insertFromXMLString(MONO_NPC_PROFILES)
+        end
+
+        if xml_file_name == [[gameplay\character_desc_escape.xml]] then
+            local res = xml_obj:query("specific_character")
+            for _, el in ipairs(res) do
+                local attr = xml_obj:getElementAttr(el)
+                if attr.id == "esc_2_12_stalker_trader" then   -- Сидорович
+                    xml_obj:insertFromXMLString(SIDOR_DIALOG_REFS, el, #el.kids)
+                end
+            end
+        end
+
+        if string.find(xml_file_name, "character_desc_yantar") then
+            local res = xml_obj:query("specific_character")
+            for _, el in ipairs(res) do
+                local attr = xml_obj:getElementAttr(el)
+                if attr.id == "yan_stalker_sakharov" then
+                    xml_obj:insertFromXMLString(SAKHAROV_DIALOG_REFS, el, #el.kids)
+                elseif attr.id == "mechanic_army_yan_mlr" then
+                    xml_obj:insertFromXMLString(SAPSAN_DIALOG_REFS, el, #el.kids)
+                end
+            end
+        end
+    end)
+end

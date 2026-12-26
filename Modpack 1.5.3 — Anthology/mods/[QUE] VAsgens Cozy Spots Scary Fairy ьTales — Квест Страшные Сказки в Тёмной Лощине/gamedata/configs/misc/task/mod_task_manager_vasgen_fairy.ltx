@@ -1,0 +1,45 @@
+; ============================================================================
+; Vasgen's Cozy Spots — Scary Fairy Tales: квест «Чертовщина в Лощине»
+; ============================================================================
+; Секция с префиксом esc_m_trader_task_ автоматически попадает в перебор
+; «Найдётся ли работа какая-нибудь?» у Сидоровича (axr_task_manager ищет
+; задачи по префиксу <имя NPC>_task_).
+;
+; Этапы ведутся ИНФОПОРШНЯМИ (стадия таска всегда 0, quest не завершается —
+; продолжение ветки будет дальше):
+;   fairy_q_taken     — квест взят у Сидоровича (трупы у костра спавнятся
+;                       при первом входе на Тёмную Лощину, vasgen_fairy_quest)
+;   fairy_q_talked    — знакомство с Дровосеком состоялось
+;   fairy_q_coords    — Дровосек дал координаты (метка на споте)
+;   fairy_q_reported  — отчёт сдан, записка на руках, курс на Янтарь
+;   fairy_yaga_poi_discovered — игрок посетил спот (ставит vasgen_fairy_spawn)
+; Наличие ПДА погибшего проверяется предметом fairy_stalker_pda.
+; ============================================================================
+
+[esc_m_trader_task_vasgen_fairy]
+icon = ui_inGame2_Issledovanie_anomaliy
+prior = 120
+storyline = true
+precondition = {-fairy_q_reported} true, false
+
+title = st_flq_task_name
+; пока с Дровосеком не поговорил — этап всегда «дойти до Дровосека»,
+; даже если игрок уже сам набрёл на аномалию (не подсказываем обыск);
+; дальше стадии акта 2 (Янтарь) — от поздних к ранним
+descr = {+fairy_q2_scanner_placed +fairy_q2_mono_dead -fairy_q2_bodies_gone !actor_has_item(fairy_monolith_pda)} st_flq_descr_search, {+fairy_q2_scanner_placed} st_flq_descr_sidor, {+fairy_q2_agreed} st_flq_descr_place, {+fairy_q2_declined} st_flq_descr_think, {+fairy_q2_decoded} st_flq_descr_sak2, {+fairy_q2_sakharov} st_flq_descr_tech, {+fairy_q_reported} st_flq_descr_yantar, {-fairy_q_talked} st_flq_descr_meet, {+fairy_yaga_poi_discovered =actor_has_item(fairy_stalker_pda)} st_flq_descr_return, {+fairy_q_coords} st_flq_descr_explore, {+fairy_yaga_poi_discovered} st_flq_descr_explore, st_flq_descr_decide
+job_descr = st_flq_task_about
+
+stage_complete = 1
+target_functor = vasgen_fairy_target
+task_complete_descr = st_flq_finish
+
+; финал: fairy_q_done ставит финальный диалог Сидоровича -> задача
+; завершается, награда 10000 приходит штатной плашкой
+condlist_0 = {+fairy_q_done} complete
+on_complete = %=reward_money(10000)%
+
+on_init = %+fairy_q_taken%
+; отказ у Сидоровича (стандартный диалог отмены): чистим прогресс диалогов,
+; чтобы квест можно было взять заново с чистого листа
+on_fail = %-fairy_q_taken -fairy_q_talked -fairy_q_coords -fairy_q_reported%
+on_cancel = %-fairy_q_taken -fairy_q_talked -fairy_q_coords -fairy_q_reported%

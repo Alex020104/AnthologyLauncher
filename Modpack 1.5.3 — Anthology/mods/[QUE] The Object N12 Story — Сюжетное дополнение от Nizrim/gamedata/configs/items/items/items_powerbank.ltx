@@ -1,0 +1,147 @@
+; =====================================================================
+; БАЗОВЫЙ ШАБЛОН ПАУЭРБАНКА
+; =====================================================================
+[pb_base]:identity_immunities,tch_device
+$spawn                      = "devices\powerbank_base"
+class                       = II_ATTCH
+kind                        = i_device
+cform                       = skeleton
+visual                      = dynamics\equipments\trade\battery.ogf
+icons_texture               = ui\ui_icon_powerbank
+
+inv_grid_width              = 2
+inv_grid_height             = 1
+inv_grid_x                  = 0
+inv_grid_y                  = 0
+
+can_trade                   = true
+quest_item                  = false
+remove_after_use            = false
+use_condition               = true
+condition_bar               = power_progess_bar
+
+; Отключаем стандартное меню вставки батареек от tch_device
+use2_functor                =
+use2_action_functor         =
+
+; Физика и привязка для корректного отображения в мире
+attach_angle_offset         = 0.440521, 1.378287, -0.644026
+attach_position_offset      = 0.104196, -0.010821, 0.076969
+attach_bone_name            = bip01_r_hand
+auto_attach                 = false
+bone_name                   = bip01_r_hand
+position_offset             = 0.0,0.0,0.0
+angle_offset                = 1.570790,1.570790,3.92699
+
+; =====================================================================
+; 1. ВОЕННЫЙ КОФР «ОБЪЕКТ №12» (Квестовый предмет)
+; =====================================================================
+[pb_military_case]:identity_immunities
+$spawn                      = "devices\pb_military_case"
+class                       = II_ATTCH
+kind                        = i_quest
+cform                       = skeleton
+visual                      = dynamics\equipments\trade\battery.ogf
+icons_texture               = ui\ui_icon_powerbank
+immunities_sect             = sect_identity_immunities
+
+inv_name                    = st_pb_military_case_name
+inv_name_short              = st_pb_military_case_name
+description                 = st_pb_military_case_descr
+
+inv_weight                  = 2.40
+cost                        = 5000
+quest_item                  = true
+can_trade                   = false
+can_drop                    = false
+use_condition               = false
+
+inv_grid_width              = 2
+inv_grid_height             = 2
+inv_grid_x                  = 0
+inv_grid_y                  = 0
+
+; =====================================================================
+; 2. ЗАБЛОКИРОВАННЫЙ ПРОТОТИП 10 000 mAh (Квестовый предмет)
+; =====================================================================
+[pb_10000_locked]:identity_immunities
+$spawn                      = "devices\pb_10000_locked"
+class                       = II_ATTCH
+kind                        = i_quest
+cform                       = skeleton
+visual                      = dynamics\equipments\trade\battery.ogf
+icons_texture               = ui\ui_icon_powerbank
+immunities_sect             = sect_identity_immunities
+
+inv_name                    = st_pb_10000_locked_name
+inv_name_short              = st_pb_10000_locked_name
+description                 = st_pb_10000_locked_descr
+
+inv_weight                  = 0.24
+cost                        = 8000
+quest_item                  = true
+can_trade                   = false
+can_drop                    = false
+use_condition               = false
+
+inv_grid_width              = 2
+inv_grid_height             = 1
+inv_grid_x                  = 2
+inv_grid_y                  = 0
+
+; =====================================================================
+; 3. РАЗБЛОКИРОВАННЫЙ ПАУЭРБАНК 10 000 mAh (Рабочий)
+; =====================================================================
+[pb_10000_unlocked]:pb_base
+$spawn                      = "devices\pb_10000_unlocked"
+inv_name                    = st_pb_10000_unlocked_name
+inv_name_short              = st_pb_10000_unlocked_name
+description                 = st_pb_10000_unlocked_descr
+
+inv_weight                  = 0.24
+cost                        = 45000
+pb_capacity                 = 10000
+pb_auto_charge              = 0
+use1_functor                = powerbank_charge.menu_charge_slots
+use1_action_functor         = powerbank_charge.func_charge_slots
+
+inv_grid_x                  = 4
+inv_grid_y                  = 0
+
+; =====================================================================
+; 4. МОДЕРНИЗИРОВАННЫЙ ПАУЭРБАНК 25 000 mAh (Рабочий)
+; =====================================================================
+[pb_25000_unlocked]:pb_base
+$spawn                      = "devices\pb_25000_unlocked"
+inv_name                    = st_pb_25000_unlocked_name
+inv_name_short              = st_pb_25000_unlocked_name
+description                 = st_pb_25000_unlocked_descr
+
+inv_weight                  = 0.45
+cost                        = 85000
+pb_capacity                 = 25000
+pb_auto_charge              = 0
+use1_functor                = powerbank_charge.menu_charge_slots
+use1_action_functor         = powerbank_charge.func_charge_slots
+
+inv_grid_x                  = 6
+inv_grid_y                  = 0
+
+; =====================================================================
+; 5. НАУЧНЫЙ ПРОТОТИП 50 000 mAh С АРТЕФАКТОМ (Рабочий + автоподзаряд)
+; =====================================================================
+[pb_50000_artefact]:pb_base
+$spawn                      = "devices\pb_50000_artefact"
+inv_name                    = st_pb_50000_artefact_name
+inv_name_short              = st_pb_50000_artefact_name
+description                 = st_pb_50000_artefact_descr
+
+inv_weight                  = 0.72
+cost                        = 150000
+pb_capacity                 = 50000
+pb_auto_charge              = 0.002
+use1_functor                = powerbank_charge.menu_charge_slots
+use1_action_functor         = powerbank_charge.func_charge_slots
+
+inv_grid_x                  = 8
+inv_grid_y                  = 0

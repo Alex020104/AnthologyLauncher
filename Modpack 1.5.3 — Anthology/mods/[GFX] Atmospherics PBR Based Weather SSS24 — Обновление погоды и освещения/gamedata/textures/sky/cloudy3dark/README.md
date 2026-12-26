@@ -1,18 +1,16 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # cloudy3dark
 
-**2.2.8** · Файлов с подпапками — 10 · 62.92 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [01-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/01-00%23small.dds) | 2.10 МБ | `b8c336eb419d` |
-| [01-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/01-00.dds) | 18.87 МБ | `235193b652a3` |
-| [05-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/05-00%23small.dds) | 2.10 МБ | `64b25fc3fb6d` |
-| [05-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/05-00.dds) | 8.39 МБ | `14d80064d68d` |
-| [06-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/06-00%23small.dds) | 2.10 МБ | `194a1588acb1` |
-| [06-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/06-00.dds) | 8.39 МБ | `6b5139a24dda` |
-| [12-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/12-00%23small.dds) | 2.10 МБ | `b51234976e79` |
-| [12-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/12-00.dds) | 8.39 МБ | `94ff34633840` |
-| [13-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/13-00%23small.dds) | 2.10 МБ | `d0af9de67309` |
-| [13-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/cloudy3dark/13-00.dds) | 8.39 МБ | `23434130a4a0` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>01-00#small.dds</code> | 2097152 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>b8c336eb419dfd70664c730995d096a7a917e441de6f85aed21fc838eb240a87</code> |
+| <code>01-00.dds</code> | 18874496 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>235193b652a3fc259349e75e027b61370bb5c68a4d36009c9b9e5be7535095d5</code> |
+| <code>05-00#small.dds</code> | 2097152 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>64b25fc3fb6d23624a1483b9215679c798fe8a85759bc0c90d3967ed64f061ea</code> |
+| <code>05-00.dds</code> | 8388916 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>14d80064d68df7fde6bf6df2f8d176566f70b353cab8c83e4d48d7a350b92175</code> |
+| <code>06-00#small.dds</code> | 2097152 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>194a1588acb1c912cf6ae8aa30f0e255f4d39cd64572e56c88655f74ea229c81</code> |
+| <code>06-00.dds</code> | 8388916 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>6b5139a24dda901c5760c00a456cd973b0ee45b1da50c4ddffcda19f0a18b1cc</code> |
+| <code>12-00#small.dds</code> | 2097152 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>b51234976e79f0a5b3cb309f054c0cb9819b26ebcf3095f6dc376b918749a1e7</code> |
+| <code>12-00.dds</code> | 8388916 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>94ff346338401fa506ae2e8edda82aa70b095605c78ef3bffcf83c84ad808a72</code> |
+| <code>13-00#small.dds</code> | 2097152 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>d0af9de673098d646e39d583845416e88c863b6c245c0485bcf226f838c79c89</code> |
+| <code>13-00.dds</code> | 8388916 | <code>mo2-mods-029-99a794613a147ace.zip</code> | <code>23434130a4a0d25b3d3108f5145050f1b0a6af4744e225838ab71432bcab07ca</code> |

@@ -1,0 +1,366 @@
+-- Game-time auctions. Persist bids/escrow, never live objects or real-time deadlines.
+local B=pda_inter_business
+local own,board,next_id,revision,board_time,enabled={}, {},1,0,nil,false
+local STATE_VERSION=2
+local own_cursor,board_cursor=1,1
+local function touch() revision=revision+1 end
+local function duration() return B.setting("auction_hours",1,0.1,24)*3600 end
+local function step() return duration()/12 end
+local function allocate() local id=next_id;next_id=next_id+1;return id end
+function version() return revision end
+function listings() return own end
+function lots() return board end
+local function find(list,id) for _,lot in ipairs(list) do if lot.id==id then return lot end end end
+function reserved(id)
+    for _,lot in ipairs(own) do if lot.item.id==id and lot.state~="withdrawn" and lot.state~="sold" then return true end end
+    return false
+end
+local function budgets(sec,ask)
+    local result={}
+    local base=B.base(sec)
+    for _,who in ipairs(B.participants()) do
+        if who.leader or who.trader then
+            local limit=math.floor(base*(1.10+math.random()*1.90))
+            if limit>=ask then result[#result+1]={who=who,limit=limit} end
+        end
+    end
+    for i=#result,2,-1 do local j=math.random(i);result[i],result[j]=result[j],result[i] end
+    return result
+end
+local function bounds(sec,currency)
+    local base=B.base(sec)
+    return math.max(1,B.amount(base,currency)),math.max(1,math.floor(base*3/B.rate(currency)))
+end
+function minimum(lot)
+    return lot.has_bid and lot.price+1 or lot.price
+end
+local function next_bid(current,opening,ceiling,has_bid,currency)
+    if not has_bid then return opening end
+    if current>=ceiling then return end
+    -- Random whole-thousand RU increments, converted once into the lot currency.
+    local max_steps=math.max(1,math.floor(opening*B.rate(currency)*0.20/1000))
+    local increment=math.max(1,B.amount(math.random(1,max_steps)*1000,currency))
+    return math.min(ceiling,current+increment)
+end
+local function bidder_for(lot,wanted,highest)
+    local eligible={}
+    for _,bidder in ipairs(lot.bidders) do
+        if bidder.limit>=wanted and bidder.who.id~=highest and B.npc(bidder.who)
+            and B.allows_currency(bidder.who,lot.currency or "rub") then
+            eligible[#eligible+1]=bidder
+        end
+    end
+    return #eligible>0 and eligible[math.random(#eligible)] or nil
+end
+local function history(lot,who,price,currency)
+    lot.history=lot.history or {}
+    lot.history[#lot.history+1]={who=who,price=price,currency=currency}
+    if #lot.history>64 then table.remove(lot.history,1) end
+end
+function list_item(id,price)
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    if #own>=24 then return false,"pda_biz_limit" end
+    local obj=B.item(id)
+    if not obj or reserved(id) or pda_inter_sales.reserved(id) then return false,"pda_biz_missing" end
+    local row,reason=B.item_record(obj)
+    if not row then return false,reason end
+    local ok,why=B.eligible(row.section,row.condition,true)
+    if not ok then return false,why end
+    price=bounds(row.section,"rub")
+    local lot={id=allocate(),item=row,ask=price,created=B.stamp(),state="bidding",offers={},round=0,
+        bidders=budgets(row.section,price),current=price,cap=select(2,bounds(row.section,"rub"))}
+    if #lot.bidders==0 then lot.state="waiting" end
+    own[#own+1]=lot;touch();return true,lot
+end
+function withdraw(id)
+    for i,lot in ipairs(own) do
+        if lot.id==id and lot.state~="sold" then table.remove(own,i);touch();return true end
+    end
+    return false,"pda_biz_unavailable"
+end
+function relist(id,price)
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    local lot=find(own,id)
+    if not lot or lot.state~="expired" and lot.state~="waiting" then return false,"pda_biz_unavailable" end
+    local obj=B.item(lot.item.id)
+    price=bounds(lot.item.section,"rub")
+    if not obj or not B.eligible(lot.item.section,obj:condition(),true) then return false,"pda_biz_missing" end
+    lot.ask=price;lot.current=price;lot.created=B.stamp();lot.offers={};lot.round=0
+    lot.cap=select(2,bounds(lot.item.section,"rub"))
+    lot.bidders=budgets(lot.item.section,price);lot.state=#lot.bidders>0 and "bidding" or "waiting"
+    touch();return true
+end
+local function own_step(lot)
+    if lot.state~="bidding" then return end
+    if lot.restart then
+        lot.ask,lot.cap=bounds(lot.item.section,"rub");lot.current=lot.ask
+        lot.created=B.stamp();lot.round=0;lot.offers={};lot.bidders=budgets(lot.item.section,lot.ask);lot.restart=nil
+    end
+    local newest
+    local rounds=math.min(12,math.floor(B.age(lot.created)/step()))
+    while lot.round<rounds do
+        lot.round=lot.round+1
+        local wanted=next_bid(lot.current,lot.ask,lot.cap,#lot.offers>0,"rub")
+        local last=lot.offers[#lot.offers]
+        local bidder=wanted and bidder_for(lot,wanted,last and last.who.id)
+        if bidder and math.random()<0.85 then
+                local currency=B.currency(bidder.who)
+                if currency~="rub" and lot.round%2==0 then currency="usd" end
+                -- Keep the converted payment below the hard RU ceiling, including rounding.
+                local amount=math.min(B.amount(wanted,currency),math.floor(lot.cap/B.rate(currency)))
+                if amount<1 or amount*B.rate(currency)<wanted or amount*B.rate(currency)>bidder.limit then currency="rub";amount=wanted end
+                local offer={who=bidder.who,rubles=amount*B.rate(currency),price=amount,currency=currency}
+                lot.offers[#lot.offers+1]=offer;lot.current=offer.rubles
+                if #lot.offers>12 then table.remove(lot.offers,1) end
+                newest=offer
+        end
+        touch()
+    end
+    if B.age(lot.created)>=duration() then
+        lot.state=#lot.offers>0 and "closed" or "expired";lot.bidders={};touch()
+    end
+    if newest then B.notify(newest.who,B.text("pda_auc_offer",B.name(lot.item.section),B.money(newest.price,newest.currency))) end
+end
+function accept(id,index,destination)
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    local lot=find(own,id)
+    if not lot then return false,"pda_biz_unavailable" end
+    own_step(lot)
+    local offer=lot.offers[index]
+    if (lot.state~="bidding" and lot.state~="closed") or not offer or index~=#lot.offers then return false,"pda_auc_expired" end
+    if offer.price*B.rate(offer.currency)>lot.cap then return false,"pda_auc_cap" end
+    local ok,result=pda_inter_sales.create({lot.item},offer.who,offer.price,offer.currency,destination,true)
+    if ok then
+        lot.state="sold";lot.contract=result.id;lot.offers={};lot.bidders={};touch()
+    end
+    return ok,result
+end
+local function refund(lot)
+    if (lot.held or 0)>0 then
+        if not B.credit(lot.currency,lot.held) then return false end
+        lot.held=0;touch()
+    end
+    return true
+end
+local function deliver(lot)
+    local stash=alife_object(lot.stash_id)
+    if not stash or stash:name()~=lot.stash_name then return end
+    if not lot.delivered then
+        local item=alife_create_item(lot.section,stash)
+        if not item then return end
+        lot.delivered=true;lot.item_id=item.id;touch()
+    end
+    if not lot.deposit_returned then
+        if not B.credit("rub",lot.deposit or 0) then return end
+        lot.deposit_returned=true;touch()
+    end
+    lot.held=0;lot.state="won";touch()
+    pda_inter_x_trade.delivered_stashes[lot.stash_id]=lot.seller.name
+    level.map_add_object_spot_ser(lot.stash_id,"secondary_task_location",B.text("pda_auc_won_marker",B.name(lot.section)))
+    B.notify(lot.seller,B.text("pda_auc_won",B.name(lot.section),game.translate_string(lot.destination)))
+end
+local function board_step(lot)
+    if lot.state=="cancel_refund" then
+        if refund(lot) and (not lot.joined or lot.deposit_returned or B.credit("rub",lot.deposit)) then
+            lot.deposit_returned=true;lot.state="cancelled";touch()
+        end
+        return
+    end
+    if lot.state=="delivery" then deliver(lot);return end
+    if lot.state=="refund" then if refund(lot) then lot.state="lost";touch() end;return end
+    if lot.state~="open" then return end
+    if lot.highest~=0 and (lot.held or 0)>0 and not refund(lot) then return end
+    if not B.npc(lot.seller) then
+        if refund(lot) and (not lot.joined or lot.deposit_returned or B.credit("rub",lot.deposit)) then
+            lot.deposit_returned=true;lot.state="cancelled";touch()
+        end
+        return
+    end
+    local rounds=math.min(12,math.floor(B.age(lot.created)/step()))
+    while lot.round<rounds do
+        lot.round=lot.round+1
+        local wanted=next_bid(lot.price,lot.opening,lot.cap,lot.has_bid,lot.currency)
+        local bidder=wanted and bidder_for(lot,wanted,lot.highest)
+        if bidder and math.random()<0.85 then
+                local was_player=lot.highest==0
+                if lot.highest==0 and not refund(lot) then lot.round=lot.round-1;return end
+                lot.highest=bidder.who.id;lot.highest_name=bidder.who.name;lot.price=wanted
+                lot.has_bid=true;lot.highest_who=bidder.who;history(lot,bidder.who,wanted,lot.currency)
+                if lot.joined and was_player and B.age(lot.created)<duration() then
+                    B.notify(bidder.who,B.text("pda_auc_outbid",B.name(lot.section),B.money(lot.price,lot.currency)))
+                end
+        end
+        touch()
+    end
+    if B.age(lot.created)>=duration() then
+        if lot.highest==0 and lot.joined then lot.state="delivery";touch();deliver(lot)
+        else
+            lot.state="refund";touch()
+            if refund(lot) then lot.state="lost";touch() end
+            if lot.joined then B.notify(lot.seller,B.text("pda_auc_lost",B.name(lot.section))) end
+        end
+    end
+end
+function open_board()
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    enabled=true
+    if board_time and B.age(board_time)<duration() then return end
+    if not pda_inter_x_tasks.is_catalog_ready() then return end
+    local retained={}
+    for _,lot in ipairs(board) do
+        if not lot.joined and B.age(lot.created)>=duration() then lot.state="lost" else board_step(lot) end
+        if lot.state=="open" or lot.state=="delivery" or lot.state=="refund" or lot.state=="cancel_refund" or lot.joined and B.age(lot.created)<duration()*4 then
+            retained[#retained+1]=lot
+        end
+    end
+    board=retained;board_time=B.stamp()
+    local participants=B.participants(true)
+    for _,seller in ipairs(participants) do
+        local pool,preferred=B.pool(seller)
+        local choices={}
+        for _,sec in ipairs(pool) do choices[#choices+1]=sec end
+        local count=math.min(#choices,math.random(1,5))
+        for i=1,count do
+            if #board>=256 then break end
+            local selected=math.random(#choices)
+            if i==1 and preferred and #preferred>0 then
+                local target=preferred[math.random(#preferred)]
+                for index,sec in ipairs(choices) do if sec==target then selected=index;break end end
+            end
+            local sec=table.remove(choices,selected)
+            local currency=B.currency(seller)
+            if currency~="rub" and math.random(2)==2 then currency="usd" end
+            local start,cap=bounds(sec,currency)
+            local bidders={}
+            for _,who in ipairs(participants) do
+                if who.id~=seller.id and (who.leader or who.trader) then
+                    bidders[#bidders+1]={who=who,limit=math.min(cap,math.floor(B.base(sec)*(1.10+math.random()*1.90)/B.rate(currency)))}
+                end
+            end
+            board[#board+1]={id=allocate(),section=sec,seller=seller,currency=currency,price=start,
+                created=B.stamp(),round=0,bidders=bidders,state="open",held=0,opening=start,cap=cap,history={},
+                highest=seller.id,highest_name=seller.name}
+        end
+    end
+    touch()
+end
+function join(id,destination)
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    local lot=find(board,id)
+    if not lot then return false,"pda_auc_expired" end
+    board_step(lot)
+    if lot.state~="open" or lot.joined then return false,"pda_auc_expired" end
+    local joined=0
+    for _,other in ipairs(board) do if other.joined and other.state=="open" then joined=joined+1 end end
+    if joined>=8 then return false,"pda_biz_limit" end
+    local stash,reason=pda_inter_locations.pick(destination)
+    if not stash then return false,reason end
+    local deposit=math.floor(B.setting("deposit",5000,0,1000000))
+    if not B.debit("rub",deposit) then return false,"pda_market_no_money" end
+    lot.joined=true;lot.deposit=deposit;lot.stash_id=stash.id;lot.stash_name=stash:name();lot.destination=destination
+    touch();return true
+end
+function bid(id,value)
+    if not B.auction_unlocked() then return false,"pda_auc_locked" end
+    local actor=db and db.actor
+    if not actor then return false,"pda_biz_unavailable" end
+    local lot=find(board,id)
+    if not lot then return false,"pda_auc_expired" end
+    board_step(lot)
+    value=B.integer(value)
+    if not value then return false,"pda_biz_price" end
+    if lot.state~="open" or not lot.joined then return false,"pda_auc_join_first" end
+    if lot.highest~=0 and (lot.held or 0)>0 then return false,"pda_biz_unavailable" end
+    if value>lot.cap then return false,"pda_auc_cap" end
+    if value<minimum(lot) then return false,"pda_auc_bid_small" end
+    local delta=value-(lot.held or 0)
+    if delta<0 or not B.debit(lot.currency,delta) then return false,"pda_market_no_money" end
+    local who={id=0,name=actor:character_name(),icon=actor:character_icon(),comm=get_actor_true_community(),
+        rank=ranks.get_obj_rank_name(actor)}
+    lot.held=value;lot.price=value;lot.highest=0;lot.highest_name=who.name;lot.highest_who=who;lot.has_bid=true
+    history(lot,who,value,lot.currency);touch();return true
+end
+function remaining(lot) return math.max(0,math.ceil((duration()-B.age(lot.created))/60)) end
+function tick()
+    for i=1,math.min(2,#own) do
+        if own_cursor>#own then own_cursor=1 end
+        own_step(own[own_cursor]);own_cursor=own_cursor+1
+    end
+    for i=1,math.min(4,#board) do
+        if board_cursor>#board then board_cursor=1 end
+        board_step(board[board_cursor]);board_cursor=board_cursor+1
+    end
+    for i=#own,1,-1 do if own[i].state=="sold" then table.remove(own,i) end end
+end
+function save_state(data)
+    data.pda_business_auction={version=STATE_VERSION,own=own,board=board,next_id=next_id,board_time=board_time,enabled=enabled}
+end
+function load_state(data)
+    RemoveTimeEvent("pda_business","tick")
+    own={};board={};next_id=1;board_time=nil;enabled=false;own_cursor=1;board_cursor=1;touch()
+    local state=data and data.pda_business_auction
+    if type(state)~="table" or (state.version~=1 and state.version~=STATE_VERSION) then return end
+    local function valid_bidders(list)
+        local out={}
+        for _,bid in ipairs(type(list)=="table" and list or {}) do
+            if #out>=64 then break end
+            if type(bid)=="table" and B.valid_npc(bid.who) and B.integer(bid.limit) then out[#out+1]=bid end
+        end
+        return out
+    end
+    for _,lot in ipairs(type(state.own)=="table" and state.own or {}) do
+        if #own>=24 then break end
+        if type(lot)=="table" and B.integer(lot.id) and B.valid_item(lot.item) and B.valid_time(lot.created)
+            and B.integer(lot.ask) and B.integer(lot.current) and B.integer(lot.round,0,12)
+            and ({bidding=true,waiting=true,expired=true,closed=true,sold=true})[lot.state] then
+            local offers={}
+            for _,offer in ipairs(type(lot.offers)=="table" and lot.offers or {}) do
+                if #offers>=12 then break end
+                if type(offer)=="table" and B.valid_npc(offer.who) and B.integer(offer.price) and B.rate(offer.currency) then offers[#offers+1]=offer end
+            end
+            lot.offers=offers;lot.bidders=valid_bidders(lot.bidders)
+            lot.cap=select(2,bounds(lot.item.section,"rub"))
+            if state.version==1 and lot.state~="sold" then
+                lot.state="bidding";lot.restart=true;lot.offers={}
+            end
+            own[#own+1]=lot;next_id=math.max(next_id,lot.id+1)
+        end
+    end
+    for _,lot in ipairs(type(state.board)=="table" and state.board or {}) do
+        if #board>=256 then break end
+        if type(lot)=="table" and B.integer(lot.id) and type(lot.section)=="string" and B.valid_npc(lot.seller)
+            and B.integer(lot.price) and B.rate(lot.currency) and B.valid_time(lot.created) and B.integer(lot.round,0,12)
+            and B.integer(lot.held,0) and ({open=true,delivery=true,refund=true,cancel_refund=true,lost=true,won=true,cancelled=true})[lot.state]
+            and (not lot.joined or B.integer(lot.deposit,0) and B.object_id(lot.stash_id)
+                and type(lot.stash_name)=="string" and type(lot.destination)=="string") then
+            lot.bidders=valid_bidders(lot.bidders)
+            lot.opening,lot.cap=bounds(lot.section,lot.currency)
+            local entries={}
+            for _,entry in ipairs(type(lot.history)=="table" and lot.history or {}) do
+                if #entries>=64 then break end
+                if type(entry)=="table" and type(entry.who)=="table" and type(entry.who.name)=="string"
+                    and B.integer(entry.price) and B.rate(entry.currency) then entries[#entries+1]=entry end
+            end
+            lot.history=entries
+            lot.highest_who=entries[#entries] and entries[#entries].who or nil
+            if lot.state=="open" and (state.version==1 or lot.price>lot.cap) then lot.state="cancel_refund" end
+            board[#board+1]=lot;next_id=math.max(next_id,lot.id+1)
+        end
+    end
+    board_time=state.version==STATE_VERSION and B.valid_time(state.board_time) and state.board_time or nil;enabled=state.enabled==true
+end
+function update()
+    -- A false-returning Anomaly time event runs every frame unless explicitly reset.
+    ResetTimeEvent("pda_business","tick",1)
+    if not db or not db.actor then return false end
+    tick();pda_inter_sales.tick();pda_inter_bounties.tick()
+    return false
+end
+function actor_on_first_update()
+    RemoveTimeEvent("pda_business","tick")
+    CreateTimeEvent("pda_business","tick",1,update)
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("save_state",save_state);RegisterScriptCallback("load_state",load_state)
+end

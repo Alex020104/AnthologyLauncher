@@ -1,0 +1,271 @@
+-- Serializable basket contents; offers and choices are runtime-only.
+local rows,quotes,choices,searched,row_errors={},{},{},{},{}
+local job,plan,message
+local phase,revision="editing",0
+local LIMIT,STATE_VERSION=32,2
+local refresh_plan
+
+function items() return rows end
+function state() return phase end
+function version() return revision end
+function reason() return message end
+function count() return #rows end
+function destination(index) return rows[index] and rows[index].level end
+function offers(index) return quotes[index] or {} end
+function selected(index) return choices[index] end
+function selected_count()
+    local n=0
+    for i=1,#rows do if choices[i] then n=n+1 end end
+    return n
+end
+function invalidate()
+    job,plan,message=nil,nil,nil
+    quotes,choices,searched,row_errors={},{},{},{}
+    phase="editing";revision=revision+1
+end
+local function valid_quantity(q)
+    return type(q)=="number" and q>=1 and q<=1000 and q==math.floor(q)
+end
+local function valid_level(name)
+    return type(name)=="string" and name~="" and not pda_inter_x_trade.Delivery_blacklisted_levels[name]
+end
+local function allowed(sec,q,black)
+    if type(sec)~="string" or not valid_quantity(q) then return false,"pda_cart_quantity" end
+    if black then return #pda_inter_stock.sellers(sec,q)>0,"pda_market_sold_out" end
+    return pda_inter_market.can_buy(nil,sec,q)
+end
+local function selected_orders()
+    local all,indices={},{}
+    for i=1,#rows do
+        if choices[i] then all[#all+1]=choices[i];indices[#indices+1]=i end
+    end
+    return all,indices
+end
+refresh_plan=function()
+    plan,message=nil,nil
+    local all=selected_orders()
+    if #all>0 then plan,message=pda_inter_payment.quote_many(all) end
+end
+function stop()
+    if not job then return end
+    for i in pairs(job.targets) do searched[i]=job.row_stashes[i]~=nil or row_errors[i]~=nil end
+    job=nil;phase="ready";refresh_plan();revision=revision+1
+end
+local function clear_row(index)
+    quotes[index]={};choices[index]=nil;searched[index]=nil;row_errors[index]=nil
+end
+function add(sec,q,black,level_name)
+    local index
+    black=black==true
+    for i,row in ipairs(rows) do if row.section==sec and row.black==black and row.level==level_name then index=i;break end end
+    local total=valid_quantity(q) and q+(index and rows[index].quantity or 0) or nil
+    local ok,why=allowed(sec,total,black)
+    if not ok then return false,why end
+    if not index and #rows>=LIMIT then return false,"pda_cart_full" end
+    stop()
+    if index then rows[index].quantity=total else index=#rows+1;rows[index]={section=sec,quantity=total,black=black,level=valid_level(level_name) and level_name or nil} end
+    clear_row(index);refresh_plan();revision=revision+1;return true
+end
+function set_destination(index,level_name)
+    if not rows[index] then return false,"pda_cart_empty" end
+    if not valid_level(level_name) then return false,"pda_cart_location" end
+    if rows[index].level==level_name then return true end
+    stop();rows[index].level=level_name;clear_row(index);refresh_plan();revision=revision+1;return true
+end
+function set_quantity(index,q)
+    local row=rows[index]
+    if not row then return false,"pda_cart_empty" end
+    local ok,why=allowed(row.section,q,row.black)
+    if not ok then return false,why end
+    if row.quantity==q then return true end
+    stop();row.quantity=q;clear_row(index);refresh_plan();revision=revision+1;return true
+end
+local function remove_row(index)
+    local old_count=#rows
+    table.remove(rows,index)
+    for _,t in ipairs({quotes,choices,searched,row_errors}) do
+        for i=index,old_count-1 do t[i]=t[i+1] end
+        t[old_count]=nil
+    end
+end
+function remove(index)
+    if not rows[index] then return end
+    stop();remove_row(index);refresh_plan();revision=revision+1
+end
+function row_status(index)
+    if job and job.targets[index] then return "searching","pda_shop_searching" end
+    if row_errors[index] then return "blocked",row_errors[index] end
+    if choices[index] then return "found","pda_sellers_chosen" end
+    for _,offer in ipairs(offers(index)) do
+        if not offer.error then return "choose","pda_sellers_choose" end
+    end
+    if searched[index] then return "missing","pda_shop_missing" end
+    return "pending","pda_shop_pending"
+end
+function offers_ready() return not job and selected_count()>0 end
+function choose_seller(index,offer)
+    if not rows[index] or (job and job.targets[index]) then return false end
+    if offer~=nil then
+        local found=false
+        for _,candidate in ipairs(offers(index)) do if candidate==offer and not candidate.error then found=true;break end end
+        if not found then return false end
+    end
+    choices[index]=offer;row_errors[index]=nil
+    refresh_plan();revision=revision+1;return true
+end
+function next_seller(index)
+    local list=offers(index)
+    local current=0
+    for i,offer in ipairs(list) do if offer==choices[index] then current=i end end
+    for step=1,#list do
+        local candidate=list[(current+step-1)%#list+1]
+        if not candidate.error then return choose_seller(index,candidate) end
+    end
+end
+function total_text()
+    if plan then return plan.text end
+    local ru,foreign=0,0
+    for i=1,#rows do
+        local offer=choices[i]
+        if offer then
+            if pda_inter_payment.is_foreign(offer) then foreign=foreign+offer.price else ru=ru+offer.price end
+        end
+    end
+    local parts={}
+    if ru>0 then parts[#parts+1]=tostring(ru).." RU" end
+    if foreign>0 then parts[#parts+1]=pda_inter_payment.price_text({market="heades",price=foreign}) end
+    return table.concat(parts," + ")
+end
+local function add_offer(index,offer)
+    if not offer then return end
+    local list=quotes[index]
+    for _,old in ipairs(list) do if old.id==offer.id then return end end
+    list[#list+1]=offer
+    table.sort(list,function(a,b)
+        if a.name_color~=b.name_color then return a.name_color==true end
+        if a.price~=b.price then return a.price<b.price end
+        return a.id<b.id
+    end)
+    if #list>8 then table.remove(list) end
+end
+function start(level_name,index)
+    if #rows==0 or (index and not rows[index]) then return false,"pda_cart_empty" end
+    stop()
+    -- The optional level argument supplies a default only for rows without one.
+    if level_name~=nil and not valid_level(level_name) then return false,"pda_cart_location" end
+    pda_inter_stock.refresh(true)
+    job={scanned=0,after=0,ordinary=false,targets={},pending={},prepare_cursor=1,stashes={},row_stashes={}}
+    for i,row in ipairs(rows) do
+        if not index or i==index then
+            if not row.level then row.level=level_name end
+            clear_row(i);job.targets[i]=true
+            local ok,why=allowed(row.section,row.quantity,row.black)
+            if not ok then row_errors[i]=why or "pda_market_unavailable"
+            elseif not valid_level(row.level) then row_errors[i]="pda_cart_location"
+            else job.pending[#job.pending+1]=i end
+        end
+    end
+    phase="searching";refresh_plan();revision=revision+1
+    if #job.pending==0 then stop() end
+    return true
+end
+local function prepare_destinations()
+    local resolved_level=false
+    for n=1,4 do
+        local i=job.pending[job.prepare_cursor]
+        if not i then job.prepare_cursor=nil;break end
+        local row=rows[i]
+        local stash=job.stashes[row.level]
+        if stash==nil then
+            -- Native stash lookup scans caches. Resolve at most one location per UI step.
+            if resolved_level then return end
+            resolved_level=true
+            stash=pda_inter_x_trade.get_random_level_stash(row.level) or false
+            job.stashes[row.level]=stash
+        end
+        if not stash then row_errors[i]="pda_cart_no_stash"
+        else
+            job.row_stashes[i]=stash.id
+            if row.black then
+                for _,seller in ipairs(pda_inter_stock.sellers(row.section,row.quantity)) do
+                    local npc=pda_inter_x_trade.cart_npc(seller.ctx.id,seller.key)
+                    add_offer(i,pda_inter_x_trade.cart_offer(row,npc,stash,seller.key,seller.ctx))
+                end
+            else job.ordinary=true end
+        end
+        job.prepare_cursor=job.prepare_cursor+1
+    end
+    if not job.prepare_cursor and not job.ordinary then stop() end
+end
+function step()
+    if not job or time_global()<job.after then return end
+    job.after=time_global()+50
+    if job.prepare_cursor then prepare_destinations();return end
+    if not pda_inter_x_tasks.is_catalog_ready() then return end
+    local stashes={}
+    for i,id in pairs(job.row_stashes) do
+        local stash=alife_object(id)
+        if stash then stashes[i]=stash
+        else row_errors[i]="pda_cart_no_stash";quotes[i]={};job.row_stashes[i]=nil end
+    end
+    local catalogue=pda_inter_x_tasks.get_npc_catalog()
+    if job.cursor and not catalogue[job.cursor] then job.cursor=nil end
+    for n=1,8 do
+        local id=next(catalogue,job.cursor)
+        if not id or job.scanned>=8192 then stop();return end
+        job.cursor=id;job.scanned=job.scanned+1
+        local npc=pda_inter_x_trade.cart_npc(id)
+        if npc then
+            for i,stash in pairs(stashes) do
+                local row=rows[i]
+                if not row.black and not row_errors[i] then add_offer(i,pda_inter_x_trade.cart_offer(row,npc,stash)) end
+            end
+        end
+    end
+end
+
+function checkout()
+    if job then return false,"pda_cart_recalculate" end
+    local all,indices=selected_orders()
+    if #all==0 then return false,"pda_sellers_none_selected" end
+    if not plan then
+        refresh_plan();revision=revision+1
+        return false,message or "pda_cart_review"
+    end
+    local ok,why,bad=pda_inter_x_trade.setup_cart_orders(all,plan)
+    if not ok then
+        local index=bad and indices[bad]
+        if index then
+            choices[index].error=why or "pda_market_unavailable"
+            choices[index]=nil;row_errors[index]=why or "pda_market_unavailable"
+        end
+        refresh_plan();message=why;revision=revision+1
+        return false,why,index
+    end
+    -- Remove only the paid rows. Unchosen/unavailable goods and their offers remain.
+    for i=#indices,1,-1 do remove_row(indices[i]) end
+    refresh_plan();revision=revision+1
+    return true
+end
+function save_state(data)
+    local saved={}
+    for _,row in ipairs(rows) do saved[#saved+1]={section=row.section,quantity=row.quantity,black=row.black,level=row.level} end
+    data.pda_market_cart={version=STATE_VERSION,rows=saved}
+end
+function load_state(data)
+    rows={};invalidate()
+    local saved=data and data.pda_market_cart
+    if type(saved)~="table" or (saved.version~=STATE_VERSION and saved.version~=1) or type(saved.rows)~="table" then return end
+    for i=1,math.min(LIMIT,#saved.rows) do
+        local row=saved.rows[i]
+        if type(row)=="table" and type(row.section)=="string" and valid_quantity(row.quantity) then
+            local found=false
+            for _,old in ipairs(rows) do if saved.version==1 and old.section==row.section and old.black==(row.black==true) then found=true end end
+            if not found then rows[#rows+1]={section=row.section,quantity=row.quantity,black=row.black==true,level=valid_level(row.level) and row.level or nil} end
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save_state)
+    RegisterScriptCallback("load_state",load_state)
+end

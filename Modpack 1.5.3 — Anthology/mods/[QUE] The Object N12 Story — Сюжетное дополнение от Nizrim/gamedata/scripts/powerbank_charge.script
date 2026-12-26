@@ -1,0 +1,368 @@
+-- Полная русская озвучка и английский текст для Антологии 2.1 - 2.2 by Nizrim, 2026
+-- =====================================================================
+-- НАСТРОЙКИ ЁМКОСТИ ПАУЭРБАНКОВ И ПОТРЕБИТЕЛЕЙ (в условных mAh)
+-- =====================================================================
+local POWERBANK_SECTIONS = {
+    ["pb_10000_unlocked"] = true,
+    ["pb_25000_unlocked"] = true,
+    ["pb_50000_artefact"] = true,
+}
+
+local DEVICE_CAPACITY = {
+    ["device_pda_1"]            = 3000,
+    ["device_pda_2"]            = 4000,
+    ["device_pda_3"]            = 5000,
+    ["device_pda_milspec"]      = 6000,
+    ["detector_simple"]         = 2000,
+    ["detector_simple_up"]      = 2500,
+    ["detector_advanced"]       = 2500,
+    ["detector_advanced_up"]    = 3000,
+    ["detector_elite"]          = 3500,
+    ["detector_elite_up"]       = 4000,
+    ["detector_scientific"]     = 4500,
+    ["detector_scientific_up"]  = 5000,
+    ["detector_radio"]          = 3000,
+    ["device_flashlight"]       = 2500,
+    ["device_torch_dummy"]      = 3000,
+    ["device_torch_nv_1"]       = 4000,
+    ["device_torch_nv_2"]       = 5000,
+    ["device_torch_nv_3"]       = 6000,
+    ["device_torch_nv_4"]       = 7000,
+}
+
+local DEFAULT_DEVICE_CAP = 3000
+local NO_BATTERY_THRESHOLD = 0.005
+
+local BATTERY_DONORS = {
+    ["batteries_dead"]          = 2000,
+}
+
+local function get_pb_max_cap(sec)
+    return ini_sys:r_float_ex(sec, "pb_capacity") or 10000
+end
+
+local function get_dev_max_cap(sec)
+    if not sec then return nil end
+
+    if POWERBANK_SECTIONS[sec] or BATTERY_DONORS[sec] or sec == "pb_10000_locked" or sec == "pb_military_case" then
+        return nil
+    end
+
+    if DEVICE_CAPACITY[sec] then
+        return DEVICE_CAPACITY[sec]
+    end
+
+    local cond_bar = ini_sys:r_string_ex(sec, "condition_bar") or ""
+    local power_crit = ini_sys:r_float_ex(sec, "power_critical")
+    local use_cond = ini_sys:r_bool_ex(sec, "use_condition", false)
+    local kind = ini_sys:r_string_ex(sec, "kind") or ""
+
+    if cond_bar == "power_progess_bar" or power_crit ~= nil then
+        return DEFAULT_DEVICE_CAP
+    end
+
+    if use_cond and (kind == "i_device" or kind == "i_tool") then
+        return DEFAULT_DEVICE_CAP
+    end
+
+    return nil
+end
+
+local function device_has_battery(dev_obj)
+    if not dev_obj then return false end
+
+    if item_device and item_device.dev_condition then
+        local cached = item_device.dev_condition[dev_obj:id()]
+        if cached ~= nil and cached <= NO_BATTERY_THRESHOLD then
+            return false
+        end
+    end
+
+    if dev_obj:condition() <= NO_BATTERY_THRESHOLD then
+        return false
+    end
+
+    return true
+end
+
+local function show_ui_msg(text_id)
+    if actor_menu and actor_menu.set_msg then
+        actor_menu.set_msg(1, game.translate_string(text_id), 3)
+    end
+end
+
+local function play_charge_sound()
+    local snd = sound_object("interface\\inv_batt")
+    if snd then
+        snd:play(db.actor, 0, sound_object.s2d)
+    end
+end
+
+local function recharge_pb_with_battery(pb_obj, bat_obj)
+    local pb_sec = pb_obj:section()
+    local bat_sec = bat_obj:section()
+    local bat_mah = BATTERY_DONORS[bat_sec]
+
+    if not bat_mah then
+        return false
+    end
+
+    local pb_cond = pb_obj:condition()
+    local bat_cond = bat_obj:condition()
+
+    if pb_cond >= 0.995 then
+        show_ui_msg("st_pb_msg_pb_full")
+        return true
+    end
+
+    local pb_cap = get_pb_max_cap(pb_sec)
+    local bat_mah_avail = bat_mah * bat_cond
+    local pb_mah_need = (1.0 - pb_cond) * pb_cap
+
+    local transfer_mah = math.min(bat_mah_avail, pb_mah_need)
+    if transfer_mah <= 0 then
+        return false
+    end
+
+    local new_pb_cond = math.min(1.0, pb_cond + (transfer_mah / pb_cap))
+    local remaining_mah = math.max(0, bat_mah_avail - transfer_mah)
+    local new_bat_cond = remaining_mah / bat_mah
+
+    pb_obj:set_condition(new_pb_cond)
+
+    if new_bat_cond <= 0.001 then
+        local se_bat = alife_object(bat_obj:id())
+        if se_bat then
+            alife_release(se_bat)
+        end
+    else
+        bat_obj:set_condition(new_bat_cond)
+    end
+
+    play_charge_sound()
+    return true
+end
+
+local function transfer_charge_to_device(pb_obj, dev_obj, silent)
+    if not pb_obj or not dev_obj then
+        return false
+    end
+
+    local pb_sec = pb_obj:section()
+    local dev_sec = dev_obj:section()
+
+    if not POWERBANK_SECTIONS[pb_sec] then
+        return false
+    end
+
+    local pb_cap = get_pb_max_cap(pb_sec)
+    local dev_cap = get_dev_max_cap(dev_sec)
+
+    if not pb_cap or not dev_cap or pb_cap <= 0 or dev_cap <= 0 then
+        return false
+    end
+
+    if not device_has_battery(dev_obj) then
+        if not silent then
+            show_ui_msg("st_pb_msg_no_battery")
+        end
+        return false
+    end
+
+    local pb_cond = pb_obj:condition()
+    local dev_cond = dev_obj:condition()
+
+    if pb_cond <= 0.000001 or dev_cond >= 0.999999 then
+        return false
+    end
+
+    local pb_mah_available = pb_cond * pb_cap
+    local dev_mah_needed = (1.0 - dev_cond) * dev_cap
+    local transfer_mah = math.min(pb_mah_available, dev_mah_needed)
+
+    if transfer_mah <= 0 then
+        return false
+    end
+
+    local new_pb_cond = math.max(0, pb_cond - (transfer_mah / pb_cap))
+    local new_dev_cond = math.min(1.0, dev_cond + (transfer_mah / dev_cap))
+
+    pb_obj:set_condition(new_pb_cond)
+    dev_obj:set_condition(new_dev_cond)
+
+    if item_device and item_device.dev_condition then
+        item_device.dev_condition[dev_obj:id()] = new_dev_cond
+    end
+    if item_device and item_device.reset_device then
+        pcall(item_device.reset_device, dev_obj)
+    end
+
+    if not silent then
+        play_charge_sound()
+    end
+
+    return true
+end
+
+local function on_item_drag_drop(itm_from, itm_to, slot_from, slot_to)
+    if not itm_from or not itm_to then
+        return
+    end
+
+    local sec_from = itm_from:section()
+    local sec_to   = itm_to:section()
+
+    if POWERBANK_SECTIONS[sec_from] and get_dev_max_cap(sec_to) then
+        transfer_charge_to_device(itm_from, itm_to, false)
+        return
+    end
+
+    if get_dev_max_cap(sec_from) and POWERBANK_SECTIONS[sec_to] then
+        transfer_charge_to_device(itm_to, itm_from, false)
+        return
+    end
+
+    if BATTERY_DONORS[sec_from] and POWERBANK_SECTIONS[sec_to] then
+        recharge_pb_with_battery(itm_to, itm_from)
+        return
+    end
+end
+
+local EQUIP_SLOTS = { 8, 9, 10 }
+
+function menu_charge_slots(pb_obj)
+    if not pb_obj or not POWERBANK_SECTIONS[pb_obj:section()] then return end
+    if pb_obj:condition() <= 0.001 then return end
+
+    for _, slot in ipairs(EQUIP_SLOTS) do
+        local dev = db.actor:item_in_slot(slot)
+        if dev and get_dev_max_cap(dev:section()) and dev:condition() < 0.995 then
+            return game.translate_string("st_pb_charge_equipped")
+        end
+    end
+end
+
+function func_charge_slots(pb_obj)
+    if not pb_obj or not POWERBANK_SECTIONS[pb_obj:section()] then return end
+
+    local charged_any = false
+    local missing_battery = false
+
+    for _, slot in ipairs(EQUIP_SLOTS) do
+        local dev = db.actor:item_in_slot(slot)
+        if dev and get_dev_max_cap(dev:section()) and dev:condition() < 0.995 then
+            if not device_has_battery(dev) then
+                missing_battery = true
+            elseif transfer_charge_to_device(pb_obj, dev, true) then
+                charged_any = true
+            end
+        end
+    end
+
+    if charged_any then
+        play_charge_sound()
+    elseif missing_battery then
+        show_ui_msg("st_pb_msg_no_battery")
+    end
+end
+
+local last_regen_gt = nil
+
+local function update_artefact_regen()
+    local now = game.get_game_time()
+
+    if not last_regen_gt then
+        last_regen_gt = now
+        return
+    end
+
+    local diff_sec = now:diffSec(last_regen_gt)
+    if diff_sec < 60 then
+        return
+    end
+
+    local minutes_passed = math.floor(diff_sec / 60)
+    last_regen_gt = now
+
+    local regen_rate = ini_sys:r_float_ex("pb_50000_artefact", "pb_auto_charge") or 0.002
+    if regen_rate <= 0 then
+        return
+    end
+
+    local gain = (regen_rate / 60) * minutes_passed
+
+    db.actor:iterate_inventory(function(temp, obj)
+        if obj and obj:section() == "pb_50000_artefact" then
+            local c = obj:condition()
+            if c < 1.0 then
+                obj:set_condition(math.min(1.0, c + gain))
+            end
+        end
+    end, db.actor)
+end
+
+-- =====================================================================
+-- ЗАРЯДКА ПАУЭРБАНКОВ У ТЕХНИКОВ (ТАРИФ: 150 РУБ. ЗА 1 000 mAh)
+-- =====================================================================
+local TECH_RATE_PER_1000_MAH = 150
+local TECH_MIN_COST = 100
+
+local function calculate_tech_charge_stats()
+    local total_missing_mah = 0
+    local count = 0
+
+    db.actor:iterate_inventory(function(temp, obj)
+        if obj and POWERBANK_SECTIONS[obj:section()] then
+            local cond = obj:condition()
+            if cond < 0.995 then
+                local cap = get_pb_max_cap(obj:section())
+                total_missing_mah = total_missing_mah + ((1.0 - cond) * cap)
+                count = count + 1
+            end
+        end
+    end, db.actor)
+
+    if count == 0 or total_missing_mah < 10 then
+        return 0, 0
+    end
+
+    local mah_rounded = math.ceil(total_missing_mah)
+    local cost = math.max(TECH_MIN_COST, math.ceil((mah_rounded / 1000) * TECH_RATE_PER_1000_MAH))
+    return mah_rounded, cost
+end
+
+function can_tech_charge_pb()
+    local mah, _ = calculate_tech_charge_stats()
+    return mah > 0
+end
+
+function has_money_for_tech_charge()
+    local _, cost = calculate_tech_charge_stats()
+    return cost > 0 and db.actor:money() >= cost
+end
+
+function get_tech_charge_quote_text()
+    local mah, cost = calculate_tech_charge_stats()
+    local tpl = game.translate_string("st_pb_tech_dlg_1_tpl")
+    return string.format(tpl, mah, cost)
+end
+
+function perform_tech_charge(first_speaker, second_speaker)
+    local _, cost = calculate_tech_charge_stats()
+    if cost <= 0 then return end
+
+    dialogs.relocate_money(db.actor, cost, "out")
+
+    db.actor:iterate_inventory(function(temp, obj)
+        if obj and POWERBANK_SECTIONS[obj:section()] and obj:condition() < 0.995 then
+            obj:set_condition(1.0)
+        end
+    end, db.actor)
+
+    play_charge_sound()
+end
+
+function on_game_start()
+    RegisterScriptCallback("ActorMenu_on_item_drag_drop", on_item_drag_drop)
+    RegisterScriptCallback("actor_on_update", update_artefact_regen)
+end

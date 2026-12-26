@@ -1,0 +1,13 @@
+--[[
+  GENESIS Cold System Overhaul - main menu loader for the Waterproof line
+
+  MCM loads every *_mcm script at the main menu, so the character creation
+  screen's outfit tooltips get the "Waterproof?:" line too. No MCM page.
+]]
+
+if cold_system_waterproof and cold_system_waterproof.install_tooltip then
+	local ok, err = pcall(cold_system_waterproof.install_tooltip)
+	if not ok then
+		printf("![GENESIS Cold System Overhaul] main menu waterproof hook failed: " .. tostring(err))
+	end
+end

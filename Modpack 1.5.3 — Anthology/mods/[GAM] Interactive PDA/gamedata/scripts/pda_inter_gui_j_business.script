@@ -1,0 +1,426 @@
+local B=pda_inter_business
+local A=pda_inter_auction
+local S=pda_inter_sales
+local H=pda_inter_bounties
+local gt=game.translate_string
+local titles={[10]="pda_auc_title",[11]="pda_bounty_title",[12]="pda_sale_title"}
+local tabs={
+    [10]={"pda_auc_lots","pda_auc_list","pda_auc_mine","pda_biz_deliveries"},
+    [11]={"pda_bounty_offers","pda_bounty_active","pda_biz_history"},
+    [12]={"pda_biz_inventory","pda_sale_basket","pda_sale_buyers","pda_biz_deliveries"},
+}
+local function caption(control,id) control:TextControl():SetText(gt(id)) end
+local function status(row) return gt("pda_biz_state_"..tostring(row.state or "")) end
+local function rowsec(row) return row.section or row.item and row.item.section or row.items and row.items[1] and row.items[1].section end
+local function current(ui)
+    local row=ui.biz_data and ui.biz_data[ui.biz_selected or 0]
+    return row and (not ui.biz_selection_id or row.id==ui.biz_selection_id) and row or nil
+end
+local function stamp(ui) return A.version()..":"..S.version()..":"..H.version() end
+local function bind(ui,control,id,callback)
+    ui:Register(control,id);ui:AddCallback(id,ui_events.BUTTON_CLICKED,callback,ui)
+end
+local function searchable(ui) return ui.cur_tree==12 and ui.biz_mode<=2 end
+local function quantity(ui,row)
+    local value=B.integer(ui.biz_quantity:GetText(),1,64)
+    return value and value<=S.group_limit(row,ui.biz_mode==2) and value or nil
+end
+function select_destination(ui)
+    local index=ui.biz_destinations:GetSelectedIndex()
+    local name=index and ui.biz_map_names[index+1]
+    if name then
+        if name~=ui.biz_destination and ui.cur_tree==12 and ui.biz_mode==2 then S.invalidate() end
+        ui.biz_destination=name
+    end
+end
+function select_choice(ui)
+    local index=ui.biz_choices:GetSelectedIndex()
+    local item=index and ui.biz_choice_entries and ui.biz_choice_entries[index+1]
+    if item then
+        ui.biz_offer=item.offer_index or 1;ui.biz_buyer=item.buyer or ui.biz_buyer
+        ui.biz_parcel_item=item.parcel_item or ui.biz_parcel_item
+        details(ui)
+    end
+end
+
+function build(ui)
+    local xml=ui.business_xml
+    local parent=ui.pda_t[10].mid_cont
+    xml:InitStatic("details_panel",parent)
+    ui.biz_tabs={};ui.biz_cards={};ui.biz_currency="rub";ui.biz_mode=1;ui.biz_page=1
+    for i=1,4 do
+        local btn=xml:Init3tButton("tab",parent);btn:SetWndPos(vector2():set((i-1)*146,0));ui.biz_tabs[i]=btn
+        local mode=i
+        bind(ui,btn,"pda_biz_tab_"..i,function(owner)
+            owner.biz_mode=mode;owner.biz_selected=nil;owner.biz_selection_id=nil;owner.biz_page=1;refresh(owner,true)
+        end)
+    end
+    ui.biz_person=xml:InitStatic("participant",parent)
+    ui.biz_person_icon=xml:InitStatic("participant:icon",ui.biz_person)
+    ui.biz_person_name=xml:InitTextWnd("participant:name",ui.biz_person)
+    ui.biz_person_info=xml:InitTextWnd("participant:info",ui.biz_person)
+    ui.biz_person:Show(false)
+    ui.biz_bids_scroll=xml:InitScrollView("bids_scroll",parent);ui.biz_bid_cards={}
+    for i=1,64 do
+        local card={};ui.biz_bid_cards[i]=card
+        card.cont=xml:InitStatic("bid_card",nil);card.cont:SetAutoDelete(false)
+        card.btn=xml:Init3tButton("bid_card:button",card.cont)
+        card.icon=xml:InitStatic("bid_card:icon",card.cont)
+        card.name=xml:InitTextWnd("bid_card:name",card.cont)
+        card.price=xml:InitTextWnd("bid_card:price",card.cont)
+        bind(ui,card.btn,"pda_biz_bid_"..i,function(owner)
+            if owner.cur_tree==10 and owner.biz_mode==3 and card.offer_index then
+                owner.biz_offer=card.offer_index;details(owner)
+            end
+        end)
+    end
+    ui.biz_prev=xml:Init3tButton("small",parent);caption(ui.biz_prev,"pda_biz_prev")
+    ui.biz_next=xml:Init3tButton("small",parent);ui.biz_next:SetWndPos(vector2():set(280,42));caption(ui.biz_next,"pda_biz_next")
+    ui.biz_page_text=xml:InitTextWnd("page",parent)
+    ui.biz_search_label=xml:InitTextWnd("search_label",parent)
+    ui.biz_search=xml:InitEditBox("search",parent);ui:Register(ui.biz_search,"pda_biz_search")
+    ui.biz_search_clear=xml:Init3tButton("search_clear",parent)
+    bind(ui,ui.biz_search_clear,"pda_biz_search_clear",function(owner)
+        owner.biz_search:SetText("");owner.biz_page=1;refresh(owner,true)
+    end)
+    bind(ui,ui.biz_prev,"pda_biz_prev",function(owner) owner.biz_page=math.max(1,owner.biz_page-1);draw(owner) end)
+    bind(ui,ui.biz_next,"pda_biz_next",function(owner) owner.biz_page=owner.biz_page+1;draw(owner) end)
+    for i=1,6 do
+        local card={};ui.biz_cards[i]=card
+        card.cont=xml:InitStatic("row",parent);card.cont:SetWndPos(vector2():set(0,80+(i-1)*74))
+        card.btn=xml:Init3tButton("row:button",card.cont)
+        card.mark=xml:InitStatic("row:mark",card.cont)
+        card.icon=xml:InitStatic("row:icon",card.cont)
+        card.overlay=xml:InitStatic("row:icon",card.cont);card.overlay:Show(false)
+        card.name=xml:InitTextWnd("row:name",card.cont);card.info=xml:InitTextWnd("row:info",card.cont)
+        bind(ui,card.btn,"pda_biz_row_"..i,function(owner)
+            owner.biz_selected=card.index;owner.biz_offer=nil;owner.biz_parcel_item=nil;owner.biz_choices_signature=nil
+            owner.biz_selection_id=owner.biz_data[card.index] and owner.biz_data[card.index].id
+            owner.biz_detail_scroll:ScrollToBegin()
+            local row=current(owner)
+            if row then
+                local price=row.seller and A.minimum(row) or row.ask or B.base(rowsec(row) or "")
+                owner.biz_price:SetText(tostring(math.floor(price)));owner.biz_notice:SetText("")
+                if row.members then owner.biz_quantity:SetText(tostring(S.group_limit(row,owner.biz_mode==2))) end
+            end
+            draw(owner)
+        end)
+    end
+    ui.biz_empty=xml:InitTextWnd("empty",parent)
+    ui.biz_detail_scroll=xml:InitScrollView("details_scroll",parent)
+    ui.biz_details=xml:InitTextWnd("details",nil);ui.biz_details:SetAutoDelete(false)
+    ui.biz_detail_scroll:AddWindow(ui.biz_details,false)
+    ui.biz_label=xml:InitTextWnd("label",parent)
+    ui.biz_price=xml:InitEditBox("price",parent);ui.biz_price:SetText("50000")
+    ui.biz_quantity_label=xml:InitTextWnd("quantity_label",parent)
+    ui.biz_quantity=xml:InitEditBox("quantity",parent);ui.biz_quantity:SetText("1")
+    ui:Register(ui.biz_quantity,"pda_biz_quantity")
+    ui.biz_quantity_all=xml:Init3tButton("quantity_all",parent)
+    bind(ui,ui.biz_quantity_all,"pda_biz_quantity_all",function(owner)
+        owner.biz_quantity:SetText(tostring(S.group_limit(current(owner),owner.biz_mode==2)));details(owner)
+    end)
+    ui.biz_destination_label=xml:InitTextWnd("destination_label",parent)
+    ui.biz_destinations=xml:InitListBox("destinations",parent)
+    ui:Register(ui.biz_destinations,"pda_biz_destinations")
+    ui:AddCallback("pda_biz_destinations",ui_events.LIST_ITEM_SELECT,select_destination,ui)
+    ui.biz_map_names=pda_inter_locations.maps()
+    for _,name in ipairs(ui.biz_map_names) do ui.biz_destinations:AddTextItem(gt(name)) end
+    ui.biz_currencies={}
+    for i,currency in ipairs({"rub","eur","usd"}) do
+        local btn=xml:Init3tButton("currency",parent);ui.biz_currencies[currency]=btn
+        btn:SetWndPos(vector2():set(372+(i-1)*68,364));btn:TextControl():SetText(currency=="rub" and "RU" or string.upper(currency))
+        bind(ui,btn,"pda_biz_currency_"..currency,function(owner)
+            owner.biz_currency=currency
+            if owner.cur_tree==12 and owner.biz_mode==2 then S.invalidate() end
+            details(owner)
+        end)
+    end
+    ui.biz_choices=xml:InitListBox("choices",parent)
+    ui:Register(ui.biz_choices,"pda_biz_choices")
+    ui:AddCallback("pda_biz_choices",ui_events.LIST_ITEM_SELECT,select_choice,ui)
+    ui.biz_primary=xml:Init3tButton("primary",parent);bind(ui,ui.biz_primary,"pda_biz_primary",primary)
+    ui.biz_secondary=xml:Init3tButton("secondary",parent);bind(ui,ui.biz_secondary,"pda_biz_secondary",secondary)
+    ui.biz_notice=xml:InitTextWnd("notice",parent)
+end
+
+function open(ui)
+    if not B.tab_unlocked(ui.cur_tree) then return end
+    ui.biz_mode=1;ui.biz_page=1;ui.biz_selected=nil;ui.biz_selection_id=nil;ui.biz_choices_signature=nil;ui.biz_offer=nil
+    ui.biz_search:SetText("");ui.biz_search_query=""
+    ui:SetCommerceFooter(true)
+    ui.pda_t[10].mid_cont:SetWndSize(vector2():set(580,576))
+    if ui.cur_tree==10 then A.open_board() elseif ui.cur_tree==11 then H.refresh() end
+    refresh(ui,true)
+end
+function refresh(ui,reload)
+    if not titles[ui.cur_tree] then return end
+    local mode=ui.biz_mode
+    local data={}
+    if ui.cur_tree==10 then
+        if mode==1 then for _,lot in ipairs(A.lots()) do if lot.state=="open" or lot.joined then data[#data+1]=lot end end
+        elseif mode==2 then data=B.inventory(true)
+        elseif mode==3 then data=A.listings()
+        else for _,c in ipairs(S.all()) do if c.auction then data[#data+1]=c end end end
+    elseif ui.cur_tree==12 then
+        if mode==1 then data=S.groups(B.inventory(false))
+        elseif mode==2 then data=S.groups(S.basket())
+        elseif mode==3 then data=S.offers()
+        else for _,c in ipairs(S.all()) do if not c.auction then data[#data+1]=c end end end
+    elseif H.unlocked() then
+        for _,job in ipairs(H.all()) do
+            if mode==1 and job.state=="offer" or mode==2 and (job.state=="active" or job.state=="reward")
+                or mode==3 and (job.state=="paid" or job.state=="failed" or job.state=="cancelled") then data[#data+1]=job end
+        end
+    end
+    ui.biz_search_query=pda_inter_item_list.normalize(ui.biz_search:GetText())
+    if searchable(ui) and ui.biz_search_query~="" then
+        local filtered={}
+        for _,row in ipairs(data) do
+            if pda_inter_item_list.matches(row.section,ui.biz_search_query) then filtered[#filtered+1]=row end
+        end
+        data=filtered
+    end
+    local old=current(ui);local selected_id=ui.biz_selection_id or old and old.id
+    ui.biz_data=data
+    if selected_id then
+        ui.biz_selected=nil
+        for i,row in ipairs(data) do if row.id==selected_id then ui.biz_selected=i;break end end
+    end
+    ui.biz_stamp=stamp(ui);ui.biz_choices_signature=nil
+    ui.biz_notice:SetText(gt(ui.cur_tree==10 and "pda_auc_hint" or ui.cur_tree==11 and "pda_bounty_hint" or "pda_sale_hint"))
+    draw(ui)
+end
+function draw(ui)
+    local data=ui.biz_data or {}
+    local pages=math.max(1,math.ceil(#data/6));ui.biz_page=math.min(pages,math.max(1,ui.biz_page or 1))
+    ui.biz_page_text:SetText(B.text("pda_biz_page",ui.biz_page,pages,#data))
+    ui.biz_prev:Enable(ui.biz_page>1);ui.biz_next:Enable(ui.biz_page<pages)
+    local show_search=searchable(ui)
+    for _,wnd in ipairs({ui.biz_search_label,ui.biz_search,ui.biz_search_clear}) do wnd:Show(show_search) end
+    for i,btn in ipairs(ui.biz_tabs) do
+        local title=tabs[ui.cur_tree][i];btn:Show(title~=nil)
+        if title then caption(btn,title);btn:Enable(i~=ui.biz_mode) end
+    end
+    for i,card in ipairs(ui.biz_cards) do
+        card.cont:SetWndPos(vector2():set(0,(show_search and 112 or 80)+(i-1)*(show_search and 68 or 74)))
+        local index=(ui.biz_page-1)*6+i;local row=data[index];card.index=index;card.cont:Show(row~=nil)
+        if row then
+            local sec=rowsec(row)
+            card.overlay:Show(false)
+            if sec and ini_sys:section_exist(sec) then
+                card.icon:SetWndPos(vector2():set(8,8));card.icon:SetWndSize(vector2():set(60,52))
+                utils_xml.set_icon(sec,nil,card.icon,card.icon,card.overlay)
+            elseif (row.target or row.buyer) and (row.target or row.buyer).icon then
+                card.icon:SetWndPos(vector2():set(8,8));card.icon:SetWndSize(vector2():set(60,52))
+                card.icon:InitTexture((row.target or row.buyer).icon);card.icon:Show(true)
+            else card.icon:Show(false) end
+            local name=sec and B.name(sec) or row.target and row.target.name or row.buyer and row.buyer.name or ""
+            if row.members then name=name.." x"..row.quantity end
+            if row.items then name=B.text("pda_biz_parcel_row",row.id,#row.items).." | "..row.buyer.name end
+            card.name:SetText(name)
+            local info
+            if row.seller then info=B.money(row.price,row.currency).." | "..A.remaining(row).." "..gt("pda_biz_minutes")
+            elseif row.target then info=status(row).." | "..B.money(row.reward,"rub")
+            elseif row.buyer and not row.items then info=B.money(row.price,row.currency).." | "..gt(row.buyer.pool or row.buyer.comm)
+            elseif row.state then info=status(row).." | "..B.money(row.price or row.current,row.currency or "rub")
+            elseif row.members then info=B.text("pda_sale_stack_info",row.quantity,math.floor(row.condition*100+0.5))
+            else info=B.text("pda_biz_item_row",row.id,math.floor(row.condition*100+0.5)) end
+            card.info:SetText(info);card.mark:Show(index==ui.biz_selected)
+        end
+    end
+    ui.biz_empty:Show(#data==0)
+    ui.biz_empty:SetText(gt(show_search and ui.biz_search_query~="" and "pda_item_search_empty"
+        or ui.cur_tree==12 and ui.biz_mode==3 and (S.searching() and "pda_sale_searching" or "pda_sale_no_buyers")
+        or ui.cur_tree==11 and not H.unlocked() and "pda_bounty_locked" or "pda_biz_empty"))
+    details(ui)
+end
+local function choices(ui,entries,signature)
+    if ui.biz_choices_signature==signature then return end
+    ui.biz_choices_signature=signature;ui.biz_choices:RemoveAll();ui.biz_choice_entries=entries
+    for _,entry in ipairs(entries) do ui.biz_choices:AddTextItem(entry.text) end
+end
+local function participant(ui,who)
+    ui.biz_person:Show(who~=nil)
+    if not who then return end
+    ui.biz_person_icon:InitTexture(who.icon or "ui_inGame2_PDA")
+    ui.biz_person_name:SetText(who.name or "")
+    ui.biz_person_info:SetText(gt(who.pool or who.comm or "stalker").."\\n"..gt("st_rank_"..(who.rank or "novice")))
+end
+local function bid_cards(ui,row,own)
+    local entries=row and (own and row.offers or row.history) or {}
+    local signature=tostring(row and row.id)..":"..A.version()..":"..tostring(own)
+    if signature==ui.biz_bid_signature then return end
+    ui.biz_bid_signature=signature;ui.biz_bids_scroll:Clear()
+    for n=1,math.min(64,#entries) do
+        local i=#entries-n+1
+        local entry=entries[i];local card=ui.biz_bid_cards[n]
+        card.offer_index=own and i or nil
+        card.icon:InitTexture(entry.who.icon or "ui_inGame2_PDA")
+        card.name:SetText(entry.who.name)
+        card.price:SetText(B.money(entry.price,entry.currency))
+        card.btn:Enable(own==true)
+        ui.biz_bids_scroll:AddWindow(card.cont,false)
+    end
+end
+function details(ui)
+    local row=current(ui);local tab,mode=ui.cur_tree,ui.biz_mode
+    local is_basket=tab==12 and mode==2
+    local show_price=tab==10 and mode==1
+    local show_destination=tab==10 and (mode==1 or mode==3) or is_basket
+    ui.biz_price:Show(show_price);ui.biz_label:Show(show_price)
+    local show_quantity=searchable(ui)
+    for _,wnd in ipairs({ui.biz_quantity_label,ui.biz_quantity,ui.biz_quantity_all}) do wnd:Show(show_quantity) end
+    local limit=S.group_limit(row,is_basket)
+    ui.biz_quantity_label:SetText(B.text("pda_sale_quantity",limit))
+    ui.biz_quantity:Enable(limit>0);ui.biz_quantity_all:Enable(limit>0)
+    ui.biz_destination_label:Show(show_destination);ui.biz_destinations:Show(show_destination)
+    for currency,btn in pairs(ui.biz_currencies) do
+        btn:Show(tab==11 or is_basket)
+        local allowed=tab==11 or is_basket and not S.searching()
+        btn:Enable(allowed and currency~=ui.biz_currency or false)
+    end
+    ui.biz_choices:Show(row and row.items~=nil or false)
+    local show_bids=tab==10 and (mode==1 or mode==3)
+    ui.biz_bids_scroll:Show(show_bids)
+    if show_bids then bid_cards(ui,row,mode==3) end
+    participant(ui,nil)
+    ui.biz_detail_scroll:SetWndPos(vector2():set(372,46))
+    ui.biz_detail_scroll:SetWndSize(vector2():set(200,tab==11 and 310 or row and row.items and 330 or 143))
+    ui.biz_primary:Enable(false);ui.biz_secondary:Enable(false)
+    caption(ui.biz_primary,"pda_biz_select");caption(ui.biz_secondary,"pda_biz_refresh")
+    local lines={}
+    if row then
+        local sec=rowsec(row)
+        if sec then lines[#lines+1]=B.name(sec) end
+        if row.members then lines[#lines+1]=B.text("pda_sale_stack_info",row.quantity,math.floor(row.condition*100+0.5))
+        elseif row.condition then lines[#lines+1]=B.text("pda_biz_item_row",row.id,math.floor(row.condition*100+0.5)) end
+    end
+    if tab==10 and mode==1 and row then
+        participant(ui,row.highest_who or row.seller)
+        lines[#lines+1]=B.text("pda_auc_seller",row.seller.name)
+        lines[#lines+1]=B.text("pda_auc_current",B.money(row.price,row.currency),row.highest_name)
+        lines[#lines+1]=B.text("pda_auc_left",A.remaining(row)).." | "..status(row)
+        lines[#lines+1]=B.text("pda_auc_ceiling",B.money(row.cap,row.currency))
+        ui.biz_label:SetText(B.text("pda_auc_bid_label",string.upper(row.currency)))
+        caption(ui.biz_primary,row.joined and "pda_auc_bid" or "pda_auc_join");ui.biz_primary:Enable(row.state=="open")
+    elseif tab==10 and mode==2 then
+        if row then lines[#lines+1]=B.text("pda_auc_start",B.money(B.base(row.section),"rub")) end
+        ui.biz_label:SetText(gt("pda_auc_ask"));caption(ui.biz_primary,"pda_auc_publish");ui.biz_primary:Enable(row~=nil)
+    elseif tab==10 and mode==3 and row then
+        lines[#lines+1]=status(row).." | "..B.text("pda_auc_left",A.remaining(row))
+        local offer=row.offers[ui.biz_offer or #row.offers]
+        participant(ui,offer and offer.who)
+        if offer then lines[#lines+1]=offer.who.name.."\n"..B.money(offer.price,offer.currency) end
+        ui.biz_label:SetText(gt("pda_auc_ask"))
+        caption(ui.biz_primary,(row.state=="expired" or row.state=="waiting") and "pda_auc_restart" or "pda_auc_accept")
+        ui.biz_primary:Enable(offer~=nil and (ui.biz_offer or #row.offers)==#row.offers or row.state=="expired" or row.state=="waiting")
+        caption(ui.biz_secondary,"pda_auc_withdraw");ui.biz_secondary:Enable(true)
+    elseif tab==12 and mode==1 then caption(ui.biz_primary,"pda_sale_add");ui.biz_primary:Enable(quantity(ui,row)~=nil)
+    elseif is_basket then
+        lines[#lines+1]=B.text("pda_sale_search_count",#S.offers())
+        lines[#lines+1]=string.upper(ui.biz_currency)
+        caption(ui.biz_primary,S.searching() and "pda_cart_stop" or "pda_sale_find");ui.biz_primary:Enable(#S.basket()>0)
+        caption(ui.biz_secondary,"pda_biz_remove");ui.biz_secondary:Enable(quantity(ui,row)~=nil)
+    elseif tab==12 and mode==3 then
+        if row then
+            participant(ui,row.buyer)
+            lines={B.text("pda_sale_total",B.money(row.price,row.currency)),gt(row.destination),
+                gt(row.buyer.trader and "pda_sale_trader" or "pda_sale_stalker")}
+        end
+        caption(ui.biz_primary,"pda_sale_sell");ui.biz_primary:Enable(row~=nil and not S.searching())
+        caption(ui.biz_secondary,S.searching() and "pda_cart_stop" or "pda_sale_find");ui.biz_secondary:Enable(true)
+    elseif tab==11 and row then
+        local currency=row.currency or ui.biz_currency
+        lines={B.text("pda_bounty_target",row.target.name),B.text("pda_bounty_rank",gt("st_rank_"..row.target.rank)),
+            B.text("pda_bounty_issuer",row.issuer.name),B.text("pda_bounty_location",gt(row.target.level or "")),
+            B.text("pda_bounty_reward",B.money(row.price or B.amount(row.reward,currency),currency)),
+            B.text("pda_biz_status",status(row))}
+        caption(ui.biz_primary,"pda_bounty_accept");ui.biz_primary:Enable(row.state=="offer")
+        caption(ui.biz_secondary,"pda_biz_cancel");ui.biz_secondary:Enable(row.state=="active")
+    elseif row and row.items then
+        lines={row.buyer.name,status(row),gt(row.destination),B.money(row.price,row.currency),B.text("pda_biz_parcel_row",row.id,#row.items)}
+        if row.state=="waiting" then lines[#lines+1]=B.text("pda_biz_deadline",math.max(0,math.ceil((72*3600-B.age(row.created))/3600))) end
+        local entries={}
+        for _,item in ipairs(row.items) do entries[#entries+1]={text="#"..item.id.." | "..B.name(item.section),parcel_item=item} end
+        choices(ui,entries,"parcel:"..row.id)
+        local item=ui.biz_parcel_item or row.items[1]
+        if item then
+            lines[#lines+1]="\n"..B.name(item.section)
+            lines[#lines+1]=B.text("pda_biz_item_row",item.id,math.floor(item.condition*100+0.5))
+        end
+        caption(ui.biz_secondary,"pda_biz_cancel");ui.biz_secondary:Enable(row.state=="waiting")
+    end
+    if tab==12 then
+        local top=ui.biz_person:IsShown() and 118 or 46
+        local below=show_quantity and ui.biz_quantity_label or (ui.biz_choices:IsShown() and ui.biz_choices or ui.biz_primary)
+        local bottom=below:GetWndPos().y
+        ui.biz_detail_scroll:SetWndPos(vector2():set(372,top))
+        ui.biz_detail_scroll:SetWndSize(vector2():set(200,bottom-top-6))
+    elseif ui.biz_person:IsShown() then
+        ui.biz_detail_scroll:SetWndPos(vector2():set(372,118))
+        ui.biz_detail_scroll:SetWndSize(vector2():set(200,show_price and 71 or 122))
+    end
+    -- CUILines recognizes the two characters backslash+n, not Lua newline bytes.
+    local detail_text=table.concat(lines,"\\n"):gsub("\r\n","\\n"):gsub("\n","\\n")
+    if detail_text~=ui.biz_last_details then
+        ui.biz_last_details=detail_text;ui.biz_details:SetText(detail_text);ui.biz_details:AdjustHeightToText()
+    end
+end
+local function feedback(ui,ok,result)
+    refresh(ui,true);ui:UpdMoneyText()
+    ui.biz_notice:SetText(gt(ok and "pda_biz_done" or type(result)=="string" and result or "pda_biz_unavailable"))
+end
+function primary(ui)
+    local row=current(ui);local tab,mode=ui.cur_tree,ui.biz_mode
+    local ok,result=false,"pda_biz_select"
+    if not B.tab_unlocked(tab) then return end
+    if tab==10 and row then
+        if mode==1 then
+            if row.joined then ok,result=A.bid(row.id,ui.biz_price:GetText()) else ok,result=A.join(row.id,ui.biz_destination) end
+        elseif mode==2 then ok,result=A.list_item(row.id,ui.biz_price:GetText())
+        elseif mode==3 then
+            if row.state=="expired" or row.state=="waiting" then ok,result=A.relist(row.id,ui.biz_price:GetText())
+            else ok,result=A.accept(row.id,ui.biz_offer or #row.offers,ui.biz_destination) end
+        end
+    elseif tab==12 then
+        if mode==1 and row then
+            ok,result=S.add_group(row,ui.biz_quantity:GetText())
+            if ok then ui.biz_selected=nil;ui.biz_selection_id=nil end
+        elseif mode==2 then
+            if S.searching() then S.stop_search();ok=true
+            else ok,result=S.start_search(ui.biz_destination,ui.biz_currency) end
+            if ok then ui.biz_mode=3;ui.biz_selected=nil;ui.biz_selection_id=nil;ui.biz_page=1 end
+        elseif mode==3 and row then ok,result=S.sell(row) end
+    elseif tab==11 and row then ok,result=H.accept(row.id,ui.biz_currency) end
+    feedback(ui,ok,result)
+end
+function secondary(ui)
+    if ui.cur_tree==12 and ui.biz_mode==3 then
+        if S.searching() then S.stop_search()
+        else ui.biz_mode=2;ui.biz_selected=nil;ui.biz_selection_id=nil end
+        refresh(ui,true);return
+    end
+    local row=current(ui);if not row then return end
+    local ok,result
+    if ui.cur_tree==10 and ui.biz_mode==3 then ok,result=A.withdraw(row.id)
+    elseif ui.cur_tree==12 and ui.biz_mode==2 then
+        ok,result=S.remove_group(row,ui.biz_quantity:GetText())
+        if ok then ui.biz_selected=nil;ui.biz_selection_id=nil end
+    elseif ui.cur_tree==11 then ok,result=H.cancel(row.id)
+    elseif row.items then ok,result=S.cancel(row.id)
+    else refresh(ui,true);return end
+    feedback(ui,ok,result)
+end
+function update(ui)
+    if ui.cur_tree==12 then S.search_step() end
+    if searchable(ui) and time_global()>=(ui.biz_search_after or 0) then
+        ui.biz_search_after=time_global()+200
+        if pda_inter_item_list.normalize(ui.biz_search:GetText())~=(ui.biz_search_query or "") then
+            ui.biz_page=1;refresh(ui,true)
+        end
+    end
+    if not titles[ui.cur_tree] or time_global()<(ui.biz_after or 0) then return end
+    ui.biz_after=time_global()+500
+    if ui.cur_tree==10 and ui.biz_mode==1 then A.open_board() end
+    if ui.biz_stamp~=stamp(ui) then refresh(ui,false) else details(ui) end
+end

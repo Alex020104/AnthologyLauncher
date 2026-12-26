@@ -1,0 +1,174 @@
+--[[
+  GENESIS Cold System Overhaul v1.47 - Smokes and Drugs
+
+  Smokes warm you only while they are lit (LIT_TIME), not for their whole
+  effect duration: a cigarette burns ~30 s, a joint ~40 s, a cigar ~60 s.
+  Some drugs chill you, spread over their Effect Duration (boost_time).
+
+  Stacking (v1.47)
+    - Smokes stack: every one you light is its own small fire, up to
+      MAX_SMOKES at once (lighting a 4th replaces the one closest to burning
+      out). All consumable warming together is still capped by Cold System.
+    - Each drug has its own effect. Taking the same drug again while it
+      works adds nothing; different drugs add up.
+
+  Values are TOTALS, as shares of Cold System's max cold, scaled by its MCM
+  "consumables" slider. An item can set its own values in its ltx section:
+      cs_cold_effect = 0.06    ; > 0 warms (smoke), < 0 chills (drug)
+      cs_lit_time    = 45      ; seconds a smoke burns
+  (cs_smoke_cold from v1.38 is still read as a warming value.)
+
+  xrRazom co-op: only the local player's own cold value changes, which the
+  GENESIS Cold System Overhaul syncs.
+
+  Author: GENESIS
+]]
+
+-- Warming smokables by section (total share of max cold while lit).
+SMOKES = {
+	cigar1 = 0.06, cigar2 = 0.06,                 -- Cigarettes (Soviet)
+	cigar3 = 0.06,                                -- Camel Yellow
+	cigarettes = 0.06,                            -- Cigarettes (Marlboro)
+	cigarettes_lucky = 0.06, cigarettes_russian = 0.06,
+	cigar = 0.10,                                 -- Cuban cigar
+	joint = 0.05, marijuana = 0.05,
+}
+
+-- Unknown sections: checked in order, first match wins.
+SMOKE_PATTERNS = {
+	{ "cigarette", 0.06 }, { "marlboro", 0.06 }, { "lucky", 0.06 }, { "camel", 0.06 },
+	{ "cigar",     0.10 },
+	{ "joint",     0.05 }, { "marijuana", 0.05 }, { "cannabis", 0.05 },
+	{ "tobacco",   0.06 },
+}
+
+-- Seconds a smoke stays lit (first matching word in the section).
+LIT_TIME = { { "cigarette", 30 }, { "cigar1", 30 }, { "cigar2", 30 }, { "cigar3", 30 },
+	{ "cigar", 60 }, { "joint", 40 }, { "marijuana", 40 }, { "cannabis", 40 } }
+DEFAULT_LIT = 30
+MAX_SMOKES  = 3
+
+-- Chilling drugs by section (share of max cold added per use).
+CHILLS = {
+	yadylin            = 0.03,  -- Yadulin
+	tetanus            = 0.08,  -- Fentanyl
+	morphine           = 0.05,  -- Morphine Ampoule
+	drug_sleepingpills = 0.02,  -- Sleeping Pills
+	drug_psy_blockade  = 0.04,  -- Psy-block
+	drug_anabiotic     = 0.05,  -- Anabiotics
+	cocaine            = 0.06,  -- Cocaine
+	caffeine           = 0.02,  -- Caffeine Tablets
+	antiemetic         = 0.03,  -- Etperazine
+	akvatab            = 0.03,  -- Ibuprofen (antipyretic, lowers body temperature)
+}
+
+-- Same drugs by name string, for packs that use other section names.
+CHILL_NAMES = {
+	st_yadylin = 0.03, st_tetanus = 0.08, st_morphine = 0.05, st_sleepingpills = 0.02,
+	st_drug_psy_blockade = 0.04, st_drug_anabiotic = 0.05, st_cocaine = 0.06,
+	st_caffeine = 0.02, st_antiemetic = 0.03, st_akvatab = 0.03,
+}
+
+DEFAULT_TIME = 30   -- seconds, drugs with no boost_time
+MIN_TIME     = 5
+MAX_TIME     = 600
+
+local cache = {}
+
+local function is_consumable(sec)
+	if not ini_sys:section_exist(sec) then return false end
+	local ok, res = pcall(IsItem, "consumable", sec)
+	if ok then return res and true or false end
+	return ini_sys:r_float_ex(sec, "eat_satiety") ~= nil or ini_sys:r_float_ex(sec, "boost_time") ~= nil
+end
+
+-- Signed share of max cold for a section: > 0 warms, < 0 chills, 0 none.
+function get_cold_effect(sec)
+	if not sec then return 0 end
+	local v = cache[sec]
+	if v then return v end
+	v = 0
+	if ini_sys:section_exist(sec) then
+		local own = ini_sys:r_float_ex(sec, "cs_cold_effect")
+		local old = ini_sys:r_float_ex(sec, "cs_smoke_cold")
+		if own then
+			v = own
+		elseif old then
+			v = math.max(0, old)
+		elseif SMOKES[sec] then
+			v = SMOKES[sec]
+		elseif CHILLS[sec] then
+			v = -CHILLS[sec]
+		else
+			local name = ini_sys:r_string_ex(sec, "inv_name")
+			if name and CHILL_NAMES[name] then
+				v = -CHILL_NAMES[name]
+			elseif is_consumable(sec) then
+				for _, p in ipairs(SMOKE_PATTERNS) do
+					if sec:find(p[1], 1, true) then v = p[2] break end
+				end
+			end
+		end
+	end
+	cache[sec] = v
+	return v
+end
+
+-- v1.38 name, warming part only
+function get_reduction(sec)
+	return math.max(0, get_cold_effect(sec))
+end
+
+local function mcm(key)
+	local m = rawget(_G, "cold_system_mcm")
+	local ok, v = pcall(function() return m and m.get_config(key) end)
+	return (ok and type(v) == "number") and v or 1
+end
+
+-- Seconds the effect lasts: lit time for smokes, effect duration for drugs.
+function get_effect_time(sec)
+	if not sec then return DEFAULT_TIME end
+	local v = get_cold_effect(sec)
+	if v > 0 then
+		local own = ini_sys:section_exist(sec) and ini_sys:r_float_ex(sec, "cs_lit_time")
+		if own and own > 0 then return math.min(MAX_TIME, own) end
+		for _, p in ipairs(LIT_TIME) do
+			if sec:find(p[1], 1, true) then return p[2] end
+		end
+		return DEFAULT_LIT
+	end
+	local dur = ini_sys:section_exist(sec) and ini_sys:r_float_ex(sec, "boost_time") or DEFAULT_TIME
+	return math.min(MAX_TIME, math.max(MIN_TIME, dur))
+end
+
+local function actor_on_item_use(item)
+	local sec = item and item:section()
+	local share = get_cold_effect(sec)
+	if share == 0 then return end
+	local fx = rawget(_G, "cold_system_effects") or cold_system_effects
+	if not (fx and fx.add) then return end
+	local max_cold = (cold_system and cold_system.max_cold) or 2000
+	local total = max_cold * share * mcm("consumables")
+	if share > 0 then
+		fx.add("smoke:" .. sec, { cold = total, time = get_effect_time(sec), kind = "smoke", stack = true, max = MAX_SMOKES })
+	else
+		fx.add("drug:" .. sec, { cold = total, time = get_effect_time(sec), kind = "drug" })
+	end
+end
+
+-- Cold points per second the lit smokes remove (0 if none); used by the
+-- Promin THERMAL page to name the strongest heat source.
+function get_smoke_heat()
+	local ok, fx = pcall(function() return cold_system_effects end)
+	if not (ok and fx and fx.heat) then return 0 end
+	return fx.heat("smoke")
+end
+
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	if not cold_system then return end
+	RegisterScriptCallback("actor_on_item_use", actor_on_item_use)
+end

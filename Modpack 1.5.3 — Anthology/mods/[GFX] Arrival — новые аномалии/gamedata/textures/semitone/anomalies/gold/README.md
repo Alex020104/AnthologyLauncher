@@ -1,23 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # gold
 
-**2.2.8** · Файлов с подпапками — 15 · 11.93 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [acid&#95;smoke&#95;512.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/acid_smoke_512.dds) | 481.4 КБ | `cc8f51183506` |
-| [around.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/around.dds) | 5.59 МБ | `0f1b395503f6` |
-| [cumulus&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/cumulus_02.dds) | 1.40 МБ | `18306458279c` |
-| [distort&#95;anomaly&#95;01.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/distort_anomaly_01.dds) | 1.40 МБ | `5f80c50173d7` |
-| [pfx&#95;dist2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_dist2.dds) | 87.5 КБ | `cdf089393eac` |
-| [pfx&#95;dist2.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_dist2.thm) | 138 Б | `a700df415135` |
-| [pfx&#95;dist2inv.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_dist2inv.dds) | 87.5 КБ | `5ba26409664c` |
-| [pfx&#95;dist2inv.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_dist2inv.thm) | 138 Б | `a700df415135` |
-| [pfx&#95;distortion.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_distortion.dds) | 87.5 КБ | `af6c530ef0f6` |
-| [pfx&#95;distortion.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/pfx_distortion.thm) | 138 Б | `a700df415135` |
-| [slime&#95;anim&#95;a&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/slime_anim_a_diff.dds) | 349.8 КБ | `80fee330071d` |
-| [slime&#95;anim&#95;b.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/slime_anim_b.dds) | 349.8 КБ | `2b9e1df751c7` |
-| [smallsplashatlas.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/smallsplashatlas.dds) | 349.7 КБ | `4487d25800ad` |
-| [smokeburstpuffanim.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/smokeburstpuffanim.dds) | 1.40 МБ | `37f3707fdd73` |
-| [smoke&#95;tiled&#95;b.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/gold/smoke_tiled_b.dds) | 349.8 КБ | `3a429059d797` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>around.dds</code> | 5592656 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>0f1b395503f6795cc6416eb603e1925fea8fefcf7366ae122b0b427873483017</code> |
+| <code>cumulus_02.dds</code> | 1398352 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>18306458279c1e6e63f41d43c0aec563fdb6d6593abf3cd801a15a40ec3f2bd3</code> |
+| <code>distort_anomaly_01.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569</code> |
+| <code>smokeburstpuffanim.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>37f3707fdd73f4611597b9f441e697d3536161b8f02a131d6d3cbdaa71924912</code> |

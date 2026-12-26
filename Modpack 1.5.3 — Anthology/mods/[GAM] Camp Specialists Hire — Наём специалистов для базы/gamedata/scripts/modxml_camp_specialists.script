@@ -1,0 +1,42 @@
+
+
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        if xml_file_name == [[gameplay\dialogs.xml]] then
+            printf("[camp_specialists] injecting dm_camp_hire_staff into dialogs.xml")
+            xml_obj:insertFromXMLFile([[plugins\dm_camp_hire_staff.xml]])
+            xml_obj:insertFromXMLFile([[plugins\dm_csp_personal_guide.xml]])
+        end
+    end)
+end
+
+function on_game_start()
+    -- csp_staff_expansion.script and csp_custom_base.script are loaded by
+    -- Anomaly's script loader as independent .script modules and register their
+    -- callbacks at module load. Do not use Lua require(), which only searches
+    -- .lua modules and created false startup errors in the X-Ray log.
+
+    RegisterScriptCallback("on_specific_character_dialog_list", function(character_id, dialog_list)
+        if not dialog_list then return end
+
+        -- DXML passes character_id as a specific-character PROFILE STRING,
+        -- not a live numeric object id. Register both candidate dialogs here;
+        -- their XML preconditions decide which NPC can actually use them.
+        local function add_dialog_once(dialog_id)
+            local has = false
+            pcall(function()
+                if dialog_list.has then has = dialog_list:has(dialog_id) ~= nil end
+            end)
+            if not has then
+                pcall(function() dialog_list:add_last(dialog_id) end)
+            end
+        end
+
+        add_dialog_once("dm_camp_hire_staff")
+        -- This dialog has the strict precondition
+        -- camp_specialists_hire.is_personal_guide, which checks the actual NPC's
+        -- CSP hired-slot registration. Other NPCs won't expose Guide services.
+        add_dialog_once("dm_csp_personal_guide")
+    end)
+    printf("[camp_specialists] modxml dialog hook ready (all characters)")
+end

@@ -1,20 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # sci
 
-**2.2.8** · Файлов с подпапками — 12 · 16.78 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [mo&#95;grdk.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/mo_grdk.dds) | 2.80 МБ | `a53f882abd33` |
-| [mo&#95;grdk.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/mo_grdk.thm) | 169 Б | `9a434acbdcaf` |
-| [ps39d&#95;gloves.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ps39d_gloves.dds) | 2.80 МБ | `61b7328fdbe2` |
-| [ps39d&#95;gloves.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ps39d_gloves.thm) | 169 Б | `4665c3b22468` |
-| [ps39d&#95;red1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ps39d_red1.dds) | 2.80 МБ | `f2b51f1e330a` |
-| [ps39d&#95;red1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ps39d_red1.thm) | 169 Б | `605eba277d2e` |
-| [psz9d&#95;kapkap.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/psz9d_kapkap.dds) | 2.80 МБ | `b77ee82508eb` |
-| [psz9d&#95;kapkap.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/psz9d_kapkap.thm) | 171 Б | `6887a7e7c448` |
-| [psz9d&#95;pantsremni.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/psz9d_pantsremni.dds) | 2.80 МБ | `6c7875a3dfc9` |
-| [psz9d&#95;pantsremni.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/psz9d_pantsremni.thm) | 175 Б | `a3a7d2d598ad` |
-| [ssp100&#95;white.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ssp100_white.dds) | 2.80 МБ | `838112b2c0ac` |
-| [ssp100&#95;white.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/mono/sci/ssp100_white.thm) | 177 Б | `e80806f270a6` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>mo_grdk.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>a53f882abd336a1a487fbfcb149d71539d8c6edd816baf18b29fe10c6c423842</code> |
+| <code>ps39d_gloves.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>61b7328fdbe2dec5b860d6b4852a5f03c32847c2ed0d5751504149db21aa4eae</code> |
+| <code>ps39d_red1.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>f2b51f1e330a066bcacb65422320d6dd73fc781a8b3683ba5f1d61732aa89446</code> |
+| <code>psz9d_kapkap.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>b77ee82508ebe2b57bc503395713cd912719f28cf6c188bbfe84d216943e4903</code> |
+| <code>psz9d_pantsremni.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>6c7875a3dfc944f9fb977a7910981fa3868e23dec68527ea1a004f218dab3732</code> |
+| <code>ssp100_white.dds</code> | 2796344 | <code>mo2-mods-043-c3a5730a76bd6edb.zip</code> | <code>838112b2c0acaff101e670f2086d74a476b1977e21d5e3da536fa931d51bde94</code> |

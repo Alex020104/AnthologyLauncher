@@ -1,20 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # item
 
-**2.2.8** · Файлов с подпапками — 12 · 4.44 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [item&#95;glowstick.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick.dds) | 174.9 КБ | `56fa4800a1ec` |
-| [item&#95;glowstick.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick.thm) | 139 Б | `3cb366d844b9` |
-| [item&#95;glowstick&#95;icon.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_icon.dds) | 65.7 КБ | `82c277dc4443` |
-| [item&#95;glowstick&#95;icon.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_icon.thm) | 139 Б | `441b0c997657` |
-| [item&#95;glowstick&#95;light.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_light.dds) | 1.05 МБ | `2d6a591dde57` |
-| [item&#95;glowstick&#95;light.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_light.thm) | 139 Б | `52e92bd428e1` |
-| [item&#95;glowstick&#95;lightcyan.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightcyan.dds) | 1.05 МБ | `475bbd6f9605` |
-| [item&#95;glowstick&#95;lightcyan.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightcyan.thm) | 139 Б | `52e92bd428e1` |
-| [item&#95;glowstick&#95;lightorange.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightorange.dds) | 1.05 МБ | `e7155283a54d` |
-| [item&#95;glowstick&#95;lightorange.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightorange.thm) | 139 Б | `52e92bd428e1` |
-| [item&#95;glowstick&#95;lightred.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightred.dds) | 1.05 МБ | `7bf202ab92a4` |
-| [item&#95;glowstick&#95;lightred.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Glowsticks%20%E2%80%94%20%D0%A1%D0%B2%D0%B5%D1%82%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%BF%D0%B0%D0%BB%D0%BE%D1%87%D0%BA%D0%B8/gamedata/textures/item/item_glowstick_lightred.thm) | 139 Б | `52e92bd428e1` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>item_glowstick_light.dds</code> | 1048704 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>2d6a591dde5718637613fd2f93c89b4523655d9c701ebe1ee2f9d44ac1f2e732</code> |
+| <code>item_glowstick_lightcyan.dds</code> | 1048704 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>475bbd6f96052488818f9858df4717434e0add682ce0328c0ea00cb58af968a3</code> |
+| <code>item_glowstick_lightorange.dds</code> | 1048704 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>e7155283a54d45f2dc22d92f83ddad6b91cae60386562ec74656ffd1fce50c4e</code> |
+| <code>item_glowstick_lightred.dds</code> | 1048704 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>7bf202ab92a427abf622daf9bd880157ac38634525e3736b24703e32fd967052</code> |

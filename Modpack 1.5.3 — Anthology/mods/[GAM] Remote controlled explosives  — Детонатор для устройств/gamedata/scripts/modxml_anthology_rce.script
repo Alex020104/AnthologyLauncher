@@ -1,0 +1,24 @@
+local registered = false
+local function patch_spots(path, xml)
+    if type(path) ~= "string" or not xml then return end
+    path = path:lower():gsub("/", "\\")
+    if path ~= [[ui\map_spots.xml]] and path ~= [[ui\map_spots_16.xml]] then return end
+    if #xml:query("anthology_rce_charge") > 0 then return end
+    xml:insertFromXMLString([[
+<anthology_rce_charge>
+    <level_map spot="anthology_rce_charge_spot"/>
+    <mini_map spot="anthology_rce_charge_mini"/>
+</anthology_rce_charge>
+<anthology_rce_charge_spot width="11" height="11" alignment="c" stretch="1" location_level="5">
+    <texture r="255" g="160" b="32">ui_pda2_squad_leader</texture>
+</anthology_rce_charge_spot>
+<anthology_rce_charge_mini width="9" height="9" alignment="c" stretch="1" location_level="5">
+    <texture r="255" g="160" b="32">ui_minimap_squad_leader</texture>
+</anthology_rce_charge_mini>
+]])
+end
+function on_xml_read()
+    if registered then return end
+    registered = true
+    RegisterScriptCallback("on_xml_read", patch_spots)
+end

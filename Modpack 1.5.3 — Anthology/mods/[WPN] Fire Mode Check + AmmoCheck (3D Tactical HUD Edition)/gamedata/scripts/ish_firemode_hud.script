@@ -1,0 +1,409 @@
+-- FireModeCheck HUD (3D weapon-bone attached + locked bone + independent MCM style)
+
+local firing_mode_icons = { ["Single"] = 0, ["Burst"] = 1, ["Full-Auto"] = 2 }
+local firing_mode_loc = { ["Single"] = "st_fm_single", ["Burst"] = "st_fm_burst", ["Full-Auto"] = "st_fm_auto" }
+local firing_mode_colors = {
+	["Single"]    = { 120, 235, 160 },
+	["Burst"]     = { 255, 205, 80  },
+	["Full-Auto"] = { 255, 115, 70  },
+}
+
+local selector_types = {
+	["HK_burst3"] = 1, ["HK_no_burst"] = 2,
+	["AK_burst3"] = 3, ["AK_no_burst"] = 4,
+	["AR_burst3"] = 5, ["AR_no_burst"] = 6
+}
+
+local defs_ini = ini_file("ish_firemode.ltx")
+
+local tile_size = 256
+local HUD = nil
+local cached_types = {}
+
+local cfg = {
+	enable_3d = true,
+	box_style = 2,
+	bg_style = 1,
+	bg_opacity = 135,
+	use_color = true,
+	box_scale = 1.0,
+	border_thickness = 2.0,
+	icon_size = 42,
+	offset_x = 0,
+	offset_y = -20,
+	smooth_tau = 50,
+	duration = 2.0,
+}
+
+local state = {
+	active = false,
+	wpn_id = nil,
+	wpn_sec = nil,
+	root_sec = nil,
+	mode_key = nil,
+	selector_type = nil,
+	has_burst = false,
+	locked_bone = nil,
+	has_valid_pos = false,
+	display_mode = 3,
+	start_tg = 0,
+	fade_start_tg = nil,
+	duration_ms = 2000,
+	last_tg = nil,
+	last_valid_x = 512,
+	last_valid_y = 650,
+	ema = { x = nil, y = nil },
+	debug_logged = false,
+}
+
+local function get_text_font()
+	if GetFontLetterica16Russian then return GetFontLetterica16Russian() end
+	if GetFontSmall then return GetFontSmall() end
+	return nil
+end
+
+function on_option_change()
+	if not ui_mcm or not ui_mcm.get then return end
+
+	local function get_fm_opt(key, def)
+		local v = ui_mcm.get("rax_ammo_check/ac_firemode/" .. key)
+		if v == nil then return def end
+		return v
+	end
+
+	cfg.enable_3d        = get_fm_opt("fm_enable_3d", true)
+	cfg.box_style        = tonumber(get_fm_opt("fm_box_style", 2)) or 2
+	cfg.bg_style         = tonumber(get_fm_opt("fm_bg_style", 1)) or 1
+	cfg.bg_opacity       = tonumber(get_fm_opt("fm_bg_opacity", 135)) or 135
+	cfg.use_color        = get_fm_opt("fm_use_color", true)
+	cfg.box_scale        = tonumber(get_fm_opt("fm_box_scale", 1.0)) or 1.0
+	cfg.border_thickness = tonumber(get_fm_opt("fm_border_thickness", 2.0)) or 2.0
+	cfg.icon_size        = tonumber(get_fm_opt("fm_icon_size", 42)) or 42
+	cfg.offset_x         = tonumber(get_fm_opt("fm_offset_x", 0)) or 0
+	cfg.offset_y         = tonumber(get_fm_opt("fm_offset_y", -20)) or -20
+	cfg.smooth_tau       = tonumber(get_fm_opt("fm_smooth_tau", 50)) or 50
+	cfg.duration         = tonumber(get_fm_opt("fm_duration", 2.0)) or 2.0
+end
+
+function get_indicator_type(weapon_parent_section)
+	if not weapon_parent_section then return "NONE" end
+	local indicator_type = cached_types[weapon_parent_section]
+	if not indicator_type then
+		indicator_type = defs_ini:r_string_ex("selector_types", weapon_parent_section)
+		cached_types[weapon_parent_section] = indicator_type or "NONE"
+	end
+	return indicator_type
+end
+
+local function resolve_indicator_type(selector_sec, root_sec, mode_key, has_burst)
+	local t = get_indicator_type(selector_sec)
+	if (not t or t == "NONE" or t == "BURST_ONLY") and root_sec then
+		local t_root = get_indicator_type(root_sec)
+		if t_root and t_root ~= "NONE" and t_root ~= "BURST_ONLY" then
+			t = t_root
+		end
+	end
+
+	if not t or t == "NONE" or t == "BURST_ONLY" then
+		local low = string.lower(tostring(root_sec or selector_sec or ""))
+		if string.find(low, "ak", 1, true) or string.find(low, "rpk", 1, true) or string.find(low, "val", 1, true)
+		   or string.find(low, "vint", 1, true) or string.find(low, "groza", 1, true) or string.find(low, "vityaz", 1, true)
+		   or string.find(low, "bizon", 1, true) or string.find(low, "aek", 1, true) or string.find(low, "abakan", 1, true)
+		   or string.find(low, "saiga", 1, true) or string.find(low, "ash12", 1, true) or string.find(low, "pp2000", 1, true) then
+			t = (has_burst or mode_key == "Burst") and "AK_burst3" or "AK_no_burst"
+		elseif string.find(low, "m4", 1, true) or string.find(low, "m16", 1, true) or string.find(low, "hk416", 1, true)
+		   or string.find(low, "hk417", 1, true) or string.find(low, "ar15", 1, true) or string.find(low, "mk18", 1, true)
+		   or string.find(low, "lr300", 1, true) or string.find(low, "scar", 1, true) or string.find(low, "aug", 1, true)
+		   or string.find(low, "l85", 1, true) or string.find(low, "sr25", 1, true) or string.find(low, "sig_spear", 1, true) then
+			t = (has_burst or mode_key == "Burst") and "AR_burst3" or "AR_no_burst"
+		else
+			t = (has_burst or mode_key == "Burst") and "HK_burst3" or "HK_no_burst"
+		end
+	end
+
+	if has_burst or mode_key == "Burst" then
+		if t == "HK_no_burst" then t = "HK_burst3"
+		elseif t == "AK_no_burst" then t = "AK_burst3"
+		elseif t == "AR_no_burst" then t = "AR_burst3"
+		end
+	end
+
+	return t
+end
+
+class "FireModeHUD" (CUIScriptWnd)
+
+function FireModeHUD:__init() super()
+	self:SetAutoDelete(true)
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ish_firemode_hud.xml")
+
+	self.root = self.xml:InitStatic("marker", self)
+	self.box = wpn_hud_3d.init_bracket_box(self.xml, self.root, "marker")
+
+	self.icon = self.xml:InitStatic("marker:fireMode", self.root)
+	self.icon:InitTexture("ui\\indicators")
+	self.icon:Show(false)
+
+	self.text_sh = self.xml:InitTextWnd("marker:fireMode_text_sh", self.root)
+	self.text    = self.xml:InitTextWnd("marker:fireMode_text", self.root)
+
+	local f = get_text_font()
+	if f then
+		self.text_sh:SetFont(f)
+		self.text:SetFont(f)
+	end
+
+	self.root:Show(false)
+end
+
+function FireModeHUD:__finalize()
+end
+
+function FireModeHUD:HideMarker()
+	if self.root and self.root:IsShown() then
+		self.root:Show(false)
+	end
+end
+
+function FireModeHUD:ApplyVisual(mode_key, selector_sec, root_sec, has_burst, display_mode, alpha_01)
+	local asp = wpn_hud_3d.get_aspect_comp()
+	local sc = wpn_hud_3d.clamp(cfg.box_scale or 1.0, 0.6, 2.0)
+
+	local show_text = bit_and(display_mode, 1) > 0
+	local show_img  = bit_and(display_mode, 2) > 0
+
+	local r, g, b = 240, 225, 195
+	if cfg.use_color then
+		local clr = firing_mode_colors[mode_key] or { 240, 217, 182 }
+		r, g, b = clr[1], clr[2], clr[3]
+	end
+
+	local label = ""
+	if show_text then
+		local loc_id = firing_mode_loc[mode_key]
+		label = loc_id and game.translate_string(loc_id) or mode_key
+	end
+
+	local icon_h = show_img and (wpn_hud_3d.clamp(cfg.icon_size or 42, 24, 96) * sc) or 0
+	local icon_w = icon_h / asp
+
+	local pad_v = 5 * sc
+	local text_h = show_text and (17 * sc) or 0
+	local gap = (show_img and show_text) and (1 * sc) or 0
+
+	local text_chars = show_text and wpn_hud_3d.utf8_len(label) or 0
+	local min_text_w = show_text and ((text_chars * 7.4 + 16) * sc) or 0
+	local visual_w = math.max(icon_h + 14 * sc, min_text_w, 48 * sc)
+	local w = visual_w / asp
+	local h = pad_v + icon_h + gap + text_h + pad_v
+
+	self.root:SetWndSize(vector2():set(w, h))
+
+	local base_bg_a = wpn_hud_3d.clamp(cfg.bg_opacity or 135, 0, 255)
+	local border_a = math.floor(230 * alpha_01 + 0.5)
+	local bg_a = math.floor(base_bg_a * alpha_01 + 0.5)
+	wpn_hud_3d.update_bracket_box(self.box, w, h, cfg.box_style, cfg.border_thickness, asp, r, g, b, border_a, cfg.bg_style, bg_a)
+
+	if show_img then
+		local indicator_type = resolve_indicator_type(selector_sec, root_sec, mode_key, has_burst)
+		local icon_type = selector_types[indicator_type] or 1
+		local row_offset = icon_type * tile_size
+		local icon_index = firing_mode_icons[mode_key] or 0
+		local col_offset = icon_index * tile_size
+
+		self.icon:SetTextureRect(Frect():set(col_offset, row_offset, col_offset + tile_size, row_offset + tile_size))
+		self.icon:SetWndPos(vector2():set((w - icon_w) * 0.5, pad_v))
+		self.icon:SetWndSize(vector2():set(icon_w, icon_h))
+		if self.icon.SetTextureColor then
+			self.icon:SetTextureColor(GetARGB(math.floor(255 * alpha_01 + 0.5), 255, 255, 255))
+		end
+		self.icon:Show(true)
+	else
+		self.icon:Show(false)
+	end
+
+	if show_text then
+		local ty = pad_v + icon_h + gap
+		self.text_sh:SetWndPos(vector2():set(1, ty + 1))
+		self.text_sh:SetWndSize(vector2():set(w, text_h))
+		self.text:SetWndPos(vector2():set(0, ty))
+		self.text:SetWndSize(vector2():set(w, text_h))
+
+		self.text_sh:SetText(label)
+		self.text:SetText(label)
+
+		self.text_sh:SetTextColor(GetARGB(math.floor(220 * alpha_01 + 0.5), 0, 0, 0))
+		self.text:SetTextColor(GetARGB(math.floor(255 * alpha_01 + 0.5), r, g, b))
+		self.text_sh:Show(true)
+		self.text:Show(true)
+	else
+		self.text_sh:Show(false)
+		self.text:Show(false)
+	end
+
+	return w, h
+end
+
+function FireModeHUD:Update()
+	CUIScriptWnd.Update(self)
+	if wpn_hud_3d.is_multiplayer() then update() end
+end
+
+function activate_hud()
+	on_option_change()
+	if HUD == nil and get_hud() then
+		HUD = FireModeHUD()
+		get_hud():AddDialogToRender(HUD)
+	end
+end
+
+function deactivate_hud()
+	hide_all()
+	if HUD ~= nil then
+		local hud = get_hud()
+		if hud then hud:RemoveDialogToRender(HUD) end
+		HUD = nil
+	end
+end
+
+function hide_all()
+	state.active = false
+	state.locked_bone = nil
+	state.has_valid_pos = false
+	state.ema.x = nil
+	state.ema.y = nil
+	if HUD then
+		HUD:HideMarker()
+	end
+end
+
+function show_firemode(mode_key, selector_type, root_sec, has_burst, display_mode, weapon)
+	if not mode_key or not weapon then return end
+	on_option_change()
+	if HUD == nil then activate_hud() end
+
+	local tg = time_global()
+	local is_new = (not state.active) or (state.wpn_id ~= weapon:id()) or (not state.has_valid_pos)
+
+	state.active = true
+	state.wpn_id = weapon:id()
+	state.wpn_sec = weapon:section()
+	state.root_sec = root_sec or state.wpn_sec
+	state.mode_key = mode_key
+	state.selector_type = selector_type or state.wpn_sec
+	state.has_burst = (has_burst == true)
+	state.display_mode = display_mode or 3
+	state.duration_ms = (cfg.duration or 2.0) * 1000
+	state.start_tg = tg
+	state.fade_start_tg = nil
+	state.debug_logged = false
+
+	if is_new then
+		state.last_tg = tg
+		state.locked_bone = nil
+		state.has_valid_pos = false
+		state.ema.x = nil
+		state.ema.y = nil
+		state.last_valid_x = 512
+		state.last_valid_y = 650
+	end
+end
+
+function update()
+	if not state.active or not HUD then return end
+
+	if not wpn_hud_3d.is_hud_visible() then
+		HUD:HideMarker()
+		return
+	end
+
+	local tg = time_global()
+	local dt_ms = state.last_tg and wpn_hud_3d.clamp(tg - state.last_tg, 1, 100) or 16
+	state.last_tg = tg
+
+	local active_wpn = db.actor:active_item()
+	if not (active_wpn and state.wpn_id and active_wpn:id() == state.wpn_id) then
+		hide_all()
+		return
+	end
+
+	if ish_firemode and ish_firemode.get_live_fire_mode_label then
+		local live_key, live_sel, live_root, live_burst = ish_firemode.get_live_fire_mode_label(active_wpn)
+		if live_key then
+			state.mode_key = live_key
+			if live_sel then state.selector_type = live_sel end
+			if live_root then state.root_sec = live_root end
+			state.has_burst = (live_burst == true)
+		end
+	end
+
+	local fade_in_ms = 100
+	local fade_out_ms = 220
+	local alpha = 1.0
+	local elapsed = tg - state.start_tg
+
+	if not state.fade_start_tg then
+		local target_fade_start = math.max(150, state.duration_ms - fade_out_ms)
+		if elapsed >= target_fade_start then
+			state.fade_start_tg = tg
+		end
+	end
+
+	if elapsed < fade_in_ms then
+		alpha = elapsed / fade_in_ms
+	elseif state.fade_start_tg then
+		local f_elapsed = tg - state.fade_start_tg
+		if f_elapsed >= fade_out_ms then
+			hide_all()
+			return
+		end
+		alpha = 1.0 - (f_elapsed / fade_out_ms)
+	end
+	alpha = wpn_hud_3d.clamp(alpha, 0.0, 1.0)
+
+	local w, h = HUD:ApplyVisual(state.mode_key, state.selector_type, state.root_sec, state.has_burst, state.display_mode, alpha)
+
+	local cx, cy
+	if cfg.enable_3d then
+		local vec, bname = wpn_hud_3d.get_firemode_hud_screen_pos(active_wpn, state.locked_bone)
+		if vec and not state.locked_bone then
+			state.locked_bone = bname
+		end
+
+		if wpn_hud_3d.is_debug_enabled() and not state.debug_logged then
+			state.debug_logged = true
+			wpn_hud_3d.debug_dump_weapon_bones(active_wpn, bname, false, "FireModeCheck",
+				string.format("mode=%s | burst=%s", tostring(state.mode_key), tostring(state.has_burst)))
+		end
+
+		if vec then
+			local ov_x, ov_y, has_ov = wpn_hud_3d.get_override_offset(state.wpn_sec, true)
+			local tx = vec.x + (has_ov and ov_x or (cfg.offset_x or 0))
+			local ty = vec.y + (has_ov and ov_y or (cfg.offset_y or 0))
+			local sx, sy = wpn_hud_3d.ema_smooth(state.ema, tx, ty, dt_ms, cfg.smooth_tau)
+			state.last_valid_x = sx
+			state.last_valid_y = sy
+			state.has_valid_pos = true
+			cx, cy = sx, sy
+		elseif state.has_valid_pos then
+			cx, cy = state.last_valid_x, state.last_valid_y
+		else
+			HUD:HideMarker()
+			return
+		end
+	else
+		cx = 512
+		cy = 650
+	end
+
+	local px = wpn_hud_3d.clamp(cx - w * 0.5, 12, 1012 - w)
+	local py = wpn_hud_3d.clamp(cy - h * 0.5, 12, 756 - h)
+
+	HUD.root:SetWndPos(vector2():set(math.floor(px + 0.5), math.floor(py + 0.5)))
+	if not HUD.root:IsShown() then
+		HUD.root:Show(true)
+	end
+end

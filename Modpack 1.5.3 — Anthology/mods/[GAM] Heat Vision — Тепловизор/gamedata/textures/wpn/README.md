@@ -1,10 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # wpn
 
-**2.2.8** · Файлов с подпапками — 2 · 2.07 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [hud&#95;heatvision.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Heat%20Vision%20%E2%80%94%20%D0%A2%D0%B5%D0%BF%D0%BB%D0%BE%D0%B2%D0%B8%D0%B7%D0%BE%D1%80/gamedata/textures/wpn/hud_heatvision.dds) | 2.07 МБ | `107250bea9a9` |
-| [hud&#95;heatvision.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Heat%20Vision%20%E2%80%94%20%D0%A2%D0%B5%D0%BF%D0%BB%D0%BE%D0%B2%D0%B8%D0%B7%D0%BE%D1%80/gamedata/textures/wpn/hud_heatvision.thm) | 139 Б | `9f1415ebb556` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>hud_heatvision.dds</code> | 2073748 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>107250bea9a948c6adb0a2812cc6519b11ad95968e20c01234d076daef2b7198</code> |

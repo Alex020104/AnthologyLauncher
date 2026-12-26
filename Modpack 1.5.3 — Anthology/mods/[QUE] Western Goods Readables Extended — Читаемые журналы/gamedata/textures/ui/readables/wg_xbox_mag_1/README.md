@@ -1,14 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_xbox_mag_1
 
-# wg&#95;xbox&#95;mag&#95;1
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 6 · 201.33 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_2.dds) | 33.55 МБ | `db000597a524` |
-| [page&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_3.dds) | 33.55 МБ | `25a7a4a6cfc8` |
-| [page&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_4.dds) | 33.55 МБ | `71dceed8b950` |
-| [page&#95;5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_5.dds) | 33.55 МБ | `50ea96a7f909` |
-| [page&#95;6.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_6.dds) | 33.55 МБ | `7f713819a799` |
-| [page&#95;7.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_xbox_mag_1/page_7.dds) | 33.55 МБ | `d974427f9e4a` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_2.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>db000597a5248a06308428d2e49ef14575b0422fde8b46e0b2c155ed7597e9fd</code> |
+| <code>page_3.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>25a7a4a6cfc845d0c66f687c862a19ca5850172052b21903a7eb268dff5e7885</code> |
+| <code>page_4.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>71dceed8b950368f79104f916c0373122d447da49063ed4098032e4d6093e222</code> |
+| <code>page_5.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>50ea96a7f909e1d84203c778432747f6aa101464415be72e708201e29871464f</code> |
+| <code>page_6.dds</code> | 33554560 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>7f713819a799bb0ce2da889347194b0bda7c8abc59983c0568ca7cd8e9e00940</code> |
+| <code>page_7.dds</code> | 33554560 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>d974427f9e4a52428b66699e0cbce5b72e08638bfd4d383bc5c2fb37c9f6df28</code> |

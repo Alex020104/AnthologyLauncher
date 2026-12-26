@@ -1,0 +1,220 @@
+--[[
+	GENESIS Cold System v1.69 - rain puts out campfires
+	  - A lit campfire under the open sky goes out after enough rain has fallen on it:
+	    about 4 minutes of light rain (rain 25%), about 40 s of a downpour. Each fire takes a
+	    slightly different time (x0.7 - x1.3), so a camp's fires don't all die together.
+	  - Sheltered fires (anything solid above them within 40 m: a roof, a bridge, a dense
+	    tree) are left alone. The check is done once per fire and remembered.
+	  - Wet wood dries again when the rain stops (about 4 minutes from soaked), so a fire lit
+	    again in the same storm burns for about half the time.
+	  - NPCs don't light exposed fires while it rains. You still can (with vanilla's usual
+	    chance of failing in the rain), but the rain will win.
+	  - When a fire goes out you hear it hiss (ambient\fire2_extinguished) at the fire.
+	Co-op: the host decides (campfire state is the host's and xrRazom sends it to everyone);
+	the host also tells players nearby to play the hiss. Clients only play the hiss.
+	Console: cold_system_rain_fires.status()
+--]]
+local VERSION = "1.69"
+local EVT = "genesiscold:douse"
+local RAIN_MIN = 0.25          -- below this the rain doesn't reach a fire
+local SOAK_LIGHT_S = 240       -- seconds at RAIN_MIN
+local SOAK_HEAVY_S = 40        -- seconds at full rain
+local TICK_MS = 2000
+local ROOF_RANGE = 40
+local HISS = "ambient\\fire2_extinguished"
+local HISS_RANGE = 45
+
+local wet = {}        -- campfire id -> 0..1 soaked
+local pace = {}       -- campfire id -> personal time factor
+local exposed = {}    -- campfire id -> true / false (cached roof check)
+local next_tick = 0
+local last_tick = nil
+local counts = { doused = 0, hiss = 0, sent = 0, rejected = 0, blocked = 0 }
+local rates = {}
+
+local function note(s) printf("%s", "[GENESIS Cold rain fires v" .. VERSION .. "] " .. s) end
+local function lerp(a, b, t) return a + (b - a) * math.max(0, math.min(1, t)) end
+local function session() return rawget(_G, "XrrSessionActive") and true or false end
+
+local function is_client()
+	local f = rawget(_G, "XrrIsClient")
+	if type(f) ~= "function" then return false end
+	local ok, c = pcall(f)
+	return ok and c == true
+end
+
+local function outdoor_level()
+	local ok, v = pcall(function() return level_weathers.valid_levels[level.name()] == true end)
+	return ok and v or false
+end
+
+function rain()
+	if not outdoor_level() then return 0 end
+	local ok, r = pcall(level.rain_factor)
+	return ok and tonumber(r) or 0
+end
+
+local function fires()
+	return bind_campfire and bind_campfire.campfires_all or {}
+end
+
+-- something solid straight above the flame?
+local function check_open_sky(obj)
+	local ok, open = pcall(function()
+		if not ray_pick then return true end
+		local p = obj:position()
+		local q = ray_pick()
+		q:set_position(vector():set(p.x, p.y + 0.6, p.z))
+		q:set_direction(vector():set(0, 1, 0))
+		q:set_range(ROOF_RANGE)
+		q:set_flags(2)          -- rqtStatic: level geometry
+		q:set_ignore_object(obj)
+		return not q:query()
+	end)
+	if not ok then return true end
+	return open
+end
+
+function is_exposed(id, obj)
+	if exposed[id] == nil and obj then exposed[id] = check_open_sky(obj) end
+	return exposed[id] == true
+end
+
+-- seconds of this rain it takes to soak a fire
+local function soak_time(r)
+	local k = (r - RAIN_MIN) / (1 - RAIN_MIN)
+	return lerp(SOAK_LIGHT_S, SOAK_HEAVY_S, k)
+end
+
+local function hiss_at(obj)
+	pcall(function()
+		local s = sound_object(HISS)
+		s:play_at_pos(obj, obj:position(), 0, sound_object.s3d)
+		s.volume = 1
+		counts.hiss = counts.hiss + 1
+	end)
+end
+
+local function douse(id, binder)
+	local ok = pcall(function() binder.campfire:turn_off() end)
+	if not ok then return end
+	counts.doused = counts.doused + 1
+	if db.actor and binder.object:position():distance_to(db.actor:position()) <= HISS_RANGE then
+		hiss_at(binder.object)
+	end
+	if session() and rawget(_G, "xrr_script_event") then
+		local sent = pcall(xrr_script_event.send, EVT, "", "1|" .. tostring(id))
+		if sent then counts.sent = counts.sent + 1 end
+	end
+end
+
+local function tick(dt_s)
+	local r = rain()
+	for id, binder in pairs(fires()) do
+		local cf = binder and binder.campfire
+		local obj = binder and binder.object
+		if cf and obj then
+			if r >= RAIN_MIN and is_exposed(id, obj) then
+				if not pace[id] then pace[id] = 0.7 + math.random() * 0.6 end
+				wet[id] = math.min(1, (wet[id] or 0) + dt_s / (soak_time(r) * pace[id]))
+				local okon, on = pcall(cf.is_on, cf)
+				if okon and on then
+					if wet[id] >= 1 then douse(id, binder) end
+				elseif wet[id] > 0.5 then
+					wet[id] = 0.5   -- unlit wood: a fire lit now still burns for half the time
+				end
+			elseif wet[id] then
+				-- drying: about as long as soaking took in light rain
+				wet[id] = wet[id] - dt_s / SOAK_LIGHT_S
+				if wet[id] <= 0 then wet[id] = nil end
+			end
+		end
+	end
+end
+
+local function update()
+	local t = time_global()
+	if t < next_tick then return end
+	next_tick = t + TICK_MS
+	local dt = last_tick and math.min(10, (t - last_tick) / 1000) or 0
+	last_tick = t
+	if dt <= 0 or is_client() then return end
+	local ok, err = pcall(tick, dt)
+	if not ok then note("error: " .. tostring(err)) next_tick = t + 60000 end
+end
+
+-- NPCs: no lighting an exposed fire in the rain
+local function guard_npc_lighting()
+	local m = rawget(_G, "axr_turn_on_campfire")
+	if not (m and type(m.light_campfire) == "function") or m.genesis_rain_guard then return end
+	local base = m.light_campfire
+	m.light_campfire = function(npc, ...)
+		local ok, skip = pcall(function()
+			if rain() < RAIN_MIN then return false end
+			local st = db.storage[npc:id()] and db.storage[npc:id()].turn_on_campfire
+			local camp = st and st.selected_id and level.object_by_id(st.selected_id)
+			return camp and is_exposed(st.selected_id, camp) or false
+		end)
+		if ok and skip then
+			counts.blocked = counts.blocked + 1
+			local st = db.storage[npc:id()] and db.storage[npc:id()].turn_on_campfire
+			if st then
+				if st.selected_id and m.already_selected then m.already_selected[st.selected_id] = nil end
+				st.selected_id, st.vid, st.__stimer, st.camp, st.state = nil, nil, nil, nil, nil
+			end
+			pcall(function() if state_mgr.get_state(npc) == "light_campfire" then state_mgr.set_state(npc, "guard") end end)
+			return false
+		end
+		return base(npc, ...)
+	end
+	m.genesis_rain_guard = true
+end
+
+----------------------------------------------------------------- co-op hiss
+local function receive(raw, who)
+	pcall(function()
+		who = tostring(who or "")
+		if who ~= "host" and (not who:match("^%d+$") or #who > 20) then return end
+		local t = time_global()
+		local r = rates[who]
+		if not r or t - r.at >= 1000 then r = { at = t, n = 0 }; rates[who] = r end
+		r.n = r.n + 1
+		local v, id = tostring(raw):match("^(%d)|(%d+)$")
+		id = tonumber(id)
+		local binder = id and fires()[id]
+		if r.n > 6 or v ~= "1" or not (binder and binder.object) then counts.rejected = counts.rejected + 1 return end
+		if not db.actor then return end
+		if binder.object:position():distance_to(db.actor:position()) > HISS_RANGE then return end
+		hiss_at(binder.object)
+	end)
+end
+
+function status()
+	local n_on, n_open, n_wet = 0, 0, 0
+	for id, b in pairs(fires()) do
+		if b and b.campfire then
+			local ok, on = pcall(b.campfire.is_on, b.campfire)
+			if ok and on then n_on = n_on + 1 end
+		end
+		if exposed[id] then n_open = n_open + 1 end
+		if wet[id] then n_wet = n_wet + 1 end
+	end
+	note(string.format("rain=%.2f client=%s lit=%d open-sky=%d wet=%d doused=%d hiss=%d sent=%d npc-blocked=%d rejected=%d",
+		rain(), tostring(is_client()), n_on, n_open, n_wet, counts.doused, counts.hiss, counts.sent, counts.blocked, counts.rejected))
+end
+
+function _counts() return counts end
+function _wet() return wet end
+function _test_receive(raw, who) receive(raw, who) end
+
+local function reset()
+	wet, pace, exposed = {}, {}, {}
+	last_tick, next_tick = nil, 0
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_update", update)
+	RegisterScriptCallback("actor_on_first_update", function() reset(); guard_npc_lighting() end)
+	pcall(function() xrr_script_event.register(EVT, receive) end)   -- xrRazom only
+	note("rain puts out campfires under the open sky")
+end

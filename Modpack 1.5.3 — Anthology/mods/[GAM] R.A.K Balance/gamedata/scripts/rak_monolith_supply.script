@@ -1,0 +1,619 @@
+-- Rank allowances are global to the actor; requisitions retain their issuing base.
+local config
+local STATE_VERSION = 1
+local rank_limited = {weapon = true, armor = true, helmet = true, devices = true, survival = true, launchers = true}
+local attachment_choices = {silencers = true, scopes = true, grenade_launchers = true}
+local function fresh_state()
+    local claimed = {}
+    for category in pairs(rank_limited) do claimed[category] = {} end
+    return {version = STATE_VERSION, pending = {}, last = {}, claimed = claimed, rest = {}, delivered = {}}
+end
+local state = fresh_state()
+local function network_state()
+    -- The ALife table is the one ledger shared by UI, callbacks and script reloads.
+    local storage = rawget(_G, "alife_storage_manager")
+    local data = storage and type(storage.get_state) == "function" and storage.get_state()
+    if type(data) == "table" then
+        if type(data.rak_monolith_supply) ~= "table" then data.rak_monolith_supply = state end
+        return data.rak_monolith_supply
+    end
+    return state
+end
+local busy = false
+local last_message = "rak_ms_ready"
+local categories = {"medicine", "parts", "ammo", "grenades", "food", "consumables", "upgrades", "weapon", "launchers", "armor", "helmet", "filters", "devices", "survival", "silencers", "scopes", "grenade_launchers"}
+local roles = {medicine = "medic", parts = "mechanic", ammo = "trader", food = "trader", consumables = "trader", weapon = "trader", armor = "trader", helmet = "trader", filters = "trader", devices = "trader", survival = "trader", silencers = "trader", scopes = "trader", grenade_launchers = "trader"}
+local defaults = {medicine = 2, parts = 3, ammo = 1, food = 2, consumables = 0.5, filters = 3, silencers = 3, scopes = 3, grenade_launchers = 3}
+local selection_defaults = {medicine = 3, parts = 3, ammo = 3, food = 3, consumables = 3, filters = 3, weapon = 1, armor = 1, helmet = 1, devices = 5, survival = 5, silencers = 1, scopes = 1, grenade_launchers = 1}
+local weapon_classes = {pistol = true, shotgun = true, assault = true, machinegun = true, sniper = true}
+roles.launchers, roles.grenades = "trader", "trader"
+roles.upgrades = "mechanic"
+defaults.upgrades = 2
+selection_defaults.upgrades = 3
+defaults.grenades = 1
+selection_defaults.launchers, selection_defaults.grenades = 1, 3
+local floor, min = math.floor, math.min
+
+function report(message)
+    if printf then printf("! [RAK Monolith supply] %s", tostring(message)) end
+end
+
+function cfg()
+    if config == nil then
+        config = false
+        local path = [[plugins\rak_monolith_supply.ltx]]
+        if getFS and getFS():exist("$game_config$", path) then
+            local ok, value = pcall(ini_file, path)
+            if ok then config = value else report(value) end
+        end
+    end
+    return config
+end
+
+function value(section, key, default)
+    local ini = cfg()
+    if ini and ini:section_exist(section) and ini:line_exist(section, key) then
+        return ini:r_string(section, key)
+    end
+    return default
+end
+
+function number(section, key, default, lo, hi)
+    local n = tonumber(value(section, key, default))
+    if not n or n ~= n or n < lo or n > hi then return default end
+    return n
+end
+
+function option(key, default)
+    local v = tostring(value("settings", key, default and "true" or "false")):lower()
+    return v == "true" or v == "1"
+end
+
+function enabled()
+    return cfg() and option("enabled", true) or false
+end
+
+function split(s)
+    local out = {}
+    for v in tostring(s or ""):gmatch("[^,]+") do
+        out[#out + 1] = v:match("^%s*(.-)%s*$")
+        if #out >= 256 then break end
+    end
+    return out
+end
+
+function entries(section)
+    local out, ini = {}, cfg()
+    if not ini or not ini:section_exist(section) then return out end
+    local count = ini:line_count(section)
+    if count > 128 then report("Too many entries: " .. section); return out end
+    for i = 0, count - 1 do
+        local ok, key, val = ini:r_line(section, i, "", "")
+        if ok then out[#out + 1] = {key, val} end
+    end
+    table.sort(out, function(a, b) return a[1] < b[1] end)
+    return out
+end
+
+function rank()
+    if not (db and db.actor and ranks and ranks.get_player_rank_name) then return nil end
+    return ranks.get_player_rank_name()
+end
+
+function eligible(npc)
+    local actor = db and db.actor
+    if npc and IsStalker and not IsStalker(npc) then return false end
+    if not (enabled() and actor and npc and actor:alive() and npc:alive()) then return false end
+    -- Anomaly uses actor_monolith and keeps the real faction separately during disguise.
+    local community = get_actor_true_community and get_actor_true_community() or actor:character_community()
+    if type(community) ~= "string" or community:gsub("^actor_", "") ~= "monolith"
+        or npc:character_community() ~= "monolith" then return false end
+    if npc.relation and game_object and npc:relation(actor) == game_object.enemy then return false end
+    return true
+end
+
+local function now()
+    return utils_data.CTime_to_table(game.get_game_time())
+end
+
+local function elapsed(t)
+    if type(t) ~= "table" then return 0 end
+    local ok, n = pcall(function() return game.get_game_time():diffSec(utils_data.CTime_from_table(t)) end)
+    return ok and type(n) == "number" and math.max(0, n) or 0
+end
+
+local function cooldown_seconds(category)
+    return number("cooldowns", category, defaults[category] or 1, 0, 3650) * 86400
+end
+
+local function cooldown_elapsed(category)
+    local state = network_state()
+    local seconds = elapsed(state.last[category])
+    local rest = state.rest[category]
+    if option("anti_sleep_farm", true) and rest and rest.locked then
+        seconds = math.max(0, seconds - rest.slept)
+    end
+    return seconds
+end
+
+local function on_sleep(hours)
+    local state = network_state()
+    hours = tonumber(hours)
+    if not hours or hours ~= hours or hours <= 0 or hours > 87600 then return end
+    for _, c in ipairs(categories) do
+        if not rank_limited[c] and state.last[c] then
+            local rest = state.rest[c] or {slept = 0, locked = false}
+            rest.slept = math.min(1e12, elapsed(state.last[c]), rest.slept + hours * 3600)
+            state.rest[c] = rest
+        end
+    end
+end
+
+function available(category)
+    local state = network_state()
+    if not roles[category] or not option("enable_" .. category, true) then return false end
+    local r = rank()
+    if not r or state.pending[category] then return false end
+    if state.claimed[category] then return not state.claimed[category][r] end
+    local t = state.last[category]
+    return not t or cooldown_elapsed(category) >= cooldown_seconds(category)
+end
+
+function is_choice(category)
+    -- Legacy text dialogs must also choose one attachment instead of ordering its pool.
+    return rank_limited[category] == true or attachment_choices[category] == true
+end
+
+function selection_limit(category)
+    local default = selection_defaults[category]
+    if not default then return 0 end
+    return floor(number("selection_limits", category, default, 1, 128))
+end
+
+function item_exists(section)
+    return type(section) == "string" and section:match("^[%w_.%-]+$") and system_ini():section_exist(section)
+end
+
+function choice_amount(category, item, class, configured_rank)
+    local r = configured_rank or rank()
+    if not roles[category] or type(r) ~= "string" or not item_exists(item) then return nil end
+    if category == "weapon" then
+        if not weapon_classes[class] then return nil end
+    elseif class ~= nil then
+        return nil
+    end
+    local section = category .. "_" .. r .. (class and "_" .. class or "")
+    local amount = tonumber(value(section, item, nil))
+    local maximum = category == "ammo" and 4096 or 128
+    if not amount or amount ~= floor(amount) or amount < 1 or amount > maximum then return nil end
+    return amount
+end
+
+function choices(category, class, configured_rank)
+    local r = configured_rank or rank()
+    local out = {}
+    if not r or not roles[category] then return out end
+    local section = category .. "_" .. r .. (class and "_" .. class or "")
+    for _, entry in ipairs(entries(section)) do
+        if choice_amount(category, entry[1], class, r) then
+            out[#out + 1] = entry[1]
+        end
+    end
+    return out
+end
+
+function all_choices(category, class)
+    local out, seen = {}, {}
+    for _, r in ipairs(split(value("settings", "ranks", "novice,trainee,experienced,professional,veteran,expert,master,legend"))) do
+        for _, item in ipairs(choices(category, class, r)) do
+            if not seen[item] then
+                if #out >= 256 then report("Too many dialog choices: " .. category); return out end
+                seen[item] = true
+                out[#out + 1] = item
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+function choice_available(category, item, class)
+    if not available(category) then return false end
+    for _, candidate in ipairs(choices(category, class)) do
+        if candidate == item then return true end
+    end
+    return false
+end
+
+local function make_bundle(category, choice, class)
+    local bundle = {}
+    local function add(section, amount, ammo)
+        if not item_exists(section) then report("Missing item: " .. tostring(section)); return false end
+        if not amount or amount ~= floor(amount) or amount < 1 or amount > 4096 then return false end
+        if ammo then
+            local box = tonumber(system_ini():r_string_ex(section, "box_size"))
+            if not box or box ~= floor(box) or box < 1 or box > 65535 then return false end
+            while amount > 0 and #bundle < 256 do
+                bundle[#bundle + 1] = {section = section, ammo = min(amount, box)}
+                amount = amount - min(amount, box)
+            end
+        else
+            if amount > 128 then return false end
+            for _ = 1, amount do bundle[#bundle + 1] = {section = section} end
+        end
+        return #bundle <= 256 and (not ammo or amount <= 0)
+    end
+    if choice ~= nil then
+        local selected = type(choice) == "string" and {{section = choice, class = class}} or choice
+        if type(selected) ~= "table" then return nil end
+        local count, seen = 0, {}
+        local limit = selection_limit(category)
+        for key in pairs(selected) do
+            if type(key) ~= "number" or key ~= floor(key) or key < 1 or key > limit then return nil end
+            count = count + 1
+        end
+        if count < 1 or count > limit then return nil end
+        for i = 1, count do
+            local entry = selected[i]
+            if type(entry) == "string" then entry = {section = entry, class = class} end
+            if type(entry) ~= "table" or type(entry.section) ~= "string" then return nil end
+            local section = entry.section
+            if seen[section] then return nil end
+            seen[section] = true
+            local amount = choice_amount(category, section, entry.class)
+            if not add(section, amount, category == "ammo") then return nil end
+            if category == "weapon" and option("bonus_magazines", true) then
+                -- rawget prevents loading a missing optional addon through the engine autoloader.
+                local mags = rawget(_G, "magazine_binder")
+                if mags and type(mags.is_supported_weapon) == "function" and type(mags.weapon_default_magazine) == "function" then
+                    local ok, supported, mag = pcall(function()
+                        local supported = mags.is_supported_weapon(section)
+                        return supported, supported and mags.weapon_default_magazine(section)
+                    end)
+                    if not ok then report(supported); return nil end
+                    if supported and (not mag or not add(mag, amount) or not add(mag, amount)) then
+                        report("No valid standard magazine for " .. section)
+                        return nil
+                    end
+                end
+            end
+        end
+    else
+        -- Only the explicitly enabled legacy dialog path can order an entire pool.
+        if is_choice(category) or option("visual_selection", true) then return nil end
+        for _, entry in ipairs(entries(category .. "_" .. rank())) do
+            local amount = tonumber(entry[2])
+            if amount ~= 0 then
+                if not add(entry[1], amount, category == "ammo") then return nil end
+            end
+        end
+    end
+    if #bundle == 0 or #bundle > 256 then return nil end
+    return bundle
+end
+
+local function identity(npc)
+    return {id = npc:id(), profile = npc:profile_name(),
+        name = npc.character_name and npc:character_name() or npc:profile_name()}
+end
+
+local function find_recipient(base, category)
+    local R, role = rak_monolith_supply_roles, roles[category]
+    local recipient, complete = R.find_service(base, role)
+    if not recipient and complete and category == "medicine" and option("medicine_trader_fallback", true) then
+        role = "trader"
+        recipient, complete = R.find_service(base, role)
+    end
+    return complete and recipient or nil, role
+end
+
+local function reserve(category, pending)
+    local state = network_state()
+    if not rank_limited[category] then
+        local rest = state.rest[category]
+        local awake = math.max(0, elapsed(state.last[category]) - (rest and rest.slept or 0))
+        local assisted = state.last[category] and awake < cooldown_seconds(category)
+        state.rest[category] = {slept = 0, locked = option("anti_sleep_farm", true) and assisted == true}
+    end
+    state.pending[category] = pending
+    state.last[category] = now()
+    if state.claimed[category] then state.claimed[category][rank()] = true end
+    if state.delivered then state.delivered[category] = nil end
+end
+
+function request(npc, category, choice, class)
+    local state = network_state()
+    last_message = "rak_ms_unavailable"
+    if busy or not eligible(npc) or not available(category) or not rak_monolith_supply_roles.is_commander(npc) then return false end
+    local base = rak_monolith_supply_roles.base(npc)
+    if not base or not rak_monolith_supply_roles.base_owned(base) then return false end
+    local recipient, role = find_recipient(base, category)
+    if not recipient then last_message = "rak_ms_no_" .. role; return false end
+    local bundle = make_bundle(category, choice, class)
+    if not bundle then last_message = "rak_ms_empty_pool"; return false end
+    reserve(category, {rank = rank(), base = base, items = bundle, next = 1,
+        recipient = identity(recipient), role = role})
+    last_message = "rak_ms_approved_" .. role
+    return true
+end
+
+function can_collect(npc, category)
+    local state = network_state()
+    local p = state.pending[category]
+    local R = rak_monolith_supply_roles
+    if not p or p.delivery or not eligible(npc) or not R.matches_base(npc, p.base) or not R.base_owned(p.base) then return false end
+    if p.recipient then
+        local id = p.recipient.id
+        local st = db.storage and db.storage[id]
+        local assigned = st and st.object or (level and level.object_by_id and level.object_by_id(id))
+        if assigned and eligible(assigned) and assigned:profile_name() == p.recipient.profile
+            and R.matches_base(assigned, p.base) and R.has_role(assigned, p.role) then
+            return npc:id() == id and npc:profile_name() == p.recipient.profile
+        end
+        -- Offline is not death: retain an assigned living NPC until it can be resolved.
+        local sim = alife and alife()
+        if not assigned and sim and sim:object(id) then return false end
+    end
+    -- Old saves or a dead/departed supplier: transfer the same remainder, never a new bundle.
+    local recipient, role = find_recipient(p.base, category)
+    if not recipient then return false end
+    p.recipient, p.role = identity(recipient), role
+    return recipient:id() == npc:id()
+end
+
+function collect(npc, category)
+    local state = network_state()
+    last_message = "rak_ms_unavailable"
+    if busy or not can_collect(npc, category) then return false end
+    local p = state.pending[category]
+    busy = true
+    local count = 0
+    while p.next <= #p.items and count < 24 do
+        local item = p.items[p.next]
+        if not item_exists(item.section) then
+            report("Pending item no longer exists: " .. tostring(item.section))
+            break
+        end
+        local ok, obj = pcall(function()
+            local a, sim = db and db.actor, alife and alife()
+            if not a or not sim then return nil end
+            if item.ammo then
+                return sim:create_ammo(item.section, a:position(), a:level_vertex_id(), a:game_vertex_id(), a:id(), item.ammo)
+            end
+            return sim:create(item.section, a:position(), a:level_vertex_id(), a:game_vertex_id(), a:id())
+        end)
+        if not ok or not obj then report("Spawn failed: " .. item.section .. " / " .. tostring(obj)); break end
+        p.next = p.next + 1
+        count = count + 1
+    end
+    busy = false
+    if p.next > #p.items then
+        state.pending[category] = nil
+        last_message = "rak_ms_received"
+    else
+        last_message = count > 0 and "rak_ms_partial" or "rak_ms_spawn_failed"
+    end
+    return count > 0
+end
+
+function result_text()
+    return game.translate_string(last_message)
+end
+
+local function delivery_actor()
+    local actor = db and db.actor
+    if not actor or not actor:alive() or not enabled() then return nil end
+    local comm = get_actor_true_community and get_actor_true_community() or actor:character_community()
+    if type(comm) ~= "string" or comm:gsub("^actor_", "") ~= "monolith" then return nil end
+    return actor
+end
+
+local function delivery_stash(delivery)
+    if type(delivery.stash_id)~="number" or delivery.stash_id~=floor(delivery.stash_id)
+        or delivery.stash_id<1 or delivery.stash_id>4294967294 or delivery.stash_id==65535 then return nil end
+    local sim = alife and alife()
+    if not sim then return nil end
+    local stash = sim:object(delivery.stash_id)
+    if stash and stash:name() == delivery.stash_name and stash:section_name() == delivery.stash_section then return stash end
+end
+
+-- Shared pending entries reserve exactly the same allowances as a dialog request.
+function request_delivery_many(orders)
+    if busy or not delivery_actor() or type(orders) ~= "table" or #orders < 1 or #orders > #categories then return false end
+    local staged, seen = {}, {}
+    for _,order in ipairs(orders) do
+        if type(order)~="table" then return false end
+        local c, d = order.category, order.delivery
+        if type(c) ~= "string" or seen[c] or not available(c) or type(d) ~= "table" then return false end
+        if type(d.destination) ~= "string" or #d.destination > 128 or not delivery_stash(d)
+            or type(d.delay) ~= "number" or d.delay ~= d.delay or d.delay < 0 or d.delay > 604800 then return false end
+        local bundle = make_bundle(c, order.choices)
+        if not bundle then return false end
+        seen[c] = true
+        staged[#staged+1] = {category=c, pending={rank=rank(), items=bundle, next=1,
+            delivery={stash_id=d.stash_id, stash_name=d.stash_name, stash_section=d.stash_section,
+                destination=d.destination, delay=d.delay, created=now()}}}
+    end
+    busy = true
+    for _,entry in ipairs(staged) do reserve(entry.category, entry.pending) end
+    busy = false
+    return true
+end
+
+function delivery_orders()
+    local state, out = network_state(), {}
+    for _,c in ipairs(categories) do
+        local pending = state.pending[c]
+        if pending and pending.delivery then
+            out[#out+1] = {category=c, delivery=pending.delivery, total=#pending.items,
+                delivered=pending.next-1, remaining=math.max(0,math.ceil(pending.delivery.delay-elapsed(pending.delivery.created))),
+                blocked=delivery_stash(pending.delivery)==nil}
+        elseif state.delivered and state.delivered[c] then
+            out[#out+1] = {category=c, delivery=state.delivered[c], complete=true}
+        end
+    end
+    return out
+end
+
+local delivery_cursor = 1
+function delivery_step()
+    if busy or not delivery_actor() then return {} end
+    local state, sim, finished = network_state(), alife and alife(), {}
+    if not sim then return finished end
+    local budget, checked = 8, 0
+    busy = true
+    while budget > 0 and checked < #categories do
+        if delivery_cursor > #categories then delivery_cursor = 1 end
+        local c = categories[delivery_cursor]
+        delivery_cursor = delivery_cursor+1;checked=checked+1
+        local p = state.pending[c]
+        if p and p.delivery and elapsed(p.delivery.created) >= p.delivery.delay then
+            local stash = delivery_stash(p.delivery)
+            if stash then
+                while p.next <= #p.items and budget > 0 do
+                    local item = p.items[p.next]
+                    if not item_exists(item.section) then report("Missing delivery item: "..tostring(item.section));break end
+                    local ok, obj = pcall(function()
+                        if item.ammo then
+                            return sim:create_ammo(item.section, stash.position, stash.m_level_vertex_id, stash.m_game_vertex_id, stash.id, item.ammo)
+                        end
+                        return sim:create(item.section, stash.position, stash.m_level_vertex_id, stash.m_game_vertex_id, stash.id)
+                    end)
+                    budget=budget-1
+                    if not ok or not obj then report("Supply delivery spawn failed: "..item.section);break end
+                    p.next=p.next+1
+                end
+                if p.next > #p.items then
+                    state.delivered=state.delivered or {}
+                    state.delivered[c]=p.delivery
+                    finished[#finished+1]={category=c,delivery=p.delivery}
+                    state.pending[c]=nil
+                end
+            end
+        end
+    end
+    busy = false
+    return finished
+end
+
+function pending_categories()
+    return categories
+end
+
+function category_status(c)
+    local state = network_state()
+    if not option("enable_" .. c, true) then return game.translate_string("rak_ms_unavailable") end
+    local detail
+    if state.pending[c] then
+        if state.pending[c].delivery then return game.translate_string("pda_msc_in_transit") end
+        detail = game.translate_string("rak_ms_waiting")
+        local location = game.translate_string(state.pending[c].base.level)
+        if location ~= state.pending[c].base.level then detail = detail .. " (" .. location .. ")" end
+        local recipient = state.pending[c].recipient
+        if recipient and recipient.name then detail = detail .. "\\n" .. game.translate_string(recipient.name) end
+    elseif state.claimed[c] and state.claimed[c][rank()] then
+        detail = game.translate_string("rak_ms_claimed")
+    elseif available(c) then
+        detail = game.translate_string("rak_ms_ready")
+    elseif state.last[c] then
+        local seconds = cooldown_seconds(c) - cooldown_elapsed(c)
+        detail = string.format(game.translate_string("rak_ms_hours"), math.max(0, math.ceil(seconds / 3600)))
+        if option("anti_sleep_farm", true) and state.rest[c] and state.rest[c].locked then
+            detail = detail .. "\\n" .. game.translate_string("rak_ms_awake_wait")
+        end
+    else detail = game.translate_string("rak_ms_unavailable") end
+    return detail
+end
+
+function status_text()
+    local out = {game.translate_string("rak_ms_rank") .. ": " .. game.translate_string("st_rank_" .. (rank() or "novice"))}
+    for _, c in ipairs(categories) do
+        out[#out + 1] = game.translate_string("rak_ms_" .. c) .. ": " .. category_status(c)
+    end
+    return table.concat(out, "\\n")
+end
+
+local function valid_time(t)
+    if type(t) ~= "table" then return false end
+    for _, k in ipairs({"Y", "M", "D", "h", "m", "s", "ms"}) do
+        if type(t[k]) ~= "number" or t[k] ~= t[k] then return false end
+    end
+    return t.Y >= 2000 and t.Y < 2200 and t.M >= 1 and t.M <= 12 and t.D >= 1 and t.D <= 31
+end
+
+local function save(data)
+    data.rak_monolith_supply = network_state()
+end
+
+local function load(data)
+    -- Missing categories in older v1 saves receive their own unused allowances.
+    state = fresh_state()
+    busy = false
+    delivery_cursor = 1
+    local saved = data.rak_monolith_supply
+    if type(saved) ~= "table" or saved.version ~= STATE_VERSION then data.rak_monolith_supply = state; return end
+    for _, c in ipairs(categories) do
+        local t = type(saved.last) == "table" and saved.last[c]
+        if valid_time(t) then state.last[c] = t end
+        local rest = type(saved.rest) == "table" and saved.rest[c]
+        if not rank_limited[c] and type(rest) == "table" then
+            local slept = rest.slept
+            state.rest[c] = {locked = rest.locked == true, slept = type(slept) == "number"
+                and slept == slept and slept >= 0 and slept <= 1e12 and slept or 0}
+        end
+        if state.claimed[c] and type(saved.claimed) == "table" and type(saved.claimed[c]) == "table" then
+            for _, r in ipairs(split(value("settings", "ranks", "novice,trainee,experienced,professional,veteran,expert,master,legend"))) do
+                if saved.claimed[c][r] == true then state.claimed[c][r] = true end
+            end
+        end
+        local p = type(saved.pending) == "table" and saved.pending[c]
+        local function valid_delivery(d)
+            return type(d)=="table" and type(d.stash_id)=="number" and d.stash_id==floor(d.stash_id)
+                and d.stash_id>=1 and d.stash_id<=4294967294 and d.stash_id~=65535
+                and type(d.stash_name)=="string" and #d.stash_name<=256
+                and type(d.stash_section)=="string" and #d.stash_section<=256
+                and type(d.destination)=="string" and #d.destination<=128
+                and type(d.delay)=="number" and d.delay>=0 and d.delay<=604800 and valid_time(d.created)
+        end
+        local function copy_delivery(d)
+            return {stash_id=d.stash_id,stash_name=d.stash_name,stash_section=d.stash_section,
+                destination=d.destination,delay=d.delay,created=d.created}
+        end
+        local delivered=type(saved.delivered)=="table" and saved.delivered[c]
+        if valid_delivery(delivered) then state.delivered[c]=copy_delivery(delivered) end
+        if type(p) == "table" and type(p.rank) == "string"
+            and (p.delivery and valid_delivery(p.delivery) or not p.delivery and rak_monolith_supply_roles.valid_base(p.base))
+            and type(p.items) == "table" and #p.items > 0 and #p.items <= 256
+            and type(p.next) == "number" and p.next == floor(p.next) and p.next >= 1 and p.next <= #p.items + 1 then
+            local items, valid = {}, true
+            for _, item in ipairs(p.items) do
+                if type(item) ~= "table" or type(item.section) ~= "string" or not item.section:match("^[%w_.%-]+$")
+                    or (item.ammo ~= nil and (type(item.ammo) ~= "number" or item.ammo < 1 or item.ammo > 4096 or item.ammo ~= floor(item.ammo))) then
+                    valid = false; break
+                end
+                items[#items + 1] = {section = item.section, ammo = item.ammo}
+            end
+            if valid then
+                state.pending[c] = {rank = p.rank, base = not p.delivery and rak_monolith_supply_roles.copy_base(p.base) or nil,
+                    delivery=p.delivery and copy_delivery(p.delivery) or nil, items = items, next = p.next}
+                local recipient = p.recipient
+                if not p.delivery and type(recipient) == "table" and type(recipient.id) == "number" and recipient.id >= 0
+                    and recipient.id <= 4294967295 and recipient.id == floor(recipient.id)
+                    and type(recipient.profile) == "string" and #recipient.profile <= 256
+                    and (p.role == roles[c] or (c == "medicine" and p.role == "trader")) then
+                    state.pending[c].recipient = {id = recipient.id, profile = recipient.profile,
+                        name = type(recipient.name) == "string" and recipient.name:sub(1,256) or recipient.profile}
+                    state.pending[c].role = p.role
+                end
+                if state.claimed[c] then state.claimed[c][p.rank] = true end
+            else report("Invalid saved bundle: " .. c) end
+        elseif p ~= nil then report("Invalid saved requisition: " .. c) end
+    end
+    data.rak_monolith_supply = state
+end
+
+function on_game_start()
+    RegisterScriptCallback("save_state", save)
+    RegisterScriptCallback("load_state", load)
+    RegisterScriptCallback("actor_on_sleep", on_sleep)
+end

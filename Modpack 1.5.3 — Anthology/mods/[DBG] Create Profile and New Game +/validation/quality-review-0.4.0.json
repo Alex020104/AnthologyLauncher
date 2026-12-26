@@ -1,0 +1,18 @@
+{
+  "version": "0.4.0",
+  "review": "Static findings reviewed against actual call boundaries; final raw scan is quality-scan.json",
+  "new_module": {
+    "scripts/acp_scenes.script": {
+      "LUA_HIDDEN_GLOBAL": "real_age/game_age/signals/observed are fields inside a returned table literal, not global assignments",
+      "LUA_UNSAFE_LEVEL": "Capture and apply are called from live restrictor binder callbacks or explicit loaded-world export. Apply guards db/db.actor; binder invocation supplies the level. Engine work is protected by controlled error reporting.",
+      "hot_path": "Binder update uses a constant-time name/map lookup. INI fingerprinting only occurs once per pending scene. World indexing only occurs in the dedicated prepare job. No per-frame world scan.",
+      "save_safety": "Portable records contain scalars/tables. Internal observation stamps are CTime scalar tables and never enter the external profile. Source native IDs and serialized scene packets are excluded.",
+      "limits": "4096 snapshots/pending records, 128 boolean signals, 512 INI sections and 4096 lines, 256 KiB signature input; import apply errors remove the pending operation."
+    }
+  },
+  "new_hooks": [
+    "bind_restrictor.restrictor_binder.update/save/net_destroy: original preserved; installation repeated after startup to retain late addon chains",
+    "Redemption health-update callback: original retained and suspended only while ACP import is busy"
+  ],
+  "native_fatal_limit": "Lua pcall does not intercept C++ assertions; exact config/object checks reduce risk but do not substitute for an in-game acceptance run."
+}

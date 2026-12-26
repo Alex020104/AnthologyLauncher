@@ -1,18 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# liz_outfit_animations
 
-# liz&#95;outfit&#95;animations
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 10 · 5.68 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [backpack&#95;straps.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/backpack_straps.dds) | 1.40 МБ | `4ce5560bd863` |
-| [backpack&#95;straps.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/backpack_straps.thm) | 149 Б | `fd98380bcf5a` |
-| [backpack&#95;straps&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/backpack_straps_bump%23.dds) | 87.5 КБ | `df8c78ab168f` |
-| [backpack&#95;straps&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/backpack_straps_bump.dds) | 1.40 МБ | `201734ca8592` |
-| [backpack&#95;straps&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/backpack_straps_bump.thm) | 107 Б | `0e28d4c8b2ea` |
-| [patches&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/patches_diff.dds) | 1.40 МБ | `2751f1c085ce` |
-| [patches&#95;diff.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/patches_diff.thm) | 140 Б | `ef51df0739a2` |
-| [patches&#95;nrm#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/patches_nrm%23.dds) | 240 Б | `0e561e7163ba` |
-| [patches&#95;nrm.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/patches_nrm.dds) | 1.40 МБ | `41dff4a0f2ab` |
-| [patches&#95;nrm.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/liz_outfit_animations/patches_nrm.thm) | 107 Б | `80a37ecf813c` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>backpack_straps.dds</code> | 1398256 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>4ce5560bd863c04549a2b29d935ee42c828c1d7e317c3041601620654648d7ef</code> |
+| <code>backpack_straps_bump.dds</code> | 1398256 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>201734ca8592a44ddce6be4450c50b0b4d60744df1dad70f3e15f26272c1a502</code> |
+| <code>patches_diff.dds</code> | 1398256 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>2751f1c085ceae7d115b13adba693f8dac16a08265c2ed7b4fcaa1a8407eb7f5</code> |
+| <code>patches_nrm.dds</code> | 1398256 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>41dff4a0f2ab9050b52780aa1082d39c52e7efb027e772450c012db860429456</code> |

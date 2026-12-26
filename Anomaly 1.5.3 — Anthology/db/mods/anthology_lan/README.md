@@ -1,12 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# anthology_lan
 
-# anthology&#95;lan
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 4 · 859.63 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [anthology&#95;lan&#95;compat.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_lan/anthology_lan_compat.xdb0) | 539.0 КБ | `0541f7f93e9f` |
-| [anthology&#95;network.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_lan/anthology_network.xdb0) | 858.94 МБ | `a57462f0b7d8` |
-| [zzz&#95;anth&#95;dm&#95;entry.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_lan/zzz_anth_dm_entry.xdb0) | 97.5 КБ | `708663de981a` |
-| [zz&#95;anthology&#95;dm&#95;steam.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_lan/zz_anthology_dm_steam.xdb0) | 52.0 КБ | `c2b450eb0196` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>anthology_network.xdb0</code> | 858937986 | <code>game-260-a57462f0b7d8e53d-db_mods_anthology_lan_anthology_network.xdb0</code> | <code>a57462f0b7d8e53d35f8018086f7a94015d504ee3a2e346e6d14165815db6967</code> |

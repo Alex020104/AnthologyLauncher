@@ -1,0 +1,99 @@
+-- Migrate the existing STORYLINES squad, never respawn its members.
+local REPAIR = "storylines_brodyaga_factory_v2"
+local SMART = "jup_a9"
+local POINT = vector():set(240.09999424219, 28.247809947986, -455.00000691414)
+local VERTEX = 1124894
+local GAME_VERTEX = 4705
+local next_update = 0
+local warned = false
+local prepared_squad_id = nil
+
+local function assign_factory(squad, smart)
+    squad.action_condlist = ini_sys:r_string_to_condlist("brodyaga_squad", "target_smart")
+    -- His exclusive is far from the smart centre. Keep him on the job.
+    squad.always_arrived = true
+    squad.assigned_target_id = smart.id
+    squad.current_target_id = smart.id
+    squad.current_action = 1
+    squad.stay_time = game.get_game_time()
+    -- Native assignment clears the former smart's jobs and offline routes.
+    smart:on_reach_target(squad)
+    smart:on_after_reach(squad)
+    prepared_squad_id = squad.id
+end
+
+function actor_on_update()
+    if not db or not db.actor or not level or level.name() ~= "jupiter" then return end
+    local now = time_global()
+    if now < next_update then return end
+    next_update = now + 5000
+    local sim = alife()
+    if not sim then return end
+    local se = get_story_se_object("brodyaga")
+    local squad = get_story_se_object("brodyaga_squad")
+    if not (sim and se and squad and se:alive()) then return end
+    if se:section_name() ~= "brodyaga" or squad:section_name() ~= "brodyaga_squad" then return end
+    if se.group_id ~= squad.id or se_load_var(se.id, se:name(), "companion") then return end
+    if sim:has_info(se.id, "npcx_is_companion") then return end
+    local board = SIMBOARD
+    local smart = board and board.smarts_by_names and board.smarts_by_names[SMART]
+    if not (smart and board.smarts and board.smarts[smart.id]
+        and smart.b_registred and smart.is_on_actor_level and smart.stalker_jobs) then return end
+
+    local repaired = se_load_var(se.id, se:name(), REPAIR)
+    if not repaired then
+        -- Do not move already-finished NPCs out from under older saves.
+        if has_alife_info("brodyaga_cs_story_dialog2_bil") then return end
+        -- TeleportSquad also clears saved offline vertices for all members.
+        -- Give the companions the smart's normal space, not the leader's cell.
+        TeleportSquad(squad, smart.position, smart.m_level_vertex_id, smart.m_game_vertex_id)
+        assign_factory(squad, smart)
+        -- Register while at the smart, then move the leader to his exclusive.
+        -- Otherwise a distant point can leave him in the "arriving" job.
+        -- Cross-table entry for VERTEX; the smart centre has a different vertex.
+        sim:teleport_object(se.id, GAME_VERTEX, VERTEX, POINT)
+        se_save_var(se.id, se:name(), REPAIR, "pending")
+        printf("STORYLINES Anthology: Brodyaga factory v2 moved existing NPC [%s] and squad [%s]",
+            tostring(se.id), tostring(squad.id))
+        -- Native teleport switches objects offline. Never reuse an old client.
+        return
+    end
+    if prepared_squad_id ~= squad.id then assign_factory(squad, smart) end
+    local npc = level.object_by_id(se.id)
+    local st = db.storage[se.id]
+    if not (npc and npc:alive() and st and st.state_mgr) then return end
+    if repaired == "pending" then
+        npc:set_npc_position(POINT)
+        npc:set_dest_game_vertex_id(GAME_VERTEX)
+        se_save_var(se.id, se:name(), REPAIR, "positioned")
+    end
+    if st.section_logic ~= "logic@storylines_brodyaga" then
+        -- Loaded saves can restore the generic squad job over the new config.
+        -- Reassign through the smart so its occupation tables stay consistent.
+        local info = smart.npc_info and smart.npc_info[se.id]
+        if not info then return end
+        smart:clear_job(se.id)
+        info.job = nil
+        info.current_index = 1
+        smart:select_npc_job(info, true)
+        if st.section_logic ~= "logic@storylines_brodyaga" and not warned then
+            warned = true
+            printf("STORYLINES Anthology: Brodyaga is waiting for the factory exclusive job")
+        end
+    end
+    if st.section_logic == "logic@storylines_brodyaga" and repaired ~= true then
+        se_save_var(se.id, se:name(), REPAIR, true)
+        printf("STORYLINES Anthology: Brodyaga factory v2 exclusive talk job ready [%s]", tostring(se.id))
+    end
+end
+
+function actor_on_game_load()
+    next_update = 0
+    warned = false
+    prepared_squad_id = nil
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    RegisterScriptCallback("on_game_load", actor_on_game_load)
+end

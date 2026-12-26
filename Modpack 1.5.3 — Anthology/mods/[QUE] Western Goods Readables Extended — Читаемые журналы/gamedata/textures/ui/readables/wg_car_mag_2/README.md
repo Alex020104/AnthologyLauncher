@@ -1,13 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_car_mag_2
 
-# wg&#95;car&#95;mag&#95;2
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 167.77 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_car_mag_2/page_2.dds) | 33.55 МБ | `29e5010aecef` |
-| [page&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_car_mag_2/page_3.dds) | 33.55 МБ | `902ae5c021c0` |
-| [page&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_car_mag_2/page_4.dds) | 33.55 МБ | `3d46cb24fbe5` |
-| [page&#95;5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_car_mag_2/page_5.dds) | 33.55 МБ | `d498ff7deb57` |
-| [page&#95;6.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_car_mag_2/page_6.dds) | 33.55 МБ | `98db16116573` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_2.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>29e5010aecef3dd04a9e14b92e18dc716d880783d3334d26f8593fa5a78432b2</code> |
+| <code>page_3.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>902ae5c021c0f14662228e7715b86721802f0934bf52aaaea73bb0c4a6fd3c6e</code> |
+| <code>page_4.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>3d46cb24fbe5fc8cb61a59dd3898028cf7f3af1c015526e0df6d048e78e121de</code> |
+| <code>page_5.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>d498ff7deb57c1f91d0f5a9135e281293865dfec212c0914aeacf1c30c630cbe</code> |
+| <code>page_6.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>98db161165733bef6c21e3237d0d72797ac6a9f38df28bd20d9997d4e27f043c</code> |

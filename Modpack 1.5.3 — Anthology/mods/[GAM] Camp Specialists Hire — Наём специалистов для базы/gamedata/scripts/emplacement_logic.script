@@ -1,0 +1,402 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+local HI = has_alife_info
+local GI = give_info
+local DI = disable_info
+function NI(str)
+	return not (has_alife_info(str))
+end
+
+local GAME_OBJECT_ENEMY = game_object.enemy
+
+--[[----------------------------------------------------------------------------------------------------
+	Utilities
+------------------------------------------------------------------------------------------------------]]
+function level_vertex_id(pos)
+	if (pos) then
+		for k=0,10 do
+			local vec = vector():set(pos.x,pos.y + k*0.1,pos.z)
+			local vid = level.vertex_id(vec)
+			if (vid and vid >= 0 and vid < 4294967295 and (level.vertex_position(vid):distance_to_sqr(pos) < 1)) then
+				--STM_MGR:DEBUG("Good vid [%s] vid:%s pos:%s vec:%s",k,vid,pos,vec)
+				return vid
+			end
+		end
+	end
+end
+
+function get_scheme_beh(oid)
+	return oid and db.storage[oid] and db.storage[oid].beh
+end
+
+function move_to_vid(self,vid)
+	self.object:set_path_type(game_object.level_path)
+	self.object:set_desired_direction()
+	self.st.assist_point = utils_obj.send_to_nearest_accessible_vertex(self.object,vid)
+end
+
+function emplacement_attach(npc,obj)
+	npc:attach_vehicle(obj)
+	
+	if (npc:id() ~= AC_ID) then
+		local beh = get_scheme_beh(npc:id())
+		if (beh) then
+			beh.stm_last_change_timer = time_global() + 5000
+		end
+	end
+end
+
+function emplacement_detach(npc,pos)
+	npc:detach_vehicle()
+	-- Never teleport an NPC into a shared waypoint or the physics shell.
+	if (pos and npc:id()==AC_ID) then npc:set_npc_position(pos) end
+	
+	if (npc:id() ~= AC_ID) then
+		local beh = get_scheme_beh(npc:id())
+		if (beh) then
+			beh.stm_last_change_timer = time_global() + 5000
+		end
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Main
+------------------------------------------------------------------------------------------------------]]
+local STM_GUN_USING = {}
+
+function save_state(m_data)
+	STM_GUN_USING = {}
+	for oid,obj in pairs(db.emplacements) do
+		local npc = obj:get_stmgun() and obj:get_stmgun():GetOwner()
+		if (npc) then
+			STM_GUN_USING[npc:id()] = obj:id()
+		end
+	end
+	m_data.GT_STM_GUN_USING = STM_GUN_USING
+end
+
+function load_state(m_data)
+	STM_GUN_USING = m_data.GT_STM_GUN_USING or {}
+end
+
+function on_level_changing()
+	STM_GUN_USING = {}
+end
+
+function actor_on_first_update()
+	for npc_id,obj_id in pairs(STM_GUN_USING) do
+		local npc = STM_MGR:object_by_id(npc_id)
+		local obj = STM_MGR:object_by_id(obj_id)
+		if (not XrrPeering and level.name()~="l01_escape" and npc and obj and IsStalker(npc)
+			and IsStmgun(obj) and npc:alive() and not STM_MGR:retiring(obj)
+			and not npc:get_attached_vehicle() and obj:get_stmgun() and not obj:get_stmgun():GetOwner()) then
+			npc:attach_vehicle(obj)
+		end
+	end
+	STM_GUN_USING = {}
+end
+
+function actor_on_before_hit(shit,bone_id,flags)
+	local wpn = shit.draftsman and shit.draftsman:get_attached_vehicle()
+	if (wpn and (wpn:id() == shit.weapon_id) and IsStmgun(wpn)) then
+		--STM_MGR:DEBUG("[%s] use [%s] hit [%s] relation %s",shit.draftsman:name(),wpn:name(),db.actor:name(),shit.draftsman:relation(db.actor))
+		if (shit.draftsman:relation(db.actor) < game_object.enemy) then
+			-- Don't harm friends.
+			flags.ret_value = false
+			return
+		end
+	end
+end
+
+function npc_on_before_hit(npc,shit,bone_id,flags)
+	-- Only physical contact with a registered scene object, never generic damage.
+	if shit.type==hit.strike and shit.draftsman and db.emplacements
+		and db.emplacements[shit.draftsman:id()] and IsStmgun(shit.draftsman) then
+		flags.ret_value=false
+		return
+	end
+	if not (shit.draftsman) then
+		return
+	end
+	
+	if (shit.draftsman:id() == AC_ID) then
+		-- Actor can hurt everyone and suffer the consequences.
+		return
+	end
+	
+	local wpn = shit.draftsman:get_attached_vehicle()
+	if (wpn and IsStmgun(wpn) and (wpn:id() == shit.weapon_id)) then
+		if (shit.draftsman:id() == npc:id()) then
+			-- Don't self harm.
+			flags.ret_value = false
+			return
+		end
+		if (shit.draftsman:relation(npc) < game_object.enemy) then
+			-- Don't harm friends.
+			flags.ret_value = false
+			return
+		end
+	end
+end
+
+function npc_on_eval_danger(npc,flags)
+	if not (flags.ret_value) then
+		return
+	end
+	if (npc:get_attached_vehicle() and IsStmgun(npc:get_attached_vehicle())) then
+		flags.ret_value = false
+		return
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Logic
+------------------------------------------------------------------------------------------------------]]
+function emplacement_beh_init(npc,ini,section,st,scheme)
+	st.emplacement_beh = true
+	st.emplacement_sec = ini:r_string_ex(section,"emplacement")
+	local str = SYS_GetParam(0,st.emplacement_sec,"waypoint")
+	local pos = STM_MGR:read_pos(str)
+	st.vid = pos and level.vertex_id(pos)
+	if st.vid and (st.vid < 0 or st.vid >= 4294967295) then st.vid=nil end
+	st.pos = st.vid and level.vertex_position(st.vid)
+	
+	st.net_spawn_pos = st.pos
+end
+
+function emplacement_beh_main(self)
+	local obj = self.st.emplacement_sec and get_story_object(self.st.emplacement_sec)
+	local mgr = obj and obj:binded_object()
+	if not mgr or XrrPeering or level.name()=="l01_escape" or STM_MGR:retiring(obj) then return end
+	local occupant=mgr:GetOwner()
+	if occupant and occupant:id()~=self.object:id() then return end
+	
+	-- Remove saved enemy.
+	if (self.st.stm_enemy_id) then
+		local ene = STM_MGR:object_by_id(self.st.stm_enemy_id)
+		self.st.stm_is_enemy = true
+		if not (ene and xr_combat_ignore.is_enemy(self.object,ene)) then
+			self.st.stm_enemy_id = nil
+		end
+		self.st.stm_is_enemy = false
+	end
+	
+	-- Meet no gtfo.
+	meet_no_gtfo(self.object)
+	
+	-- If is using, keep using.
+	local use = self.object:get_attached_vehicle()
+	if (use) then
+		if (self.object:mental_state() ~= anim.danger) then
+			self.object:set_mental_state(anim.danger)
+		end
+		if (use:id() == obj:id()) then
+			return
+		end
+		-- Using an emplacement but not the correct one, kick out and go get the correct one.
+		emplacement_detach(self.object,self.st.pos)
+	end
+	
+	if not (self.st.vid) then
+		return
+	end
+	
+	-- Try to reach the waypoint.
+	if (self.st.vid ~= self.object:level_vertex_id()) then
+		move_to_vid(self,self.st.vid)
+		state_mgr.set_state(self.object,self.st.run_animation,nil,nil,nil,{fast_set = true})
+		return
+	end
+	
+	-- Standing animation.
+	if (state_mgr.get_state(self.object) ~= "assault_no_wpn") then
+		local dir = vector():sub(obj:position(),self.object:position())
+		dir.y = 0
+		state_mgr.set_state(self.object,"assault_no_wpn",nil,nil,{look_dir = dir:normalize()},{fast_set = true})
+	end
+	
+	-- Strap weapon on the back.
+	if (self.object:active_item() and not self.object:weapon_strapped()) then
+		return
+	end
+	
+	-- Occupancy may have changed during movement.
+	if mgr:GetOwner() then return end
+	
+	-- Attach.
+	emplacement_attach(self.object,obj)
+end
+
+function emplacement_beh_finalize(self)
+	if (self.object:get_attached_vehicle()) then
+		emplacement_detach(self.object,self.st.pos)
+	end
+end
+
+function meet_no_gtfo(npc)
+	local oid = npc:id()
+	local met = db.storage[oid] and db.storage[oid].meet
+	if (met and met.dtimer) then
+		met.dtimer = nil
+		met.gtfo = nil
+	end
+end
+
+xr_conditions.emplacement_smart_defender = function(act,npc,p)
+	if not (npc and IsStalker(npc)) then
+		return false
+	end
+	
+	if not (string.find(npc:name(),"sim_default")) then
+		return false
+	end
+	
+	local com = get_object_community(npc)
+	if (com == "zombied") then
+		return false
+	end
+	
+	if (p) then
+		for k=1,#p do
+			if (com == p[k]) then
+				break
+			end
+			if (k == #p) then
+				return false
+			end
+		end
+	end
+	
+	return true
+end
+
+xr_conditions.emplacement_combat_ignore = function(ene,npc,p)
+--[[
+	return true: Keep using the emplacement.
+	return false: Drop the emplacement and fight with personal weapons.
+--]]
+	local beh = get_scheme_beh(npc:id())
+	if not (beh) then
+		return false
+	end
+	
+	-- Validate saved enemy to remove.
+	if (beh.stm_is_enemy) then
+		return (npc:relation(ene) < GAME_OBJECT_ENEMY)
+	end
+	
+	-- Save enemy.
+	if (npc:relation(ene) < GAME_OBJECT_ENEMY) then
+		return true
+	end
+	
+	beh.stm_enemy_id = ene:id()
+	
+	local obj = beh.emplacement_sec and get_story_object(beh.emplacement_sec)
+	local mgr = obj and obj:binded_object()
+	if not (mgr) then
+		return false
+	end
+	
+	-- If just attach/detach recently, don't change state for a little while.
+	if (beh.stm_last_change_timer and beh.stm_last_change_timer > time_global()) then
+		return npc:get_attached_vehicle() and true or false
+	end
+	
+	local npc_pos = npc:position()
+	local ene_pos = ene:position()
+	
+	-- The enemy must be in firing angle.
+	if not (mgr:InFiringAngle(ene_pos)) then
+		--if (mgr:IsDebugName()) then STM_MGR:DEBUG("Fighting normally [%s][%s] %s %s who:%s",npc:name(),ene:name(),npc:relation(ene),ene:relation(npc),who and who:name()) end
+		if (npc:get_attached_vehicle()) then
+			emplacement_detach(npc,beh.pos)
+		end
+		return false
+	end
+	
+	-- The gunner is closer to the emplacement than the enemy, rush to main the emplacement.
+	local obj_pos = obj:position()
+	if not (npc_pos:distance_to_sqr(obj_pos) < npc_pos:distance_to_sqr(ene_pos)) then
+		--if (mgr:IsDebugName()) then STM_MGR:DEBUG("Fighting normally [%s][%s] %s %s who:%s",npc:name(),ene:name(),npc:relation(ene),ene:relation(npc),who and who:name()) end
+		if (npc:get_attached_vehicle()) then
+			emplacement_detach(npc,beh.pos)
+		end
+		return false
+	end
+	
+	-- Keep using the emplacement.
+	return true
+end
+
+xr_conditions.emplacement_npc_has_enemy = function(act,npc,p)
+	return STM_MGR:GetStmEnemy(npc) and true or false
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Custom
+------------------------------------------------------------------------------------------------------]]
+function custom_beh_init(npc,ini,section,st,scheme)
+	local str = ini:r_string_ex(section,"waypoint")
+	local pos = STM_MGR:read_pos(str)
+	st.vid = pos and level.vertex_id(pos)
+	if st.vid and (st.vid < 0 or st.vid >= 4294967295) then st.vid=nil end
+	st.pos = st.vid and level.vertex_position(st.vid)
+	st.dir = STM_MGR:read_dir(str)
+	
+	local tmp = str and str_explode(str,"|")
+	st.anim_waypoint = tmp and tmp[1]
+	
+	st.net_spawn_pos = st.pos
+end
+
+function custom_beh_main(self)
+	if not (self.st.vid) then
+		return
+	end
+	
+	if (self.st.vid ~= self.object:level_vertex_id()) then
+		move_to_vid(self,self.st.vid)
+		state_mgr.set_state(self.object,self.st.run_animation,nil,nil,nil,{fast_set = true})
+		return
+	end
+	
+	if (state_mgr.get_state(self.object) ~= self.st.anim_waypoint) then
+		state_mgr.set_state(self.object,self.st.anim_waypoint,nil,nil,{look_dir = self.st.dir},{fast_set = true})
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Registers
+------------------------------------------------------------------------------------------------------]]
+function on_game_start()
+	RegisterScriptCallback("save_state",save_state)
+	RegisterScriptCallback("load_state",load_state)
+	RegisterScriptCallback("on_level_changing",on_level_changing)
+	RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+	RegisterScriptCallback("actor_on_before_hit",actor_on_before_hit)
+	RegisterScriptCallback("npc_on_before_hit",npc_on_before_hit)
+	RegisterScriptCallback("npc_on_eval_danger",npc_on_eval_danger)
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Overrides
+------------------------------------------------------------------------------------------------------]]
+function states()
+	return {
+		stm_stay_wall_wpn = {
+			weapon		= "unstrapped",
+			movement	= move.stand,
+			mental		= anim.free,
+			bodystate	= move.standing,
+			animstate	= nil,
+			animation	= "stm_stay_wall_wpn",
+		},
+	}
+end
+copy_table(state_lib.states,states())

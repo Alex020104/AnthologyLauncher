@@ -1,0 +1,314 @@
+-- Camp Specialists Hire: Anthology addon for the hired personal Guide.
+--
+-- Anthology reworked the Zone: it has many new / renamed levels, and its
+-- global_position.script puts EVERY level at the same global offset. Fair Fast
+-- Travel then measures cross-level trips as the difference of local coordinates,
+-- so fares and travel time are meaningless. This addon:
+--   1) registers every ordinary (non-laboratory) Anthology level as a route of
+--      the personal Guide dialogue (dm_csp_personal_guide.xml of this addon);
+--   2) gives Fair Fast Travel a real cross-level distance, computed from the
+--      level rectangles of the Anthology global map (game_maps_single.ltx,
+--      global_rect), so the fare and travel time depend on the real distance;
+--   3) tells Fair Fast Travel which new levels are "northern" (Brain Scorcher
+--      gate), the same way it does for the original northern maps.
+-- Laboratories, underground levels and interiors are intentionally NOT routes.
+
+local ROUTES = {
+    "l01_escape",
+    "k00_marsh",
+    "predbannik",
+    "puzir",
+    "y04_pole",
+    "k01_darkscape",
+    "black_valley",
+    "aver",
+    "l02_garbage",
+    "l03_agroprom",
+    "l04_darkvalley",
+    "l05_bar",
+    "l06_rostok",
+    "l08_yantar",
+    "l07_military",
+    "k02_trucks_cemetery",
+    "topi",
+    "la14_rostok_factory",
+    "prostranstvenniy_puzir",
+    "grimwood",
+    "secret_forest",
+    "kanion",
+    "vokzal",
+    "l09_deadcity",
+    "okrest",
+    "church",
+    "y05_anomles",
+    "az_radar",
+    "niichaz",
+    "l10_red_forest",
+    "l10_radar",
+    "l10_limansk",
+    "l11_hospital",
+    "l11_pripyat",
+    "pripyat",
+    "l12_stancia",
+    "l13_generators",
+    "la02_garbage",
+    "la04_darkdolina",
+    "la19_country",
+    "la17_outskirts",
+    "la22_forest",
+    "poselok_ug",
+    "way_in_zone",
+    "la06_science_station",
+    "jupiter",
+    "kurchatov_37",
+    "deadlake",
+    "la09_swamp",
+    "promzona",
+    "zaton",
+    "kasiani",
+    "sad",
+    "la23_oldroad"
+}
+
+-- centre of every level on the Anthology global map (texture pixels),
+-- from game_maps_single.ltx [<level>] global_rect
+local LEVEL_CENTER_PX = {
+    k00_marsh = { 1211, 2887 },
+    l01_escape = { 1467, 2826 },
+    l02_garbage = { 1490, 2469 },
+    l03_agroprom = { 1277, 2528 },
+    k01_darkscape = { 1884, 2808 },
+    l04_darkvalley = { 1814, 2435 },
+    l05_bar = { 1506, 2172 },
+    l06_rostok = { 1358, 2172 },
+    l07_military = { 1533, 1921 },
+    l08_yantar = { 1198, 2257 },
+    l09_deadcity = { 1355, 1930 },
+    l10_limansk = { 1148, 1594 },
+    l10_radar = { 1671, 1701 },
+    l10_red_forest = { 1313, 1722 },
+    l11_hospital = { 1246, 1356 },
+    l11_pripyat = { 1652, 1370 },
+    l12_stancia = { 1514, 918 },
+    l13_generators = { 1506, 664 },
+    l03u_agr_underground = { 1279, 2514 },
+    l04u_labx18 = { 1906, 2464 },
+    l08u_brainlab = { 1141, 2194 },
+    l10u_bunker = { 1624, 1719 },
+    l12u_sarcofag = { 1453, 932 },
+    l12u_control_monolith = { 1453, 932 },
+    l13u_warlab = { 1572, 658 },
+    zaton = { 2474, 956 },
+    jupiter = { 2388, 1363 },
+    jupiter_underground = { 2470, 1530 },
+    pripyat = { 1931, 1376 },
+    labx8 = { 1898, 1260 },
+    k02_trucks_cemetery = { 576, 2686 },
+    fake_start = { 10, 20 },
+    y04_pole = { 1692, 2764 },
+    sad = { 2610, 517 },
+    kurchatov_37 = { 2738, 1426 },
+    black_valley = { 1908, 2144 },
+    predbannik = { 1568, 3308 },
+    aver = { 1645, 2303 },
+    puzir = { 1619, 2595 },
+    la06_science_station = { 2416, 1832 },
+    la22_forest = { 2820, 1974 },
+    la09_swamp = { 2797, 1142 },
+    kasiani = { 3223, 532 },
+    la19_country = { 2986, 2848 },
+    la02_garbage = { 2444, 2416 },
+    la04_darkdolina = { 2739, 2519 },
+    la14_rostok_factory = { 871, 2888 },
+    vokzal = { 898, 1914 },
+    topi = { 961, 2667 },
+    la17_outskirts = { 2196, 3286 },
+    labx5 = { 1442, 2876 },
+    labx14 = { 1518, 2106 },
+    promzona = { 3346, 1156 },
+    deadlake = { 3344, 1522 },
+    y05_anomles = { 1374, 1440 },
+    labx27 = { 1408, 2458 },
+    labx7 = { 1989, 2130 },
+    poselok_ug = { 3286, 2304 },
+    way_in_zone = { 3347, 1862 },
+    prostranstvenniy_puzir = { 412, 2928 },
+    digger_stash = { 499, 2902 },
+    station_digger = { 1989, 2185 },
+    la23_oldroad = { 2106, 826 },
+    okrest = { 1090, 1929 },
+    grimwood = { 804, 2378 },
+    az_radar = { 488, 1943 },
+    lab_audron = { 583, 1842 },
+    bar_stalker = { 342, 1992 },
+    l15u_pripyat_und = { 348, 2060 },
+    collaider = { 3378, 1041 },
+    labx2 = { 2223, 3201 },
+    labx3 = { 832, 2892 },
+    labx6 = { 2754, 2531 },
+    secret_forest = { 556, 2273 },
+    kanion = { 768, 1918 },
+    okrest_und_bar = { 1186, 1992 },
+    okrest_und_bunker = { 1069, 1907 },
+    okrest_und_fallstation = { 1050, 2033 },
+    okrest_und_lab_24 = { 1164, 2026 },
+    okrest_und_mtrs = { 1014, 2032 },
+    office = { 349, 3457 },
+    niichaz = { 174, 3352 },
+    church = { 1228, 2066 },
+    collector22 = { 1279, 2190 },
+    labx11 = { 1794, 1635 }
+}
+
+local METERS_PER_PX = 3.0        -- calibrated on the original Cordon -> Garbage -> ... chain
+local NORTH_PX_Y = 1760          -- levels above this line of the global map are "northern"
+
+local function log(fmt, ...)
+    local args = { ... }
+    pcall(function()
+        local dbg = false
+        if ui_mcm and ui_mcm.get then
+            local v = ui_mcm.get("csp/settings/debug")
+            dbg = (v == true or v == 1)
+        end
+        if dbg then
+            local unpack_fn = unpack or table.unpack
+            printf("[csp_guide_anthology] " .. tostring(fmt), unpack_fn(args))
+        end
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- 1) routes
+-- ---------------------------------------------------------------------------
+local routes_registered = false
+local function register_routes()
+    if routes_registered then return true end
+    local hire = rawget(_G, "camp_specialists_hire")
+    if type(hire) ~= "table" then
+        pcall(function() hire = camp_specialists_hire end)
+    end
+    if type(hire) ~= "table" or type(hire.register_guide_route) ~= "function" then return false end
+    for _, lvl in ipairs(ROUTES) do
+        pcall(hire.register_guide_route, lvl, { level = lvl })
+    end
+    routes_registered = true
+    log("registered %d guide routes", #ROUTES)
+    return true
+end
+
+-- ---------------------------------------------------------------------------
+-- 2) real cross-level distance for Fair Fast Travel
+-- ---------------------------------------------------------------------------
+local local_center_cache = {}
+
+local function level_name_of(lvid)
+    local n = nil
+    pcall(function() n = alife():level_name(lvid) end)
+    return n
+end
+
+-- average position of the smart terrains of a level = approximate local centre
+local function local_center(lvid)
+    local c = local_center_cache[lvid]
+    if c then return c end
+    local sx, sz, cnt = 0, 0, 0
+    pcall(function()
+        if SIMBOARD and SIMBOARD.smarts then
+            for sid, entry in pairs(SIMBOARD.smarts) do
+                local se = (entry and entry.smrt) or alife_object(sid)
+                if se and se.m_game_vertex_id and se.position then
+                    local id = game_graph():vertex(se.m_game_vertex_id):level_id()
+                    if id == lvid then
+                        sx = sx + se.position.x
+                        sz = sz + se.position.z
+                        cnt = cnt + 1
+                    end
+                end
+            end
+        end
+    end)
+    if cnt >= 2 then
+        c = { x = sx / cnt, z = sz / cnt }
+        local_center_cache[lvid] = c
+        return c
+    end
+    return { x = 0, z = 0 }
+end
+
+local function global_xz(pos, lvid)
+    local name = level_name_of(lvid)
+    local px = name and LEVEL_CENTER_PX[name]
+    if not (px and pos) then return nil end
+    local lc = local_center(lvid)
+    return px[1] * METERS_PER_PX + (pos.x - lc.x),
+           -px[2] * METERS_PER_PX + (pos.z - lc.z)
+end
+
+local function as_pos(p)
+    if p == nil then return nil end
+    local pp = nil
+    pcall(function() pp = p.position end)
+    return pp or p
+end
+
+local function install_distance()
+    local ft = rawget(_G, "game_fast_travel")
+    if type(ft) ~= "table" then pcall(function() ft = game_fast_travel end) end
+    if type(ft) ~= "table" then return false end
+    if ft.__csp_anth_dist then return true end
+    local orig = ft.global_distance_between
+    if type(orig) ~= "function" then return false end
+    ft.global_distance_between = function(o1, lv1, o2, lv2)
+        if lv1 ~= nil and lv2 ~= nil and lv1 ~= lv2 then
+            local ok, d = pcall(function()
+                local x1, z1 = global_xz(as_pos(o1), lv1)
+                local x2, z2 = global_xz(as_pos(o2), lv2)
+                if x1 and x2 then
+                    local dx, dz = x1 - x2, z1 - z2
+                    return math.sqrt(dx * dx + dz * dz)
+                end
+                return nil
+            end)
+            if ok and d then return d end
+        end
+        return orig(o1, lv1, o2, lv2)
+    end
+    ft.__csp_anth_dist = true
+    log("cross-level distance installed")
+    return true
+end
+
+-- ---------------------------------------------------------------------------
+-- 3) northern levels for the scorcher gate
+-- ---------------------------------------------------------------------------
+local north_ref = nil
+local function fill_northern()
+    local ft = rawget(_G, "game_fast_travel")
+    if type(ft) ~= "table" then return end
+    local nm = ft.northern_maps
+    if type(nm) ~= "table" or nm == north_ref then return end
+    for name, px in pairs(LEVEL_CENTER_PX) do
+        if nm[name] == nil then nm[name] = (px[2] < NORTH_PX_Y) and true or false end
+    end
+    north_ref = nm
+end
+
+-- called by the main script before every guide route check / trip
+function prepare()
+    pcall(register_routes)
+    pcall(install_distance)
+    pcall(fill_northern)
+end
+
+function on_game_start()
+    pcall(register_routes)
+    pcall(install_distance)
+    if RegisterScriptCallback then
+        pcall(RegisterScriptCallback, "actor_on_first_update", function()
+            prepare()
+        end)
+    end
+end
+
+pcall(register_routes)

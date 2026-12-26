@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_strana_igr_mag_1
 
-# wg&#95;strana&#95;igr&#95;mag&#95;1
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 33.55 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/ui/readables/wg_strana_igr_mag_1/page_1.dds) | 33.55 МБ | `d5a18dfc72d5` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_1.dds</code> | 33554560 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>d5a18dfc72d58610110c6972fd55cab5f20b41a4234cffe0ca252e3289af13c3</code> |

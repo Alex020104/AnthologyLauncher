@@ -1,0 +1,256 @@
+-- Camp Specialists Hire: Fair Fast Travel NPC-guide fix for STALKER ANTHOLOGY.
+--
+-- Symptom (log): taking a trip from a NOT hired NPC guide (e.g. the Bar navigator)
+-- ends in "[BusyHandsDebug] Runtime Error  w_vec3 / _g.script(443) change_level_now"
+-- and the game must be restarted.
+--
+-- Cause: the Fair Fast Travel guide module (game_guide_travel) was written for vanilla
+-- Anomaly / GAMMA, where mlr_utils.CLT maps a guide spot to COORDINATES
+--   escape_guid = { x, y, z, level_vertex_id, game_vertex_id }.
+-- In Anthology mlr_utils.CLT maps it to a SMART TERRAIN NAME
+--   escape_guid = "esc_smart_terrain_2_12".
+-- FFT then reads gs[1], gs[2], gs[3], gs[4], gs[5] of a string -> nil, builds a broken
+-- destination and sends it to change_level_now, which crashes the script engine.
+--
+-- Fix (no file of Fair Fast Travel or Anthology is replaced):
+--   1) every guide spot of game_guide_travel.guidespots that is a smart terrain NAME is
+--      converted, in FFT's own copy only (mlr_utils.CLT stays untouched, Anthology's
+--      own code still needs the names), into { x, y, z, lvid, gvid } taken from that
+--      smart terrain, i.e. exactly where Anthology's own guide would put you;
+--   2) game_guide_travel.move_to_new_map refuses a destination that is still invalid
+--      (message instead of a crash);
+--   3) _G.change_level_now never sends a packet with a missing / invalid position,
+--      angle, level vertex or game vertex: it logs and aborts.
+-- Harmless in vanilla Anomaly / GAMMA: nothing there is a string, nothing is converted.
+
+local function log(fmt, ...)
+    local args = { ... }
+    pcall(function()
+        local dbg = false
+        if ui_mcm and ui_mcm.get then
+            local v = ui_mcm.get("csp/settings/debug")
+            dbg = (v == true or v == 1)
+        end
+        if dbg then
+            local unpack_fn = unpack or table.unpack
+            printf("[csp_fft_anthology_fix] " .. tostring(fmt), unpack_fn(args))
+        end
+    end)
+end
+
+local function tip(text)
+    pcall(function() news_manager.send_tip(db.actor, text, nil, nil, 6000) end)
+end
+
+local function num_ok(v)
+    return type(v) == "number" and v == v and v > -1e9 and v < 1e9
+end
+
+local function vec_ok(v)
+    if v == nil then return false end
+    local ok, res = pcall(function() return num_ok(v.x) and num_ok(v.y) and num_ok(v.z) end)
+    return ok and res == true
+end
+
+-- smart terrain name -> { x, y, z, lvid, gvid }
+local function resolve(name)
+    local t = nil
+    pcall(function()
+        local se = SIMBOARD and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names[name]
+        if se and se.position and se.m_level_vertex_id and se.m_game_vertex_id then
+            t = { se.position.x, se.position.y, se.position.z, se.m_level_vertex_id, se.m_game_vertex_id }
+        end
+    end)
+    return t
+end
+
+local function guide_module()
+    local m = rawget(_G, "game_guide_travel")
+    if type(m) ~= "table" then pcall(function() m = game_guide_travel end) end
+    if type(m) == "table" then return m end
+    return nil
+end
+
+-- convert the string entries of FFT's guidespot table; returns the number converted
+function ensure_guidespots()
+    local m = guide_module()
+    if not (m and type(m.guidespots) == "table") then return 0 end
+    local n = 0
+    for k, v in pairs(m.guidespots) do
+        if type(v) == "string" then
+            local t = resolve(v)
+            if t then
+                m.guidespots[k] = t
+                n = n + 1
+            else
+                log("guidespot %s -> smart %s not found (yet)", tostring(k), tostring(v))
+            end
+        end
+    end
+    if n > 0 then log("converted %d guide spots from smart names to coordinates", n) end
+    return n
+end
+
+local function spot_valid(m, spot)
+    local gs = m.guidespots and spot and m.guidespots[spot]
+    return type(gs) == "table" and num_ok(gs[1]) and num_ok(gs[2]) and num_ok(gs[3])
+        and tonumber(gs[4]) ~= nil and tonumber(gs[5]) ~= nil
+end
+
+-- Routes of the vanilla guides (Tourist, Garik, ...) that point to a guide spot which
+-- Anthology does not have at all (jupiter_underground_2_guid, mil_freedom_guid: no entry
+-- in mlr_utils.CLT, the underground level is not in Anthology). FFT then has no
+-- coordinates, generate_trip_parameters returns early, dest.time stays nil and
+-- get_guidespot_fare crashes (game_guide_travel.script:395) as soon as the player talks
+-- to the guide. Such routes are removed from the guide's route table, so they are neither
+-- listed nor priced nor offered. Western Goods routes (they carry a "name") are left alone.
+local function prune_invalid_routes()
+    local m = guide_module()
+    if not (m and type(m.guides) == "table" and type(m.guidespots) == "table") then return 0 end
+    local n = 0
+    for g, gd in pairs(m.guides) do
+        if type(gd) == "table" then
+            local drop = nil
+            for spot, data in pairs(gd) do
+                if spot ~= "cfg" and m.guidespots[spot] == nil
+                   and not (type(data) == "table" and data.name) then
+                    drop = drop or {}
+                    drop[#drop + 1] = spot
+                end
+            end
+            if drop then
+                for _, spot in ipairs(drop) do
+                    gd[spot] = nil
+                    n = n + 1
+                    log("removed route %s of guide %s: no such guide spot in Anthology", tostring(spot), tostring(g))
+                end
+            end
+        end
+    end
+    return n
+end
+
+-- Garik (Yanov station guide) gets the route "To the Pripyat Outskirts": the Laundry,
+-- smart terrain pri_a15 = mlr_utils.CLT["out_entrance"] (where the Tourist stands).
+-- The spot exists in Anthology's own table, FFT just has no route to it for Garik.
+-- The dialogue phrase is added by modxml_csp_garik_outskirts.script.
+local GARIK = "guid_jup_stalker_garik"
+local OUTSKIRTS = "out_entrance"
+
+local function ensure_outskirts_route()
+    local m = guide_module()
+    if not (m and type(m.guides) == "table" and type(m.guidespots) == "table") then return end
+    if m.guidespots[OUTSKIRTS] == nil then return end
+    if type(m.levels_by_guidespot_name) ~= "table" then m.levels_by_guidespot_name = {} end
+    if not m.levels_by_guidespot_name[OUTSKIRTS] then m.levels_by_guidespot_name[OUTSKIRTS] = "pripyat" end
+    local gd = m.guides[GARIK]
+    if type(gd) == "table" and not gd[OUTSKIRTS] then
+        gd[OUTSKIRTS] = { vcost = 3000, fmult = 1.18, level = "pripyat", name = "st_csp_fft_out_entrance" }
+        log("added route %s for guide %s", OUTSKIRTS, GARIK)
+    end
+    -- dialogue functors (same names FFT generates for its own routes)
+    if not m["allowed_" .. OUTSKIRTS] then
+        m["allowed_" .. OUTSKIRTS] = function(s1, s2) return m.is_travel_allowed(s1, s2, OUTSKIRTS) end
+        m["menutext_" .. OUTSKIRTS] = function(s1, s2) return m.generate_menu_text(s1, s2, OUTSKIRTS) end
+        m["travel_to_" .. OUTSKIRTS] = function(s1, s2) return m.start_newmap_npc_guide_travel(s1, s2, OUTSKIRTS) end
+    end
+end
+
+local function prepare_routes()
+    pcall(prune_invalid_routes)
+    pcall(ensure_outskirts_route)
+end
+
+local patched_module = nil
+local function patch_guide_module()
+    local m = guide_module()
+    if not m or patched_module == m then return end
+    patched_module = m
+
+    -- every reader of the spot table gets converted data first
+    for _, fname in ipairs({ "generate_trip_parameters", "do_fade_and_local_travel",
+                             "get_guidespot_pos", "get_guidespot_dest", "get_guidespot_facing" }) do
+        local orig = m[fname]
+        if type(orig) == "function" then
+            m[fname] = function(...)
+                pcall(ensure_guidespots)
+                return orig(...)
+            end
+        end
+    end
+
+    -- every reader of the route table first drops routes that cannot work
+    for _, fname in ipairs({ "get_guidespot_fare", "can_afford_fare", "generate_route_list",
+                             "generate_menu_text", "compile_trip_data", "generate_guide_intro",
+                             "get_guidespot_dist", "get_guidespot_trip_duration" }) do
+        local orig = m[fname]
+        if type(orig) == "function" then
+            m[fname] = function(...)
+                prepare_routes()
+                return orig(...)
+            end
+        end
+    end
+
+    -- a route that was removed must never be offered in the dialogue
+    local orig_allowed = m.is_travel_allowed
+    if type(orig_allowed) == "function" then
+        m.is_travel_allowed = function(s1, s2, guidespot)
+            prepare_routes()
+            local ok, g = pcall(function()
+                if type(s1) == "string" then return s1 end
+                return m.get_guide_section(s1, s2)
+            end)
+            if ok and g and not (m.guides and m.guides[g] and m.guides[g][guidespot]) then
+                return false
+            end
+            return orig_allowed(s1, s2, guidespot)
+        end
+    end
+
+    local orig_move = m.move_to_new_map
+    if type(orig_move) == "function" then
+        m.move_to_new_map = function(guidespot, guide, ...)
+            pcall(ensure_guidespots)
+            if not spot_valid(m, guidespot) then
+                log("move_to_new_map aborted: invalid guide spot %s", tostring(guidespot))
+                tip(game.translate_string("st_csp_fftfix_bad_spot"))
+                return
+            end
+            return orig_move(guidespot, guide, ...)
+        end
+    end
+    log("game_guide_travel patched")
+end
+
+-- last line of defence: never send a broken level-change packet
+local guard_fn = nil
+local function patch_change_level_now()
+    local orig = rawget(_G, "change_level_now")
+    if type(orig) ~= "function" or orig == guard_fn then return end
+    guard_fn = function(pos, lvid, gvid, angle)
+        if not (vec_ok(pos) and vec_ok(angle) and tonumber(lvid) and tonumber(gvid)) then
+            printf("[csp_fft_anthology_fix] change_level_now aborted: invalid destination (pos=%s lvid=%s gvid=%s angle=%s)",
+                tostring(pos), tostring(lvid), tostring(gvid), tostring(angle))
+            pcall(function() level.remove_pp_effector(1313) end)
+            tip(game.translate_string("st_csp_fftfix_bad_spot"))
+            return
+        end
+        return orig(pos, lvid, gvid, angle)
+    end
+    _G.change_level_now = guard_fn
+end
+
+local function apply()
+    pcall(patch_change_level_now)
+    pcall(patch_guide_module)
+    pcall(ensure_guidespots)
+    pcall(ensure_outskirts_route)
+end
+
+function on_game_start()
+    apply()
+    RegisterScriptCallback("actor_on_first_update", apply)
+end
+
+apply()

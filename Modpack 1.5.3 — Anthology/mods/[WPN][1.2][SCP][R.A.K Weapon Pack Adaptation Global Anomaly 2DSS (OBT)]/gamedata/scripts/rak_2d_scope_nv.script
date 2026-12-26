@@ -1,0 +1,112 @@
+local default_key = DIK_keys.DIK_B
+local option_path = "rak_2d_scope_nv/key"
+local STATE_VERSION = 1
+
+local selected_key = default_key
+local toggle_enabled = false
+local scope_active = false
+local scope_generation = 1
+local scope_thermal_mode = 0
+
+local function set_shader(active)
+    local enabled = active and 1 or 0
+    get_console():execute(string.format("shader_param_6 (%d,%d,%d,0)", enabled, scope_generation, scope_thermal_mode))
+end
+
+local function refresh_key()
+    local value = nil
+    if ui_mcm and ui_mcm.get then
+        value = tonumber(ui_mcm.get(option_path))
+    end
+    selected_key = value or default_key
+end
+
+local function read_scope_state(weapon, assume_zoomed)
+    scope_active = false
+    scope_generation = 1
+    scope_thermal_mode = 0
+
+    if not db or not db.actor then return end
+    weapon = weapon or db.actor:active_item()
+    if not weapon then
+        return
+    end
+
+    local casted = weapon.cast_Weapon and weapon:cast_Weapon() or nil
+    if not casted or (not assume_zoomed and not casted:IsZoomed()) then
+        return
+    end
+
+    local section = weapon:section()
+    if weapon:weapon_scope_status() == 2 and weapon:weapon_is_scope() and utils_item and utils_item.get_attached_scope then
+        section = utils_item.get_attached_scope(weapon) or section
+    end
+    local generation = tonumber(SYS_GetParam(0, section, "scope_2d_nv_generation"))
+    local thermal_mode = tonumber(SYS_GetParam(0, section, "scope_2d_thermal_mode")) or 0
+    if not generation and thermal_mode <= 0 then
+        return
+    end
+
+    scope_generation = generation or 1
+    scope_thermal_mode = thermal_mode
+    scope_active = true
+end
+
+local function apply_state()
+    set_shader(scope_active and (scope_thermal_mode > 0 or toggle_enabled))
+end
+
+local function on_zoom_in(weapon)
+    read_scope_state(weapon, true)
+    apply_state()
+end
+
+local function on_zoom_out()
+    scope_active = false
+    set_shader(false)
+end
+
+local function on_key_release(key)
+    if key ~= selected_key then
+        return
+    end
+
+    read_scope_state()
+    if not scope_active then return end
+
+    toggle_enabled = not toggle_enabled
+    apply_state()
+end
+
+local function on_option_change()
+    refresh_key()
+end
+
+local function save_state(data)
+    data.rak_2d_scope_nv = {
+        version = STATE_VERSION,
+        enabled = toggle_enabled,
+    }
+end
+
+local function load_state(data)
+    local state = data.rak_2d_scope_nv
+    if type(state) == "table" and tonumber(state.version) == STATE_VERSION then
+        toggle_enabled = state.enabled == true
+    else
+        toggle_enabled = state == true
+    end
+    scope_active = false
+    set_shader(false)
+end
+
+function on_game_start()
+    refresh_key()
+    set_shader(false)
+    RegisterScriptCallback("actor_on_weapon_zoom_in", on_zoom_in)
+    RegisterScriptCallback("actor_on_weapon_zoom_out", on_zoom_out)
+    RegisterScriptCallback("on_key_press", on_key_release)
+    RegisterScriptCallback("on_option_change", on_option_change)
+    RegisterScriptCallback("save_state", save_state)
+    RegisterScriptCallback("load_state", load_state)
+end

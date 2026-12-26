@@ -1,0 +1,198 @@
+local sections = {
+    "anthology_dof",
+    "liz_inex/lean", "liz_inex/jumpland", "liz_inex/crouch_jitter",
+    "liz_inex/noise", "liz_inex/breathing", "liz_inex/look_up",
+    "anthology_arena_ui", "anthology_hud_selector", "rax_mmt", "st2_ammo_counter_hud", "tactic_compass/tc_main",
+    "efp_ui/main_settings", "efp_ui/base_settings", "efp_ui/faction_settings",
+    "tooltip_control", "item_icon_info", "dii", "context_menu_overhaul",
+    "ssfx_module/ao", "ssfx_module/il", "ssfx_module/sss", "ssfx_module/ssr",
+    "ssfx_module/shadows", "ssfx_module/shw_cascades", "ssfx_module/parallax",
+    "ssfx_module/terrain", "ssfx_module/water", "ssfx_module/ssfx_pp",
+    "ssfx_module/ssfx_wetness", "ssfx_module/wpn_dof",
+}
+
+local bhs_display = {
+    hud_type=true, hud_scale=true, hud_anchor=true, position_x=true, position_y=true,
+    enable_display=true, custom_colors=true, clr_main_r=true, clr_main_g=true,
+    clr_main_b=true, clr_timed_r=true, clr_timed_g=true, clr_timed_b=true,
+}
+
+local local_options = {
+    anthology_arena_pip = {quality_percent=true},
+    bas_lasers = {bas_lasers=true, keybind=true, modifier=true, second_key=true},
+    no_laser_while_ads = {title=true, primary_aim=true, alt_aim=true},
+    rax_ammo_check = {ammo_check=true, keybind=true, modifier=true, mode=true},
+    anthology_upscaler = {
+        about=true, mode=true, quality=true, scale=true, dlss_preset=true,
+        backend_notes=true, sharpness=true, pip_effects=true, pip_mode=true,
+    },
+    rak_pip_quality = {
+        title=true, quality_percent_v2=true, update_interval_v1=true,
+        appearance_separator=true, brightness_v1=true, contrast_v1=true, saturation_v1=true,
+        gamma_v1=true, sharpness_v1=true, grain_v1=true, dirt_v1=true,
+        tint_v1=true, tint_intensity_v1=true,
+    },
+    SortingPlus = {
+        sorting=true, hilitejunk=true, iconjunk=true, sortjunk=true,
+        hilitefavs=true, iconfavs=true, sortfavs=true, resort=true,
+    },
+}
+
+local locked_options = {
+    ["video/basic/lighting"]=true, ["video/basic/fov"]=true,
+    ["video/advanced/ai_torch"]=true, ["video/advanced/vis_distance"]=true,
+    ["video/advanced/optimize_static_geom"]=true, ["video/advanced/optimize_dynamic_geom"]=true,
+    ["video/advanced/detail_density"]=true, ["video/advanced/detail_radius"]=true,
+    ["video/advanced/detail_height"]=true, ["video/advanced/volumetric_smoke"]=true,
+    ["video/hud/crosshair_dist"]=true, ["video/hud/show_enemy_health"]=true,
+    ["video/hud/show_identity"]=true, ["video/hud/ironsights_zoom_factor"]=true,
+    ["video/player/animations"]=true, ["video/player/item_swap_animation"]=true,
+    ["control/general/pickup_mode"]=true, ["control/general/disassembly_warning"]=true,
+}
+
+local function native_allowed(path)
+    if locked_options[path] then return false end
+    if path:match("^control/") or path:match("^sound/") then return true end
+    local video = path:match("^video/([^/]+)/")
+    return video == "basic" or video == "advanced" or video == "hud" or video == "player"
+end
+
+local function allowed(path)
+	-- All three Tactical HUD tabs are client-local display/input settings.
+	if path:match("^rax_ammo_check/ac_general/") or path:match("^rax_ammo_check/ac_ammo/")
+		or path:match("^rax_ammo_check/ac_firemode/") then return true end
+    local limb_option = path:match("^body_health_system/([^/]+)$")
+    if limb_option then return bhs_display[limb_option] end
+    local group, option = path:match("^([^/]+)/([^/]+)$")
+    if local_options[group] then return local_options[group][option] end
+    for _, section in ipairs(sections) do
+        if path == section or path:sub(1, #section+1) == section .. "/" then return true end
+    end
+    return false
+end
+
+local function visible_nodes(nodes, parent, predicate)
+    local result = {}
+    for _, node in ipairs(nodes) do
+        if type(node) == "table" and type(node.id) == "string" then
+            local path = parent == "" and node.id or parent .. "/" .. node.id
+            if node.gr then
+                local children = visible_nodes(node.gr, path, predicate)
+                if #children > 0 or path == "control/keybind" then
+                    local group = {}
+                    for key, value in pairs(node) do group[key] = value end
+                    group.gr = children
+                    group.presets, group.apply_to_all = nil, nil
+                    result[#result+1] = group
+                end
+            elseif predicate(path) then
+                if path == "ssfx_module/sss/title" then
+                    local heading = {}
+                    for key, value in pairs(node) do heading[key] = value end
+                    heading.text = "ui_lan_mcm_shadows_title"
+                    result[#result+1] = heading
+                else
+                    result[#result+1] = node
+                end
+            end
+        end
+    end
+    return result
+end
+
+local function define_dialog(base)
+    if ArenaMcm then return end
+    class "ArenaMcm" (base)
+
+    function ArenaMcm:__init() super() end
+
+    function ArenaMcm:Register_Tree(depth, path, group, index)
+        if depth == 1 and path == "" then group = visible_nodes(group, path, allowed) end
+        return base.Register_Tree(self, depth, path, group, index)
+    end
+
+    function ArenaMcm:CacheValue(path, option, value, definition)
+        if allowed(path .. "/" .. option) then
+            return base.CacheValue(self, path, option, value, definition)
+        end
+    end
+
+    function ArenaMcm:Register_Preset() self.preset:Show(false); self.preset_cap:Show(false) end
+    function ArenaMcm:Callback_Preset() end
+
+    function ArenaMcm:Open_to() return base.Open_to(self) end
+end
+
+local function define_native_dialog(base)
+    if ArenaOptions then return end
+    class "ArenaOptions" (base)
+
+    function ArenaOptions:__init() super() end
+
+    function ArenaOptions:Register_Tree(depth, path, group, index)
+        if depth == 1 and path == "" then
+            self.network_tree = self.network_tree or visible_nodes(group, path, native_allowed)
+            group = self.network_tree
+        end
+        return base.Register_Tree(self, depth, path, group, index)
+    end
+
+    function ArenaOptions:CacheValue(path, option, value, definition)
+        if native_allowed(path .. "/" .. option) then
+            return base.CacheValue(self, path, option, value, definition)
+        end
+    end
+
+    function ArenaOptions:Register_Preset() self.preset:Show(false); self.preset_cap:Show(false) end
+    function ArenaOptions:Callback_Preset() end
+end
+
+function open_options(owner)
+    define_native_dialog(ui_options.UIOptions)
+    if not owner.opt_dlg then
+        owner.opt_dlg = ArenaOptions()
+        owner.opt_dlg.owner = owner
+    end
+    owner.opt_dlg:ShowDialog(true)
+    owner:HideDialog()
+    owner:Show(false)
+    owner.opt_dlg:Reset_last_opt()
+end
+
+function open(owner)
+    local mcm = ui_mcm
+    if not mcm or not mcm.UI_MCM then
+        owner:SetMsg(game.translate_string("ui_lan_mcm_unavailable"), 5)
+        return
+    end
+    define_dialog(mcm.UI_MCM)
+    if not owner.arena_mcm then
+        owner.arena_mcm = ArenaMcm()
+        owner.arena_mcm.owner = owner
+        owner.mcm_dlg = owner.arena_mcm
+    end
+    owner.arena_mcm:ShowDialog(true)
+    owner:HideDialog()
+    owner:Show(false)
+    owner.arena_mcm:Open_to()
+    owner.arena_mcm:Reset_last_opt()
+end
+
+function on_mcm_load()
+    return {id="anthology_arena_ui", "anthology_hud_selector",sh=true,text="anth_mp_ui_title",gr={
+        {id="title",type="title",text="anth_mp_ui_title",size={512,50}},
+        {id="hd_icons",type="check",val=1,def=true,text="anth_mp_hd_icons_name",hint="anth_mp_hd_icons_desc"}
+    }}
+end
+
+function apply()
+    local mcm=rawget(_G,"ui_mcm")
+    if not mcm or type(mcm.get)~="function" then return end
+    local ok,value=pcall(mcm.get,"anthology_arena_ui/hd_icons")
+    if ok and value~=nil then get_console():execute("ui_hd_icons "..(value and "on" or "off")) end
+end
+
+function on_game_start()
+    if IsGameTypeSingle() then return end
+    RegisterScriptCallback("on_option_change", apply)
+end

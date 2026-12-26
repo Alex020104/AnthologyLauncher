@@ -1,0 +1,287 @@
+-- Portable story dependencies. Never execute an imported effect string.
+local MAX_SQUADS, MAX_MEMBERS = 2048, 64
+
+local function ini_value(ini, section, key)
+    if ini and ini:section_exist(section) and ini:line_exist(section,key) then return ini:r_string(section,key) end
+end
+
+local function object(sid)
+    local sim=alife()
+    local id=story_objects and story_objects.object_id_by_story_id[sid]
+    return sim and id and sim:object(id)
+end
+
+local function definition(section)
+    if acp_world.ini_string(section,"class")~="ON_OFF_S" then return nil end
+    local sid=acp_world.ini_string(section,"story_id")
+    if not sid or sid=="" then return nil end
+    local out={section=section,sid=sid}
+    for _,key in ipairs({"npc","npc_random","npc_in_squad"}) do out[key]=acp_world.ini_string(section,key) or "" end
+    return out
+end
+
+local function same_definition(a,b)
+    if not a or not b then return false end
+    for _,key in ipairs({"section","sid","npc","npc_random","npc_in_squad"}) do
+        if a[key]~=b[key] then return false end
+    end
+    return true
+end
+
+function capture_squads()
+    local actor,sim=acp_world.context()
+    local result={}
+    if not actor then return result end
+    for _,section in ipairs(acp_world.ini_sections(ini_sys)) do
+        local def=definition(section)
+        if def then
+            assert(#result<MAX_SQUADS,"story squad limit exceeded")
+            local squad=object(def.sid)
+            local entry={definition=def,present=false,members={}}
+            if squad and squad:section_name()==def.section then
+                entry.present=true
+                local smart=squad.smart_id and sim:object(squad.smart_id)
+                entry.smart=smart and smart:name()
+                for member in squad:squad_members() do
+                    local se=member.object or sim:object(member.id)
+                    if se and acp_world.method(se,"alive")~=false then
+                        if #entry.members>=MAX_MEMBERS then error("story squad member limit exceeded") end
+                        local sid=story_objects.story_id_by_object_id[se.id]
+                        entry.members[#entry.members+1]={section=se:section_name(),sid=sid}
+                        if se_load_var(se.id,se:name(),"companion") or sim:has_info(se.id,"npcx_is_companion") then entry.companion=true end
+                    end
+                end
+            end
+            result[#result+1]=entry
+        end
+    end
+    table.sort(result,function(a,b) return a.definition.sid<b.definition.sid end)
+    return result
+end
+
+function restore_squad(entry,report)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local def=type(entry)=="table" and entry.definition
+    if type(def)~="table" or type(def.section)~="string" then report("invalid_story_squad","definition"); return end
+    if not same_definition(def,definition(def.section)) then report("changed_story_squad",def.section); return end
+    if entry.companion then report("story_companion",def.sid); return end
+    local existing=object(def.sid)
+    if existing and existing:section_name()~=def.section then report("changed_story_squad",def.sid); return end
+    if not entry.present then
+        local retiring={}
+        if existing then
+            for member in existing:squad_members() do
+                local se=member.object or sim:object(member.id)
+                if se then retiring[#retiring+1]={id=se.id,name=se:name(),section=se:section_name()} end
+            end
+            retiring[#retiring+1]={id=existing.id,name=existing:name(),section=existing:section_name()}
+            existing:remove_squad()
+        end
+        return retiring
+    end
+    local members=entry.members
+    if type(members)~="table" or #members==0 or #members>MAX_MEMBERS then report("empty_story_squad",def.sid); return end
+    local allowed={}
+    for _,key in ipairs({"npc","npc_random"}) do
+        for _,section in ipairs(acp_world.csv(def[key])) do allowed[section]=true end
+    end
+    local board=SIMBOARD
+    local smart=board and board.smarts_by_names and board.smarts_by_names[entry.smart]
+    if not smart then report("missing_story_smart",entry.smart or def.sid); return end
+    if not game_graph():valid_vertex_id(smart.m_game_vertex_id) then report("missing_story_smart",entry.smart); return end
+    for _,member in ipairs(members) do
+        if not allowed[member.section] or not ini_sys:section_exist(member.section) then report("missing_story_member",member.section); return end
+        local current_sid=acp_world.section_story_id and acp_world.section_story_id(member.section) or acp_world.ini_string(member.section,"story_id")
+        if member.sid and current_sid~=member.sid then report("changed_story_member",member.sid); return end
+        local other=member.sid and object(member.sid)
+        if other and (not existing or other.group_id~=existing.id) then report("existing_story_member",member.sid); return end
+    end
+    -- Reconcile an already initialized destination squad without cloning its leader.
+    if existing then
+        local have,wanted={},{}
+        for _,m in ipairs(members) do wanted[m.section]=(wanted[m.section] or 0)+1 end
+        for member in existing:squad_members() do
+            local se=member.object or sim:object(member.id)
+            if se and acp_world.method(se,"alive")~=false then have[se:section_name()]=(have[se:section_name()] or 0)+1 end
+        end
+        if acp_codec.encode(have)~=acp_codec.encode(wanted) then
+            report("existing_story_squad_differs",def.sid)
+        end
+        return
+    end
+    -- Use the destination smart's graph and only the saved living member sections.
+    local squad=alife_create(def.section,smart.position,smart.m_level_vertex_id,smart.m_game_vertex_id)
+    if not squad then report("story_squad_failed",def.sid); return end
+    local ok,err=pcall(function()
+        squad.smart_id=smart.id
+        for _,member in ipairs(members) do
+            local id=squad:add_squad_member(member.section,smart.position,smart.m_level_vertex_id,smart.m_game_vertex_id)
+            assert(id,"story member failed: "..tostring(member.section))
+        end
+        squad:set_squad_relation()
+        squad:refresh()
+        board:assign_squad_to_smart(squad,smart.id)
+        for member in squad:squad_members() do
+            local se=member.object or sim:object(member.id)
+            if se then
+                board:setup_squad_and_group(se)
+                SendScriptCallback("squad_on_npc_creation",squad,se,smart)
+            end
+        end
+    end)
+    if not ok then
+        report("story_squad_failed",def.sid..": "..tostring(err))
+        acp_world.try("remove partial story squad",squad.remove_squad,squad)
+    end
+end
+
+local function task_definition(id)
+    local ini=task_manager.task_ini
+    local data={}
+    for _,key in ipairs({"on_init","title_functor","descr_functor","target_functor","status_functor",
+        "target","stage_complete","on_complete","on_fail"}) do
+        data[key]=ini_value(ini,id,key) or ""
+    end
+    for i=0,255 do
+        local value=ini_value(ini,id,"condlist_"..i)
+        if value==nil then break end
+        data["condlist_"..i]=value
+    end
+    return data
+end
+
+function task_context(id)
+    local actor=acp_world.context()
+    local data={version=1,definition=task_definition(id),fetch={},world_items=true,compat=acp_compat and acp_compat.task_context(id) or nil}
+    if not actor then return data end
+    for key in data.definition.on_init:gmatch("=setup_fetch_task%(([%w_]+):") do
+        local section=load_var(actor,key)
+        local count=load_var(actor,key.."_count")
+        if type(section)=="string" and acp_codec.finite(count) then data.fetch[key]={section=section,count=count} end
+    end
+    return data
+end
+
+function static_task(id)
+    if not acp_story_catalog.static_tasks[id] then return false end
+    local ini=task_manager.task_ini
+    return ini_value(ini,id,"repeat_timeout")==nil and ini_value(ini,id,"status_functor")==nil
+        and (ini_value(ini,id,"target_functor") or "target_condlist")=="target_condlist"
+end
+
+function prepare_task(record,report)
+    local actor=acp_world.context()
+    if not actor then return false end
+    local saved=record.context
+    if type(saved)~="table" or saved.version~=1 then report("legacy_task_context",record.id); return false end
+    local current=task_definition(record.id)
+    if acp_codec.encode(saved.definition)~=acp_codec.encode(current) then report("changed_task_definition",record.id); return false end
+    local allowed={}
+    for key in current.on_init:gmatch("=setup_fetch_task%(([%w_]+):") do allowed[key]=true end
+    for key in pairs(allowed) do
+        local fetch=saved.fetch and saved.fetch[key]
+        if not fetch or not ini_sys:section_exist(fetch.section) or not acp_codec.finite(fetch.count)
+            or fetch.count<1 or fetch.count>10000 then report("missing_fetch_context",record.id); return false end
+    end
+    for key in pairs(allowed) do
+        save_var(actor,key,saved.fetch[key].section)
+        save_var(actor,key.."_count",math.floor(saved.fetch[key].count))
+    end
+    -- Source infoportions, squads, fetch values and routes are restored separately.
+    -- Unknown actions are diagnosed, never executed to simulate old quest completion.
+    local supported=true
+    for action,args in current.on_init:gmatch("=([%w_.]+)%(([^)]*)%)") do
+        if action~="create_squad" and action~="remove_squad" and action~="setup_fetch_task" and action~="open_route"
+            and action~="pstor_set" and action~="send_tip" and action~="remove_item" and action~="reward_item"
+            and not (acp_compat and acp_compat.western_action(action,saved))
+            and not (acp_compat and acp_compat.retired_story_action and acp_compat.retired_story_action(record.id,action,args))
+            and not (action=="spawn_object" and acp_quest_items and acp_quest_items.supported_spawn(args:match("^([%w_]+)"),saved))
+            and not (action=="spawn_corpse" and acp_quest_items and acp_quest_items.supported_corpse(args:match("^([%w_]+)"),saved)) then
+            report("story_action_needs_adapter",record.id..":"..action)
+            supported=false
+        end
+    end
+    return supported
+end
+
+function capture_counters()
+    local out={}
+    local actor=acp_world.context()
+    if not actor then return out end
+    for key,witnesses in pairs(acp_story_catalog.counters) do
+        for _,file in ipairs(witnesses) do
+            if getFS():exist("$game_config$",(file:gsub("/","\\"))) then
+                local value=load_var(actor,key)
+                if acp_codec.finite(value) then out[key]=value end
+                break
+            end
+        end
+    end
+    return out
+end
+
+function restore_counters(values,report)
+    local actor=acp_world.context()
+    if not actor then return end
+    for key,value in pairs(values or {}) do
+        local found=false
+        for _,file in ipairs(acp_story_catalog.counters[key] or {}) do
+            if getFS():exist("$game_config$",(file:gsub("/","\\"))) then found=true; break end
+        end
+        if found and acp_codec.finite(value) then save_var(actor,key,value)
+        else report("missing_story_counter",key) end
+    end
+end
+
+local function reference_available(key)
+    for _,file in ipairs(acp_story_catalog.references[key] or {}) do
+        if getFS():exist("$game_scripts$",file) then return true end
+    end
+    return false
+end
+
+function capture_references()
+    local actor,sim=acp_world.context()
+    local out={}
+    if not actor then return out end
+    for key in pairs(acp_story_catalog.references) do
+        if reference_available(key) then
+            local id=load_var(actor,key)
+            local se=acp_codec.finite(id) and id>=0 and (id ~= 65535 and id <= 4294967294) and sim:object(id)
+            if se then
+                local sid=story_objects.story_id_by_object_id[id]
+                local name=se:name()
+                local squad_sid=se.group_id and story_objects.story_id_by_object_id[se.group_id]
+                if sid then out[key]={kind="story",sid=sid,section=se:section_name()}
+                elseif SIMBOARD and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names[name] then out[key]={kind="smart",name=name,section=se:section_name()}
+                elseif squad_sid then out[key]={kind="member",sid=squad_sid,section=se:section_name()}
+                else out[key]={kind="unmapped"} end
+            elseif id~=nil then out[key]={kind="unmapped"} end
+        end
+    end
+    return out
+end
+
+function restore_reference(key,ref,report)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    if not reference_available(key) then report("missing_story_reference_owner",key); return end
+    local se
+    if ref.kind=="story" then se=object(ref.sid)
+    elseif ref.kind=="smart" then se=SIMBOARD and SIMBOARD.smarts_by_names and SIMBOARD.smarts_by_names[ref.name]
+    elseif ref.kind=="member" then
+        local squad=object(ref.sid)
+        if squad and acp_world.ini_string(squad:section_name(),"class")=="ON_OFF_S" then
+            for member in squad:squad_members() do
+                local candidate=member.object or sim:object(member.id)
+                if candidate and candidate:section_name()==ref.section and acp_world.method(candidate,"alive")~=false then
+                    if se then report("ambiguous_story_reference",key); return end
+                    se=candidate
+                end
+            end
+        end
+    end
+    if not se or se:section_name()~=ref.section then report("unmapped_story_reference",key); return end
+    save_var(actor,key,se.id)
+end

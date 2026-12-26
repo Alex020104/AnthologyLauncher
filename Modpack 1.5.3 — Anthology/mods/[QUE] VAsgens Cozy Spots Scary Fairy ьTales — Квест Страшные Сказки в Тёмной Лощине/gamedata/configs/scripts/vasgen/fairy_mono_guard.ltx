@@ -1,0 +1,22 @@
+; ============================================================================
+; Vasgen's Cozy Spots — логика бойцов заслона Монолита (fairy_mono_a)
+; ============================================================================
+; Без логики свободный AI вне смарта «дремлет»: бойцы стояли болванами и
+; в упор не видели игрока. Схема remark = часовой: стоит в боевой стойке
+; (взгляд на игрока задаётся углом спавна), бой не игнорирует —
+; combat-планнер перебивает remark сразу при обнаружении врага.
+; ВАЖНО: target здесь НЕ указывать — парсер remark принимает только
+; формат «тип|значение» (story|.., path|..), голый actor роняет игру.
+
+[logic]
+active = remark@fairy_guard
+
+[remark@fairy_guard]
+anim                = threat_na
+combat_ignore_cond  = false
+combat_ignore_keep_when_attacked = false
+meet                = no_meet
+invulnerable        = false
+gather_items_enabled = false
+help_wounded_enabled = false
+corpse_detection_enabled = false

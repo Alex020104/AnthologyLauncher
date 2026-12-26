@@ -1,20 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ps5mblack
 
-**2.2.8** · Файлов с подпапками — 12 · 16.78 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [dolg&#95;body&#95;melochi.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/dolg_body_melochi.dds) | 2.80 МБ | `85204eee0efc` |
-| [dolg&#95;body&#95;melochi.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/dolg_body_melochi.thm) | 169 Б | `aa9897d3250c` |
-| [skif&#95;body&#95;gloves.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_gloves.dds) | 2.80 МБ | `f0e9ef0265ae` |
-| [skif&#95;body&#95;gloves.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_gloves.thm) | 169 Б | `15bbdc2a0e91` |
-| [skif&#95;body&#95;grudak.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_grudak.dds) | 2.80 МБ | `0df5108b47e2` |
-| [skif&#95;body&#95;grudak.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_grudak.thm) | 169 Б | `8cfd62e5f796` |
-| [skif&#95;body&#95;vstavki.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_vstavki.dds) | 2.80 МБ | `e1fc637d2117` |
-| [skif&#95;body&#95;vstavki.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/skif_body_vstavki.thm) | 169 Б | `ef99f5ca42d8` |
-| [T&#95;fbe&#95;strelok&#95;01&#95;a&#95;D.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/T_fbe_strelok_01_a_D.dds) | 2.80 МБ | `f3734e33cb33` |
-| [T&#95;fbe&#95;strelok&#95;01&#95;a&#95;D.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/T_fbe_strelok_01_a_D.thm) | 185 Б | `e79a32030c3e` |
-| [T&#95;lhi&#95;strelok&#95;01&#95;a&#95;D.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/T_lhi_strelok_01_a_D.dds) | 2.80 МБ | `9a00a5dd30ab` |
-| [T&#95;lhi&#95;strelok&#95;01&#95;a&#95;D.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/ps5mblack/T_lhi_strelok_01_a_D.thm) | 185 Б | `7658f4316066` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>T_fbe_strelok_01_a_D.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>f3734e33cb334ff15205b48ddb9aa7a7b993c69453147eec9b06e7cabb591647</code> |
+| <code>T_lhi_strelok_01_a_D.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>9a00a5dd30ab81c2aaacf0ef4b605e7502842cce0c0d97efb0ec79771d9eebb5</code> |
+| <code>dolg_body_melochi.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>85204eee0efccb566e27849330fd2a24ec6703e7fe7d30a8fb9f45a9d8ca2294</code> |
+| <code>skif_body_gloves.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>f0e9ef0265aecee09016b517bab508bfa106a6ea444f3f9676636cd6356f1134</code> |
+| <code>skif_body_grudak.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>0df5108b47e236c4bd3dda1b46299406e729c4ec4d0e9306d7d278829c365da9</code> |
+| <code>skif_body_vstavki.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e1fc637d2117ac8077a053ca54a1ac3f9dea76ec5c38da417588543799566abf</code> |

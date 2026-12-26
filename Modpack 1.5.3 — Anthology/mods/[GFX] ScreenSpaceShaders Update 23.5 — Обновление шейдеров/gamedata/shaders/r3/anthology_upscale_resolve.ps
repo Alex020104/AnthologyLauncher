@@ -1,0 +1,124 @@
+#include "common.h"
+float4 ant25_position(float2 uv)
+{
+#ifdef USE_MSAA
+    uint w, h, count;
+    s_position.GetDimensions(w, h, count);
+    int2 px = clamp(int2(uv * float2(w, h)), 0, int2(w, h) - 1);
+    return s_position.Load(px, 0);
+#else
+    return s_position.SampleLevel(smp_nofilter, uv, 0);
+#endif
+}
+
+Texture2D<float4> s_motion;
+float4 anthology_upscale_linear;
+float4 anthology_jitter_uv;
+float4 anthology_core_res;
+float4 ssfx_motionblur;
+float4 ssfx_timedelta;
+float4x4 m_current, m_previous;
+
+float3 display_color(float2 uv)
+{
+    float3 c = max(s_image.SampleLevel(smp_rtlinear, uv, 0).rgb, 0);
+    return anthology_upscale_linear.x > 0.5 ? pow(c, 1.0 / 2.2) : c;
+}
+
+#include "anthology_upscale_cas.h"
+
+float4 vision_resolve_color(p_screen I)
+{
+    float2 uv = I.tc0;
+    float2 raster_uv = uv + anthology_jitter_uv.xy;
+    float3 color = DlssCas(uv).rgb;
+    float4 mv = s_motion.SampleLevel(smp_nofilter, raster_uv, 0);
+    if (anthology_upscale_linear.y <= 0 || mv.z > 0.5 || mv.w >= 1.5 || ssfx_motionblur.z > 0)
+        return float4(color, 1);
+    float depth = ant25_position(raster_uv).z;
+    if (ssfx_motionblur.w < 1)
+    {
+        float4 p = float4(depth * (raster_uv * anthology_core_res.xy * pos_decompression_params.zw - pos_decompression_params.xy), depth, 1);
+        float4 current = mul(m_current, p), previous = mul(m_previous, p);
+        float2 camera = (current.xy / current.w - previous.xy / previous.w) * float2(0.5, -0.5);
+        mv.xy -= camera * (1 - ssfx_motionblur.w);
+    }
+    mv.xy *= anthology_upscale_linear.y / max(ssfx_timedelta.x * 60, 0.001);
+    int samples = clamp(int(length(mv.xy * screen_res.xy)), 1, clamp(int(ssfx_motionblur.x), 1, 16));
+    if (samples <= 1) return float4(color, 1);
+    float weight = 1;
+    [loop] for (int i = 1; i <= samples; ++i)
+    {
+        float2 tap = uv + mv.xy * (float(i) / samples - 0.5);
+        float tap_depth = ant25_position(tap + anthology_jitter_uv.xy).z;
+        float accept = 1 - saturate(abs(depth - tap_depth));
+        color += display_color(tap) * accept;
+        weight += accept;
+    }
+    return float4(color / weight, 1);
+}
+
+uniform float4 shader_param_7;
+uniform float4 shader_param_8;
+
+float nvg_lens_distance_px(float2 pixel, float2 dims)
+{
+    float tubes = frac(shader_param_8.x) * 10.0;
+    float flip = floor(shader_param_7.x);
+    float radius = frac(shader_param_7.y);
+    float2 q = pixel / dims;
+    q.x = (q.x - 0.5) * (dims.x / dims.y);
+    q.y = q.y * clamp(5.0 - flip * 0.05, 1.0, 5.0) - (flip * 0.01 - 0.5);
+    float dx = abs(q.x);
+    if (abs(tubes - 4.0) < 0.01)
+        dx = min(abs(dx - 0.2), abs(dx - 0.45));
+    else if (abs(tubes - 2.0) < 0.01)
+        dx = abs(dx - 0.25);
+    else if (abs(tubes - 1.1) < 0.01)
+        dx = abs(q.x + 0.25);
+    else if (abs(tubes - 1.2) < 0.01)
+        dx = abs(q.x - 0.25);
+    else if (abs(tubes - 1.0) >= 0.01)
+        return 4.0;
+    return (length(float2(dx, q.y)) - radius) * dims.y;
+}
+
+// Read the current display-referred raster, before the vendor history and
+// before rt_Generic_0 is aliased for HUD composition. The raster carries the
+// thermal palette or BEEF data, not linear FSR input or a previous frame.
+Texture2D<float4> s_vision_current;
+
+float4 main(p_screen I) : SV_Target
+{
+    float4 resolved = vision_resolve_color(I);
+    // 0 = ordinary display or secondary viewport, 1 = thermal, 2 = NVG.
+    [branch] if (anthology_upscale_linear.z > 0.5)
+    {
+        float2 size = anthology_core_res.xy;
+        bool inside = true;
+        [branch] if (anthology_upscale_linear.z > 1.5)
+            inside = shader_param_8.x >= 1.0 && nvg_lens_distance_px(I.tc0 * size, size) <= 1.75;
+        [branch] if (inside)
+        {
+            // Validate even background pixels where a moving bright object
+            // was visible last frame. Do not rely on its current heat tag.
+            float2 xy = (I.tc0 + anthology_jitter_uv.xy) * size - 0.5;
+            int2 cell = int2(floor(xy));
+            int2 last = int2(size) - 1;
+            int2 a = clamp(cell, int2(0,0), last);
+            int2 b = clamp(cell + 1, int2(0,0), last);
+            float3 tl = s_vision_current.Load(int3(a, 0)).rgb;
+            float3 tr = s_vision_current.Load(int3(b.x, a.y, 0)).rgb;
+            float3 bl = s_vision_current.Load(int3(a.x, b.y, 0)).rgb;
+            float3 br = s_vision_current.Load(int3(b, 0)).rgb;
+            float3 lo = min(min(tl,tr),min(bl,br));
+            float3 hi = max(max(tl,tr),max(bl,br));
+            // Keep a small margin for native grain, subpixel AA and CAS.
+            float3 margin = (anthology_upscale_linear.z < 1.5 ? 0.008 : 0.014)
+                            + min((hi - lo) * 0.05, 0.02);
+            resolved.rgb = clamp(resolved.rgb, max(0.0, lo - margin), hi + margin);
+        }
+    }
+    return resolved;
+}
+

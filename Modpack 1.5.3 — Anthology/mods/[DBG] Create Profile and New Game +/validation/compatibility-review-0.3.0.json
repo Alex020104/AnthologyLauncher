@@ -1,0 +1,28 @@
+{
+  "version": "0.3.0",
+  "game_runtime_tested": false,
+  "evidence": "Local installed archive/mod scripts and engine source; offline Lua 5.1 tests",
+  "engine_semantics_checked": [
+    "xrGame/xr_time.cpp: relative CTime arithmetic",
+    "xrGame/date_time.cpp: duration hours may exceed 24",
+    "story_objects.script: custom_data story_object takes precedence over section story_id",
+    "xr_effects.script: spawn_corpse uses server kill",
+    "task_objects.script: constructor/give_task/save_state/load_state executed by tests",
+    "igi_task_manager.script: replaces CRandomTask.give_task after base registration"
+  ],
+  "static_review": {
+    "table_literal_assignments": "New hidden-global matches inside WG schemas and record literals are table fields, not global writes.",
+    "world_guards": "Public capture/import paths validate world context; private location and corpse helpers run within the import worker protected by a per-job Lua exception boundary. This does not catch native engine assertions.",
+    "serialization": "Portable records contain primitives; CTime and current object IDs are reconstructed locally. Current corpse IDs live only in the receiving save journal.",
+    "performance": "No new actor_on_update world scans. Object/navigation indexing runs once per import worker; one world-item or squad job per event. Capture capped at 2048 world-item records; addon lists capped at 4096 elements."
+  },
+  "remaining": [
+    "In-game boot, new-game startup, native save/load and level transition validation",
+    "Live unnamed Fairy Tales squad and placed scanner",
+    "Western Goods helicopter/escort/BTR missions and dialogue queues",
+    "Active and repeated IGI task manager state",
+    "Private iTheon/Duty Expansion scene state and NPC schemes",
+    "Automatic reparenting of a unique item already present elsewhere in the receiving world",
+    "Empty quest corpses and offline positions without a valid nearby navigation anchor"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": "0.4.1",
+  "report": "Game exits when clicking Profile",
+  "confirmed_fault": "acp_story_catalog.script:1891: invalid escape sequence near zat_a2_veni",
+  "reproduced_in": "lupa.luajit21 LuaJIT, using the unmodified 0.4.0 catalog bytes",
+  "cause": "JSON ensure_ascii emitted a Unicode escape for Cyrillic small es in a CP1251 task identifier; LuaJIT rejects it, while PUC Lua 5.1 accepts and corrupts it",
+  "fix": "Catalog uses three-digit decimal Lua byte escapes and preserves each source file's identifier encoding",
+  "ui_changes": "Protected construction/display with owner restoration for Lua errors; log markers before native widget creation, storage access and display",
+  "native_crash_cause_confirmed": false,
+  "native_crash_evidence": "Log ends with an empty stack trace, without frames or a fatal description; the catalog load error is earlier during startup",
+  "game_runtime_retested": false,
+  "portable_format_changed": false,
+  "story_coverage": "Unchanged from 0.4.0; 855 authored static tasks"
+}

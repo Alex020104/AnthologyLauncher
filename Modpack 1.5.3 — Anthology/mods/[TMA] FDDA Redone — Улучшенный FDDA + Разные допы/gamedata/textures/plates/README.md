@@ -1,12 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # plates
 
-**2.2.8** · Файлов с подпапками — 4 · 22.40 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [plate&#95;ceramic.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/plates/plate_ceramic.dds) | 5.60 МБ | `6396bcd013ec` |
-| [plate&#95;kevlar.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/plates/plate_kevlar.dds) | 5.60 МБ | `78ecff59d376` |
-| [plate&#95;plate.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/plates/plate_plate.dds) | 5.60 МБ | `bcd932086196` |
-| [plate&#95;polymer.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/plates/plate_polymer.dds) | 5.60 МБ | `fd03252761d4` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>plate_ceramic.dds</code> | 5600752 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>6396bcd013ecbbd52d9453e63f90eeb15d5a06e5d78aaa34515d7695da6ff71c</code> |
+| <code>plate_kevlar.dds</code> | 5600752 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>78ecff59d376ca0cf2c57ac530585f21fb0cb5e6253c2298b2283a456ffb349a</code> |
+| <code>plate_plate.dds</code> | 5600752 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>bcd932086196097b21ce934dd7423d47e490709393de1c0bc4b5781447b7bd6c</code> |
+| <code>plate_polymer.dds</code> | 5600752 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>fd03252761d41b7328d272d3e14dec7e94dd1d879608d8ff20fcaeacc885ea96</code> |

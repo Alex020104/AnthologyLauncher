@@ -1,0 +1,142 @@
+[stm_task_dolg_request]
+icon					= ui_icons_svd_rifle10
+storyline				= false
+prior					= 500
+title_functor			= stm_task_request_target
+descr_functor			= stm_task_request_target
+target_functor			= stm_task_request_target
+status_functor			= stm_task_request_status
+condlist_0				= {+stm_task_dolg_request} complete
+task_giver				= bar_dolg_leader
+community				= dolg
+goodwill_1				= 400
+goodwill_2				= 600
+
+[stm_task_army_request]:stm_task_dolg_request
+condlist_0				= {+stm_task_army_request} complete
+task_giver				= agr_smart_terrain_1_6_near_2_military_colonel_kovalski
+community				= army
+goodwill_1				= 400
+goodwill_2				= 600
+
+[stm_task_merc_request]:stm_task_dolg_request
+condlist_0				= {+stm_task_merc_request} complete
+task_giver				= cit_killers_merc_trader_stalker
+community				= killer
+goodwill_1				= 400
+goodwill_2				= 600
+
+[stm_task_mono_request]:stm_task_dolg_request
+condlist_0				= {+stm_task_mono_request} complete
+task_giver				= lider_monolith_haron
+community				= monolith
+goodwill_1				= 400
+goodwill_2				= 600
+
+;--------------------------------------------------
+[stm_task_defend]
+icon					= ui_iconsTotal_mutant
+storyline				= false
+prior					= 100
+title_functor			= stm_task_defend_target
+descr_functor			= stm_task_defend_target
+target_functor			= stm_task_defend_target
+status_functor			= stm_task_defend_status
+repeat_timeout			= 108000
+stage_complete			= 2
+
+[bar_dolg_leader_task_stm_defend]:stm_task_defend
+on_init					= %=script(stm_task:stm_task_defend_init:bar_dolg_leader_task_stm_defend)%
+on_complete				= %=script(stm_task:stm_task_defend_done:bar_dolg_leader_task_stm_defend)%
+on_fail					= %=script(stm_task:stm_task_defend_fail:bar_dolg_leader_task_stm_defend)%
+
+precondition			= {=script(stm_task:stm_task_defend_valid:bar_dolg_leader_task_stm_defend)} true, false
+on_job_descr			= %=script(stm_task:stm_task_defend_setup:bar_dolg_leader_task_stm_defend)%
+job_descr				= bar_dolg_leader_task_stm_defend_init
+task_complete_descr		= bar_dolg_leader_task_stm_defend_done
+
+task_giver				= bar_dolg_leader
+defend_stm				= emplacement_bar_1
+defend_lvl				= bar
+defend_pos				= 224.0,0.00,-12.6
+ally_squad				= bar_duty_security_squad_leader_squad
+wave_delay				= 10
+give_items				= ammo_50_bmg:200,bandage:4,medkit_army:2
+community				= dolg:400
+time_give				= 18:00,00:00
+time_fail				= 1:02:00
+
+attack_wave@1			= 20 | bar_zastava_dogs_lair | bor:2:3,fsh:2:3,dog:2:3,pse:2:3,cat:2:3
+attack_wave@2			= 20 | bar_zastava_dogs_lair | bor:3:3,fsh:3:3,dog:3:3,pse:3:3,cat:3:3
+attack_wave@3			= 20 | bar_zastava_dogs_lair | bor:4:4,fsh:4:4,dog:4:4,pse:4:4,cat:4:4
+attack_wave@4			= 20 | bar_zastava_dogs_lair | snk:4:4,snk:4:3,kro:2:3
+attack_wave@5			= 20 | bar_zastava_dogs_lair | snk:4:4,snk:4:3,chi:2:1
+attack_wave@6			= 20 | bar_zastava_dogs_lair | chi:2:2,gig:1:1
+
+done_money				= 5000
+done_goodw				= 100
+fail_goodw				= 300
+
+[mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend]:stm_task_defend
+on_init					= %=script(stm_task:stm_task_defend_init:mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend)%
+on_complete				= %=script(stm_task:stm_task_defend_done:mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend)%
+on_fail					= %=script(stm_task:stm_task_defend_fail:mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend)%
+
+precondition			= {=script(stm_task:stm_task_defend_valid:mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend)} true, false
+on_job_descr			= %=script(stm_task:stm_task_defend_setup:mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend)%
+job_descr				= mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend_init
+task_complete_descr		= mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend_done
+
+task_giver				= mil_smart_terrain_7_7_freedom_leader_stalker
+defend_stm				= emplacement_mil_1
+defend_lvl				= mil
+defend_pos				= -7.0,-6.15,79.8
+ally_squad				= squad_guard_mil_smart_terrain_7_8
+wave_delay				= 10
+give_items				= ammo_7.62x51_fmj:400,bandage:4,medkit_army:2
+community				= freedom:400
+time_give				= 18:00,00:00
+time_fail				= 1:02:00
+
+attack_wave@1			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | bor:2:3,fsh:2:3,dog:2:3,pse:2:3,cat:2:3
+attack_wave@2			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | bor:3:3,fsh:3:3,dog:3:3,pse:3:3,cat:3:3
+attack_wave@3			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | bor:4:4,fsh:4:4,dog:4:4,pse:4:4,cat:4:4
+attack_wave@4			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | snk:4:4,kro:2:3,kro:2:3
+attack_wave@5			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | kro:2:3
+attack_wave@6			= 20 | mil_smart_terrain_4_7,pos:-10.5,-19.46,190.4 | chi:2:2,gig:1:1
+
+done_money				= 5000
+done_goodw				= 100
+fail_goodw				= 300
+
+[cit_killers_merc_trader_stalker_task_stm_defend]:stm_task_defend
+on_init					= %=script(stm_task:stm_task_defend_init:cit_killers_merc_trader_stalker_task_stm_defend)%
+on_complete				= %=script(stm_task:stm_task_defend_done:cit_killers_merc_trader_stalker_task_stm_defend)%
+on_fail					= %=script(stm_task:stm_task_defend_fail:cit_killers_merc_trader_stalker_task_stm_defend)%
+
+precondition			= {=script(stm_task:stm_task_defend_valid:cit_killers_merc_trader_stalker_task_stm_defend)} true, false
+on_job_descr			= %=script(stm_task:stm_task_defend_setup:cit_killers_merc_trader_stalker_task_stm_defend)%
+job_descr				= cit_killers_merc_trader_stalker_task_stm_defend_init
+task_complete_descr		= cit_killers_merc_trader_stalker_task_stm_defend_done
+
+task_giver				= cit_killers_merc_trader_stalker
+defend_stm				= emplacement_cit_2
+defend_lvl				= cit
+defend_pos				= 15.4,1.08,2.1
+ally_squad				= squad_guard_cit_smart_terrain_kil
+wave_delay				= 10
+give_items				= ammo_50_bmg:200,bandage:4,medkit_army:2
+community				= killer:400
+time_give				= 18:00,00:00
+time_fail				= 1:02:00
+
+attack_wave@1			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | bor:2:3,fsh:2:3,dog:2:3,pse:2:3,cat:2:3
+attack_wave@2			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | bor:3:3,fsh:3:3,dog:3:3,pse:3:3,cat:3:3
+attack_wave@3			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | bor:4:4,fsh:4:4,dog:4:4,pse:4:4,cat:4:4
+attack_wave@4			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | snk:4:4,kro:2:3
+attack_wave@5			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | snk:4:4,kro:2:3,chi:1:1
+attack_wave@6			= 20 | cit_killers_2,pos:154.7,-1.38,30.8 | chi:2:2,gig:1:1
+
+done_money				= 5000
+done_goodw				= 100
+fail_goodw				= 300

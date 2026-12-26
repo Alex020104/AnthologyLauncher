@@ -1,10 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # net20
 
-**2.2.8** · Файлов с подпапками — 2 · 1.74 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [log4net.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/log4net.2.0.15/lib/net20/log4net.dll) | 262.1 КБ | `6b460834eb31` |
-| [log4net.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/log4net.2.0.15/lib/net20/log4net.xml) | 1.48 МБ | `c06115e582a0` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>log4net.xml</code> | 1482721 | <code>game-db-024-c97620ffde3347a2.zip</code> | <code>c06115e582a0baef7a6431395fd33321ea1d1d98dc072480fe250427f77f9fa5</code> |

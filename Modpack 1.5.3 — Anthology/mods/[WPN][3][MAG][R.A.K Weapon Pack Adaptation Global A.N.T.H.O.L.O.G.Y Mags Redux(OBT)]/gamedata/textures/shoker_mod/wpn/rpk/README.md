@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # rpk
 
-**2.2.8** · Файлов с подпапками — 5 · 2.45 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [rpk&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/shoker_mod/wpn/rpk/rpk_4.dds) | 1.40 МБ | `67b95812b6c1` |
-| [rpk&#95;4.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/shoker_mod/wpn/rpk/rpk_4.thm) | 167 Б | `a5958b8cc3a7` |
-| [rpk&#95;4&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/shoker_mod/wpn/rpk/rpk_4_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [rpk&#95;4&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/shoker_mod/wpn/rpk/rpk_4_bump.dds) | 1.05 МБ | `141801285df3` |
-| [rpk&#95;4&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/shoker_mod/wpn/rpk/rpk_4_bump.thm) | 138 Б | `ba2e402e7992` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>rpk_4.dds</code> | 1398256 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>67b95812b6c1f27ad2c1be6fd903fbe73adb0ab8bfc7e1d55eebb380d6201694</code> |
+| <code>rpk_4_bump.dds</code> | 1048704 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>141801285df3e4207f0b0e80b27bd3fdf583ec3aa2c0ec4128280d1df0b08ea5</code> |

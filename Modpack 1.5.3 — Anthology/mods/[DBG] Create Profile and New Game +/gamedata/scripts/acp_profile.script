@@ -1,0 +1,624 @@
+local STATE_VERSION=1
+local state = {schema=STATE_VERSION,tasks={},deaths={}}
+local generation, running, registered = 0,false,false
+local loaded_save=false
+local menu_hooks=false
+local CONFIG = "acp_pending"
+local MAX_HISTORY = 12000
+
+local function new_state()
+    return {schema=STATE_VERSION,tasks={},deaths={},world=os.date("%Y%m%d%H%M%S").."_"..tostring(math.random(100000,999999)),
+        tracked_since=os.date("%Y-%m-%d %H:%M:%S")}
+end
+
+function busy() return state.import ~= nil end
+
+function current_state() return state end
+
+local task_guards={}
+local function install_task_guards()
+    local original_callback=task_manager.task_callback
+    if type(original_callback)=="function" and original_callback~=task_guards.callback then
+        task_guards.callback=function(tsk,status,...)
+            if not busy() then
+                local count=0
+                for _ in pairs(state.tasks) do count=count+1 end
+                if count<MAX_HISTORY then acp_world.try("record task",acp_character.record_task,tsk,status,state) end
+            end
+            return original_callback(tsk,status,...)
+        end
+        task_manager.task_callback=task_guards.callback
+    end
+    local manager=task_manager.CRandomTask
+    if not manager then return end
+    local original_give=manager.give_task
+    if type(original_give)=="function" and original_give~=task_guards.give_task then
+        task_guards.give_task=function(self,id,...)
+            if busy() then return end
+            local record=state.tasks[id]
+            if record and (record.storyline or acp_story.static_task(id)) and (record.status=="completed" or record.status=="fail") then
+                acp_world.log("already archived storyline task: "..tostring(id)); return
+            end
+            return original_give(self,id,...)
+        end
+        manager.give_task=task_guards.give_task
+    end
+    for _,name in ipairs({"update","task_complete","task_fail"}) do
+        local original=manager[name]
+        if type(original)=="function" and original~=task_guards[name] then
+            local wrapper=function(self,...)
+                if busy() then return false end
+                return original(self,...)
+            end
+            task_guards[name]=wrapper
+            manager[name]=wrapper
+        end
+    end
+end
+
+local function clear_request()
+    if not axr_main.config then return end
+    for _,key in ipairs({"id","mode","cargo_scope"}) do axr_main.config:remove_line(CONFIG,key) end
+    axr_main.config:save()
+end
+
+function export_profile(name,kind)
+    assert(db and db.actor and level and level.present() and db.actor:alive(),"acp_need_loaded")
+    assert(not busy(),"acp_import_busy")
+    if not state.world then state.world=new_state().world end
+    local payload
+    if kind=="character" then payload=acp_character.capture(state)
+    elseif kind=="cargo" then payload=acp_world.capture_cargo()
+    else error("invalid export kind") end
+    local written=acp_store.write(name,kind,payload,state.world)
+    state.last_profile_name=name
+    if kind=="cargo" and acp_stashes then acp_world.try("label exported stashes",acp_stashes.exported,payload,name) end
+    return written
+end
+
+function cargo_options(scope)
+    scope=scope or "both"
+    assert(scope=="both" or scope=="inventory" or scope=="stashes" or scope=="none","acp_invalid_cargo_choice")
+    return scope=="both" or scope=="inventory",scope=="both" or scope=="stashes",scope
+end
+
+function validate_selection(id,mode,scope)
+    local inventory,stashes=cargo_options(scope)
+    assert(acp_codec.valid_id(id),"acp_no_profile")
+    assert(mode=="full" or mode=="cargo","invalid import mode")
+    local character=mode=="full" and acp_store.read(id,"character") or nil
+    local cargo=acp_store.read(id,"cargo")
+    assert(mode~="full" or character,"acp_no_character")
+    assert(mode~="cargo" or inventory or stashes,"acp_invalid_cargo_choice")
+    if inventory or stashes then
+        assert(cargo,"acp_no_cargo")
+        assert(not character or character.world==cargo.world,"acp_different_worlds")
+        assert(type(cargo.payload.inventory)=="table" and type(cargo.payload.stashes)=="table","invalid cargo")
+    else cargo=nil end
+    return character,cargo
+end
+
+function arm(id,mode,scope)
+    local character=validate_selection(id,mode,scope)
+    if acp_loading and acp_loading.prepare then acp_loading.prepare() end
+    generation=generation+1
+    running=false
+    loaded_save=false
+    state=new_state()
+    axr_main.config:w_value(CONFIG,"id",id)
+    axr_main.config:w_value(CONFIG,"mode",mode)
+    axr_main.config:w_value(CONFIG,"cargo_scope",scope or "both")
+    if character then
+        -- Full continuation restores the saved inventory. Do not issue a new
+        -- faction loadout (including its automatically generated ammunition).
+        axr_main.config:w_value("character_creation","new_game_loadout")
+        axr_main.config:w_value("character_creation","new_game_money",0)
+        -- Native creation otherwise visits a random faction/story start first.
+        -- The import worker resolves the saved map against the new world's graph.
+        axr_main.config:w_value("character_creation","new_game_map")
+        local faction=character.payload.faction
+        if type(faction)=="string" and acp_character.communities()[faction] then
+            axr_main.config:w_value("character_creation","new_game_faction",faction:gsub("^actor_",""))
+        end
+        axr_main.config:w_value("character_creation","new_game_character_name",character.payload.name)
+        local story=true
+        for _,id_info in ipairs(character.payload.infos or {}) do
+            if id_info=="story_mode_disabled" then story=false end
+        end
+        axr_main.config:w_value("character_creation","new_game_story_mode",story)
+    end
+    axr_main.config:save()
+end
+
+local function report(reason,detail)
+    local run=state.import
+    if not run then return end
+    run.report.counts[reason]=(run.report.counts[reason] or 0)+1
+    if #run.report.details<256 then run.report.details[#run.report.details+1]=reason..": "..tostring(detail) end
+    acp_world.log(reason..": "..tostring(detail))
+end
+
+local function notify(key,detail)
+    local text=game.translate_string(key)..(detail and " "..tostring(detail) or "")
+    acp_world.log(text)
+    if news_manager and news_manager.send_tip and db and db.actor then
+        acp_world.try("notify",news_manager.send_tip,db.actor,text,nil,nil,12000)
+    end
+end
+
+-- Deferred scenes may first become online after the import and a level transition.
+function note(reason,detail)
+    if state.import then report(reason,detail); return end
+    local last=state.last_import
+    if not last or not last.report then acp_world.log(reason..": "..tostring(detail)); return end
+    local summary=last.report
+    summary.counts[reason]=(summary.counts[reason] or 0)+1
+    if #summary.details<256 then summary.details[#summary.details+1]=reason..": "..tostring(detail) end
+    acp_world.log(reason..": "..tostring(detail))
+    acp_world.try("append scene report",acp_store.write_report,reason..": "..tostring(detail).."\n",true)
+end
+
+local function build_import(id,mode,scope)
+    local character,cargo=validate_selection(id,mode,scope)
+    local use_inventory,use_stashes=cargo_options(scope)
+    local inventory=use_inventory and cargo.payload.inventory or {}
+    local stashes=use_stashes and cargo.payload.stashes or {}
+    local jobs={}
+    local function add(kind,data) jobs[#jobs+1]={kind=kind,data=data} end
+    if character then
+        local story=character.payload.story
+        if story and story.version==1 then
+            -- A named NPC can move between story squads. Retire the old squads
+            -- before creating their replacements, regardless of alphabetic order.
+            for _,squad in ipairs(story.squads or {}) do
+                if not squad.present then add("story_squad",squad) end
+            end
+            add("story_settle",{})
+            for _,squad in ipairs(story.squads or {}) do
+                if squad.present then add("story_squad",squad) end
+            end
+            for key,ref in pairs(story.references or {}) do add("story_reference",{key=key,ref=ref}) end
+            for _,item in ipairs(story.items or {}) do add("world_quest_item",item) end
+        end
+        for sid,death in pairs(character.payload.deaths or {}) do add("death",{sid=sid,record=death}) end
+    end
+    -- Keep initial quest/service items; replace ordinary starting equipment only
+    -- if at least one transferable inventory item survived preflight.
+    local viable=0
+    for _,item in ipairs(inventory) do
+        if acp_world.available_item(item.section) and item.class==acp_world.ini_string(item.section,"class")
+            and item.section~="device_torch" and item.class~="II_BOLT" and not item.section:find("^device_pda") then viable=viable+1 end
+    end
+    if viable>0 then add("starting_gear",{}) end
+    for _,item in ipairs(inventory) do add("item",{item=item}) end
+    for index,stash in ipairs(stashes) do
+        assert(type(stash.items)=="table","invalid stash contents")
+        if acp_stashes then add("stash",{index=index,stash=stash}) end
+        for _,item in ipairs(stash.items) do
+            add("item",{item=item,stash_index=acp_stashes and index or nil,
+                stash={name=stash.name,level=stash.level,section=stash.section,position=stash.position}})
+        end
+    end
+    if character then
+        local story=character.payload.story
+        if acp_progress and acp_progress.missing then add("addon_coverage",acp_progress.missing(character.payload.addons)) end
+        add("basics",character.payload)
+        add("addons",character.payload.addons or {})
+        if story and story.version==1 then
+            add("story_counters",story.counters or {})
+            if story.progress then add("story_progress",story.progress) end
+        end
+        if acp_scenes then add("story_scenes",story and story.scenes or {}) end
+        -- Expose source story flags only after dependencies and cargo have been restored.
+        add("infos",character.payload)
+        local task_ids={}
+        for key in pairs(character.payload.tasks or {}) do task_ids[#task_ids+1]=key end
+        table.sort(task_ids)
+        for _,key in ipairs(task_ids) do add("task",character.payload.tasks[key]) end
+        if story and story.wtf and story.wtf.version==1 then
+            for _,record in ipairs(story.wtf.tasks or {}) do add("wtf_task",{record=record,objects=story.wtf.objects}) end
+        end
+        add("location",character.payload.location)
+    end
+    assert(#jobs<=40000,"profile job limit exceeded")
+    return {id=id,name=(character or cargo).name,mode=mode,cargo_scope=scope or "both",jobs=jobs,cursor=1,report={counts={},details={}},
+        created_items={},start_location=character and character.payload.location,final_addons=character and character.payload.addons,
+        started=os.date("%Y-%m-%d %H:%M:%S")}
+end
+
+local function prepare_location(run)
+    local location=run.start_location
+    if run.mode=="full" and level.name()=="fake_start" and (not location or (run.location_failed and not run.fallback_requested)) then
+        if run.fallback_requested then error("acp_location_failed") end
+        local fallback=acp_world.default_start_location and acp_world.default_start_location()
+        assert(fallback,"acp_location_failed")
+        run.fallback_requested=true
+        run.location_failed=true
+        run.start_location=fallback
+        run.location_requested_at=nil
+        report("fallback_location",fallback.level)
+        location=fallback
+    end
+    if not location then return true end
+    local destination=type(location)=="table" and location.level or "?"
+    if destination~=level.name() then
+        if run.location_requested_at then
+            local now=time_global()
+            if now<run.location_requested_at then run.location_requested_at=now end
+            if now-run.location_requested_at<30000 then return false end
+            report("location_transition_timeout",destination)
+        else
+            -- Persist the pending destination before ChangeLevel saves the world.
+            run.location_requested_at=time_global()
+            notify("acp_import_moving",destination)
+            if acp_world.try("enter profile map",acp_world.restore_location,location) then return false end
+            report("missing_location",destination)
+        end
+        run.location_failed=true
+        notify("acp_location_failed",destination)
+    elseif acp_world.try("restore initial position",acp_world.restore_location,location) then
+        report("restored_initial_location",destination)
+    else
+        report("missing_location",destination)
+        run.location_failed=true
+        notify("acp_location_failed",destination)
+    end
+    run.start_location=nil
+    run.location_requested_at=nil
+    if level.name()=="fake_start" then return false end
+    return true
+end
+
+local function remove_starting_gear()
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local remove={}
+    actor:iterate_inventory(function(_,item)
+        local section=item:section()
+        if not ini_sys:r_bool_ex(section,"quest_item",false) and not IsItem("anim",section)
+            and section~="device_torch" and not IsBolt(item) and not section:find("^device_pda") then
+            remove[#remove+1]=item:id()
+        end
+    end,actor)
+    for _,id in ipairs(remove) do
+        local se=sim:object(id)
+        if se and se.parent_id==actor:id() then alife_release(se) end
+    end
+end
+
+local function run_job(job,boxes,quest_index)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local kind,data=job.kind,job.data
+    if kind=="prepare_infos" then acp_character.restore_info_state(data)
+    elseif kind=="infos" then acp_character.restore_infos(data,report)
+    elseif kind=="info" then acp_character.restore_info(data,report)
+    elseif kind=="story_counters" then acp_story.restore_counters(data,report)
+    elseif kind=="story_squad" then
+        local retiring=acp_story.restore_squad(data,report)
+        if retiring then
+            state.import.retiring=state.import.retiring or {}
+            for _,row in ipairs(retiring) do state.import.retiring[#state.import.retiring+1]=row end
+        end
+    elseif kind=="story_settle" then state.import.retiring=nil
+    elseif kind=="story_reference" then acp_story.restore_reference(data.key,data.ref,report)
+    elseif kind=="world_quest_item" then acp_quest_items.restore(data,quest_index,report)
+    elseif kind=="story_progress" then acp_compat.restore_progress(data,report)
+    elseif kind=="wtf_task" then acp_wtf.restore(data.record,data.objects,report)
+    elseif kind=="story_scenes" then acp_scenes.prepare(data,report)
+    elseif kind=="stash" then
+        state.import.stash_ids=state.import.stash_ids or {}
+        state.import.stash_ids[data.index]=acp_stashes.restore(data.stash,state.import.name,boxes,report)
+    elseif kind=="task" then
+        acp_character.restore_task(data,report)
+        if data.status=="completed" or data.status=="fail" then state.tasks[data.id]=acp_codec.copy(data) end
+    elseif kind=="death" then
+        acp_character.restore_death(data.sid,data.record,report)
+        state.deaths[data.sid]=acp_codec.copy(data.record)
+    elseif kind=="addons" then acp_adapters.restore_character(data,report)
+    elseif kind=="addon_coverage" then
+        for _,part in ipairs(data) do report("missing_profile_data",part) end
+    elseif kind=="basics" then acp_character.restore_basics(data,report)
+    elseif kind=="starting_gear" then remove_starting_gear()
+    elseif kind=="item" then
+        local parent=sim:actor()
+        if data.stash_index then
+            local saved=state.import.stash_ids and state.import.stash_ids[data.stash_index]
+            local se=saved and sim:object(saved.id)
+            if not se or se:name()~=saved.name or se:section_name()~=saved.section then return end
+            parent=se
+        elseif data.stash then
+            local match,err=acp_codec.match_stash(data.stash,boxes)
+            if not match then report(err,data.stash.name); return end
+            parent=sim:object(match.id)
+        end
+        if not data.stash and (data.item.section=="device_torch" or data.item.class=="II_BOLT" or data.item.section:find("^device_pda")) then
+            local exists=false
+            actor:iterate_inventory(function(_,obj) if obj:section()==data.item.section then exists=true end end,actor)
+            if exists then report("existing_service_item",data.item.section); return end
+        end
+        local sid=acp_world.section_story_id and acp_world.section_story_id(data.item.section) or acp_world.ini_string(data.item.section,"story_id")
+        if sid and sid~="" and story_objects.object_id_by_story_id[sid] then report("existing_story_item",sid); return end
+        local id,err=acp_world.spawn_item(data.item,parent)
+        if id then
+            local se=sim:object(id)
+            state.import.created_items[#state.import.created_items+1]={id=id,name=se and se:name(),section=data.item.section}
+            state.import.report.counts.restored_items=(state.import.report.counts.restored_items or 0)+1
+        else report(err or "item_failed",data.item.section) end
+    elseif kind=="location" then
+        if not state.import.location_failed then state.pending_location=data end
+    end
+end
+
+local function complete()
+    local actor,sim=acp_world.context()
+    if not actor then running=false; return end
+    local run=state.import
+    if run.mode=="full" and run.final_addons and acp_adapters.finalize_character then
+        local _,err=acp_world.try("finish addon progress",acp_adapters.finalize_character,run.final_addons,report)
+        if err then report("addon_progress_failed",err) end
+    end
+    if run.stash_ids and acp_stashes then acp_world.try("finish stash markers",acp_stashes.refresh) end
+    if run.mode=="full" and acp_scenes then acp_world.try("commit scene clocks",acp_scenes.finish) end
+    state.last_import={version="0.7.5",id=run.id,name=run.name,mode=run.mode,cargo_scope=run.cargo_scope,report=run.report,finished=os.date("%Y-%m-%d %H:%M:%S")}
+    state.import=nil
+    running=false
+    local counts=run.report.counts
+    local partial=counts.missing_profile_data or counts.adapter_error or counts.addon_progress_failed or counts.invalid_rubles
+        or counts.missing_adapter or counts.changed_skill or counts.changed_achievement
+        or counts.missing_stash_adapter or counts.unsupported_stash_adapter or counts.missing_shared_stash_entrance
+        or counts.legacy_shared_stash_entrance or counts.missing_stash_location or counts.stash_spawn_failed
+        or counts.missing_stash or counts.missing_furniture_owner or counts.changed_furniture
+        or counts.legacy_furniture_rotation
+        or counts.story_action_needs_adapter or counts.changed_task_definition
+    local text=game.translate_string(partial and "acp_import_partial" or "acp_import_done")
+    acp_world.log(text)
+    if news_manager and news_manager.send_tip then acp_world.try("notify",news_manager.send_tip,actor,text,nil,nil,12000) end
+    local lines={"ACP 0.7.5 | "..state.last_import.mode.." | "..state.last_import.finished,"cargo="..tostring(run.cargo_scope or "both")}
+    for key,count in pairs(state.last_import.report.counts) do lines[#lines+1]=key.."="..tostring(count) end
+    for _,detail in ipairs(state.last_import.report.details) do lines[#lines+1]=detail end
+    acp_world.try("write import report",acp_store.write_report,table.concat(lines,"\n").."\n")
+    if state.pending_location then
+        local location=state.pending_location
+        state.pending_location=nil
+        if location.level~=level.name() then state.location_after_transition=location end
+        -- ChangeLevel may interrupt Lua execution immediately. Commit the journal first.
+        if not acp_world.try("restore location",acp_world.restore_location,location) then
+            state.location_after_transition=nil
+            state.last_import.report.counts.missing_location=1
+            acp_world.log("missing_location: "..tostring(location.level))
+            acp_world.try("append import report",acp_store.write_report,"missing_location="..tostring(location.level).."\n",true)
+        end
+    end
+end
+
+local function start_worker()
+    if running or not state.import then return end
+    local current_generation=generation
+    local boxes,quest_index
+    if acp_compat then acp_compat.guard_callbacks() end
+    if type(RemoveTimeEvent)=="function" then RemoveTimeEvent("acp_import","batch") end
+    running=true
+    local step=function()
+        if current_generation~=generation then return true end
+        local actor=db and db.actor
+        if not actor or not level.present() then running=false; return true end
+        if device().precache_frame>0 then return false end
+        local run=state.import
+        if not run then running=false; return true end
+        -- Resolve the destination before building caches or changing the world.
+        if not prepare_location(run) then return false end
+        -- The stock release queue normally runs from actor updates, paused here.
+        if acp_loading and safe_release_manager and safe_release_manager.execute_destroy_callback then
+            safe_release_manager.execute_destroy_callback()
+        end
+        if not boxes then
+            boxes=acp_world.boxes()
+            for _,job in ipairs(run.jobs) do
+                if job.kind=="world_quest_item" then quest_index=acp_quest_items.index(); break end
+            end
+            notify("acp_import_started",tostring(run.cursor).."/"..tostring(#run.jobs))
+        end
+        for _=1,8 do
+            local job=run.jobs[run.cursor]
+            if job then
+                if job.kind=="story_settle" and run.retiring then
+                    local pending=false
+                    for _,row in ipairs(run.retiring) do
+                        local se=alife():object(row.id)
+                        if se and se:name()==row.name and se:section_name()==row.section then pending=true; break end
+                    end
+                    if pending and (run.settle_frames or 0)<600 then
+                        run.settle_frames=(run.settle_frames or 0)+1
+                        if acp_loading then acp_loading.pump_world() end
+                        return false
+                    elseif pending then report("story_retire_timeout","old squad still registered") end
+                end
+                if run.last_phase~=job.kind or run.cursor%100==0 then
+                    acp_world.log("import "..tostring(run.cursor).."/"..tostring(#run.jobs).." "..job.kind)
+                    run.last_phase=job.kind
+                end
+                if acp_loading then acp_loading.freeze() end
+                -- Advance once, before callbacks. Partial failures must not duplicate items.
+                run.cursor=run.cursor+1
+                local ok,err=pcall(run_job,job,boxes,quest_index)
+                if not ok then report("operation_failed",job.kind..": "..tostring(err)) end
+                if job.kind=="story_squad" or job.kind=="world_quest_item" or job.kind=="story_scenes" or job.kind=="infos" then return false end
+            else
+                if acp_loading and (run.flush_frames or 0)<8 then
+                    run.flush_frames=(run.flush_frames or 0)+1
+                    acp_loading.pump_world()
+                    return false
+                end
+                run.online_cursor=run.online_cursor or 1
+                local entry=run.created_items[run.online_cursor]
+                if not entry then
+                    if acp_loading then acp_loading.freeze() end
+                    complete(); return true
+                end
+                run.online_cursor=run.online_cursor+1
+                local sim=alife()
+                local se=sim and sim:object(entry.id)
+                if se and se:name()==entry.name and se:section_name()==entry.section then
+                    local obj=level.object_by_id(entry.id)
+                    if not obj and se.parent_id==actor:id() then
+                        if (run.online_wait or 0)<600 then
+                            run.online_wait=(run.online_wait or 0)+1
+                            run.online_cursor=run.online_cursor-1
+                            if acp_loading then acp_loading.pump_world() end
+                            return false
+                        end
+                        report("online_item_timeout",entry.section)
+                    end
+                    if acp_loading then acp_loading.freeze() end
+                    acp_world.try("apply online",acp_world.apply_online,obj)
+                end
+            end
+        end
+        return false
+    end
+    if not acp_loading then CreateTimeEvent("acp_import","batch",0.25,step)
+    else
+        local function failure(err)
+            running=false
+            report("loading_worker_failed",tostring(err))
+            acp_world.try("release loading controls",acp_loading.close)
+            notify("acp_error")
+        end
+        -- Route through the native level loader first. Only the destination
+        -- creates our one import dialog; the placeholder never flashes it.
+        CreateTimeEvent("acp_import","batch",0,function()
+            if current_generation~=generation or not state.import then return true end
+            if not db or not db.actor or not level.present() then running=false; return true end
+            if device().precache_frame>0 then return false end
+            if acp_loading.ready and not acp_loading.ready() then return false end
+            local ok,ready=pcall(prepare_location,state.import)
+            if not ok then failure(ready); return true end
+            if not ready then return false end
+            local opened,err=pcall(acp_loading.start,step,failure)
+            if not opened then
+                acp_world.try("release loading controls",acp_loading.close)
+                failure(err)
+            end
+            return true
+        end)
+    end
+end
+
+local function on_load(data)
+    generation=generation+1
+    running=false
+    loaded_save=true
+    state=type(data.acp_profile)=="table" and data.acp_profile.schema==STATE_VERSION and data.acp_profile or new_state()
+    state.tasks=state.tasks or {}
+    state.deaths=state.deaths or {}
+    -- A request left by an interrupted new-game launch must never apply to a loaded save.
+    clear_request()
+    acp_character.reset()
+end
+
+local function on_save(data)
+    if acp_scenes and not busy() then acp_world.try("snapshot scenes before save",acp_scenes.capture) end
+    data.acp_profile=state
+end
+
+local function game_load()
+    generation=generation+1
+    running=false
+    if loaded_save then clear_request() end
+    local id=axr_main.config:r_value(CONFIG,"id",3)
+    local mode=axr_main.config:r_value(CONFIG,"mode",3)
+    local scope=axr_main.config:r_value(CONFIG,"cargo_scope",3)
+    if id and id~="" then
+        clear_request()
+        local ok,run=pcall(build_import,id,mode,scope)
+        if ok then state.import=run else acp_world.log("import not started: "..tostring(run)) end
+    end
+    if not state.world then
+        local fresh=new_state()
+        state.world,state.tracked_since=fresh.world,fresh.tracked_since
+    end
+    if acp_loading and acp_loading.prepare then
+        if state.import then acp_loading.prepare() else acp_loading.restore_prompt() end
+    end
+end
+
+local function first_update()
+    -- IGI and other addons may replace task methods after our startup callback.
+    install_task_guards()
+    if acp_scenes then acp_scenes.install() end
+    -- Vanilla can perform a starting-location transition from this same callback.
+    -- A delayed event and the persisted cursor survive that transition.
+    if state.import then acp_world.try("start import worker",start_worker) end
+    if state.location_after_transition then
+        local expected_generation=generation
+        if type(RemoveTimeEvent)=="function" then RemoveTimeEvent("acp_location","finish") end
+        CreateTimeEvent("acp_location","finish",0.5,function()
+            if generation~=expected_generation then return true end
+            if not acp_world.context() or device().precache_frame>0 then return false end
+            local location=state.location_after_transition
+            state.location_after_transition=nil
+            if location and location.level==level.name() then
+                acp_world.try("restore exact location",acp_world.restore_location,location)
+            end
+            return true
+        end)
+    end
+end
+
+local function npc_death(obj)
+    if not busy() then acp_world.try("record NPC death",acp_character.record_death,obj,state) end
+end
+
+function on_game_start()
+    if registered then return end
+    registered=true
+    acp_adapters.init()
+    if acp_scenes then acp_scenes.install() end
+    RegisterScriptCallback("save_state",on_save)
+    RegisterScriptCallback("load_state",on_load)
+    RegisterScriptCallback("on_game_load",game_load)
+    RegisterScriptCallback("actor_on_first_update",first_update)
+    RegisterScriptCallback("npc_on_death_callback",npc_death)
+    RegisterScriptCallback("squad_on_npc_death",function(_,se)
+        if not busy() then acp_world.try("record offline NPC death",acp_character.record_server_death,se,state) end
+    end)
+    RegisterScriptCallback("actor_on_item_take",acp_world.apply_online)
+    RegisterScriptCallback("actor_on_item_take_from_box",function(_,item) acp_world.apply_online(item) end)
+    RegisterScriptCallback("main_menu_on_init",acp_ui.menu_init)
+    install_task_guards()
+    install_menu_hooks()
+end
+
+function install_menu_hooks()
+    if menu_hooks then return end
+    menu_hooks=true
+    local old_start=ui_main_menu.main_menu.StartGame
+    ui_main_menu.main_menu.StartGame=function(menu,...)
+        local selection=menu.acp_selection
+        menu.acp_selection=nil
+        if selection then
+            local ok,err=pcall(arm,selection.id,selection.mode,selection.cargo_scope)
+            if not ok then menu:SetMsg(tostring(err),8,2); return false end
+        else
+            clear_request()
+            generation=generation+1
+            running=false
+            state=new_state()
+            loaded_save=false
+        end
+        old_start(menu,...)
+        menu.acp_launch_started=true
+        return true
+    end
+    local old_new=ui_main_menu.main_menu.OnButton_new_game
+    ui_main_menu.main_menu.OnButton_new_game=function(menu,...)
+        menu.acp_selection=nil
+        return old_new(menu,...)
+    end
+    local old_quit=ui_mm_faction_select.UINewGame.OnQuit
+    ui_mm_faction_select.UINewGame.OnQuit=function(dialog,...)
+        if dialog.owner then dialog.owner.acp_selection=nil end
+        return old_quit(dialog,...)
+    end
+end

@@ -1,0 +1,233 @@
+--[[
+	GENESIS Cold System v1.70 - body sounds
+	  - Shivering / teeth chattering while chilled (SHIVER_FROM of max cold and up): every
+	    20-45 s at the threshold, every 6-14 s when nearly frozen. Quiet.
+	  - Coughs and sneezes while you have a fever: every 3-5 minutes at a light fever, every
+	    40-90 s at a strong one. Mostly single coughs, sometimes a coughing fit, sometimes a sneeze.
+	Nothing plays while you're asleep (Immersive Stalker) or in a conversation.
+	You hear your own sounds (2D). Co-op friends nearby hear them from your body (3D): coughs
+	and sneezes within 25 m, shivering quietly within 6 m. Only file names from genesis_cold\ are
+	sent or played.
+	v1.70: a client now hears the HOST's coughs and shivers (the host's messages, labelled
+	"host", never matched a body; messages now carry the sender's position).
+	Console: cold_system_body_sounds.status()
+--]]
+local VERSION = "1.70"
+local EVT = "genesiscold:body"
+local SHIVER_FROM = 0.55
+local SOUNDS = {
+	shiver = { names = { "shiver_01", "shiver_02", "shiver_03" }, vol = { 0.30, 0.42 }, range = 6, peer = 0.45 },
+	cough  = { names = { "cough_01", "cough_02", "cough_03" }, vol = { 0.55, 0.75 }, range = 25, peer = 0.9 },
+	fit    = { names = { "cough_fit_01" }, vol = { 0.60, 0.75 }, range = 25, peer = 0.9 },
+	sneeze = { names = { "sneeze_01" }, vol = { 0.60, 0.80 }, range = 25, peer = 0.9 },
+}
+local NAME_KIND = {}
+for kind, d in pairs(SOUNDS) do for _, n in ipairs(d.names) do NAME_KIND["genesis_cold\\" .. n] = kind end end
+
+local next_shiver, next_sick = 0, 0
+local last = {}
+local cur = nil
+local counts = { played = 0, sent = 0, heard = 0, rejected = 0 }
+local remote, rates = {}, {}
+
+local function note(s) printf("%s", "[GENESIS Cold body sounds v" .. VERSION .. "] " .. s) end
+local function frand(a, b) return a + math.random() * (b - a) end
+local function lerp(a, b, t) return a + (b - a) * math.max(0, math.min(1, t)) end
+local function session() return rawget(_G, "XrrSessionActive") and true or false end
+
+local function chill()
+	return (cold_system.cold and cold_system.cold.val or 0) / (cold_system.max_cold or 2000)
+end
+local function fever()
+	return cold_system.cold and cold_system.cold.sickness or 0
+end
+
+local function busy()
+	local a = db.actor
+	if not (a and a:alive()) then return true end
+	if a:has_info("actor_is_sleeping") then return true end
+	local ok, talking = pcall(function() return a:is_talking() end)
+	if ok and talking then return true end
+	local m = rawget(_G, "zone_actions")
+	if m and type(m.genesis_get_sleep_visual_state) == "function" then
+		local ok2, s = pcall(m.genesis_get_sleep_visual_state)
+		if ok2 and s and s.sleeping then return true end
+	end
+	return false
+end
+
+local function pick(kind)
+	local names = SOUNDS[kind].names
+	local n
+	repeat n = names[math.random(1, #names)] until n ~= last[kind] or #names < 2
+	last[kind] = n
+	return "genesis_cold\\" .. n
+end
+
+function play(kind)
+	local d = SOUNDS[kind]
+	if not d then return end
+	local name = pick(kind)
+	local vol = frand(d.vol[1], d.vol[2])
+	local ok = pcall(function()
+		if cur and kind ~= "shiver" then pcall(function() cur:stop() end) end
+		local s = sound_object(name)
+		s:play(db.actor, 0, sound_object.s2d)
+		s.volume = vol
+		s.frequency = frand(0.96, 1.04)
+		cur = s
+	end)
+	if ok then counts.played = counts.played + 1 end
+	if session() then
+		local sent = pcall(xrr_script_event.send, EVT, "", genesis_pos_tag() .. string.format("1|%s|%.2f", name, vol))
+		if sent then counts.sent = counts.sent + 1 end
+	end
+end
+
+local function update_inner()
+	local t = time_global()
+	if busy() then
+		next_shiver = math.max(next_shiver, t + 5000)
+		next_sick = math.max(next_sick, t + 10000)
+		return
+	end
+	local c = chill()
+	if c >= SHIVER_FROM then
+		if next_shiver == 0 then next_shiver = t + math.random(3000, 8000) end
+		if t >= next_shiver then
+			play("shiver")
+			local k = (c - SHIVER_FROM) / (1 - SHIVER_FROM)
+			next_shiver = t + math.floor(frand(lerp(20000, 6000, k), lerp(45000, 14000, k)))
+		end
+	else
+		next_shiver = 0
+	end
+	local f = fever()
+	if f > 0 then
+		if next_sick == 0 then next_sick = t + math.random(20000, 60000) end
+		if t >= next_sick then
+			local r = math.random()
+			play(r < 0.25 and "sneeze" or (r < 0.40 and f >= 30) and "fit" or "cough")
+			local k = f / 100
+			next_sick = t + math.floor(frand(lerp(180000, 40000, k), lerp(300000, 90000, k)))
+		end
+	else
+		next_sick = 0
+	end
+end
+
+local function update()
+	local ok, err = pcall(update_inner)
+	if not ok then note("error: " .. tostring(err)) next_shiver, next_sick = time_global() + 60000, time_global() + 60000 end
+end
+
+----------------------------------------------------------------- friends
+----------------------------------------------------------------- which body sent it
+-- xrRazom names a sender "host" or by netid, but a client's player list has the host
+-- under a netid, never "host" - so matching names alone never finds the host's body.
+-- Messages carry the sender's position ("p:x,y,z;" in front); the body nearest to it is
+-- the sender, remembered per sender. Netid match and the PeerAvatarId lookup come first;
+-- a two-player game's "host" is simply the only other player.
+local body_of = {}
+local function peer_list()
+	local out = {}
+	if not rawget(_G, "XrrPlayers") then return out end
+	pcall(function()
+		local ps = XrrPlayers()
+		for i = 1, ps:GetPeerCount() do
+			local id = ps:GetPeerLocalIdAt(i)
+			local o = id and id > 0 and id ~= 65535 and level.object_by_id(id)
+			if o and not (db.actor and o:id() == db.actor:id()) then
+				out[#out + 1] = { netid = tostring(ps:GetPeerNetidAt(i)), obj = o }
+			end
+		end
+	end)
+	return out
+end
+
+local function peer_object(who, pos)
+	local c = body_of[who] and level.object_by_id(body_of[who])
+	if c and (not pos or c:position():distance_to(pos) < 25) then return c end
+	local found = nil
+	local list = peer_list()
+	for _, p in ipairs(list) do if p.netid == who then found = p.obj end end
+	if not found and rawget(_G, "XrrPlayers") then
+		pcall(function()
+			local id = XrrPlayers():PeerAvatarId(who)
+			local o = id and id ~= -1 and level.object_by_id(id)
+			if o and not (db.actor and o:id() == db.actor:id()) then found = o end
+		end)
+	end
+	if not found and pos then
+		local best
+		for _, p in ipairs(list) do
+			local d = p.obj:position():distance_to(pos)
+			if d < 30 and (not best or d < best) then best, found = d, p.obj end
+		end
+	end
+	if not found and who == "host" and #list == 1 then found = list[1].obj end
+	body_of[who] = found and found:id() or nil
+	return found
+end
+
+function genesis_pos_tag()
+	local ok, tag = pcall(function()
+		local p = db.actor:position()
+		return string.format("p:%.1f,%.1f,%.1f;", p.x, p.y, p.z)
+	end)
+	return ok and tag or ""
+end
+
+-- "p:x,y,z;rest" -> rest, vector  (or raw, nil for a message without a position)
+local function split_pos(raw)
+	local x, y, z, rest = raw:match("^p:(%-?[%d%.]+),(%-?[%d%.]+),(%-?[%d%.]+);(.*)$")
+	x, y, z = tonumber(x), tonumber(y), tonumber(z)
+	if not (x and y and z and math.abs(x) < 1e5 and math.abs(y) < 1e5 and math.abs(z) < 1e5) then return raw, nil end
+	return rest, vector():set(x, y, z)
+end
+
+local function receive(raw, who)
+	pcall(function()
+		who = tostring(who or "")
+		if who ~= "host" and (not who:match("^%d+$") or #who > 20) then return end
+		local t = time_global()
+		local r = rates[who]
+		if not r or t - r.at >= 1000 then r = { at = t, n = 0 }; rates[who] = r end
+		r.n = r.n + 1
+		local v, name, vol = split_pos(tostring(raw)):match("^(%d)|([^|]+)|([%d%.]+)$")
+		vol = tonumber(vol)
+		local kind = name and NAME_KIND[name]
+		if r.n > 4 or v ~= "1" or not kind or not vol or vol < 0 or vol > 1 then counts.rejected = counts.rejected + 1 return end
+		local _, pos = split_pos(tostring(raw))
+		local body = peer_object(who, pos)
+		local at = body and body:position() or pos
+		if not (at and db.actor) then return end
+		local obj = body or db.actor
+		local d = SOUNDS[kind]
+		local dist = at:distance_to(db.actor:position())
+		if dist > d.range then return end
+		local s = sound_object(name)
+		s:play_at_pos(obj, at, 0, sound_object.s3d)
+		local fade = 1 - dist / d.range
+		s.volume = math.min(1, vol * d.peer * fade * fade * 1.6)
+		remote[who .. kind] = s
+		counts.heard = counts.heard + 1
+	end)
+end
+
+function status()
+	note(string.format("chill=%.0f%% fever=%d played=%d sent=%d heard=%d rejected=%d",
+		chill() * 100, fever(), counts.played, counts.sent, counts.heard, counts.rejected))
+end
+
+function _test_receive(raw, who) receive(raw, who) end
+function _peer_object(who, pos) return peer_object(who, pos) end
+function _counts() return counts end
+function _reset_timers() next_shiver, next_sick = 0, 0 end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_update", update)
+	RegisterScriptCallback("actor_on_first_update", function() next_shiver, next_sick = 0, 0 end)
+	pcall(function() xrr_script_event.register(EVT, receive) end)   -- xrRazom only
+	note("shivering when chilled, coughs and sneezes with a fever; friends nearby hear them")
+end

@@ -1,0 +1,245 @@
+// Private colour, coverage and lighting pass for PanceRide.
+#if defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1)
+    #define EXTEND_F_DEFFER
+#endif
+#include "pance_grass.h"
+#include "screenspace_materials.h"
+#include "dlss_contract.h"
+#ifdef SSFX_FLORAFIX
+    #include "settings_screenspace_FLORA.h"
+#endif
+
+uniform float4 anthology_flora_style;
+Texture2D s_pr_green;
+Texture2D s_pr_autumn;
+Texture2D s_pr_dead;
+Texture2D s_pr_winter;
+Texture2D s_cc_base;
+Texture2D s_cc_bump;
+Texture2D s_cc_green;
+Texture2D s_cc_autumn;
+Texture2D s_cc_dead;
+Texture2D s_cc_winter;
+Texture2D s_ay_base;
+Texture2D s_ay_bump;
+Texture2D s_ay_seasons;
+
+// The CCON atlas has separate heads as well as flowers printed on whole
+// stalks. Anchor each printed head where the stem emerges from the petals.
+// Coordinates use the same 1024-unit grid as tools/ccon.tsv.
+static const float PR_DAISY_SCALE=0.405;
+static const float PR_DANDELION_SCALE=0.486;
+
+float4 pr_flower_uv(uint card, inout float2 uv, inout float2 du, inout float2 dv)
+{
+    float4 bounds=float4(0.0,0.0,1.0,1.0);
+    // Bits for CCON IDs 7, 16, 17, 23, 25 and 32. Card 0 is PanceRide.
+    const uint flowers=(1u<<6)|(1u<<15)|(1u<<16)|(1u<<22)|(1u<<24)|(1u<<31);
+    [branch] if (card>=1u && card<=32u && ((flowers>>((card-1u)&31u))&1u)!=0u)
+    {
+        float2 at=uv*1024.0;
+        float2 anchor=0;
+        float4 rect=0;
+        float size=1.0;
+        if (card==25u || card==32u)
+        {
+            // Both rectangles contain the large daisy. Leave the bud at x=467 intact.
+            if (at.x>=472.0 && at.y<50.0)
+            {
+                anchor=float2(488.5,50.0);
+                rect=float4(472.0,26.0,508.0,50.0);
+                size=PR_DAISY_SCALE;
+            }
+            else if (card==32u && at.x<440.0 && at.y<66.0)
+            {
+                anchor=float2(427.0,66.0);
+                rect=float4(411.5,26.0,440.0,66.0);
+                size=PR_DAISY_SCALE;
+            }
+        }
+        else if (card==7u)
+        {
+            if (at.y<83.0)
+            {
+                anchor=float2(983.5,83.0);
+                rect=float4(936.0,15.0,1022.0,83.0);
+                size=PR_DANDELION_SCALE;
+            }
+        }
+        else if (card==23u)
+        {
+            anchor=float2(765.0,157.0);
+            rect=float4(737.0,132.0,793.0,182.0);
+            size=PR_DAISY_SCALE;
+        }
+        else
+        {
+            // Two dandelion meshes. The taller one meets its stem lower down.
+            anchor=float2(874.5,card==16u ? 68.0 : 56.0);
+            rect=float4(833.0,17.0,916.0,95.0);
+            size=PR_DANDELION_SCALE;
+        }
+        if (size<1.0)
+        {
+            uv=(anchor+(at-anchor)/size)/1024.0;
+            du/=size;
+            dv/=size;
+            bounds=rect/1024.0;
+        }
+    }
+    return bounds;
+}
+
+void pr_crop_flower(float2 uv, float4 rect)
+{
+    clip(float4(uv-rect.xy,rect.zw-uv));
+}
+
+// 4K quadrants in one 8K sheet. Scale derivatives too, so minification
+// selects the same mip as the unmodified Aydin diffuse and normal map.
+float2 ay_season_uv(float2 uv, float style)
+{
+    float2 offset=style<1.5 ? float2(0,0) :
+                  style<2.5 ? float2(1,0) :
+                  (style>=3.5 && style<4.5) ? float2(1,1) : float2(0,1);
+    return (uv+offset)*0.5;
+}
+
+float4 pance_colour(PanceVarying i, float2 du, float2 dv)
+{
+    float2 uv=i.uv;
+    float style=anthology_flora_style.x;
+    float4 colour=0.0;
+    [branch] if (i.card==33u)
+    {
+        [branch] if (style<0.5 || style>=5.5)
+            colour=s_ay_base.SampleGrad(smp_base,uv,du,dv);
+        else
+            colour=s_ay_seasons.SampleGrad(smp_base,ay_season_uv(uv,style),du*0.5,dv*0.5);
+    }
+    else if (i.card!=0u)
+    {
+        // Same seasonal slots as Runtime Seasons. Mode 5 keeps dry grass.
+        // Snow is baked into the winter atlas. The bump and cutout are shared.
+        [branch] if (style<0.5 || style>=5.5)
+            colour=s_cc_base.SampleGrad(smp_base,uv,du,dv);
+        else if (style<1.5)
+            colour=s_cc_green.SampleGrad(smp_base,uv,du,dv);
+        else if (style<2.5)
+            colour=s_cc_autumn.SampleGrad(smp_base,uv,du,dv);
+        else if (style>=3.5 && style<4.5)
+            colour=s_cc_winter.SampleGrad(smp_base,uv,du,dv);
+        else
+            colour=s_cc_dead.SampleGrad(smp_base,uv,du,dv);
+    }
+    else if (style<0.5 || style>=5.5)
+        colour=s_base.SampleGrad(smp_base,uv,du,dv);
+    else if (style<1.5)
+        colour=s_pr_green.SampleGrad(smp_base,uv,du,dv);
+    else if (style<2.5)
+        colour=s_pr_autumn.SampleGrad(smp_base,uv,du,dv);
+    else if (style>=3.5 && style<4.5)
+        colour=s_pr_winter.SampleGrad(smp_base,uv,du,dv);
+    else
+        colour=s_pr_dead.SampleGrad(smp_base,uv,du,dv);
+    return colour;
+}
+
+#if defined(MSAA_ALPHATEST_DX10_1) && !defined(MSAA_ALPHATEST_DX10_1_ATOC)
+    #if MSAA_SAMPLES == 2
+        static const float2 pr_offsets[2]={float2(4,4),float2(-4,-4)};
+    #elif MSAA_SAMPLES == 4
+        static const float2 pr_offsets[4]={float2(-2,-6),float2(6,-2),float2(-6,2),float2(2,6)};
+    #elif MSAA_SAMPLES == 8
+        static const float2 pr_offsets[8]={float2(1,-3),float2(-1,3),float2(5,1),float2(-3,-5),
+            float2(-5,5),float2(-7,-1),float2(3,7),float2(7,-7)};
+    #endif
+#endif
+
+#ifdef ATOC
+float4 main(PanceVarying i) : SV_Target
+{
+    float2 du=ddx(i.uv),dv=ddy(i.uv);
+    float4 bounds=pr_flower_uv(i.card,i.uv,du,dv);
+    pr_crop_flower(i.uv,bounds);
+    float4 albedo=pance_colour(i,du,dv);
+    albedo.a=saturate((albedo.a-0.5*def_aref)/(1.0-0.5*def_aref));
+    return albedo;
+}
+#else
+f_deffer main(PanceVarying i)
+{
+    float2 du=ddx(i.uv),dv=ddy(i.uv);
+    float4 bounds=pr_flower_uv(i.card,i.uv,du,dv);
+    pr_crop_flower(i.uv,bounds);
+    float4 albedo=pance_colour(i,du,dv);
+#if defined(MSAA_ALPHATEST_DX10_1_ATOC)
+    float coverage=saturate((albedo.a-0.5*def_aref)/(1.0-0.5*def_aref));
+    uint mask=alpha_to_coverage(coverage,i.screen.xy);
+#elif defined(MSAA_ALPHATEST_DX10_1)
+    // Use each family's original alpha for per-sample coverage.
+    uint mask=0;
+    [unroll] for (uint j=0;j<MSAA_SAMPLES;++j)
+    {
+        float2 delta=(du*pr_offsets[j].x+dv*pr_offsets[j].y)*(1.0/16.0);
+        float a;
+        [branch] if (i.card==33u) a=s_ay_base.SampleGrad(smp_base,i.uv+delta,du,dv).a;
+        else if (i.card!=0u) a=s_cc_base.SampleGrad(smp_base,clamp(i.uv+delta,bounds.xy,bounds.zw),du,dv).a;
+        else a=s_base.SampleGrad(smp_base,i.uv+delta,du,dv).a;
+        if (a>=def_aref) mask|=(1u<<j);
+    }
+    if (mask==0u) discard;
+#elif !defined(MSAA_ALPHATEST_DX10_0_ATOC)
+    clip(albedo.a-def_aref);
+#endif
+    static const float threshold[16]={1,9,3,11,13,5,15,7,4,12,2,10,16,8,14,6};
+    uint2 pixel=(uint2)i.screen.xy;
+    clip(i.normalAlpha.w-threshold[(pixel.x&3u)+4u*(pixel.y&3u)]/17.0);
+
+    // With DLSS/FSR the sampler bias favours overly sharp colour mips.
+    // Preserve the original cutout and shadow coverage. Filter surviving RGB only.
+    [branch] if (dlss_params.x > 0.5f)
+    {
+        float3 softer = pance_colour(i,du*2.0f,dv*2.0f).rgb;
+        albedo.rgb = lerp(albedo.rgb, softer, 0.72f);
+    }
+    // X-Ray normals use A=X, B=Y, G=Z.
+    float4 packed;
+    float farBlade=smoothstep(4.0f,38.0f,abs(i.eyeHemi.z));
+    float normalFilter=(dlss_params.x>0.5f ? 1.85f : 1.0f) * (1.0f+0.5f*farBlade);
+    du*=normalFilter;
+    dv*=normalFilter;
+    [branch] if (i.card==33u) packed=s_ay_bump.SampleGrad(smp_base,i.uv,du,dv);
+    else if (i.card!=0u) packed=s_cc_bump.SampleGrad(smp_base,i.uv,du,dv);
+    else packed=s_bump.SampleGrad(smp_base,i.uv,du,dv);
+    float3 blade=unpack_normal(packed.abg);
+    float wet=saturate(rain_params.y);
+    float2 slope=blade.xy*max(3.0,10.0*wet)*lerp(1.0f,0.50f,farBlade);
+    // Keep isolated steep wet normals from flipping an entire highlight.
+    slope *= rsqrt(1.0f+0.24f*dot(slope,slope));
+    float3 upright=normalize(mul((float3x3)m_WV,float3(slope.x,1.0,slope.y)));
+    float3 combined=i.normalAlpha.xyz+upright;
+    float len2=dot(combined,combined);
+    float3 normal=len2>1e-6f ? combined*rsqrt(max(len2,1e-6f)) : upright;
+    float gloss=def_gloss;
+#ifdef SSFX_FLORAFIX
+    gloss=lerp(ssfx_florafixes_1.x,ssfx_florafixes_1.y,wet);
+#endif
+    float3 variation=sin(4.0*i.noiseHeight.x+float3(0,2.073,4.146));
+    float3 colour=saturate(albedo.rgb+variation*(0.5*ssfx_floravariation.x));
+    float4 n=float4(normal,i.eyeHemi.w);
+    float4 position=float4(i.eyeHemi.xyz,0.15);
+    // Reduce the high-frequency wet highlight without altering albedo or density.
+    gloss*=lerp(0.88f,0.52f,farBlade);
+    float4 material=float4(colour,gloss);
+#ifdef EXTEND_F_DEFFER
+    f_deffer result=pack_gbuffer(n,position,material,mask);
+#else
+    f_deffer result=pack_gbuffer(n,position,material);
+#endif
+#ifdef SSFX_MV_LOADED
+    result.velocity=ssfx_mv_calc(i.currentClip,i.previousClip,i.noiseHeight.y<0.05 ? 0.0 : SSFX_MAT_FLORA,0.0);
+#endif
+    return result;
+}
+#endif

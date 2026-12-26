@@ -1,0 +1,616 @@
+-- v1.54: identical core/optional installer copies; local environmental heat retained.
+--[[
+  GIMP Cold System Overhaul - Promin "THERMAL" page
+  Adds a Wearable Devices Promin page that reads Cold System's state:
+    - Ambient temperature in Celsius (derived from Cold System's weather factors)
+    - Comfort level (from the current heat balance: are you warming or freezing)
+    - Body chill and fever bars (replaces Cold System's HUD bars for HUD-less play)
+    - Shelter and heat source readouts
+
+  Built for Wearable Devices 0.9.3 and Cold System 0.72. Everything here reads
+  the local player's state, so it works per player in xrRazom co-op.
+
+  v1.46: the device reads the wearer's thermal state only. It has no moisture
+  sensor: it never shows clothing or body wetness (no WET/SOAKED/DAMP tag).
+  Wet clothes still chill you, so they show up the way they would in reality -
+  through body chill and the comfort reading (CHILLY, COLD, FREEZING). The
+  outfit's own Damp/Wet/Soaked property is the only wetness indicator.
+  Every reading is computed on the wearer's own machine from the wearer's
+  own position, cover and gear: a player by a fire or under cover during an
+  emission reads differently from one standing outside.
+
+  File name sorts before wd_boot on purpose: WD builds the Promin UI inside its
+  own on_game_start, and the 4th page key must be in place before that.
+
+  Author: Gimp Services
+]]
+
+---------------------------------------------------------------------------
+-- Tuning
+---------------------------------------------------------------------------
+PAGE_ID = "thermal"
+
+-- Set true to make the page need an environment sensor module (side bay).
+REQUIRE_SENSOR_MODULE = false
+
+-- Ambient temperature model. Cold System's environment index (wind + rain +
+-- time of day - sun) runs about -0.9..2.75 outside winter and -0.4..5 in winter.
+BASE_C        = 16    -- reading at a neutral environment index, autumn/spring
+WINTER_BASE_C = 6     -- same, with Cold System's "Winter" option on
+C_PER_INDEX   = 5     -- degrees lost per point of environment index
+
+-- Comfort tiers from the heat balance (Cold System cold points per second;
+-- positive means getting colder).
+COMFORT = {
+	{ min = 4,    id = "st_cs_promin_comfort_freezing",    text = "FREEZING",    role = "crit" },
+	{ min = 1.5,  id = "st_cs_promin_comfort_cold",        text = "COLD",        role = "warn" },
+	{ min = 0.3,  id = "st_cs_promin_comfort_chilly",      text = "CHILLY",      role = "text" },
+	{ min = -0.3, id = "st_cs_promin_comfort_comfortable", text = "COMFORTABLE", role = "pulse" },
+}
+WARMING = { id = "st_cs_promin_comfort_warming", text = "WARMING", role = "tracked" }
+WARM    = { id = "st_cs_promin_comfort_warm",    text = "WARM",    role = "warm_gold" }
+
+local WARM_RGB = { 255, 225, 95 }
+
+-- Cold System thresholds: fever starts rolling at 30% chill, damage at 90%;
+-- fever penalties begin at 10.
+CHILL_WARN, CHILL_CRIT = 0.3, 0.9
+FEVER_WARN, FEVER_CRIT = 10, 50
+
+local REFRESH_MS = 500
+local SMOOTHING  = 0.35   -- display lag for the temperature, 0..1
+local BG_TEX     = "wd_promin_frame"
+local TITLE_TEX  = "wd_promin_title_bio" -- bound then hidden; our title is drawn in the font
+local TITLE_TEXT = "THERMAL"
+local DEG        = "\176"
+
+local function tr(id, fallback)
+	if game and game.translate_string then
+		local s = game.translate_string(id)
+		if type(s) == "string" and s ~= "" and s ~= id then
+			return s
+		end
+	end
+	return fallback
+end
+
+---------------------------------------------------------------------------
+-- Readings (pure functions of Cold System state; no UI)
+---------------------------------------------------------------------------
+local function is_winter()
+	return cold_system_mcm and cold_system_mcm.get_config("winter") and true or false
+end
+
+-- Local environmental heat only: emissions are already in the weather index.
+-- Insulation, movement and consumed warming items are not ambient heat.
+function get_local_environment_heat()
+ local ok, camp, fire, electric = pcall(function()
+  if not db.actor then return 0,0,0 end
+  return cold_system_heat.at(db.actor:position())
+ end)
+ if not ok then return 0 end
+ local function positive(v)
+  if type(v)~="number" or v~=v or v==math.huge or v==-math.huge then return 0 end
+  return math.max(0,v)
+ end
+ local scale=1
+ local oks,value=pcall(function() return cold_system_mcm.get_config("campfire") end)
+ if oks and type(value)=="number" then scale=positive(value) end
+ return (positive(camp)+positive(fire)+positive(electric))*scale
+end
+
+function get_ambient_c()
+ local index = cold_system.hud_env_temp_blue or 0
+ local base = is_winter() and WINTER_BASE_C or BASE_C
+ return base - index * C_PER_INDEX + get_local_environment_heat()*C_PER_INDEX
+end
+
+function get_comfort(balance, chill_val)
+	for _, tier in ipairs(COMFORT) do
+		if balance >= tier.min then
+			return tier
+		end
+	end
+	if chill_val and chill_val > 0 then
+		return WARMING
+	end
+	return WARM
+end
+
+local function rising_role(value, warn_at, crit_at)
+	if value >= crit_at then
+		return "crit"
+	elseif value >= warn_at then
+		return "warn"
+	end
+	return "text"
+end
+
+function get_chill_role(ratio)
+	return rising_role(ratio, CHILL_WARN, CHILL_CRIT)
+end
+
+function get_fever_role(fever)
+	if fever <= 0 then
+		return "dim"
+	end
+	return rising_role(fever, FEVER_WARN, FEVER_CRIT)
+end
+
+function format_temp(celsius)
+	local whole = math.floor(celsius + 0.5)
+	if whole == 0 then whole = 0 end -- no "-0"
+	return string.format("%d %sC", whole, DEG)
+end
+
+-- Shelter is about the surroundings (roof / emission cover / rain), never
+-- about how wet the wearer or their clothes are.
+function get_shelter()
+	local cutils = cold_system_utils
+	local sheltered = GetEvent and GetEvent("current_safe_cover")
+	if not sheltered and cutils and cutils.actor_rain_indoors then
+		local ok, indoors = pcall(cutils.actor_rain_indoors)
+		sheltered = ok and indoors
+	end
+	if sheltered then
+		return tr("st_cs_promin_sheltered", "SHELTERED"), "text"
+	end
+	local rain = weather and weather.get_value_numric and weather.get_value_numric("rain_density") or 0
+	if rain > 0 then
+		return tr("st_cs_promin_exposed", "EXPOSED") .. " \183 " .. tr("st_cs_promin_rain", "RAIN"), "warn"
+	end
+	return tr("st_cs_promin_exposed", "EXPOSED"), "text"
+end
+
+-- Optional Cold Resistance module (installed by the FOMOD's Cold Resistance option)
+function get_resistance_module()
+	local res = zzz_cold_system_resistance
+	return (res and res.get_worn_resistance) and res or nil
+end
+
+-- Every heat source the player has right now, in Cold System's cold points
+-- per second (with its MCM sliders); the page shows the strongest one.
+local function cs_mcm(key)
+	local m = rawget(_G, "cold_system_mcm")
+	local ok, v = pcall(function() return m and m.get_config(key) end)
+	if ok and type(v) == "number" then return math.max(0, v) end
+	return 1
+end
+
+local HEAT_IDS = {
+	CAMPFIRE = "st_cs_promin_heat_campfire",
+	["FIRE ANOMALY"] = "st_cs_promin_heat_fire_anomaly",
+	["ELECTRIC ANOMALY"] = "st_cs_promin_heat_elec_anomaly",
+	ARTEFACT = "st_cs_promin_heat_artefact",
+	EMISSION = "st_cs_promin_heat_emission",
+	SMOKING = "st_cs_promin_heat_smoking",
+	["HOT DRINK"] = "st_cs_promin_heat_hot_drink",
+	ALCOHOL = "st_cs_promin_heat_alcohol",
+}
+
+function get_heat_source()
+	local cutils = cold_system_utils
+	if not cutils then
+		return tr("st_cs_promin_heat_none", "NONE"), "dim"
+	end
+	local per_sec = 1 / ((cold_system and cold_system.tmr_delta) or 0.5)
+	local best, best_v = nil, 0
+	local function offer(name, v)
+		if type(v) == "number" and v > best_v then best, best_v = name, v end
+	end
+
+	local ok, fire = pcall(cutils.calc_campfire)
+	if ok then offer("CAMPFIRE", (fire or 0) * cs_mcm("campfire") * per_sec) end
+
+	-- fire anomalies warm like a small campfire, electric ones barely
+	if cutils.calc_anomaly_heat then
+		local oka, _, a_fire, a_elec = pcall(cutils.calc_anomaly_heat)
+		if oka then
+			offer("FIRE ANOMALY", (a_fire or 0) * cs_mcm("campfire") * per_sec)
+			offer("ELECTRIC ANOMALY", (a_elec or 0) * cs_mcm("campfire") * per_sec)
+		end
+	end
+
+	-- With Cold Resistance installed, pelts insulate instead of heating:
+	-- only hot artefacts count as a heat source.
+	local res = get_resistance_module()
+	local ok2, art
+	if res and res.get_artefact_heat then
+		ok2, art = pcall(res.get_artefact_heat)
+	else
+		ok2, art = pcall(cutils.calc_artefacts)
+	end
+	if ok2 then offer("ARTEFACT", (art or 0) * cs_mcm("artefact") * per_sec) end
+
+	-- GIMP v1.46: a regular emission at this wearer's own exposure.
+	-- Psi-storms are never offered: they produce no heat.
+	local em = rawget(_G, "cold_system_emission")
+	if not em then
+		local okm, m = pcall(function() return cold_system_emission end)
+		em = okm and m or nil
+	end
+	if em and em.actor_heat then
+		local oke, eh = pcall(em.actor_heat)
+		if oke then offer("EMISSION", (eh or 0) * per_sec) end
+	end
+
+	-- a smoke from the Smokes and Drugs option (already per second)
+	local sm = rawget(_G, "cold_system_consumables")
+	if sm and sm.get_smoke_heat then
+		local ok3, v = pcall(sm.get_smoke_heat)
+		if ok3 then offer("SMOKING", v) end
+	end
+
+	-- v1.47: hot food/drinks and alcohol working over time (per second)
+	local fx = rawget(_G, "cold_system_effects")
+	if fx and fx.heat then
+		local ok4, hv = pcall(fx.heat, "hot")
+		if ok4 then offer("HOT DRINK", hv) end
+		local ok5, av = pcall(fx.heat, "alcohol")
+		if ok5 then offer("ALCOHOL", av) end
+	end
+
+	if best then
+		return tr(HEAT_IDS[best], best), "tracked"
+	end
+	return tr("st_cs_promin_heat_none", "NONE"), "dim"
+end
+
+---------------------------------------------------------------------------
+-- Page
+---------------------------------------------------------------------------
+local function new_label(kit, text, h, align, chars)
+	local cell = kit.new_cell({ chars = chars or 28, align = align, box = false, text_h = h })
+	cell.set_text(text)
+	return cell
+end
+
+-- Largest text height (<= wanted) at which every sample fits in width.
+local function fit_height(kit, samples, wanted, width)
+	local h = wanted
+	for _, text in ipairs(samples) do
+		local w = kit.measure(text, h)
+		if w and w > width and w > 0 then
+			h = h * width / w
+		end
+	end
+	return h
+end
+
+local function build_widgets(page, kit, px, parent)
+	local S = kit.style.text_h
+	local pad = kit.style.pad
+	local label_h = S * 1.1
+	local row_label_h = S * 1.6
+	local value_h = S * 1.6
+	local cells, boxes, bars = page.cells, page.boxes, page.bars
+
+	local function panel(x, y, w, h)
+		local box = kit.new_box()
+		box.place(px.x(x), px.y(y), px.w(w), px.h(h))
+		boxes[#boxes + 1] = box
+		return px.x(x), px.y(y), px.w(w), px.h(h)
+	end
+
+	local function add(cell, left, top, width, height)
+		cell.place(left, top, width, height)
+		cells[#cells + 1] = cell
+		return cell
+	end
+
+	-- Ambient temperature
+	local lx, ly, lw, lh = panel(75, 80, 480, 290)
+	local temp_lbl = tr("st_cs_promin_ambient_temp", "AMBIENT TEMPERATURE")
+	local temp_lbl_h = fit_height(kit, { temp_lbl }, label_h, lw - 2 * pad)
+	add(new_label(kit, temp_lbl, temp_lbl_h, nil, 28), lx, ly + pad * 0.5, lw, row_label_h).set_role("meta")
+	local temp_h = fit_height(kit, { "-88 " .. DEG .. "C" }, S * 5.5, lw - 2 * pad)
+	page.temp = add(kit.new_cell({ chars = 8, align = "center", box = false, text_h = temp_h }),
+		lx, ly + (lh - temp_h) / 2 + row_label_h * 0.35, lw, temp_h)
+
+	-- Comfort
+	local cx, cy, cw, ch = panel(75, 390, 480, 185)
+	local comfort_lbl = tr("st_cs_promin_comfort", "COMFORT")
+	add(new_label(kit, comfort_lbl, label_h, nil, 20), cx, cy + pad * 0.5, cw, row_label_h).set_role("meta")
+	if get_resistance_module() then
+		local ins_sample = string.format(tr("st_cs_promin_insulation", "INSULATION %d %%"), 100)
+		local comfort_w = kit.measure(comfort_lbl, label_h) or 0
+		local ins_h = fit_height(kit, { ins_sample }, label_h, math.max(px.w(40), cw - 2 * pad - comfort_w - px.w(12)))
+		page.insulation = add(kit.new_cell({ chars = 24, align = "right", box = false, text_h = ins_h }),
+			cx, cy + pad * 0.5, cw, row_label_h)
+	end
+	local samples = {}
+	for _, tier in ipairs(COMFORT) do samples[#samples + 1] = tr(tier.id, tier.text) end
+	samples[#samples + 1] = tr(WARMING.id, WARMING.text)
+	samples[#samples + 1] = tr(WARM.id, WARM.text)
+	local comfort_h = fit_height(kit, samples, S * 2.6, cw - 2 * pad)
+	local comfort_palette = {}
+	for k, v in pairs(d_promin_config.PANEL_RGB) do
+		comfort_palette[k] = v
+	end
+	comfort_palette.warm_gold = WARM_RGB
+	page.comfort_kit = wd_panel.new({
+		parent = parent,
+		binder = wd_screen.new_binder(d_promin_config.SCREEN_SHADER),
+		font = kit.font,
+		style = kit.style,
+		palette = comfort_palette,
+		get_tint = d_promin_config.get_tint,
+	})
+	page.comfort = add(page.comfort_kit.new_cell({ chars = 22, align = "center", box = false, text_h = comfort_h }),
+		cx, cy + (ch - comfort_h) / 2 + row_label_h * 0.3, cw, comfort_h)
+
+	-- Right column: four rows
+	local rows = {}
+	local row_y = { 80, 207, 334, 461 }
+	local names = {
+		tr("st_cs_promin_body_chill", "BODY CHILL"),
+		tr("st_cs_promin_fever", "FEVER"),
+		tr("st_cs_promin_shelter", "SHELTER"),
+		tr("st_cs_promin_heat_source", "HEAT SOURCE"),
+	}
+	local pct_w = kit.measure("100 %", value_h) or 0
+	local right_samples = {
+		tr("st_cs_promin_exposed", "EXPOSED") .. " \183 " .. tr("st_cs_promin_rain", "RAIN"),
+		tr("st_cs_promin_sheltered", "SHELTERED"),
+		tr("st_cs_promin_heat_none", "NONE"),
+	}
+	for k, id in pairs(HEAT_IDS) do
+		right_samples[#right_samples + 1] = tr(id, k)
+	end
+	for i = 1, 4 do
+		local rx, ry, rw, rh = panel(585, row_y[i], 440, 114)
+		local row = {}
+		local max_name_w = (i <= 2) and math.max(px.w(40), rw - 2 * pad - pct_w - px.w(12)) or (rw - 2 * pad)
+		local name_h = fit_height(kit, { names[i] }, label_h, max_name_w)
+		row.name = add(new_label(kit, names[i], name_h, nil, 28), rx, ry + pad * 0.5, rw, row_label_h)
+		row.name.set_role("meta")
+		if i <= 2 then
+			row.value = add(kit.new_cell({ chars = 6, align = "right", box = false, text_h = value_h }),
+				rx, ry + pad * 0.5, rw, row_label_h)
+			local bar_h = px.h(22)
+			local bx, by, bw = rx + pad * 1.5, ry + rh - pad * 1.5 - bar_h, rw - pad * 3
+			local track = kit.new_box({ fill = "track_fill", border = "track_border" })
+			track.place(bx, by, bw, bar_h)
+			boxes[#boxes + 1] = track
+			row.bar = kit.new_bar({ level = "text", inset = px.w(3) })
+			row.bar.place(bx, by, bw, bar_h)
+			bars[#bars + 1] = row.bar
+		else
+			local vh = fit_height(kit, right_samples, value_h, rw - 2 * pad)
+			row.value = add(kit.new_cell({ chars = 24, align = "left", box = false, text_h = vh }),
+				rx, ry + rh - pad - vh * 1.2, rw, vh * 1.2)
+		end
+		rows[i] = row
+	end
+	page.rows = rows
+
+	-- Title in the device font, where the baked title texture would sit
+	local tbox = page.chrome.layout.title
+	local hk = page.chrome.kit
+	page.title = hk.new_cell({ chars = 22, box = false, text_h = tbox[4] })
+	page.title.set_text(tr("st_cs_promin_title", TITLE_TEXT))
+	page.title.place(tbox[1] - hk.style.pad, tbox[2], px.w(480), tbox[4])
+end
+
+local function set_widgets_shown(page, flag)
+	for _, cell in ipairs(page.cells) do cell.set_visible(flag) end
+	for _, box in ipairs(page.boxes) do box.set_visible(flag) end
+	for _, bar in ipairs(page.bars) do bar.set_visible(flag) end
+	if page.title then page.title.set_visible(flag) end
+end
+
+local function apply_visibility(page)
+	local visible = page.page_visible and not page.blanked
+	page.chrome.set_visible(visible)
+	page.chrome.title:Show(false) -- replaced by our font title
+	if page.kit then
+		set_widgets_shown(page, visible)
+	end
+end
+
+local function show(cell, text, role)
+	cell.set_text(text)
+	cell.set_role(role)
+end
+
+local function refresh(page)
+	local cold = cold_system.cold
+	if not (cold and cold.val) then
+		return
+	end
+	local kit = page.kit
+	local max_cold = cold_system.max_cold or 2000
+
+	-- Temperature (smoothed)
+	local target = get_ambient_c()
+	page.temp_c = page.temp_c and (page.temp_c + (target - page.temp_c) * SMOOTHING) or target
+	show(page.temp, format_temp(page.temp_c), "text")
+
+	-- Comfort
+	local tier = get_comfort(cold_system.hud_freeze_step or 0, cold.val)
+	show(page.comfort, tr(tier.id, tier.text), tier.role)
+	if page.insulation then
+		local r = cold_system.hud_cold_resistance or get_resistance_module().get_worn_resistance()
+		local pct = math.floor((r or 0) * 100 + 0.5)
+		show(page.insulation, string.format(tr("st_cs_promin_insulation", "INSULATION %d %%"), pct), pct > 0 and "text" or "dim")
+	end
+
+	-- Body chill
+	local chill = clamp(cold.val / max_cold, 0, 1)
+	local chill_role = get_chill_role(chill)
+	local rows = page.rows
+	show(rows[1].value, string.format("%d %%", math.floor(chill * 100 + 0.5)), chill_role)
+	rows[1].bar.set_ratio(chill)
+	kit.set_role(rows[1].bar.level, chill_role)
+
+	-- Fever
+	local fever = clamp(cold.sickness or 0, 0, 100)
+	local fever_role = get_fever_role(fever)
+	show(rows[2].value, string.format("%d %%", math.floor(fever + 0.5)), fever_role)
+	rows[2].bar.set_ratio(fever / 100)
+	kit.set_role(rows[2].bar.level, fever_role == "dim" and "text" or fever_role)
+
+	-- Shelter / heat source
+	local s_text, s_role = get_shelter()
+	show(rows[3].value, s_text, s_role)
+	local h_text, h_role = get_heat_source()
+	show(rows[4].value, h_text, h_role)
+end
+
+local function update_page(page)
+	local blanked = not db.actor or not db.actor:alive()
+	if page.blanked ~= blanked then
+		page.blanked = blanked
+		apply_visibility(page)
+	end
+	if blanked then
+		return
+	end
+	page.chrome.update()
+	if page.kit and page.allow_refresh() then
+		local ok, err = pcall(refresh, page)
+		if not ok then
+			printe("![GIMP Cold System Overhaul] thermal page refresh failed: %s", tostring(err))
+		end
+	end
+end
+
+function build(ctx)
+	local px = d_promin_config.get_px()
+	local page = { page_visible = true, blanked = false, cells = {}, boxes = {}, bars = {} }
+	page.allow_refresh = wd_core.throttle(REFRESH_MS)
+	page.chrome = d_promin_chrome_ui.build({
+		init = ctx.init,
+		theme = ctx.theme,
+		bg_tex = BG_TEX,
+		title_tex = TITLE_TEX,
+		wnd = ctx.wnd,
+	})
+	page.kit = page.chrome.page_kit
+	if page.kit then
+		build_widgets(page, page.kit, px, ctx.wnd)
+	end
+
+	function page.set_visible(visible)
+		page.page_visible = visible
+		if visible then
+			page.allow_refresh = wd_core.throttle(REFRESH_MS)
+		end
+		apply_visibility(page)
+		if visible then
+			update_page(page)
+		end
+	end
+
+	function page.update()
+		update_page(page)
+	end
+
+	function page.repaint()
+		page.chrome.repaint()
+		if page.comfort_kit then
+			page.comfort_kit.repaint()
+		end
+	end
+
+	page.set_visible(true)
+	return page
+end
+
+---------------------------------------------------------------------------
+-- Install into Wearable Devices
+---------------------------------------------------------------------------
+local function find_upvalue(fn, name)
+	if not (debug and debug.getupvalue and type(fn) == "function") then
+		return nil
+	end
+	local i = 1
+	while true do
+		local n, v = debug.getupvalue(fn, i)
+		if not n then
+			return nil
+		end
+		if n == name then
+			return v
+		end
+		i = i + 1
+	end
+end
+
+local function register_builders()
+	local ok, ensure = pcall(function()
+		return d_promin_ui.UIPromin and d_promin_ui.UIPromin.ensure_page
+	end)
+	local themes = ok and find_upvalue(ensure, "THEME_BUILDERS") or nil
+	if type(themes) == "table" then
+		for _, builders in pairs(themes) do
+			builders[PAGE_ID] = build
+		end
+		return true
+	end
+	-- Fallback: default theme only
+	local builders = find_upvalue(d_promin_ui.set_page, "PAGE_BUILDERS")
+	if type(builders) == "table" then
+		builders[PAGE_ID] = build
+		printf("~[GIMP Cold System Overhaul] thermal page: large theme not patched (default theme only)")
+		return true
+	end
+	return false
+end
+
+-- Room for a 4th page key. The clock colon is baked into WD's frame texture,
+-- so the clock can't move: the keys shrink to fit between the clock and the
+-- right edge instead.
+local function make_room_for_key()
+	local chrome = d_promin_chrome_ui
+	if (chrome.MAX_KEYS or 3) >= 4 then
+		return
+	end
+	if find_upvalue(d_promin_ui.get_ui, "singleton") then
+		printf("~[GIMP Cold System Overhaul] Promin UI already built - keeping 3 page keys (number key 4 still opens the page)")
+		return
+	end
+	chrome.MAX_KEYS = 4
+	for _, layout in pairs(chrome.LAYOUTS or {}) do
+		local keys, tm = layout.keys, layout.tm
+		local clock_right = tm.x[#tm.x] + tm.w
+		local avail = keys.right - clock_right - keys.gap * 2
+		local gap = keys.gap * 0.7
+		local w = (avail - 3 * gap) / 4
+		if w < keys.w then
+			local h = keys.h * w / keys.w -- stay square
+			keys.top = keys.top + (keys.h - h) / 2
+			keys.w, keys.h, keys.gap = w, h, gap
+		end
+	end
+end
+
+local function wrap_pages()
+	local base = d_promin.get_available_pages
+	d_promin.get_available_pages = function()
+		local pages = base()
+		if not (REQUIRE_SENSOR_MODULE and not d_promin.has_sensor_module()) then
+			pages[#pages + 1] = PAGE_ID
+		end
+		return pages
+	end
+end
+
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+
+	if not (cold_system and cold_system_utils) then return end -- Cold System absent
+	if not (d_promin and d_promin_ui and d_promin_config and d_promin_chrome_ui and wd_panel) then return end -- WD absent
+
+	if not register_builders() then
+		printe("![GIMP Cold System Overhaul] could not reach the Promin page table - thermal page disabled "
+			.. "(Wearable Devices version changed?)")
+		return
+	end
+	make_room_for_key()
+	wrap_pages()
+	printf("[GIMP Cold System Overhaul] Promin thermal page installed; local environmental heat enabled")
+end

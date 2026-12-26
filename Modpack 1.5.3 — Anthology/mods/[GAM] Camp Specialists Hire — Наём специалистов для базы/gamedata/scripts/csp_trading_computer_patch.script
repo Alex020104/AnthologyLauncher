@@ -1,0 +1,327 @@
+-- Soft patch for "Gadgets for Hideout Furniture" trading computer.
+-- Lists hired CSP specialists and cleans the candidate list.
+-- IMPORTANT: UI expects role keys medic/technician/barman/trader
+-- (CSP uses "mechanic" -> must map to "technician").
+
+local SPECIALIST_ROLES = {
+    trader = true,
+    mechanic = true,
+    medic = true,
+    barman = true,
+}
+
+local SECTION_BLOCK = {
+    ["esc_m_trader"] = true,
+}
+
+local MAX_DIST = 2000
+local patched = false
+
+local function get_online(id)
+    if not id then return nil end
+    local st = db and db.storage and db.storage[id]
+    if st and st.object then return st.object end
+    local o = nil
+    pcall(function() o = level.object_by_id(id) end)
+    return o
+end
+
+local function section_of(npc)
+    local sec = nil
+    pcall(function() sec = npc and npc:section() end)
+    return sec and string.lower(tostring(sec)) or nil
+end
+
+local function name_of(npc)
+    local n = nil
+    pcall(function() n = npc and npc:name() end)
+    return n and string.lower(tostring(n)) or ""
+end
+
+local function is_junk_section(sec)
+    if not sec or sec == "" then return true end
+    local s = string.lower(tostring(sec))
+    if SECTION_BLOCK[s] then return true end
+    if string.find(s, "space_restrictor", 1, true) then return true end
+    if string.find(s, "restrictor", 1, true) then return true end
+    if string.find(s, "door", 1, true) then return true end
+    if string.find(s, "zone_", 1, true) then return true end
+    if string.find(s, "climable", 1, true) then return true end
+    if string.find(s, "script_zone", 1, true) then return true end
+    return false
+end
+
+local function is_enemy_npc(npc)
+    if not npc then return true end
+    local enemy = false
+    pcall(function()
+        if not game_relations then return end
+        local ac = nil
+        if gameplay_disguise and gameplay_disguise.get_default_comm then
+            ac = gameplay_disguise.get_default_comm()
+        elseif db and db.actor and character_community then
+            ac = character_community(db.actor)
+        end
+        local nc = character_community and character_community(npc) or nil
+        if ac and nc and game_relations.is_factions_enemies(ac, nc) then
+            enemy = true
+        end
+    end)
+    return enemy
+end
+
+local function is_real_trade_npc(npc)
+    if not npc then return false end
+    local ok_alive, alive = pcall(function() return npc:alive() end)
+    if not ok_alive or alive ~= true then return false end
+
+    local sec = section_of(npc)
+    if is_junk_section(sec) then return false end
+
+    local cls = nil
+    pcall(function() cls = npc:clsid() end)
+    if not cls then return false end
+
+    local stalker = false
+    pcall(function()
+        if IsStalker and IsStalker(nil, cls) then stalker = true end
+        if (not stalker) and IsTrader and IsTrader(nil, cls) then stalker = true end
+    end)
+    if not stalker then return false end
+
+    local cname = nil
+    pcall(function() cname = npc:character_name() end)
+    if not cname or cname == "" then return false end
+    if is_enemy_npc(npc) then return false end
+    return true
+end
+
+-- Map any role string to gadgets UI keys: medic/technician/barman/trader
+local function normalize_role(role, npc)
+    local r = string.lower(tostring(role or ""))
+
+    if r == "mechanic" or r == "tech" or r == "technician" then
+        return "technician"
+    end
+    if r == "medic" or r == "medik" or r == "doctor" then
+        return "medic"
+    end
+    if r == "barman" or r == "bartender" or r == "barmen" then
+        return "barman"
+    end
+    if r == "scientist" then
+        return "scientist"
+    end
+    if r == "trader" then
+        -- still try section override below
+    end
+
+    local blob = r .. " " .. (section_of(npc) or "") .. " " .. name_of(npc)
+    if string.find(blob, "medic", 1, true) or string.find(blob, "medik", 1, true) or string.find(blob, "doctor", 1, true) then
+        return "medic"
+    end
+    if string.find(blob, "mechanic", 1, true) or string.find(blob, "technician", 1, true) then
+        return "technician"
+    end
+    -- "tech" as whole token / suffix, avoid false positives
+    if string.find(blob, "_tech", 1, true) or string.find(blob, "tech_", 1, true)
+        or string.find(blob, " tech", 1, true) or string.find(blob, "tech ", 1, true) then
+        return "technician"
+    end
+    if string.find(blob, "barman", 1, true) or string.find(blob, "bartender", 1, true) then
+        return "barman"
+    end
+    if string.find(blob, "scientist", 1, true) then
+        return "scientist"
+    end
+    return "trader"
+end
+
+local function csp_role_of(npc)
+    if not npc then return nil end
+    local role = nil
+    if _G.csp_staff_role then
+        pcall(function() role = _G.csp_staff_role(npc) end)
+    end
+    if role and SPECIALIST_ROLES[role] then return role end
+    return nil
+end
+
+local function is_csp_specialist(npc)
+    local role = csp_role_of(npc)
+    if role then return true, role end
+    if _G.is_csp_staff then
+        local ok, yes = pcall(_G.is_csp_staff, npc)
+        if ok and yes then
+            role = csp_role_of(npc)
+            if role then return true, role end
+        end
+    end
+    return false, nil
+end
+
+local function display_name(npc, id)
+    local name = nil
+    pcall(function() name = npc:character_name() end)
+    if not name or name == "" then
+        pcall(function() name = npc:name() end)
+    end
+    if not name or name == "" then
+        name = "Specialist #" .. tostring(id or 0)
+    end
+    return name
+end
+
+local function open_trade_with_npc(npc)
+    if not npc or not db or not db.actor then return false end
+    if _G.__csp_ensure_trade_profile then
+        pcall(_G.__csp_ensure_trade_profile, npc)
+    end
+    if trade_manager and trade_manager.update then
+        pcall(function() trade_manager.update(npc, false) end)
+    end
+    local ok = false
+    pcall(function()
+        npc:start_trade(db.actor)
+        ok = true
+    end)
+    return ok
+end
+
+local function collect_csp_entries(actor, seen)
+    local out = {}
+    if not actor then return out end
+    local apos = nil
+    pcall(function() apos = actor:position() end)
+    if not apos then return out end
+
+    for id, st in pairs(db.storage or {}) do
+        local obj = st and st.object
+        if obj and id ~= actor:id() and not seen[id] then
+            local yes, role = is_csp_specialist(obj)
+            if yes and is_real_trade_npc(obj) then
+                local dist = math.huge
+                pcall(function() dist = obj:position():distance_to(apos) end)
+                if not MAX_DIST or dist <= MAX_DIST then
+                    seen[id] = true
+                    out[#out + 1] = {
+                        id = id,
+                        name = display_name(obj, id),
+                        role = normalize_role(role, obj),
+                        distance = dist,
+                    }
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function sanitize_entry(entry)
+    if not entry or not entry.id then return nil end
+    local npc = get_online(entry.id)
+    if not is_real_trade_npc(npc) then return nil end
+
+    local role = entry.role
+    local csp_role = csp_role_of(npc)
+    if csp_role then
+        role = csp_role
+    end
+    role = normalize_role(role, npc)
+
+    return {
+        id = entry.id,
+        name = display_name(npc, entry.id),
+        role = role,
+        distance = entry.distance or math.huge,
+    }
+end
+
+local function apply_patch()
+    if patched then return true end
+    if not bind_trading_computer then return false end
+    if type(bind_trading_computer.get_trader_candidates) ~= "function" then
+        return false
+    end
+
+    local orig_get = bind_trading_computer.get_trader_candidates
+    local orig_open = bind_trading_computer.open_trade_by_id
+
+    function bind_trading_computer.get_trader_candidates(max_count)
+        max_count = math.max(1, tonumber(max_count) or 64)
+        local raw = {}
+        local ok, r = pcall(orig_get, max_count)
+        if ok and type(r) == "table" then raw = r end
+
+        local list = {}
+        local seen = {}
+        for i = 1, #raw do
+            local clean = sanitize_entry(raw[i])
+            if clean and not seen[clean.id] then
+                seen[clean.id] = true
+                list[#list + 1] = clean
+            end
+        end
+
+        local extra = collect_csp_entries(db and db.actor, seen)
+        for i = 1, #extra do
+            list[#list + 1] = extra[i]
+        end
+
+        table.sort(list, function(a, b)
+            local da = (a and a.distance) or math.huge
+            local db_ = (b and b.distance) or math.huge
+            if da ~= db_ then return da < db_ end
+            return tostring(a and a.name) < tostring(b and b.name)
+        end)
+
+        if #list > max_count then
+            local trimmed = {}
+            for i = 1, max_count do trimmed[i] = list[i] end
+            list = trimmed
+        end
+        return list
+    end
+
+    function bind_trading_computer.open_trade_by_id(trader_id)
+        trader_id = tonumber(trader_id)
+        if not trader_id then
+            if orig_open then return orig_open(trader_id) end
+            return
+        end
+        local npc = get_online(trader_id)
+        if not is_real_trade_npc(npc) then
+            return
+        end
+        local yes = is_csp_specialist(npc)
+        if yes then
+            if open_trade_with_npc(npc) then
+                return
+            end
+        end
+        if orig_open then
+            return orig_open(trader_id)
+        end
+    end
+
+    patched = true
+    if log then
+        pcall(log, "[camp_specialists] trading computer patch: role map mechanic->technician")
+    end
+    return true
+end
+
+function on_game_start()
+    pcall(apply_patch)
+    pcall(RegisterScriptCallback, "actor_on_first_update", function()
+        pcall(apply_patch)
+    end)
+    if CreateTimeEvent then
+        pcall(function()
+            CreateTimeEvent("csp_tc_patch", "retry", 2, function()
+                apply_patch()
+                return true
+            end)
+        end)
+    end
+end

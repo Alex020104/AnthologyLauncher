@@ -1,22 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# homestead_hf
 
-# homestead&#95;hf
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 14 · 7.34 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [flag&#95;patch&#95;army.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_army.dds) | 349.7 КБ | `70f561b45ac2` |
-| [flag&#95;patch&#95;bandit.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_bandit.dds) | 349.7 КБ | `ba0fbdf49499` |
-| [flag&#95;patch&#95;csky.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_csky.dds) | 349.7 КБ | `71b4c2cb851a` |
-| [flag&#95;patch&#95;dolg.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_dolg.dds) | 349.7 КБ | `9c1f055db22c` |
-| [flag&#95;patch&#95;ecolog.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_ecolog.dds) | 349.7 КБ | `30a2e65b7ab1` |
-| [flag&#95;patch&#95;freedom.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_freedom.dds) | 349.7 КБ | `163efa5371b0` |
-| [flag&#95;patch&#95;greh.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_greh.dds) | 349.7 КБ | `9fceeeba7e8f` |
-| [flag&#95;patch&#95;isg.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_isg.dds) | 349.7 КБ | `9b00b50dbd8d` |
-| [flag&#95;patch&#95;killer.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_killer.dds) | 349.7 КБ | `bf20eb581245` |
-| [flag&#95;patch&#95;monolith.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_monolith.dds) | 349.7 КБ | `a356c5f7d11a` |
-| [flag&#95;patch&#95;renegade.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_renegade.dds) | 349.7 КБ | `9105b25f1b11` |
-| [flag&#95;patch&#95;stalker.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_stalker.dds) | 349.7 КБ | `70f66bf06813` |
-| [flag&#95;patch&#95;zombied.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/flag_patch_zombied.dds) | 349.7 КБ | `9565189d39e1` |
-| [hunter&#95;pelts.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Homestead%20%E2%80%94%20%D0%9F%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/homestead_hf/hunter_pelts.dds) | 2.80 МБ | `24a645695120` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>hunter_pelts.dds</code> | 2796344 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>24a6456951209ea2a5308d5e5d1be7b20edef2bc46fd358c1de2530de8b23f2b</code> |

@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<game_dialogs>
+    <dialog id="stm_task_dolg_init">
+        <dont_has_info>stm_task_dolg_init</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_dolg_init_0</text>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+				<text>stm_task_dolg_init_1</text>
+				<give_info>stm_task_dolg_init</give_info>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_task_dolg_request">
+		<has_info>stm_task_dolg_init</has_info>
+        <dont_has_info>stm_task_dolg_request</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_dolg_request_0</text>
+                <next>1</next>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="1">
+				<precondition>=stm_dialogs.act_community(dolg)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(dolg:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_dolg_request_1:400)</script_text>
+				<give_info>stm_task_dolg_request</give_info>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.act_community(dolg)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(dolg:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_dolg_request_2:400)</script_text>
+				<action>stm_dialogs.give_task(stm_task_dolg_request)</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>!stm_dialogs.act_community(dolg)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(dolg:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_dolg_request_3:600)</script_text>
+				<give_info>stm_task_dolg_request</give_info>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.act_community(dolg)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(dolg:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_dolg_request_4:600)</script_text>
+				<action>stm_dialogs.give_task(stm_task_dolg_request)</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_trade_dolg">
+        <has_info>stm_task_dolg_request</has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_trade_0</text>
+                <next>1</next>
+				<action>stm_dialogs.trade_init(emplacement_m2a1_itm:100000)</action>
+            </phrase>
+            <phrase id="1">
+				<script_text>stm_dialogs.stm_trade_1()</script_text>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<script_text>stm_dialogs.stm_trade_2()</script_text>
+				<action>stm_dialogs.trade_done()</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_3</text>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_4</text>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+	<dialog id="stm_task_army_init">
+        <dont_has_info>stm_task_army_init</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_army_init_0</text>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+				<text>stm_task_army_init_1</text>
+				<give_info>stm_task_army_init</give_info>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_task_army_request">
+		<has_info>stm_task_army_init</has_info>
+        <dont_has_info>stm_task_army_request</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_army_request_0</text>
+                <next>1</next>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="1">
+				<precondition>=stm_dialogs.act_community(army)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(army:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_army_request_1:400)</script_text>
+				<give_info>stm_task_army_request</give_info>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.act_community(army)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(army:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_army_request_2:400)</script_text>
+				<action>stm_dialogs.give_task(stm_task_army_request)</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>!stm_dialogs.act_community(army)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(army:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_army_request_3:600)</script_text>
+				<give_info>stm_task_army_request</give_info>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.act_community(army)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(army:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_army_request_4:600)</script_text>
+				<action>stm_dialogs.give_task(stm_task_army_request)</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_trade_army">
+        <has_info>stm_task_army_request</has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_trade_0</text>
+                <next>1</next>
+				<action>stm_dialogs.trade_init(emplacement_m2a1_itm:100000)</action>
+            </phrase>
+            <phrase id="1">
+				<script_text>stm_dialogs.stm_trade_1()</script_text>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<script_text>stm_dialogs.stm_trade_2()</script_text>
+				<action>stm_dialogs.trade_done()</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_3</text>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_4</text>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+	<dialog id="stm_task_merc_init">
+        <dont_has_info>stm_task_merc_init</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_merc_init_0</text>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+				<text>stm_task_merc_init_1</text>
+				<give_info>stm_task_merc_init</give_info>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_task_merc_request">
+		<has_info>stm_task_merc_init</has_info>
+        <dont_has_info>stm_task_merc_request</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_merc_request_0</text>
+                <next>1</next>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="1">
+				<precondition>=stm_dialogs.act_community(killer)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(killer:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_merc_request_1:400)</script_text>
+				<give_info>stm_task_merc_request</give_info>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.act_community(killer)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(killer:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_merc_request_2:400)</script_text>
+				<action>stm_dialogs.give_task(stm_task_merc_request)</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>!stm_dialogs.act_community(killer)</precondition>
+				<precondition>=stm_dialogs.community_goodwill(killer:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_merc_request_3:600)</script_text>
+				<give_info>stm_task_merc_request</give_info>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.act_community(killer)</precondition>
+				<precondition>!stm_dialogs.community_goodwill(killer:600)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_merc_request_4:600)</script_text>
+				<action>stm_dialogs.give_task(stm_task_merc_request)</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_trade_merc">
+        <has_info>stm_task_merc_request</has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_trade_0</text>
+                <next>1</next>
+				<action>stm_dialogs.trade_init(emplacement_m2a1_itm:100000)</action>
+            </phrase>
+            <phrase id="1">
+				<script_text>stm_dialogs.stm_trade_1()</script_text>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<script_text>stm_dialogs.stm_trade_2()</script_text>
+				<action>stm_dialogs.trade_done()</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_3</text>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_4</text>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+	<dialog id="stm_task_mono_init">
+        <dont_has_info>stm_task_mono_init</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_mono_init_0</text>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+				<text>stm_task_mono_init_1</text>
+				<give_info>stm_task_mono_init</give_info>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_task_mono_request">
+		<has_info>stm_task_mono_init</has_info>
+        <dont_has_info>stm_task_mono_request</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_task_mono_request_0</text>
+                <next>1</next>
+                <next>2</next>
+            </phrase>
+            <phrase id="1">
+				<precondition>=stm_dialogs.community_goodwill(monolith:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_mono_request_1:400)</script_text>
+				<give_info>stm_task_mono_request</give_info>
+            </phrase>
+            <phrase id="2">
+				<precondition>!stm_dialogs.community_goodwill(monolith:400)</precondition>
+				<script_text>stm_dialogs.SF(stm_task_mono_request_2:400)</script_text>
+				<action>stm_dialogs.give_task(stm_task_mono_request)</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+	
+    <dialog id="stm_trade_mono">
+        <has_info>stm_task_mono_request</has_info>
+        <phrase_list>
+            <phrase id="0">
+				<text>stm_trade_0</text>
+                <next>1</next>
+				<action>stm_dialogs.trade_init(emplacement_m2a1_itm:100000)</action>
+            </phrase>
+            <phrase id="1">
+				<script_text>stm_dialogs.stm_trade_1()</script_text>
+                <next>2</next>
+                <next>3</next>
+                <next>4</next>
+            </phrase>
+            <phrase id="2">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<script_text>stm_dialogs.stm_trade_2()</script_text>
+				<action>stm_dialogs.trade_done()</action>
+            </phrase>
+            <phrase id="3">
+				<precondition>=stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_3</text>
+            </phrase>
+            <phrase id="4">
+				<precondition>!stm_dialogs.trade_cond()</precondition>
+				<text>stm_trade_4</text>
+            </phrase>
+        </phrase_list>
+    </dialog>
+</game_dialogs>

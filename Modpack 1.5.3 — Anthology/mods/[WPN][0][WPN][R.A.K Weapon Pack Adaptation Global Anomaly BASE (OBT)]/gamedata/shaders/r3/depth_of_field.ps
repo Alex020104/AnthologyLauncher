@@ -1,0 +1,67 @@
+#include "common.h"
+
+#define BLUR_QUALITY 3
+#define BLUR_DIRECTIONS 4
+#define BLUR_SIZE 10
+#define BLUR_WEIGHT 1
+
+uniform float4 m_hud_params;
+uniform float4 shader_param_6;
+
+float4 SSFX_get_position(float2 tc, uint iSample : SV_SAMPLEINDEX)
+{
+	#ifndef USE_MSAA
+		return s_position.SampleLevel(smp_nofilter, tc, 0);
+	#else
+		return s_position.Load(int3(tc * screen_res.xy, 0), iSample);
+	#endif
+}
+
+float blur_weight(float2 tc) {
+	float3 pos = SSFX_get_position(tc, 0);
+
+	float depth = pos.z;
+	if (depth < SKY_EPS || depth > 200)
+		depth = 200;
+	
+	return lerp(0, max(0.4 - depth, 0), m_hud_params.x);
+}
+
+float3 weapon_blur(float2 tc)
+{
+	float2 Radius = float2(BLUR_SIZE / screen_res.x, BLUR_SIZE / screen_res.y);
+	float Pi = 6.28318530718;
+	
+	float3 Orig = s_image.Sample(smp_rtlinear, tc).rgb;
+	if (m_hud_params.x == 0 || shader_param_6.w == 0)
+		return Orig;
+	
+	float3 Blur = float3(0, 0, 0);
+	float w = 0;
+	for(int i=BLUR_QUALITY; i>=1; i-=1)
+	{
+		for(int d=BLUR_DIRECTIONS; d>=1; d-=1)
+		{
+			float2 curTc = tc + float2(cos(Pi / BLUR_DIRECTIONS * d), sin(Pi / BLUR_DIRECTIONS * d)) * Radius / BLUR_QUALITY * i;
+			float curColor = blur_weight(curTc) * BLUR_WEIGHT;
+			
+			if (length(Radius * i) <= curColor)
+			{
+				float curWeight = curColor;
+				Blur += s_image.SampleLevel(smp_rtlinear, curTc, 0).rgb * curWeight;
+				w += curWeight;
+			}
+		}
+		
+		// Naive optimization
+		if (i == BLUR_QUALITY && w == 0)
+			return Orig;
+	}
+		
+	return (Orig + Blur) / (1 + w);
+}
+
+float4 main(p_screen I) : SV_TARGET
+{
+	return float4(weapon_blur(I.tc0), 1);
+}

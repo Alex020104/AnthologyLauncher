@@ -1,16 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_wine_chateau_latour
 
-# wg&#95;wine&#95;chateau&#95;latour
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 8 · 2.84 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wg&#95;drink&#95;wine&#95;chateau&#95;latour.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_drink_wine_chateau_latour.dds) | 1.05 МБ | `a834d4217f00` |
-| [wg&#95;drink&#95;wine&#95;chateau&#95;latour.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_drink_wine_chateau_latour.thm) | 221 Б | `8c6a06072a37` |
-| [wg&#95;drink&#95;wine&#95;chateau&#95;latour&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_drink_wine_chateau_latour_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [wg&#95;drink&#95;wine&#95;chateau&#95;latour&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_drink_wine_chateau_latour_bump.dds) | 1.40 МБ | `e8f90437bd5f` |
-| [wg&#95;drink&#95;wine&#95;chateau&#95;latour&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_drink_wine_chateau_latour_bump.thm) | 139 Б | `82e5dd590834` |
-| [wg&#95;wine&#95;chateau&#95;latour.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_wine_chateau_latour.dds) | 131.2 КБ | `4e444ebf018f` |
-| [wg&#95;wine&#95;chateau&#95;latour&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_wine_chateau_latour_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [wg&#95;wine&#95;chateau&#95;latour&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_drinks/wg_wine_chateau_latour/wg_wine_chateau_latour_bump.dds) | 262.3 КБ | `3de3ea586b2a` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wg_drink_wine_chateau_latour.dds</code> | 1048704 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>a834d4217f00c701a2985de6ccbacf6185654dab99ecdbc88b9fe8eb4aceacc3</code> |
+| <code>wg_drink_wine_chateau_latour_bump.dds</code> | 1398256 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>e8f90437bd5fa610b249563ba6a0518c76fba23e79553fdc8c1fa3184c40d5c9</code> |

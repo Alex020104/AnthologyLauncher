@@ -1,54 +1,26 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # mods
 
-**2.2.8** · Файлов с подпапками — 49 · 1.96 ГБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [anthology&#95;lan](./anthology_lan/) | 4 | 859.63 МБ |
-| [anthology&#95;xrrazom](./anthology_xrrazom/) | 4 | 15.90 МБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [00&#95;modded&#95;exes&#95;gamedata.db0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/00_modded_exes_gamedata.db0) | 512.0 КБ | `ca441673237f` |
-| [alarm&#95;wake&#95;up.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/alarm_wake_up.xdb0) | 33.8 КБ | `864c670d1397` |
-| [anthology&#95;hud&#95;selector.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_hud_selector.xdb0) | 1.99 МБ | `ed659468ec0e` |
-| [anthology&#95;olr&#95;living&#95;alife.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_olr_living_alife.xdb0) | 317.7 КБ | `7d147969181b` |
-| [Anthology&#95;particles.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Anthology_particles.xdb0) | 252.56 МБ | `88b4369ceeb7` |
-| [Anthology&#95;Storylines.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Anthology_Storylines.xdb0) | 23.24 МБ | `179f219d463d` |
-| [anthology&#95;warfare&#95;front.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/anthology_warfare_front.xdb0) | 141.3 КБ | `96c15b6bc04b` |
-| [Chernobyl Relay Chat.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Chernobyl%20Relay%20Chat.xdb0) | 2.37 МБ | `cfd84a14a7ae` |
-| [Combat&#95;ai&#95;scripts.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Combat_ai_scripts.xdb0) | 31.7 КБ | `5497b3abd63a` |
-| [duty&#95;expension.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/duty_expension.xdb0) | 22.00 МБ | `fd1a443f8fe0` |
-| [Flying&#95;Insect&#95;Fauna.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Flying_Insect_Fauna.xdb0) | 8.23 МБ | `d5fb5b74d011` |
-| [fpv&#95;drone.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/fpv_drone.xdb0) | 1.34 МБ | `cf3d8be5e1de` |
-| [IntroScreenAddon.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/IntroScreenAddon.xdb0) | 1.50 МБ | `a15534e2ff23` |
-| [Job&#95;to&#95;Done&#95;COFG.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Job_to_Done_COFG.xdb0) | 6.76 МБ | `7b9cf62dec5e` |
-| [kud&#95;tactical&#95;voice.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/kud_tactical_voice.xdb0) | 223.89 МБ | `a4db147c8e68` |
-| [la&#95;death&#95;counter.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/la_death_counter.xdb0) | 5.6 КБ | `e47e608581ce` |
-| [LA&#95;Skills&#95;FOMOD.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/LA_Skills_FOMOD.xdb0) | 3.06 МБ | `dd11c5da5aa2` |
-| [levitating&#95;cars.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/levitating_cars.xdb0) | 4.3 КБ | `0d6e050c8af9` |
-| [Mod&#95;App&#95;Creato.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Mod_App_Creato.xdb0) | 419.1 КБ | `efcfda84945d` |
-| [monolith&#95;prisoners.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/monolith_prisoners.xdb0) | 6.8 КБ | `448c1d94562a` |
-| [more&#95;achievements.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/more_achievements.xdb0) | 364.9 КБ | `8deb7de23b10` |
-| [MovingClouds.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/MovingClouds.xdb0) | 2.8 КБ | `db377aacfefe` |
-| [night&#95;sky.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/night_sky.xdb0) | 13.97 МБ | `205a4207a03e` |
-| [pedometr.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/pedometr.xdb0) | 428.9 КБ | `69704d769057` |
-| [R1&#95;Animated&#95;Knife&#95;Kill.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Animated_Knife_Kill.xdb0) | 19.16 МБ | `5c0e1d3a6996` |
-| [R1&#95;Echo&#95;Zone&#95;Ambient.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Echo_Zone_Ambient.xdb0) | 13.67 МБ | `07a353411bc7` |
-| [R1&#95;Echo&#95;Zone&#95;Anomalies.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Echo_Zone_Anomalies.xdb0) | 2.95 МБ | `ad332224604f` |
-| [R1&#95;Instant&#95;Photo.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Instant_Photo.xdb0) | 9.86 МБ | `cd89568f0222` |
-| [R1&#95;Recon&#95;Drone.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Recon_Drone.xdb0) | 1.06 МБ | `c5a1801d49b6` |
-| [R1&#95;Sound&#95;Occlusion.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/R1_Sound_Occlusion.xdb0) | 326.1 КБ | `4f0fbcb336f6` |
-| [redone&#95;monster&#95;ai.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/redone_monster_ai.xdb0) | 78.3 КБ | `435e18fdfbe0` |
-| [S2&#95;Ambience&#95;Overhaul&#95;Unofficial.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/S2_Ambience_Overhaul_Unofficial.xdb0) | 225.66 МБ | `1831631c98a9` |
-| [Seva&#95;bullet&#95;New&#95;footsteps.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Seva_bullet_New_footsteps.xdb0) | 8.04 МБ | `51f18679a7a7` |
-| [shaders&#95;anthology.xdb1](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/shaders_anthology.xdb1) | 193.2 КБ | `277dddf46479` |
-| [shaders&#95;look&#95;better.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/shaders_look_better.xdb0) | 23.8 КБ | `08cbbbbcc37b` |
-| [Spatial&#95;Audio&#95;Rework.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Spatial_Audio_Rework.xdb0) | 768.6 КБ | `e6243733700e` |
-| [tactical&#95;light&#95;presets.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/tactical_light_presets.xdb0) | 151.7 КБ | `22199422eb8d` |
-| [trader&#95;autoinject.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/trader_autoinject.xdb0) | 3.1 КБ | `abad348f0343` |
-| [Warfare&#95;Combat&#95;Interface.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/Warfare_Combat_Interface.xdb0) | 171.8 КБ | `013c496121df` |
-| [&#91;ANT&#93; Mod Configuration Menu.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/%5BANT%5D%20Mod%20Configuration%20Menu.xdb0) | 291.8 КБ | `08d4b5744db0` |
-| [&#91;ANT&#93; Sota ui for Anthology.xdb0](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/db/mods/%5BANT%5D%20Sota%20ui%20for%20Anthology.xdb0) | 238.90 МБ | `c75fe5e2ab45` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>Anthology_Storylines.xdb0</code> | 23243926 | <code>game-235-179f219d463d1b63-db_mods_Anthology_Storylines.xdb0</code> | <code>179f219d463d1b6383dcd94992c0eda916e8984bcfa041c014ba0ae9bb9df9cf</code> |
+| <code>Anthology_particles.xdb0</code> | 252559545 | <code>game-236-88b4369ceeb774c7-db_mods_Anthology_particles.xdb0</code> | <code>88b4369ceeb774c771900751bd09258fbe6d5f2bc81ae54f400e4048290a3165</code> |
+| <code>Chernobyl Relay Chat.xdb0</code> | 2366196 | <code>game-237-cfd84a14a7ae2516-db_mods_Chernobyl_Relay_Chat.xdb0</code> | <code>cfd84a14a7ae251644a313a947e6deaf90300b66581024e4cf9cf2da0a1898cb</code> |
+| <code>Flying_Insect_Fauna.xdb0</code> | 8234003 | <code>game-239-d5fb5b74d011b700-db_mods_Flying_Insect_Fauna.xdb0</code> | <code>d5fb5b74d011b700b3696a80054ee6ca2cf2ac89367d4f1008c0d277f5aa279a</code> |
+| <code>IntroScreenAddon.xdb0</code> | 1504854 | <code>game-240-a15534e2ff23a19d-db_mods_IntroScreenAddon.xdb0</code> | <code>a15534e2ff23a19da5f4a0441a1f0beb86c474c55e40bfcc86584363d037e12f</code> |
+| <code>Job_to_Done_COFG.xdb0</code> | 6761133 | <code>game-241-7b9cf62dec5e6696-db_mods_Job_to_Done_COFG.xdb0</code> | <code>7b9cf62dec5e6696b40158b4ccb25ea13beed1045e4b39ab24eecaad4d10e474</code> |
+| <code>LA_Skills_FOMOD.xdb0</code> | 3061901 | <code>game-242-dd11c5da5aa2d762-db_mods_LA_Skills_FOMOD.xdb0</code> | <code>dd11c5da5aa2d7629e24f18c4d669b090e17783eccf567e8e1720dbefe8dd1bb</code> |
+| <code>R1_Animated_Knife_Kill.xdb0</code> | 19158447 | <code>game-245-5c0e1d3a6996b5b4-db_mods_R1_Animated_Knife_Kill.xdb0</code> | <code>5c0e1d3a6996b5b4a007d9aa061013a448d4fbe0b7148db31f17238ca19b7383</code> |
+| <code>R1_Echo_Zone_Ambient.xdb0</code> | 13665177 | <code>game-246-07a353411bc70221-db_mods_R1_Echo_Zone_Ambient.xdb0</code> | <code>07a353411bc702219a18ea56bd67b3cf14e2d02b8af02d3a78b3bb6d8fbaf82c</code> |
+| <code>R1_Echo_Zone_Anomalies.xdb0</code> | 2949892 | <code>game-247-ad332224604fb80a-db_mods_R1_Echo_Zone_Anomalies.xdb0</code> | <code>ad332224604fb80a64e7e4a5eb9e595585c1108abc89f590bc083727e2804bdf</code> |
+| <code>R1_Instant_Photo.xdb0</code> | 9859748 | <code>game-248-cd89568f02224bbd-db_mods_R1_Instant_Photo.xdb0</code> | <code>cd89568f02224bbd457214ed852f536f533e87a78afaf7f3f4cea462bfcde890</code> |
+| <code>R1_Recon_Drone.xdb0</code> | 1061351 | <code>game-249-c5a1801d49b64d63-db_mods_R1_Recon_Drone.xdb0</code> | <code>c5a1801d49b64d630edbad449fbb98c17730410b446c8ec195f16873e7f69f0d</code> |
+| <code>S2_Ambience_Overhaul_Unofficial.xdb0</code> | 225659971 | <code>game-251-1831631c98a9f439-db_mods_S2_Ambience_Overhaul_Unofficial.xdb0</code> | <code>1831631c98a9f439d31a7abf13b46b3e70e0dc7b4afd64b4bd32ef4f668a418f</code> |
+| <code>Seva_bullet_New_footsteps.xdb0</code> | 8041686 | <code>game-252-51f18679a7a7dd17-db_mods_Seva_bullet_New_footsteps.xdb0</code> | <code>51f18679a7a7dd1762f754cf7091d48aea76ad7189c425cff5f8fb8d6d5dbbcf</code> |
+| <code>[ANT] Sota ui for Anthology.xdb0</code> | 238901408 | <code>game-256-c75fe5e2ab45ee6d-db_mods_ANT_Sota_ui_for_Anthology.xdb0</code> | <code>c75fe5e2ab45ee6dc85785cbfd5052122079d0c44301e6c26767550f2e3873b1</code> |
+| <code>anthology_hud_selector.xdb0</code> | 1993174 | <code>game-258-ed659468ec0e10fa-db_mods_anthology_hud_selector.xdb0</code> | <code>ed659468ec0e10fa3a27e84c5e0f2ce37fae2be5d5905137cf0004a67327543b</code> |
+| <code>duty_expension.xdb0</code> | 22004905 | <code>game-269-fd1a443f8fe02b23-db_mods_duty_expension.xdb0</code> | <code>fd1a443f8fe02b23aa7816efe2637e54a618c58583bb833f0324bd09139bcca1</code> |
+| <code>fpv_drone.xdb0</code> | 1337065 | <code>game-270-cf3d8be5e1de1d9a-db_mods_fpv_drone.xdb0</code> | <code>cf3d8be5e1de1d9ad6b08826b50fdad95fdd0b1fe2360910aa9dcc80964442b8</code> |
+| <code>kud_tactical_voice.xdb0</code> | 223886100 | <code>game-271-a4db147c8e68ff5f-db_mods_kud_tactical_voice.xdb0</code> | <code>a4db147c8e68ff5f285a63509985df6065c207d1c414b40818a604b6eb390d34</code> |
+| <code>night_sky.xdb0</code> | 13973348 | <code>game-276-205a4207a03e3ba6-db_mods_night_sky.xdb0</code> | <code>205a4207a03e3ba6ffd10dae317345237e29687f8addf8b438e1f14094ddc0cd</code> |

@@ -1,0 +1,14 @@
+[logic]
+active = sr_idle
+
+[sr_idle]
+on_info = {+spectrum_project_start -esc_remove_baza_bandits -esc_squad_baza_bandits_dead_info =is_squad_enemy_to_actor(esc_squad_baza_bandits)} sr_idle@1
+
+[sr_idle@1]
+; The squad may disappear while the game timer is running.
+on_game_timer = 12000 | {+spectrum_project_start -esc_remove_baza_bandits -esc_squad_baza_bandits_dead_info =squad_exist(esc_squad_baza_bandits)} sr_idle@2 %=set_squad_neutral_to_actor(esc_squad_baza_bandits)%, sr_idle@2
+
+[sr_idle@2]
+; Match the initial spawn and target_smart. Keep the saved stage until the
+; simulation board has registered the farm, before touching the old squad.
+on_info = {-spectrum_project_start} sr_idle, {+esc_remove_baza_bandits} sr_idle, {+esc_squad_baza_bandits_dead_info} sr_idle, {=is_squad_enemy_to_actor(esc_squad_baza_bandits)} sr_idle, {!dist_to_actor_ge(50)} sr_idle, {=smart_population_count_ge(esc_smart_terrain_5_7:0)} sr_idle %=remove_squad(esc_squad_baza_bandits) =create_squad(esc_squad_baza_bandits:esc_smart_terrain_5_7)%

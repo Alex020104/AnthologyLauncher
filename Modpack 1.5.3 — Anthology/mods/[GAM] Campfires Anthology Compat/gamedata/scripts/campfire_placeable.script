@@ -1,0 +1,657 @@
+local LOG_TAG = "[campfires_anthology_compat]"
+local VERSION = "1.2.0-pda"
+printf("%s loaded v%s", LOG_TAG, VERSION)
+
+local orig_trader_update = nil
+local wraps_ok, install_trader_wrap, uninstall_trader_wrap
+local MAX_ALIFE_ID = 65534
+
+local ray_pos = {}
+--local se_campfires = {}
+local se_anoms = {}
+local prev_level = {}
+local chop_allowed = true
+local pda_action_pending = false
+local placement_pending = false
+
+--[[
+local axes = {
+	["wpn_axe"] = { degr = 0.15, item_to_use = "itm_xcvb_1", hours = 1, minutes = 30},
+	["wpn_axe2"] = { degr = 0.1, item_to_use = "itm_xcvb_2", hours = 1, minutes = 0},
+	["wpn_axe3"] = { degr = 0.05, item_to_use = "itm_xcvb_3", hours = 0, minutes = 45},
+}
+--]]
+
+local axes = {
+	["wpn_axe"] = { degr = 13, item_to_use = "itm_xcvb_1", minutes = 90},
+	["wpn_axe2"] = { degr = 9, item_to_use = "itm_xcvb_2", minutes = 61},
+	["wpn_axe3"] = { degr = 5, item_to_use = "itm_xcvb_3", minutes = 45},
+}
+
+function save_state(m_data)
+ --   m_data.se_campfires = se_campfires
+	m_data.se_anoms = se_anoms
+	m_data.prev_level = prev_level
+end
+
+function load_state(m_data)
+ --   se_campfires = m_data.se_campfires or {}
+	se_anoms = type(m_data.se_anoms) == "table" and m_data.se_anoms or {}
+	prev_level = type(m_data.prev_level) == "table" and m_data.prev_level or {}
+	pda_action_pending = false
+	placement_pending = false
+	chop_allowed = true
+end
+
+local function campfire_section_name(se_obj)
+	if not se_obj then
+		return nil
+	end
+	local ok, name = pcall(function()
+		return se_obj:section_name()
+	end)
+	if ok then
+		return name
+	end
+	return nil
+end
+
+-- Collect then release: do not alife_release inside sim:iterate_objects.
+local function release_tracked_campfires(mode)
+	local want_items = mode == "all"
+	local to_release = {}
+	local queued = {}
+
+	local function queue(se_obj)
+		if not se_obj or queued[se_obj.id] then
+			return
+		end
+		queued[se_obj.id] = true
+		to_release[#to_release + 1] = se_obj
+	end
+
+	for id in pairs(se_anoms) do
+        local se = alife_object(id)
+        if campfire_section_name(se) == "campfire" then queue(se) end
+	end
+
+	local function visit(se_obj)
+		if not se_obj or queued[se_obj.id] then
+			return
+		end
+		local sec = campfire_section_name(se_obj)
+		if sec == "ph_campfiremod" or (want_items and sec == "itm_campfire") then
+			queue(se_obj)
+		end
+	end
+
+	local sim = alife()
+	local scanned = false
+	if sim and type(sim.iterate_objects) == "function" then
+		local ok = pcall(function()
+			sim:iterate_objects(function(se_obj)
+				visit(se_obj)
+                return false
+			end)
+		end)
+		scanned = ok and true or false
+	end
+
+    if not scanned and type(_G.server_objects_registry) == "table" then
+        for _, se in pairs(_G.server_objects_registry) do visit(se) end
+        scanned = true
+    end
+	if not scanned then
+		-- alife-scan: запасной путь, основной sim:iterate_objects, если метода нет или pcall упал; docs/pitfalls.md §16
+		for id = 1, MAX_ALIFE_ID do
+			visit(alife_object(id))
+		end
+	end
+
+	for i = 1, #to_release do
+		local se_obj = to_release[i]
+		if mode == "transition" then
+			printf("- Object deleted (id): %s", tostring(se_obj.id))
+		end
+		alife_release(se_obj)
+	end
+end
+
+function actor_on_first_update()
+	-- MT reload can replace trader_autoinject after on_game_start.
+	if not wraps_ok() then
+		orig_trader_update = nil
+		install_trader_wrap()
+	end
+
+	-- Cleanup is now an explicit one-time PDA action; ignore the old persistent delete flag.
+
+	-- del obj on level change
+	local curr_level = level.name()
+	if (is_empty(prev_level)) then
+		prev_level.level_name = curr_level
+		printf("tbl is empty || .level_name is now: %s", prev_level.level_name)
+	elseif (prev_level.level_name) then
+		printf("tbl is not empty")
+		if (prev_level.level_name ~= curr_level) and (campfire_placeable_mcm.get_config("transition_delete_items")) then
+			printf(".level_name is not equal curr_level")
+			release_tracked_campfires("transition")
+			se_anoms = {}
+		end
+	end
+	prev_level.level_name = curr_level
+
+end
+
+function ray_main(add_pos_x, add_pos_y, add_pos_z, dir)
+	local pick = ray_pick()
+	local pos = device().cam_pos
+	pos.x = pos.x + add_pos_x
+	pos.y = pos.y + add_pos_y
+	pos.z = pos.z + add_pos_z
+
+	pick:set_position(pos)
+	pick:set_direction(dir)
+	pick:set_flags(2)
+	pick:set_range(200)
+	pick:query()
+	local distance = pick:get_distance()
+
+	return distance
+end
+
+function is_flat_surface()
+	local radius = campfire_placeable_mcm.get_config("place_radius")
+	local diff = campfire_placeable_mcm.get_config("dot_dist_diff")
+	local dir = vector():set(0, -0.5, 0)
+	ray_pos[1] = ray_main(0, 0, 0, dir)
+	ray_pos[2] = ray_main(radius, 0, 0, dir)
+	ray_pos[3] = ray_main(-radius, 0, 0, dir)
+	ray_pos[4] = ray_main(0, 0, radius, dir)
+	ray_pos[5] = ray_main(0, 0, -radius, dir)
+
+--	printf("-----------------------------------")
+	local cnt = 0
+	for k, v in pairs(ray_pos) do
+--		printf("[%s] = %s", k, v)
+		for i = 1, #ray_pos do
+			if ray_pos[i] + diff < v or ray_pos[i] - diff > v then
+				cnt = cnt + 1
+			end
+		end
+	end
+--	news_manager.send_tip(db.actor, string.format("surface comparison count: [ %s ]", (cnt)), 0, nil, 1500)
+
+	local front = ray_main(0, 0, 0, device().cam_dir)			-- dist to obstacle infront
+	if cnt < 3 and front > 3 then
+--		actor_menu.set_msg(1, strformat("Surface around is FLAT"))
+		return true
+	end
+--		actor_menu.set_msg(1, strformat("Surface is meh"))
+	return false
+end
+
+function prepare_campfire()
+	placement_pending = true
+	local game_minutes = math.random(5, 10)
+	level.add_pp_effector("fade_nine_sec.ppe", 855121, false)
+	level.change_game_time(0, 0, game_minutes)
+	CreateTimeEvent("placing_cf", "placing_cf", 2, place_campfire)
+
+end
+
+function place_campfire()
+--	local snd = sound_object("no_sound_yet\\feels_bad")
+--	snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+
+	local spawn_attempts = 0
+	local function apply_force_to_campfire(obj_id)
+        spawn_attempts = spawn_attempts + 1
+		local game_obj = get_object_by_id(obj_id)
+		if game_obj then
+            local shell = game_obj:get_physics_shell()
+            if shell then shell:apply_force(0, 1, 0) end
+            CreateTimeEvent("spawn_anomaly_cf", "spawn_anomaly_cf", 1, spawn_anomaly_campfire, obj_id)
+            placement_pending = false
+            return true
+        end
+        if not alife_object(obj_id) then placement_pending = false; return true end
+        if spawn_attempts >= 20 then
+            placement_pending = false
+            printf("%s campfire %s did not come online; stopped waiting", LOG_TAG, tostring(obj_id))
+            return true
+        end
+        return false
+	end
+
+	if not (db and db.actor) then placement_pending = false; return true end
+	local pos = db.actor:position()
+	local dir = db.actor:direction()
+	pos = pos:add(dir:mul(2))
+	local ph_sec = ini_sys:r_string_ex("itm_campfire", "placeable_section")
+	local se_obj = alife_create(ph_sec or "ph_campfiremod", pos, db.actor:level_vertex_id(), db.actor:game_vertex_id())
+    if not se_obj then
+        placement_pending = false
+        alife_create_item("itm_campfire", db.actor)
+        news_manager.send_tip(db.actor, game.translate_string("st_cf_pda_spawn_failed"), 0, nil, 3000)
+        return true
+    end
+--	se_campfires[se_obj.id] = true
+	
+	CreateTimeEvent("apply_force_to_cf", "apply_force_to_cf", 0.5, apply_force_to_campfire, se_obj.id)
+
+	return true
+end
+
+-- Camp Specialists Hire: a campfire placed from the PDA tab also creates a camp base there.
+csp_base_until = 0
+function csp_make_base_from(pos)
+	if not csp_base_until or csp_base_until == 0 then return end
+	local pending = time_global() <= csp_base_until
+	csp_base_until = 0
+	if not pending then return end
+	pcall(function()
+		local base = _G.csp_custom_base
+		if base and base.setup_at_object_pos then
+			base.setup_at_object_pos(pos)
+		else
+			printf("%s csp_custom_base not available, base not created", LOG_TAG)
+		end
+	end)
+end
+
+function spawn_anomaly_campfire(obj_id)
+    local obj = type(obj_id) == "number" and level.object_by_id(obj_id) or nil
+    if not obj then return true end
+	local pos = obj:position()
+	local new_pos = vector():set(pos.x - 0.05, pos.y + 0.15, pos.z + 0.05)
+	local se_obj = alife_create("campfire", new_pos, obj:level_vertex_id(), obj:game_vertex_id())
+	if not se_obj then return true end
+	se_anoms[se_obj.id] = true
+	csp_make_base_from(pos)
+
+	local data = utils_stpk.get_anom_zone_data(se_obj)
+	if not data then return true end
+	data.shapes[1] = {}
+	data.shapes[1].shtype = 0
+	data.shapes[1].offset = vector():set(0, 0, 0)
+	data.shapes[1].center = vector():set(0, 0, 0)
+	data.shapes[1].radius = 0.85
+	utils_stpk.set_anom_zone_data(data, se_obj)
+
+	return true
+end
+
+function actor_on_item_use(obj)
+	if not (obj and db and db.actor) or placement_pending then return end
+	local sec = obj:section()
+	if (sec == "itm_campfire") then
+		if not (is_flat_surface()) then
+			news_manager.send_tip(db.actor, game.translate_string("st_bad_surface"), 0, nil, 1500)
+		else
+			alife_release(obj)
+			prepare_campfire()
+			hide_hud_inventory()
+		end
+	end
+
+end
+
+-------------------------- gather wood xd -------------------------
+function allowing_chop()
+	chop_allowed = true
+	return true
+end
+
+function gather_wood(obj)
+    if not (obj and db and db.actor) or not chop_allowed then return end
+    if not axes[obj:section()] or obj:condition() < 0.05 then return end
+	chop_allowed = false
+	CreateTimeEvent("allowing_chop_again", "allowing_chop_again", 7, allowing_chop)
+
+	local sec = obj:section()
+
+-- spawn fake item in inv and eat it
+	local itm_to_spawn = axes[sec].item_to_use
+	alife_create_item(itm_to_spawn, db.actor)
+
+	local function delay_item_use()
+		local itm_obj
+		if not (db and db.actor) then return true end
+		db.actor:iterate_inventory( function(owner, item)
+			if item:section() == itm_to_spawn then
+				itm_obj = item
+			end
+		end)
+
+		if db and db.actor and itm_obj then db.actor:eat(itm_obj) end
+		return true
+	end
+
+	CreateTimeEvent("eat_xcvb", "eat_xcvb", 0.25, delay_item_use)	-- item spawn has small delay apparently ;[
+
+-- degradate axe
+	local cond = obj:condition()
+	local degr_for = axes[sec].degr
+	degr_for = (math.random(degr_for - 2, degr_for + 3)) / 100
+	printf("%s degraded for: %s %%", sec, degr_for * 100)
+	if cond > degr_for then
+		obj:set_condition(cond - degr_for)
+	else
+		obj:set_condition(0.01)
+	end
+
+-- change time + fade out + play sound
+	local minutes = axes[sec].minutes
+	minutes = math.random(minutes - 15, minutes + 15)
+	hide_hud_inventory()
+	level.change_game_time(0, 0, minutes)
+	printf("Time spent on chopping wood: %s Minutes", minutes)
+	level.add_pp_effector("fade_nine_sec.ppe", 8551213, false)
+
+-- spawn campfire in inv
+	alife_create_item("itm_campfire", db.actor)
+
+end
+
+function menu_gather_wood(obj)
+	local p = obj:parent()
+	if not (p and p:id() == AC_ID) then return end
+
+	return game.translate_string("st_gather_wood")
+end
+
+function func_gather_wood(obj)
+	local p = obj:parent()
+	if not (p and p:id() == AC_ID) then return end
+
+	gather_wood(obj)
+
+end
+
+NameCustom = ui_inventory.UIInventory.Name_Custom
+
+function ui_inventory.UIInventory:Name_Custom(obj, bag, temp, i)
+	local active_item = db.actor:active_item()
+	local active_id = active_item and active_item:id()
+	obj = self:CheckItem(obj,"Name_Custom " .. i)
+	if obj and i == 9 and axes[obj:section()] and chop_allowed and (not (level_weathers.bLevelUnderground)) then
+		if obj:condition() >= 0.05 then
+			return menu_gather_wood(obj)
+		else
+			return NameCustom(self, obj, bag, temp, i)
+		end
+	else
+		return NameCustom(self, obj, bag, temp, i)
+	end
+end
+
+ActionCustom = ui_inventory.UIInventory.Action_Custom
+function ui_inventory.UIInventory:Action_Custom(obj, bag, temp, i)
+	local active_item = db.actor:active_item()
+	local active_id = active_item and active_item:id()
+	obj = self:CheckItem(obj,"Action_Custom " .. i)
+	if obj and i == 9 and axes[obj:section()] and chop_allowed and (not (level_weathers.bLevelUnderground)) then
+		if obj:condition() >= 0.05 then
+			func_gather_wood(obj)
+		else
+			ActionCustom(self, obj, bag, temp, i)
+		end
+	else
+		ActionCustom(self, obj, bag, temp, i)
+	end
+end
+
+-------------------------- trader artiinject -------------------------
+local trade_table = {
+
+	["bandit"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["dolg"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["ecolog"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["freedom"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["killer"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["army"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["monolith"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["greh"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["stalker"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["csky"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["isg"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+	["renegade"] = {
+		[1] = {
+			["itm_campfire"] = 3,
+		},
+		[2] = {
+			["itm_campfire"] = 4,
+		},
+	},
+
+}
+
+function campfires_stock(npc)
+
+	local is_trader = trader_autoinject.get_trader_type(npc) == trader_autoinject.SUPPLIER
+	if not is_trader then return end
+
+	local community = npc:character_community() or "stalker"
+	local trader_table = trade_table[community] or trade_table["stalker"]
+	local supply_level = clamp(trader_autoinject.supply_level(npc, true) or 1, 1, 2)
+
+	if trader_table[supply_level] then
+		trader_autoinject.spawn_items(npc, trader_table[supply_level], true)
+	end
+
+end
+
+local patched_trader_update
+local trader_depth = 0
+local trader_active = true
+
+wraps_ok = function()
+    return type(trader_autoinject) == "table" and trader_autoinject.update == patched_trader_update
+end
+
+install_trader_wrap = function()
+    if not (type(trader_autoinject) == "table" and type(trader_autoinject.update) == "function") then
+        printf("%s trader_autoinject.update not found - stock wrap NOT installed", LOG_TAG)
+        return false
+    end
+    trader_active = true
+    if wraps_ok() then return true end
+    -- Each wrapper captures its own predecessor, including other addons' wrappers.
+    local previous = trader_autoinject.update
+    orig_trader_update = previous
+    patched_trader_update = function(npc)
+        trader_depth = trader_depth + 1
+        local ok, result = pcall(previous, npc)
+        trader_depth = trader_depth - 1
+        if not ok then error(result, 0) end
+        if trader_active and trader_depth == 0 then campfires_stock(npc) end
+        return result
+    end
+    trader_autoinject.update = patched_trader_update
+    printf("%s trader_autoinject.update wrapped v%s", LOG_TAG, VERSION)
+    return true
+end
+
+uninstall_trader_wrap = function()
+    trader_active = false
+    if orig_trader_update and wraps_ok() then trader_autoinject.update = orig_trader_update end
+    orig_trader_update = nil
+end
+
+------------------------------------------------------------
+
+function on_game_end()
+	UnregisterScriptCallback("save_state", save_state)
+	UnregisterScriptCallback("load_state", load_state)
+	UnregisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	UnregisterScriptCallback("actor_on_item_use", actor_on_item_use)
+	uninstall_trader_wrap()
+end
+
+function on_game_start()
+	install_trader_wrap()
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_on_item_use", actor_on_item_use)
+end
+
+-- PDA actions reuse the inventory implementation and revalidate after the PDA closes.
+local function pda_actor_ready()
+    return db and db.actor and db.actor:alive() and not db.actor:is_talking()
+        and not db.actor:get_attached_vehicle() and not IsMoveState("mcClimb")
+end
+
+local function best_inventory_item(kind)
+    if not (db and db.actor) then return nil end
+    local found, best = nil, -1
+    db.actor:iterate_inventory(function(owner, obj)
+        local sec = obj:section()
+        if kind == "place" and sec == "itm_campfire" then
+            found = obj
+        elseif kind == "wood" and axes[sec] and obj:condition() >= 0.05 then
+            local score = 1000 - axes[sec].minutes + obj:condition()
+            if score > best then found, best = obj, score end
+        end
+    end)
+    return found
+end
+
+function pda_status()
+    local state = {items = 0, axes = 0, fires = 0, can_chop = chop_allowed,
+        underground = level_weathers and level_weathers.bLevelUnderground or false,
+        busy = pda_action_pending or placement_pending or not pda_actor_ready()}
+    if db and db.actor then
+        db.actor:iterate_inventory(function(owner, obj)
+            local sec = obj:section()
+            if sec == "itm_campfire" then state.items = state.items + 1 end
+            if axes[sec] and obj:condition() >= 0.05 then state.axes = state.axes + 1 end
+        end)
+    end
+    for id in pairs(se_anoms) do
+        if campfire_section_name(alife_object(id)) == "campfire" then state.fires = state.fires + 1 end
+    end
+    return state
+end
+
+function request_pda_action(kind)
+    if kind ~= "place" and kind ~= "wood" then return false end
+    if pda_action_pending or placement_pending or not pda_actor_ready() then return false end
+    if kind == "wood" and (not chop_allowed or (level_weathers and level_weathers.bLevelUnderground)) then return false end
+    if not best_inventory_item(kind) then return false end
+    pda_action_pending = true
+    CreateTimeEvent("campfires_anthology", "pda_action", 0.7, function()
+        pda_action_pending = false
+        if not pda_actor_ready() then return true end
+        local item = best_inventory_item(kind)
+        if kind == "wood" and (not chop_allowed or (level_weathers and level_weathers.bLevelUnderground)) then item = nil end
+        if not item then
+            news_manager.send_tip(db.actor, game.translate_string("st_cf_pda_unavailable"), 0, nil, 3000)
+            return true
+        end
+        if kind == "place" then
+            csp_base_until = time_global() + 15000
+            actor_on_item_use(item)
+        else
+            gather_wood(item)
+        end
+        return true
+    end)
+    return true
+end
+
+function cleanup_placed_campfires()
+    if not (db and db.actor) or placement_pending or pda_action_pending then return false end
+    release_tracked_campfires("placed")
+    se_anoms = {}
+    return true
+end

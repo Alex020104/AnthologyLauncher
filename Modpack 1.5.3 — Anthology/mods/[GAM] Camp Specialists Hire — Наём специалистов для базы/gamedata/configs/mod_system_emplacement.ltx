@@ -1,0 +1,256 @@
+;----------------------------------------------------------------------------------------------------
+;	GhenTuong
+;	Discord: GhenTuong#1278
+;	Twitter: https://twitter.com/GhenTuong
+;----------------------------------------------------------------------------------------------------
+[stmgun_base]:wpn_pkm
+GroupControlSection			= spawn_group
+remove_time					= 0
+cform						= skeleton
+class						= _S_STMGU
+kind						= w_stm
+script_binding				= emplacement_bind.init
+net_spawn_after				= emplacement_bind.net_spawn_after
+ignore_collision			= map
+shell_point					= 0,0,0
+shell_dir					= 0,0,0
+
+icons_texture				= ui\actor_items\ui_stm_bug
+inv_grid_width				= 2
+inv_grid_height				= 2
+inv_grid_x					= 0
+inv_grid_y					= 0
+
+[stmgun_item]
+class						= WP_AK74
+slot						= -1
+ammo_elapsed				= 0
+ammo_mag_size				= 0
+startup_ammo				= 0
+kind						= w_misc
+weapon_class				= assault_rifle
+script_binding				= bind_item.bind
+default_to_ruck				= false
+sprint_allowed				= true
+fire_modes					= -1
+upgrades					=
+repair_type					=
+
+[searchlight_base]
+GroupControlSection			= spawn_group
+remove_time					= 0
+cform						= skeleton
+class						= _S_SEARC
+visual						= emplacement\searchlight.ogf
+script_binding				= projector_bind.init
+net_spawn_after				= projector_bind.net_spawn_after
+ignore_collision			= map
+
+[emplacement_m240]:stmgun_base
+visual						= emplacement\emplacement_m240.ogf
+on_before_use				= emplacement_bind.on_before_use
+on_range_fov				= emplacement_bind.on_range_fov
+ammo_class					= ammo_7.62x51_fmj,ammo_7.62x51_fmj_bad,ammo_7.62x51_ap,ammo_7.62x51_ap_bad
+snd_shoot					= emplacement_m240_snd_shoot
+snd_empty					= weapons\pkm\pkm_empty
+snd_reload					= weapons\pkm\pkm_reload
+use_sound_actor				= false
+shell_particles				= weapons\762x51
+flame_particles				= weapons\generic_weapon05
+smoke_particles				= weapons\flame_m240
+shot_effector				= stm_shot_762mm.anm
+
+fire_dispersion_base		= 1.0
+fire_dispersion_owner_scale	= 0.5
+zoom_factor_def				= 1
+zoom_factor_aim				= 2
+rpm							= 700
+ammo_elapsed				= 200
+ammo_mag_size				= 200
+reload_consume				= emplacement_bind.reload_consume
+reload_delay				= 8.0
+hit_impulse					= 40
+hit_power					= 0.75,0.75,0.75,0.75
+
+stm_shoot_duration			= 1000
+stm_delay_duration			= 2000
+
+[emplacement_m2a1]:stmgun_base
+visual						= emplacement\emplacement_m2a1.ogf
+on_before_use				= emplacement_bind.on_before_use
+on_range_fov				= emplacement_bind.on_range_fov
+ammo_class					= ammo_50_bmg
+snd_shoot					= emplacement_m2a1_snd_shoot
+snd_empty					= weapons\pkm\pkm_empty
+snd_reload					= weapons\pkm\pkm_reload
+use_sound_actor				= false
+shell_particles				= weapons\127x99
+flame_particles				= weapons\generic_weapon05
+smoke_particles				= weapons\flame_m2a1
+shot_effector				= stm_shot_127mm.anm
+
+fire_dispersion_base		= 1.0
+fire_dispersion_owner_scale	= 0.5
+zoom_factor_def				= 1
+zoom_factor_aim				= 2
+rpm							= 500
+ammo_elapsed				= 100
+ammo_mag_size				= 100
+auto_spawn_ammo				= true
+reload_consume				= emplacement_bind.reload_consume
+reload_delay				= 8.0
+hit_impulse					= 200
+hit_power					= 2.0,2.0,2.0,2.0
+
+stm_shoot_duration			= 500
+stm_delay_duration			= 2000
+
+[emplacement_m2a1_tripod]:emplacement_m2a1
+visual						= emplacement\emplacement_m2a1_tripod.ogf
+
+[emplacement_m45]:stmgun_base
+visual						= emplacement\emplacement_m45.ogf
+on_before_use				= emplacement_bind.on_before_use
+on_range_fov				= emplacement_bind.on_range_fov
+ammo_class					= ammo_50_bmg
+snd_shoot					= emplacement_m2a1_snd_shoot
+snd_empty					= weapons\pkm\pkm_empty
+snd_reload					= weapons\pkm\pkm_reload
+use_sound_actor				= false
+shell_particles				= weapons\127x99d
+flame_particles				= weapons\generic_weapon05
+smoke_particles				= weapons\generic_shoot_00
+
+barrels						= barrel_1,barrel_2,barrel_3,barrel_4
+
+fire_dispersion_base		= 2.0
+fire_dispersion_owner_scale	= 0.0
+zoom_factor_def				= 1
+zoom_factor_aim				= 2
+rpm							= 450
+rpm_range					= 450,500
+ammo_elapsed				= 800
+ammo_mag_size				= 800
+reload_consume				= emplacement_bind.reload_consume
+reload_delay				= 8.0
+hit_impulse					= 100
+hit_power					= 1.5,1.5,1.5,1.5
+
+stm_shoot_duration			= 1000
+stm_delay_duration			= 2000
+
+#include "models\emplacement_objects.ltx"
+
+;----------------------------------------------------------------------------------------------------
+;	Ammo
+;----------------------------------------------------------------------------------------------------
+![ammo_50_bmg]
+visual						= dynamics\weapons\wpn_ammo\ammo_50_bmg.ogf
+
+icons_texture				= ui\actor_items\ui_ammo_50_bmg
+inv_grid_width				= 2
+inv_grid_height				= 2
+inv_grid_x					= 0
+inv_grid_y					= 0
+cost						= 20000
+box_size					= 100
+inv_weight					= 12.25
+
+k_disp						= 1.0
+k_hit						= 1.0
+k_impulse					= 1.0
+k_ap						= 0.6
+tracer_color_ID				= 2
+wm_size						= 0.1
+k_air_resistance			= 0.1
+tier						= 4
+
+;----------------------------------------------------------------------------------------------------
+;	Items
+;----------------------------------------------------------------------------------------------------
+[emplacement_m2a1_wpn]:emplacement_m2a1_tripod
+inv_name					= emplacement_m2a1_name
+inv_name_short				= emplacement_m2a1_name
+description					= emplacement_m2a1_desc
+
+[emplacement_m2a1_itm]:emplacement_m2a1_tripod,stmgun_item
+script_binding				= bind_item.bind
+visual						= dynamics\equipments\weapon_case.ogf
+icons_texture				= ui\actor_items\ui_stm_m2a1
+inv_grid_width				= 6
+inv_grid_height				= 2
+inv_grid_x					= 0
+inv_grid_y					= 0
+inv_weight					= 58.00
+inv_name					= emplacement_m2a1_name
+inv_name_short				= emplacement_m2a1_name
+description					= emplacement_m2a1_desc
+
+can_trade					= true
+cost						= 80000
+snd_on_take					= weapon
+use1_functor				= emplacement_items.deploy_desc
+use1_action_functor			= emplacement_items.deploy_func
+
+;----------------------------------------------------------------------------------------------------
+;	Sounds
+;----------------------------------------------------------------------------------------------------
+[emplacement_fire_beltshot]
+snd_3_layer		= weapons\emplacement\_common\fire_beltshot_00
+snd_3_layer1	= weapons\emplacement\_common\fire_beltshot_01
+snd_3_layer2	= weapons\emplacement\_common\fire_beltshot_03
+snd_3_layer3	= weapons\emplacement\_common\fire_beltshot_02
+snd_4_layer		= weapons\emplacement\_common\fire_beltshot_tail_00
+snd_4_layer1	= weapons\emplacement\_common\fire_beltshot_tail_01
+snd_4_layer2	= weapons\emplacement\_common\fire_beltshot_tail_02
+snd_4_layer3	= weapons\emplacement\_common\fire_beltshot_tail_03
+
+[emplacement_m240_snd_shoot]:emplacement_fire_beltshot
+snd_1_layer		= weapons\emplacement\m240\m240_fire_initial_00
+snd_1_layer1	= weapons\emplacement\m240\m240_fire_initial_01
+snd_1_layer2	= weapons\emplacement\m240\m240_fire_initial_02
+snd_1_layer3	= weapons\emplacement\m240\m240_fire_initial_03
+snd_1_layer4	= weapons\emplacement\m240\m240_fire_initial_04
+snd_2_layer		= weapons\emplacement\m240\m240_fire_initial_tail_00
+snd_2_layer1	= weapons\emplacement\m240\m240_fire_initial_tail_01
+snd_2_layer2	= weapons\emplacement\m240\m240_fire_initial_tail_02
+snd_2_layer3	= weapons\emplacement\m240\m240_fire_initial_tail_03
+
+[emplacement_m2a1_snd_shoot]:emplacement_fire_beltshot
+snd_1_layer		= weapons\emplacement\m2a1\m2a1_fire_initial_0
+snd_1_layer1	= weapons\emplacement\m2a1\m2a1_fire_initial_1
+snd_1_layer2	= weapons\emplacement\m2a1\m2a1_fire_initial_2
+snd_1_layer3	= weapons\emplacement\m2a1\m2a1_fire_initial_3
+snd_1_layer4	= weapons\emplacement\m2a1\m2a1_fire_initial_4
+snd_2_layer		= weapons\emplacement\m2a1\m2a1_fire_initial_tail_00
+snd_2_layer1	= weapons\emplacement\m2a1\m2a1_fire_initial_tail_01
+snd_2_layer2	= weapons\emplacement\m2a1\m2a1_fire_initial_tail_02
+snd_2_layer3	= weapons\emplacement\m2a1\m2a1_fire_initial_tail_03
+
+;----------------------------------------------------------------------------------------------------
+;	Cameras
+;----------------------------------------------------------------------------------------------------
+[emplacement_cam_first]
+lim_pitch		= -25,25
+lim_yaw			= 0,0
+lim_deg			= true
+rot_speed		= 3.14,1.0,0
+
+[emplacement_cam_chase]
+lim_pitch		= -60,60
+lim_yaw			= 0,0
+lim_deg			= true
+lim_zoom		= 1,5
+rot_speed		= 3.14,6.28,10
+
+[emplacement_m45_first]
+lim_pitch		= -90,10
+lim_yaw			= 0,0
+lim_deg			= true
+rot_speed		= 3.14,1.0,0
+
+;----------------------------------------------------------------------------------------------------
+;	Dialogs
+;----------------------------------------------------------------------------------------------------
+![dialogs]
+>files = dialogs_stm

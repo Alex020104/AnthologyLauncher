@@ -1,0 +1,682 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- Спавн композиции на Тёмной Лощине (k01_darkscape):
+--   изба-OGF + пропы (SO_HLAMP, без физики) + зона-костёр + грибы.
+-- Композиция «проявляется» при подходе на RANGE_SPAWN и прячется при
+-- отходе за RANGE_DESPAWN. Скрытие — переключением в offline (как ALife
+-- прячет объекты за switch_distance): БЕЗ release онлайновых объектов,
+-- release онлайновой лампы давал 'pure virtual function call'.
+-- ======================================================================
+
+local LEVEL = "k01_darkscape"
+
+-- ДИАГНОСТИКА ВЫЛЕТОВ (бисекция): выключатели частей спавна
+local DISABLE_ALL  = false   -- true = не спавнить вообще ничего
+local DISABLE_MUSH = false   -- true = не спавнить грибы
+
+-- Зона проявления (гистерезис против мерцания на границе)
+local RANGE_SPAWN   = 50.0
+local RANGE_DESPAWN = 60.0
+local SPOT_CENTER   = vector():set(-70.86, -0.70, -287.81)
+
+-- Вход/выход из зоны: вспышка портала (как у пространственных аномалий)
+-- + на входе смешок Яги прямо в уши (2D, без позиции).
+local LAUGHS = { [[vasgen\sq1]], [[vasgen\sq2]], [[vasgen\sq3]], [[vasgen\sq4]] }
+local FLASH_PPE_IDX = 8171
+local zone_inside = false
+local laugh_ref   = nil   -- ссылка, чтобы GC не оборвал звук
+
+-- ----------------------------------------------------------------------
+-- Декоративные партиклы: зелёный газ + светящиеся частички (4 точки).
+-- particles_object НЕЛЬЗЯ переживать выгрузку уровня — двойное
+-- освобождение крашит игру (урок бара, c0000374): стоп + GC до unload.
+-- ----------------------------------------------------------------------
+local AMBIENT_FX_POINTS = {
+    vector():set(-59.21, 1.89, -286.04),
+    vector():set(-69.28, 1.12, -290.00),
+    vector():set(-68.20, 1.53, -281.31),
+    vector():set(-68.77, 2.63, -275.24),
+    vector():set(-80.63, 1.50, -292.04),   -- пятая точка (у пси-поля)
+}
+-- ВАЖНО: имена должны существовать и в ванильном particles.xr, и в
+-- паке сборки (Particles Cinematic VFX) — проверено в обоих.
+-- ПЕРЕБОР ТУМАНА: меняй FOG_VARIANT (1..8) и перезапускай игру.
+-- Только эти безопасны на DX11 (не-dx10 lanforse не рисуются) и есть
+-- и в ванили, и в VFX. У каждого свой оффсет высоты (подобран под тип).
+local FOG_VARIANTS = {
+    {name=[[lanforse\fog_heavy_dx10]],                          off=-5.0}, -- 1: барный (текущий)
+    {name=[[lanforse\fog_heav1_dx10]],                          off=-5.0}, -- 2: гуще, др. рисунок
+    {name=[[lanforse\fog_heav2_dx10]],                          off=-5.0}, -- 3: ещё вариант
+    {name=[[lanforse\fog_green_dx10]],                          off=-3.5}, -- 4: зелёный (тёмный)
+    {name=[[zones\zone_steam_idle]],                            off=-1.5}, -- 5: объёмный пар зоны
+    {name=[[zones\effects\zone_steam_idle_smoke]],              off=-1.5}, -- 6: дым паровой зоны
+    {name=[[industrial_particles\effects\exhaust_isparenie_white_down]], off=-1.0}, -- 7: белый выхлоп вниз
+    {name=[[industrial_particles\effects\exhaust_isparenie_green_down]], off=-1.0}, -- 8: зелёный выхлоп вниз
+}
+local FOG_VARIANT = 1
+
+local AMBIENT_FX_NAMES = { FOG_VARIANTS[FOG_VARIANT].name }
+local AMBIENT_FX_Y_OFFSET = FOG_VARIANTS[FOG_VARIANT].off
+local ambient_fx = {}   -- { {po=, name=, pos=}, ... }
+
+-- Тусклая красная подсветка грибов: script_light вместо зон-костров.
+-- Ровный свет без миганий; классом костра не является — спичками
+-- не тушится и bind_campfire её не видит.
+local MUSH_LIGHT_POINTS = {
+    vector():set(-69.40, -0.13, -282.08),
+    vector():set(-61.14, -0.05, -284.07),
+    vector():set(-60.97,  0.31, -275.82),
+    vector():set(-53.48,  0.04, -277.46),
+    vector():set(-67.34,  0.02, -275.17),
+    vector():set(-54.92, -0.04, -284.50),
+}
+local mush_lights = {}
+
+local function ambient_fx_update(active)
+    if not active then
+        if #ambient_fx > 0 then
+            for _, e in ipairs(ambient_fx) do
+                pcall(function() if e.po:playing() then e.po:stop() end end)
+            end
+            ambient_fx = {}
+            collectgarbage("collect")
+        end
+        if #mush_lights > 0 then
+            for _, l in ipairs(mush_lights) do
+                pcall(function() l.enabled = false; l:update() end)
+            end
+            mush_lights = {}
+            collectgarbage("collect")
+        end
+        return
+    end
+    if #AMBIENT_FX_NAMES == 0 then
+        -- партиклов нет (ждём светлячков) — только грибные огни ниже
+    elseif #ambient_fx == 0 then
+        for _, p in ipairs(AMBIENT_FX_POINTS) do
+            for _, nm in ipairs(AMBIENT_FX_NAMES) do
+                local po = particles_object(nm)
+                if po then
+                    local pos = vector():set(p.x, p.y + AMBIENT_FX_Y_OFFSET, p.z)
+                    po:play_at_pos(pos)
+                    table.insert(ambient_fx, {po = po, name = nm, pos = pos})
+                end
+            end
+        end
+        printf("[fairy_spawn] декоративные партиклы запущены: %d", #ambient_fx)
+    else
+        -- незацикленные эффекты перезапускаем
+        for _, e in ipairs(ambient_fx) do
+            local ok, playing = pcall(function() return e.po:playing() end)
+            if ok and not playing then
+                pcall(function() e.po:play_at_pos(e.pos) end)
+            end
+        end
+    end
+    if #mush_lights == 0 then
+        for _, p in ipairs(MUSH_LIGHT_POINTS) do
+            local ok = pcall(function()
+                local l = script_light()
+                l.type       = 1        -- точечный
+                l.range      = 0.9
+                l.shadow     = false
+                l.volumetric = false
+                l.hud_mode   = false
+                -- тусклый красный, БЕЗ анимации = никакого мигания
+                l.color      = fcolor():set(0.55, 0.08, 0.05, 0.55)
+                l:set_position(vector():set(p.x, p.y + 0.35, p.z))
+                l.enabled    = true
+                l:update()
+                table.insert(mush_lights, l)
+            end)
+            if not ok then printf("[fairy_spawn] !!! script_light не создался") end
+        end
+        printf("[fairy_spawn] подсветка грибов: %d огней", #mush_lights)
+    end
+end
+
+-- Координаты и повороты из SDK Level Editor (градусы -> радианы при спавне)
+local SPAWN_DATA = {
+    { section = "fairy_coldspot", pos = vector():set(-70.86, -0.70, -287.81),
+      angle = vector():set(0, math.rad(127.3), 0) },
+    { section = "fairy_guitar2",   pos = vector():set(-58.56,  0.05, -278.17),
+      angle = vector():set(0, math.rad(58.9), 0) },
+    { section = "fairy_bred2",     pos = vector():set(-58.27,  0.04, -279.74),
+      angle = vector():set(0, math.rad(-44.6), 0) },
+    { section = "fairy_radio3",    pos = vector():set(-57.04,  0.92, -280.57),
+      angle = vector():set(0, math.rad(136.3), 0) },
+    { section = "fairy_psi_lamp2", pos = vector():set(-78.86, -1.22, -293.94),
+      angle = vector():set(0, 0, math.rad(-91.2)) },
+    -- зона-костёр (модель fireplace_2 уже в геометрии уровня).
+    -- always: не прячется с расстоянием (иначе гас бы разожжённый огонь).
+    -- Y приподнят до 0.35: на y=0.02 рейкаст видимости точки DotMarks
+    -- утыкался в землю (точка появлялась только из-под земли). Партиклы
+    -- огня привязаны к зоне и уедут вверх на те же 33 см — если пламя
+    -- повиснет над дровами, крутить Y здесь
+    { section = "fairy_campfire", pos = vector():set(-58.68,  0.35, -276.21),
+      is_zone = true, shape_radius = 0.5, always = true },
+    -- светящиеся грибы (одна секция, 6 точек — матчинг по позиции)
+    { section = "fairy_mush2", pos = vector():set(-69.40, -0.13, -282.08) },
+    { section = "fairy_mush2", pos = vector():set(-61.14, -0.05, -284.07) },
+    -- гриб, торчащий из трупа (наклонён по всем осям)
+    { section = "fairy_mush2", pos = vector():set(-60.97,  0.31, -275.82),
+      angle = vector():set(math.rad(0.4), math.rad(-56.8), math.rad(42.5)) },
+    { section = "fairy_mush2", pos = vector():set(-53.48,  0.04, -277.46) },
+    { section = "fairy_mush2", pos = vector():set(-67.34,  0.02, -275.17) },
+    { section = "fairy_mush2", pos = vector():set(-54.92, -0.04, -284.50) },
+    -- трава, растущая из трупа (наклонена, как гриб рядом);
+    -- позиция/поворот — из LE (detail\trava_green, правка юзера 2026-07-15)
+    { section = "fairy_corpse_grass", pos = vector():set(-61.06,  0.34, -275.79),
+      angle = vector():set(math.rad(-7.2), math.rad(-69.0), math.rad(30.2)) },
+    -- рой светлячков на изначальных точках эмиттеров дыма (до сдвига вниз).
+    -- Якорь опущен на SWARM_BASE (1.3 м), т.к. рой в OGF висит над точкой
+    -- привязки — так центр роя встаёт ровно на координаты эмиттера.
+    { section = "fairy_fireflies", pos = vector():set(-59.21, 1.89-1.3, -286.04) },
+    { section = "fairy_fireflies", pos = vector():set(-69.28, 1.12-1.3, -290.00) },
+    { section = "fairy_fireflies", pos = vector():set(-68.20, 1.53-1.3, -281.31) },
+    { section = "fairy_fireflies", pos = vector():set(-68.77, 2.63-1.3, -275.24) },
+    { section = "fairy_fireflies", pos = vector():set(-80.63, 1.50-1.3, -292.04) },
+    -- ПРИМЕЧАНИЕ: зон fairy_no_ai_zone здесь больше НЕТ. Динамически
+    -- созданные space_restrictor'ы не резолвятся менеджером рестрикций
+    -- (ломали AI всей карты). Секция в конфиге оставлена для чтения
+    -- старых сейвов; существующие зоны в мире не трогаем и НЕ удаляем
+    -- (у NPC могут быть ссылки на их имена). Оберег теперь скриптовый —
+    -- vasgen_fairy_ai_ward (разворот сквадов + лечение рестрикций).
+}
+-- ПРИМЕЧАНИЕ: зоны fairy_psi_field больше НЕТ — излучение полностью
+-- скриптовое (psi_field_update). Зона с любым postprocess давала
+-- экранное искажение, палившее аномалию.
+
+-- Секции прошлых версий мода: удаляются из мира (конфиг-секции оставлены
+-- только ради читаемости старых сейвов).
+local LEGACY_SECTIONS = {
+    ["fairy_guitar"] = true, ["fairy_bred"] = true, ["fairy_radio"] = true,
+    ["fairy_psi_lamp"] = true, ["fairy_mush"] = true, ["fairy_yaga"] = true,
+    -- радио-декорация SO_HLAMP: заменена интерактивным fairy_radio3
+    ["fairy_radio2"] = true,
+    -- зоны-костры подсветки грибов: заменены на script_light
+    ["fairy_mush_light"] = true,
+    -- зона пси-поля: заменена на чисто скриптовое излучение
+    ["fairy_psi_field"] = true,
+}
+
+local OUR_SECTIONS = {}
+local ALWAYS_SECTIONS = {}
+for _, d in ipairs(SPAWN_DATA) do
+    OUR_SECTIONS[d.section] = true
+    if d.always then ALWAYS_SECTIONS[d.section] = true end
+end
+
+-- Секции класса SO_HLAMP: движковый свет лампы должен быть погашен
+local LAMP_SECTIONS = {
+    ["fairy_guitar2"] = true, ["fairy_bred2"] = true,
+    ["fairy_psi_lamp2"] = true, ["fairy_mush2"] = true, ["fairy_yaga2"] = true,
+    ["fairy_fireflies"] = true, ["fairy_corpse_grass"] = true,
+}
+
+-- Уровень за сессию не меняется (смена уровня = загрузка со сбросом
+-- скриптов), поэтому спрашиваем его у движка один раз, а в обработчиках
+-- сравниваем локальную строку: было четыре level.name() на каждый кадр.
+local cur_level = nil
+local function here()
+    if cur_level == nil then cur_level = level.name() end
+    return cur_level == LEVEL
+end
+
+local check_time = 0
+local migration_done = false   -- миграция позиций — один раз за сессию
+
+-- ----------------------------------------------------------------------
+-- ОПТИМИЗАЦИЯ (2026-07-30). Раньше try_spawn каждые 3 секунды проходил
+-- sim:object(i) по всем 65534 id — 65 тысяч движковых вызовов на каждый
+-- проход, отсюда регулярные подвисания у игроков.
+-- Свои объекты создаёт и удаляет ТОЛЬКО этот скрипт, поэтому их id можно
+-- держать в реестре: полный поиск нужен ровно один раз за сессию (после
+-- загрузки сейва — подобрать уже существующие объекты), дальше реестр
+-- поддерживается на создании и на удалении.
+-- ----------------------------------------------------------------------
+local reg_ids     = {}      -- [id] = true: наши объекты, кроме POI-маркера
+local reg_poi     = nil     -- id постоянного POI-маркера
+local reg_scanned = false   -- полный проход уже сделан в этой сессии
+
+-- ----------------------------------------------------------------------
+-- Точка интереса на карте «Аномалия Баба Яга». Невидимый маркер
+-- (fairy_poi_marker) спавнится постоянно в POI_POS; при первом
+-- приближении вешаем на него постоянную (сериализуемую) метку карты
+-- и показываем оповещение с названием места. Метка держится на офлайн-
+-- объекте, как у тайников, поэтому видна на глобальной карте всегда.
+-- ----------------------------------------------------------------------
+local POI_POS       = vector():set(-69.92, 0.00, -283.14)
+local POI_RADIUS    = 45.0
+local POI_SPOT      = "primary_object"
+local POI_STR       = "st_fairy_yaga_poi"
+local POI_STR_FOUND = "st_fairy_yaga_poi_found"
+local POI_INFO      = "fairy_yaga_poi_discovered"
+
+local function ensure_poi(sim, gvid)
+    -- маркер берём из реестра (его заполняет reg_scan один раз за сессию);
+    -- полного перебора здесь больше нет
+    if reg_poi and sim:object(reg_poi) then return reg_poi end
+    reg_poi = nil
+    local lvid = level.vertex_id(POI_POS)
+    local ok, res = pcall(function() return sim:create("fairy_poi_marker", POI_POS, lvid, gvid) end)
+    if ok and res then
+        pcall(function()
+            local data = utils_stpk.get_anom_zone_data(res)
+            if data then
+                data.shapes = { { shtype = 0, offset = vector():set(0,0,0),
+                                  center = vector():set(0,0,0), radius = 2.0 } }
+                utils_stpk.set_anom_zone_data(data, res)
+            end
+        end)
+        printf("[fairy_spawn] POI-маркер создан id=%s", res.id)
+        reg_poi = res.id
+        return res.id
+    end
+    printf("[fairy_spawn] !!! POI-маркер не создался: %s", tostring(res))
+    return nil
+end
+
+-- Оповещение о месте — РОВНО ванильная механика «Primary objects
+-- discovery» (pda.script -> discover_spots): при подходе к точке ваниль
+-- вызывает actor_menu.set_fade_msg(имя, 5, nil, "device\\pda\\spot_discovered")
+-- — плавные титры с названием места + фирменный звук обнаружения
+-- (так показывается «Бар «100 Рентген»» и все аномальные споты),
+-- даёт +10 к рангу и вешает метку "primary_object" на карту.
+-- Свою точку в локальную primary_objects_tbl ванили не вставить,
+-- поэтому воспроизводим те же вызовы 1-в-1. Плюс открываем статью
+-- энциклопедии (в чистой ванили — тихо, звук уже даёт fade_msg).
+local POI_ARTICLE = "encyclopedia_locations_yaga_anomaly"
+
+-- Название «Аномалия Баба Яга» раскрывается ТОЛЬКО после финального
+-- диалога с Сахаровым (fairy_poi_named ставит vasgen_fairy_quest).
+-- До этого метка и баннер — нейтральные (игрок имени не знает).
+local function poi_hint(actor)
+    if actor:has_info("fairy_poi_named") then
+        return game.translate_string(POI_STR)
+    end
+    if actor:has_info("fairy_q_taken") then
+        return game.translate_string("st_flq_spot_unknown")   -- место Дровосека
+    end
+    return game.translate_string("st_flq_spot_strange")       -- набрёл сам
+end
+
+local function poi_notify(hint)
+    pcall(function() actor_menu.set_fade_msg(hint, 5, nil, [[device\pda\spot_discovered]]) end)
+    pcall(function() game_statistics.increment_rank(10) end)
+    -- статья энциклопедии (с названием!) — только когда имя раскрыто;
+    -- иначе её откроет reveal_poi_name в vasgen_fairy_quest
+    if db.actor:has_info("fairy_poi_named") then
+        CreateTimeEvent("vasgen_fairy", "poi_article", 6, function()
+            pcall(function() ui_pda_encyclopedia_tab.unlock_article(POI_ARTICLE) end)
+            return true
+        end)
+    end
+end
+
+local function poi_update(marker_id)
+    if not marker_id then return end
+    local actor = db.actor
+    local hint = poi_hint(actor)
+    local discovered = actor:has_info(POI_INFO)
+    if not discovered then
+        if actor:position():distance_to(POI_POS) > POI_RADIUS then return end
+        -- первое посещение: метка на карте + титры. Если метка уже стояла
+        -- (координаты от Дровосека) — перевешиваем с актуальной подписью.
+        local has_spot = false
+        pcall(function() has_spot = level.map_has_object_spot(marker_id, POI_SPOT) ~= 0 end)
+        if has_spot then
+            pcall(function() level.map_remove_object_spot(marker_id, POI_SPOT) end)
+        end
+        pcall(function() level.map_add_object_spot_ser(marker_id, POI_SPOT, hint) end)
+        poi_notify(hint)
+        actor:give_info_portion(POI_INFO)
+        printf("[fairy_spawn] POI обнаружен — метка на карте: %s", hint)
+    else
+        -- уже открыт: подстраховка, если метка почему-то слетела
+        local has = false
+        pcall(function() has = level.map_has_object_spot(marker_id, POI_SPOT) end)
+        if not has then
+            pcall(function() level.map_add_object_spot_ser(marker_id, POI_SPOT, hint) end)
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------
+-- Рассинхрон роёв светлячков: все 5 — копии одного OGF, движок стартует
+-- idle с кадра 0 в один тик, поэтому группы двигаются синхронно. Один
+-- раз за появление перезапускаем idle у каждого роя в свой момент,
+-- разнесённый по длине лупа (~3.5 с) — фазы расходятся навсегда.
+-- ----------------------------------------------------------------------
+local FIREFLY_LOOP_MS = 7000   -- длина лупа удвоена (200 кадров, замедление x2)
+local firefly_phase   = {}   -- [id] = { at = time, done = bool }
+local firefly_cached  = {}   -- закэшированные id роёв (обновляет try_spawn)
+local firefly_tick_last = 0
+
+-- быстрый колбэк: раз в ~150 мс перезапускает idle у роёв в назначенный
+-- (случайный по длине лупа) момент — этим разводит фазы групп
+local function firefly_tick()
+    if not here() then return end
+    if not zone_inside then return end
+    local tg = time_global()
+    if tg < firefly_tick_last + 150 then return end
+    firefly_tick_last = tg
+    for _, id in ipairs(firefly_cached) do
+        local ph = firefly_phase[id]
+        if ph == nil then
+            firefly_phase[id] = { at = tg + math.random(0, FIREFLY_LOOP_MS), done = false }
+        elseif not ph.done and tg >= ph.at then
+            local obj = level.object_by_id(id)
+            if obj then
+                local ok = pcall(function() obj:play_cycle("idle") end)
+                ph.done = ok
+            end
+        end
+    end
+end
+
+-- ----------------------------------------------------------------------
+-- Отложенное удаление: release онлайнового объекта опасен (pure virtual
+-- call). Сначала переводим в offline, release — когда объект ушёл оффлайн.
+-- ----------------------------------------------------------------------
+local pending_release = {}   -- [id] = time_global постановки в очередь
+
+local function queue_release(sim, se)
+    if not se then return end
+    sim:set_switch_online(se.id, false)
+    sim:set_switch_offline(se.id, true)
+    pending_release[se.id] = time_global()
+    reg_ids[se.id] = nil
+    if reg_poi == se.id then reg_poi = nil end
+end
+
+local function process_pending(sim)
+    for id, t0 in pairs(pending_release) do
+        local se = sim:object(id)
+        if not se then
+            pending_release[id] = nil
+        elseif (not se.online) or (time_global() - t0 > 15000) then
+            sim:release(se, true)
+            pending_release[id] = nil
+        end
+    end
+end
+
+-- Скрыть/показать без удаления: запрет/разрешение выхода в онлайн
+local function set_hidden(sim, se, hidden)
+    sim:set_switch_online(se.id, not hidden)
+    sim:set_switch_offline(se.id, hidden)
+end
+
+local function force_lamps_off(ids)
+    for _, id in ipairs(ids) do
+        local obj = level.object_by_id(id)
+        if obj then
+            local ok, lamp = pcall(function() return obj:get_hanging_lamp() end)
+            if ok and lamp and lamp:is_on() then
+                pcall(function() lamp:turn_off() end)
+            end
+        end
+    end
+end
+
+
+-- Зонам, созданным скриптом, нужна форма — иначе нулевой объём
+local function inject_sphere_shape(se, radius)
+    local data = utils_stpk.get_anom_zone_data(se)
+    if not data then return false end
+    data.shapes = { { shtype = 0, offset = vector():set(0, 0, 0),
+                      center = vector():set(0, 0, 0), radius = radius or 1.0 } }
+    utils_stpk.set_anom_zone_data(data, se)
+    return true
+end
+
+-- (inject_restrictor_shape удалён: динамические space_restrictor'ы не
+-- резолвятся менеджером рестрикций и ломали AI — см. vasgen_fairy_ai_ward)
+
+local function portal_flash()
+    pcall(function() level.add_pp_effector("teleport.ppe", FLASH_PPE_IDX, false) end)
+end
+
+-- ----------------------------------------------------------------------
+-- Пси-поле: раз в секунду телепатик-хит, растущий к центру.
+-- В Anomaly психикой управляет arszi_psy: он перехватывает телепатик
+-- (actor_on_before_hit), вычитает урон из психики С УЧЁТОМ защиты
+-- (костюм+шлем+арты+препараты) и ОБНУЛЯЕТ движковый хит — поэтому
+-- экранного искажения от такого хита нет. Прямой сеттер psy_health
+-- не работает (проверено), это единственный честный канал.
+-- ----------------------------------------------------------------------
+local PSI_FIELD_POS = vector():set(-82.65, 0.00, -295.55)
+local PSI_FIELD_R   = 15.0
+local PSI_HIT_MAX   = 1.0    -- мощность хита в центре (в секунду)
+local psi_last = 0
+
+local function psi_field_update()
+    if not here() then return end
+    local actor = db.actor
+    if not (actor and actor:alive()) then return end
+    local tg = time_global()
+    if tg < psi_last + 1000 then return end
+    psi_last = tg
+    local d = actor:position():distance_to(PSI_FIELD_POS)
+    if d > PSI_FIELD_R then return end
+    local k = 1.0 - d / PSI_FIELD_R
+    local h = hit()
+    h.power     = PSI_HIT_MAX * k
+    h.impulse   = 0
+    h.draftsman = actor
+    h.type      = hit.telepatic
+    h.direction = vector():set(0, 0, 0)
+    actor:hit(h)
+    pcall(function() get_hud():update_fake_indicators(3, math.min(1, k * 1.5)) end)
+end
+
+-- ----------------------------------------------------------------------
+-- Треск дерева (sq5): периодически из точки у избы, случайный интервал
+-- ----------------------------------------------------------------------
+local CREAK_POS   = vector():set(-83.70, 2.74, -297.07)
+local CREAK_RANGE = 40.0     -- игрок дальше — не играем (всё равно не слышно)
+local creak_next  = 0
+local creak_ref   = nil
+
+local function creak_update()
+    if not here() then return end
+    local actor = db.actor
+    if not (actor and actor:alive()) then return end
+    local tg = time_global()
+    if tg < creak_next then return end
+    creak_next = tg + math.random(20000, 45000)
+    if actor:position():distance_to(CREAK_POS) > CREAK_RANGE then return end
+    creak_ref = sound_object([[vasgen\sq5]])
+    if creak_ref then
+        creak_ref:play_at_pos(actor, CREAK_POS, 0, sound_object.s3d)
+    end
+end
+
+-- Единственный за сессию полный проход: подобрать свои объекты из сейва,
+-- запомнить POI-маркер и снести секции старых версий аддона.
+local function reg_scan(sim)
+    reg_scanned = true
+    local mine, legacy = 0, 0
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se then
+            local sec = se:section_name()
+            if LEGACY_SECTIONS[sec] then
+                queue_release(sim, se)
+                legacy = legacy + 1
+            elseif sec == "fairy_poi_marker" then
+                reg_poi = i
+            elseif OUR_SECTIONS[sec] then
+                reg_ids[i] = true
+                mine = mine + 1
+            end
+        end
+    end
+    printf("[fairy_spawn] реестр собран: своих объектов %d, legacy в очередь %d", mine, legacy)
+end
+
+local function try_spawn()
+    if DISABLE_ALL then return end
+    if not here() then return end
+    local tg = time_global()
+    if tg < check_time + 3000 then return end   -- проверяем раз в 3 сек
+    check_time = tg
+
+    if not (db.actor and db.actor:alive()) then return end
+    local sim = alife()
+    if not sim then return end
+
+    process_pending(sim)
+
+    -- Первый проход за сессию собирает реестр, дальше работаем только по нему:
+    -- десятки вызовов sim:object вместо 65 тысяч на каждую проверку.
+    if not reg_scanned then reg_scan(sim) end
+
+    local ours = {}
+    local lamp_ids = {}
+    local firefly_ids = {}
+    local poi_id = reg_poi              -- постоянный, не прячем/не мигрируем
+    for id in pairs(reg_ids) do
+        local se = sim:object(id)
+        if not se then
+            reg_ids[id] = nil           -- объекта уже нет: подчищаем реестр
+        elseif not pending_release[id] then
+            local sec = se:section_name()
+            if LEGACY_SECTIONS[sec] then
+                queue_release(sim, se)
+                printf("[fairy_spawn] legacy '%s' в очереди на удаление", sec)
+            elseif OUR_SECTIONS[sec] then
+                table.insert(ours, se)
+                if LAMP_SECTIONS[sec] then
+                    table.insert(lamp_ids, id)
+                end
+                if sec == "fairy_fireflies" then
+                    table.insert(firefly_ids, id)
+                end
+            end
+        end
+    end
+    force_lamps_off(lamp_ids)
+
+    -- POI на карте: гарантировать маркер и обработать обнаружение
+    if not poi_id then poi_id = ensure_poi(sim, db.actor:game_vertex_id()) end
+    poi_update(poi_id)
+
+    -- Зона проявления: вспышки на границах + скрытие/показ
+    local dist = db.actor:position():distance_to(SPOT_CENTER)
+    local in_range = dist <= RANGE_SPAWN
+    if in_range and not zone_inside then
+        zone_inside = true
+        portal_flash()
+        laugh_ref = sound_object(LAUGHS[math.random(#LAUGHS)])
+        if laugh_ref then
+            laugh_ref:play(db.actor, 0, sound_object.s2d)
+        end
+        printf("[fairy_spawn] вход в зону — вспышка + смешок")
+    elseif dist > RANGE_DESPAWN and zone_inside then
+        zone_inside = false
+        portal_flash()
+        printf("[fairy_spawn] выход из зоны — вспышка")
+    end
+
+    if dist > RANGE_DESPAWN then
+        ambient_fx_update(false)
+        firefly_phase = {}   -- сброс фаз: при след. появлении разведём заново
+        -- спрятать всё, кроме always-секций (offline, БЕЗ удаления)
+        for _, se in ipairs(ours) do
+            if not ALWAYS_SECTIONS[se:section_name()] then
+                set_hidden(sim, se, true)
+            end
+        end
+    elseif in_range then
+        ambient_fx_update(true)
+        -- показать всё скрытое
+        for _, se in ipairs(ours) do
+            set_hidden(sim, se, false)
+        end
+        firefly_cached = firefly_ids   -- отдать быстрому колбэку для desync
+    else
+        return  -- буфер 50..60 м: ничего не трогаем
+    end
+
+    -- Матчинг по секции+позиции: точка занята, если наш объект стоит на ней.
+    -- Миграция (один раз за сессию): объект не у своей точки — в очередь на
+    -- удаление, пересоздастся на новом месте следующим проходом.
+    local occupied = {}   -- [индекс SPAWN_DATA] = true
+    for _, se in ipairs(ours) do
+        local sec = se:section_name()
+        if DISABLE_MUSH and sec == "fairy_mush2" then
+            queue_release(sim, se)
+            sec = nil
+        end
+        if sec then
+            local matched = nil
+            for idx, d in ipairs(SPAWN_DATA) do
+                -- допуск маленький: спавним мы сами и ровно в точку; при
+                -- сдвиге точки в SPAWN_DATA даже на ~0.15 м объект должен
+                -- считаться «мимо» и мигрировать на новое место
+                if d.section == sec and not occupied[idx] and se.position
+                   and se.position:distance_to(d.pos) <= 0.1 then
+                    matched = idx
+                    break
+                end
+            end
+            if matched then
+                occupied[matched] = true
+            elseif not migration_done then
+                queue_release(sim, se)
+                printf("[fairy_spawn] '%s' стоял мимо — пересоздам", sec)
+            else
+                -- дрейф: занять ближайшую свободную точку той же секции
+                local best, bestd = nil, math.huge
+                for idx, d in ipairs(SPAWN_DATA) do
+                    if d.section == sec and not occupied[idx] and se.position then
+                        local dd = se.position:distance_to(d.pos)
+                        if dd < bestd then best, bestd = idx, dd end
+                    end
+                end
+                if best then occupied[best] = true end
+            end
+        end
+    end
+
+    migration_done = true
+    local gvid = db.actor:game_vertex_id()
+    for idx, d in ipairs(SPAWN_DATA) do
+        if not occupied[idx]
+           and (d.always or in_range)
+           and not (DISABLE_MUSH and d.section == "fairy_mush2") then
+            local lvid = level.vertex_id(d.pos)
+            local ok, res = pcall(function()
+                return sim:create(d.section, d.pos, lvid, gvid)
+            end)
+            if ok and res then
+                reg_ids[res.id] = true          -- сразу в реестр, без поиска
+                if d.angle then res.angle = d.angle end
+                if d.is_zone then inject_sphere_shape(res, d.shape_radius) end
+                printf(string.format("[fairy_spawn] Заспавнен '%s' @ (%.2f, %.2f, %.2f)",
+                       d.section, d.pos.x, d.pos.y, d.pos.z))
+            else
+                printf("[fairy_spawn] !!! ОШИБКА спавна '%s': %s",
+                       d.section, tostring(res))
+            end
+        end
+    end
+end
+
+local function fx_cleanup()
+    -- до выгрузки уровня: стоп партиклов + GC (иначе double-free и краш)
+    ambient_fx_update(false)
+    -- сессия кончилась: реестр соберётся заново одним проходом при входе
+    reg_ids, reg_poi, reg_scanned = {}, nil, false
+    cur_level = nil
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_update", try_spawn)
+    RegisterScriptCallback("actor_on_update", psi_field_update)
+    RegisterScriptCallback("actor_on_update", creak_update)
+    RegisterScriptCallback("actor_on_update", firefly_tick)
+    RegisterScriptCallback("actor_on_net_destroy", fx_cleanup)
+end

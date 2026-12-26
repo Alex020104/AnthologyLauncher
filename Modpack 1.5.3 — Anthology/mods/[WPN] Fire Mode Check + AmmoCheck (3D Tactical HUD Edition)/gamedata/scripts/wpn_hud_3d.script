@@ -1,0 +1,809 @@
+-- Shared 3D HUD-bone tracking & tactical bracket UI utilities
+-- Built for Anomaly 1.5.2+ / Modded Exes (xray-monolith)
+
+local INVALID_BONE = 65535
+
+function is_multiplayer()
+	return IsGameTypeSingle and not IsGameTypeSingle() or false
+end
+
+local override_ini = nil
+local override_ini_tried = false
+
+local function get_override_ini()
+	if not override_ini_tried then
+		override_ini_tried = true
+		if ini_file then
+			local ok, ini = pcall(ini_file, "ammo_check_3d.ltx")
+			if ok and ini then
+				override_ini = ini
+			end
+		end
+	end
+	return override_ini
+end
+
+function get_override_bone(sec, is_firemode)
+	local ini = get_override_ini()
+	if not (ini and sec) then return nil end
+	local section = is_firemode and "firemode_bone_overrides" or "bone_overrides"
+	if ini:section_exist(section) and ini:line_exist(section, sec) then
+		local val = ini:r_string_ex(section, sec)
+		if val and val ~= "" then
+			return val
+		end
+	end
+	return nil
+end
+
+-- Returns: ox, oy, has_override (true when explicitly listed in [offset_overrides])
+function get_override_offset(sec, is_firemode)
+	local ini = get_override_ini()
+	if not (ini and sec) then return 0, 0, false end
+	local section = is_firemode and "firemode_offset_overrides" or "offset_overrides"
+	if ini:section_exist(section) and ini:line_exist(section, sec) then
+		local raw = ini:r_string_ex(section, sec)
+		if raw and raw ~= "" then
+			local list = str_explode(raw, ",")
+			local ox = tonumber(list[1]) or 0
+			local oy = tonumber(list[2]) or 0
+			return ox, oy, true
+		end
+	end
+	return 0, 0, false
+end
+
+function is_debug_enabled()
+	if ui_mcm and ui_mcm.get then
+		return ui_mcm.get("rax_ammo_check/ac_general/debug_bones") == true
+	end
+	return false
+end
+
+function get_weapon_category(weapon)
+	if not weapon then return "rifle" end
+	local sec = weapon:section()
+	local kind = SYS_GetParam(0, sec, "kind")
+	if kind then
+		kind = string.lower(kind)
+		if kind == "w_pistol" then return "pistol" end
+		if kind == "w_shotgun" then return "shotgun" end
+		if kind == "w_smg" then return "smg" end
+		if kind == "w_rifle" then return "rifle" end
+		if kind == "w_sniper" then return "sniper" end
+		if kind == "w_heavy" or kind == "w_explosive" then return "heavy" end
+	end
+
+	local cls = SYS_GetParam(0, sec, "class") or ""
+	if cls == "WP_PM" or cls == "WP_HPSA" or cls == "WP_USP45" or cls == "WP_WALTH" or cls == "WP_FORT" then
+		return "pistol"
+	elseif cls == "WP_BM16" or cls == "WP_SHOTG" or cls == "WP_ASHTG" then
+		return "shotgun"
+	elseif cls == "WP_SVD" or cls == "WP_SVU" then
+		return "sniper"
+	elseif cls == "WP_RG6" or cls == "WP_RPG7" then
+		return "heavy"
+	end
+
+	return "rifle"
+end
+
+function debug_dump_weapon_bones(weapon, selected_bone, is_mag, tag, extra_info)
+	if not weapon then return end
+	local sec = weapon:section()
+	local hud_sec = SYS_GetParam(0, sec, "hud") or "none"
+	local cat = get_weapon_category(weapon)
+	printf("%s", string.format("![WPN_HUD_3D] === %s ===", tostring(tag or "Debug")))
+	printf("%s", string.format("![WPN_HUD_3D] Weapon: %s | Type: %s | HUD: %s", tostring(sec), tostring(cat), tostring(hud_sec)))
+	printf("%s", string.format("![WPN_HUD_3D] Selected bone: %s (is_mag=%s)%s",
+		tostring(selected_bone), tostring(is_mag), extra_info and (" | " .. tostring(extra_info)) or ""))
+
+	if weapon.list_bones then
+		local ok, bones = pcall(function() return weapon:list_bones(true) end)
+		if ok and type(bones) == "table" then
+			local list = {}
+			for k, v in pairs(bones) do
+				local bname = type(v) == "string" and v or (type(k) == "string" and k or tostring(v))
+				local vis_tag = ""
+				if weapon.bone_visible then
+					local ok_v, vis = pcall(function() return weapon:bone_visible(bname, true) end)
+					if ok_v and vis == false then
+						vis_tag = "(hidden)"
+					end
+				end
+				list[#list + 1] = bname .. vis_tag
+			end
+			table.sort(list)
+			printf("%s", string.format("![WPN_HUD_3D] HUD bones (%d): %s", #list, table.concat(list, ", ")))
+		else
+			printf("%s", "![WPN_HUD_3D] list_bones(true) failed")
+		end
+	else
+		printf("%s", "![WPN_HUD_3D] list_bones not supported by engine")
+	end
+end
+
+function is_hud_visible()
+	if not (db and db.actor and db.actor:alive()) then
+		return false
+	end
+	if is_multiplayer() then
+		return (not arena_hud_visible or arena_hud_visible()) and not (Check_UI and Check_UI())
+	end
+	if actor_menu and actor_menu.is_hud_free and not actor_menu.is_hud_free() then
+		return false
+	end
+	if item_device and item_device.is_pda_active and item_device.is_pda_active() then
+		return false
+	end
+	if ActorMenu and ActorMenu.get_pda_menu then
+		local menu = ActorMenu.get_pda_menu()
+		if menu and menu:IsShown() then
+			return false
+		end
+	end
+	return true
+end
+
+function get_aspect_comp()
+	if device and type(device) == "function" then
+		local ok, dev = pcall(device)
+		if ok and dev and dev.width and dev.height and dev.height > 0 then
+			local ratio = (dev.width / dev.height) / (4 / 3)
+			if ratio > 0.4 and ratio < 4.0 then
+				return ratio
+			end
+		end
+	end
+	return 1
+end
+
+function utf8_len(str)
+	if not str or str == "" then return 0 end
+	local _, count = string.gsub(tostring(str), "[^\128-\191]", "")
+	return count
+end
+
+function clamp(v, lo, hi)
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
+end
+
+local function project_hud_pos(pos)
+	if not pos then return nil end
+	local ok_u, vec = pcall(function() return game.world2ui(vector():set(pos.x, pos.y, pos.z), true, true) end)
+	if not ok_u or not vec then
+		ok_u, vec = pcall(function() return game.world2ui(vector():set(pos.x, pos.y, pos.z), true) end)
+	end
+	if not ok_u or not vec or vec.x == -9999 or (vec.x == 0 and vec.y == 0) then
+		return nil
+	end
+	if vec.x < 0 or vec.x > 1280 or vec.y < 0 or vec.y > 1180 then
+		return nil
+	end
+	return vec
+end
+
+local function try_hud_bone_raw_pos(weapon, bone_name_or_id, ignore_vis)
+	if not (weapon and bone_name_or_id) then return nil, nil end
+
+	local bone_id = nil
+	if type(bone_name_or_id) == "number" then
+		bone_id = bone_name_or_id
+	else
+		if weapon.get_bone_id then
+			local ok, id = pcall(function() return weapon:get_bone_id(bone_name_or_id, true) end)
+			if (not weapon.list_bones) and (not ok or id == nil or id == INVALID_BONE) then
+				ok, id = pcall(function() return weapon:get_bone_id(bone_name_or_id) end)
+			end
+			if ok and id and id ~= INVALID_BONE then
+				bone_id = id
+			end
+		end
+	end
+
+	if not bone_id or bone_id == INVALID_BONE then
+		return nil, nil
+	end
+
+	if (not ignore_vis) and weapon.bone_visible then
+		local ok_v, vis = pcall(function() return weapon:bone_visible(bone_id, true) end)
+		if ok_v and vis == false then
+			return nil, nil
+		end
+	end
+
+	if not weapon.bone_position then
+		return nil, nil
+	end
+
+	local ok_p, pos = pcall(function() return weapon:bone_position(bone_id, true) end)
+	if (not weapon.list_bones) and (not ok_p or not pos) then
+		ok_p, pos = pcall(function() return weapon:bone_position(bone_id) end)
+	end
+	if not ok_p or not pos then
+		return nil, nil
+	end
+
+	if math.abs(pos.x) < 0.0001 and math.abs(pos.y) < 0.0001 and math.abs(pos.z) < 0.0001 then
+		return nil, nil
+	end
+
+	return bone_id, pos
+end
+
+local function try_hud_bone(weapon, bone_name_or_id, ignore_vis)
+	local bone_id, pos = try_hud_bone_raw_pos(weapon, bone_name_or_id, ignore_vis)
+	if not (bone_id and pos) then
+		return nil
+	end
+	local vec = project_hud_pos(pos)
+	if not vec then
+		return nil
+	end
+	return bone_id, pos, vec
+end
+
+local function trim_str(s)
+	if not s then return "" end
+	return (string.gsub(tostring(s), "^%s*(.-)%s*$", "%1"))
+end
+
+-- Resolves comma-separated bone override list (e.g. "wpn_scope, rail, bolt") with ignore_vis = true
+local function resolve_override_bone_list(weapon, raw_ov)
+	if not raw_ov or raw_ov == "" then return nil, nil end
+	local parts = str_explode(raw_ov, ",")
+	for _, p in ipairs(parts) do
+		local bname = trim_str(p)
+		if bname ~= "" and bname ~= "none" and bname ~= "body" then
+			local id, _, vec = try_hud_bone(weapon, bname, true)
+			if id and vec then
+				return vec, bname
+			end
+		end
+	end
+	return nil, nil
+end
+
+local MAG_EXCLUDED_SUBSTRINGS = {
+	"release", "magwell", "mag_well", "catch", "button", "latch", "lock", "spring", "pin", "cap", "follower"
+}
+
+local function is_excluded_mag_bone(low_name)
+	for _, ex in ipairs(MAG_EXCLUDED_SUBSTRINGS) do
+		if string.find(low_name, ex, 1, true) then
+			return true
+		end
+	end
+	if string.sub(low_name, -1) == "2" and not string.find(low_name, "12", 1, true) then
+		return true
+	end
+	return false
+end
+
+local function scan_hud_bones(weapon, patterns, exclude_mag_parts)
+	if not (weapon and weapon.list_bones and patterns) then
+		return nil
+	end
+	local ok, bones = pcall(function() return weapon:list_bones(true) end)
+	if not ok or type(bones) ~= "table" then
+		return nil
+	end
+
+	local sorted_ids = {}
+	for k, _ in pairs(bones) do
+		if type(k) == "number" then
+			sorted_ids[#sorted_ids + 1] = k
+		end
+	end
+	table.sort(sorted_ids)
+
+	for _, pat in ipairs(patterns) do
+		for _, id_key in ipairs(sorted_ids) do
+			local bname = bones[id_key]
+			if type(bname) == "string" then
+				local low = string.lower(bname)
+				if string.find(low, pat, 1, true) and not (exclude_mag_parts and is_excluded_mag_bone(low)) then
+					local id, pos, vec = try_hud_bone(weapon, bname)
+					if id and vec then
+						return id, bname, pos, vec
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local MAG_BONE_CANDIDATES = {
+	"mag", "magazine", "wpn_mag", "wpn_magazine", "magazin", "j_mag1", "j_mag",
+	"clip", "wpn_clip", "mag_01", "mag1", "mag_base",
+	"corob", "korob", "oboyma", "cassette", "drum", "baraban"
+}
+
+local MAG_SCAN_PATTERNS = {
+	"j_mag", "mag", "clip", "corob", "korob", "oboyma", "cassette", "drum", "baraban"
+}
+
+local BODY_BONE_CANDIDATES = {
+	"wpn_body", "body", "receiver", "korpus", "lead_gun", "gun", "wpn_base", "root"
+}
+
+local RECEIVER_DIRECT_CANDIDATES = {
+	"weapon_bolt", "bolt", "zatvor", "slide", "wpn_scope", "scope", "rail", "gilza", "eject", "shell_tube"
+}
+
+local FORWARD_BONE_CANDIDATES = {
+	"wpn_scope", "scope", "rail", "weapon_bolt", "bolt", "zatvor", "slide", "muzzle", "wpn_silencer", "silencer", "flame", "flash"
+}
+
+local INSPECT_FRONT_CANDIDATES = {
+	"muzzle", "wpn_silencer", "silencer", "flame", "flash", "tube_cap",
+	"pump", "mod_handguard", "shell_tube", "barrel",
+	"wpn_scope", "scope", "rail", "shell", "gilza", "mag"
+}
+
+local FIREMODE_BONE_CANDIDATES = {
+	"firemode", "wpn_firemode", "selector", "fire_mode", "perevodchik", "safety", "switch"
+}
+
+local FIREMODE_SCAN_PATTERNS = {
+	"firemode", "fire_mode", "selector", "perevod", "safety"
+}
+
+local function compute_3d_receiver_blend(weapon, body_pos, muzzle_frac, receiver_frac)
+	if not body_pos then return nil end
+	for _, fname in ipairs(FORWARD_BONE_CANDIDATES) do
+		local fid, fpos = try_hud_bone_raw_pos(weapon, fname, false)
+		if fid and fpos then
+			local dx = fpos.x - body_pos.x
+			local dy = fpos.y - body_pos.y
+			local dz = fpos.z - body_pos.z
+			local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+			if dist > 0.04 then
+				local is_muzzle = (fname == "muzzle" or fname == "wpn_silencer" or fname == "silencer" or fname == "flame" or fname == "flash")
+				local frac = is_muzzle and (muzzle_frac or 0.42) or (receiver_frac or 0.90)
+				local blended = vector():set(
+					body_pos.x + dx * frac,
+					body_pos.y + dy * frac,
+					body_pos.z + dz * frac
+				)
+				local bvec = project_hud_pos(blended)
+				if bvec then
+					return bvec
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function is_in_list(val, tbl)
+	for _, v in ipairs(tbl) do
+		if v == val then return true end
+	end
+	return false
+end
+
+function get_inspect_hud_screen_pos(weapon, locked_bone)
+	local active = db and db.actor and db.actor:active_item()
+	if not (weapon and active and weapon:id() == active:id()) then
+		return nil, nil
+	end
+
+	local rear_pos = nil
+	for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+		local id, pos = try_hud_bone_raw_pos(weapon, bname, true)
+		if id and pos then
+			rear_pos = pos
+			break
+		end
+	end
+
+	local front_name = locked_bone
+	if not front_name then
+		for _, fname in ipairs(INSPECT_FRONT_CANDIDATES) do
+			local fid, fpos = try_hud_bone_raw_pos(weapon, fname, true)
+			if fid and fpos then
+				front_name = fname
+				break
+			end
+		end
+	end
+
+	if rear_pos and front_name then
+		local fid, fpos = try_hud_bone_raw_pos(weapon, front_name, true)
+		if fid and fpos then
+			local dx = fpos.x - rear_pos.x
+			local dy = fpos.y - rear_pos.y
+			local dz = fpos.z - rear_pos.z
+			local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+			if dist > 0.04 then
+				local is_tip = (front_name == "muzzle" or front_name == "wpn_silencer" or front_name == "silencer"
+					or front_name == "flame" or front_name == "flash" or front_name == "tube_cap" or front_name == "barrel")
+				local frac = is_tip and 0.55 or 0.90
+				local blended = vector():set(
+					rear_pos.x + dx * frac,
+					rear_pos.y + dy * frac,
+					rear_pos.z + dz * frac
+				)
+				local bvec = project_hud_pos(blended)
+				if bvec then
+					return bvec, front_name
+				end
+			end
+		end
+	end
+
+	if front_name then
+		local _, _, fvec = try_hud_bone(weapon, front_name, true)
+		if fvec then
+			return fvec, front_name
+		end
+	end
+
+	if rear_pos then
+		local rvec = project_hud_pos(rear_pos)
+		if rvec then
+			return rvec, "wpn_body"
+		end
+	end
+
+	return nil, nil
+end
+
+function get_ammo_hud_screen_pos(weapon, prefer_mag, smart_adjust, locked_bone)
+	local active = db and db.actor and db.actor:active_item()
+	if not (weapon and active and weapon:id() == active:id()) then
+		return nil, false, nil, false
+	end
+
+	local sec = weapon:section()
+	local ov = get_override_bone(sec, false)
+	local has_ov = (ov ~= nil and ov ~= "" and ov ~= "none" and ov ~= "body")
+
+	if locked_bone then
+		if locked_bone == "__body_blend__" then
+			for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+				local id, pos = try_hud_bone_raw_pos(weapon, bname)
+				if id and pos then
+					local bvec = compute_3d_receiver_blend(weapon, pos, 0.42, 0.90)
+					if bvec then
+						return bvec, false, "__body_blend__", true
+					end
+				end
+			end
+		elseif locked_bone == "__body_smart__" then
+			for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+				local id, pos = try_hud_bone_raw_pos(weapon, bname)
+				if id and pos then
+					local bvec = compute_3d_receiver_blend(weapon, pos, 0.22, 0.50)
+					if bvec then
+						return bvec, false, "__body_smart__", false
+					end
+				end
+			end
+		else
+			-- Pass ignore_vis = has_ov so locked hidden override bones (e.g. wpn_scope) keep tracking!
+			local id, _, vec = try_hud_bone(weapon, locked_bone, has_ov)
+			if id and vec then
+				local low = string.lower(locked_bone)
+				local is_body = is_in_list(low, BODY_BONE_CANDIDATES)
+				local is_recv = is_in_list(low, RECEIVER_DIRECT_CANDIDATES) or (low == "barrel" or low == "muzzle")
+				local is_mag = (not is_body) and (not is_recv)
+				return vec, is_mag, locked_bone, is_recv
+			end
+			return nil, false, locked_bone, false
+		end
+	end
+
+	if has_ov then
+		local ovec, obone = resolve_override_bone_list(weapon, ov)
+		if ovec and obone then
+			local low = string.lower(obone)
+			local is_recv = is_in_list(low, RECEIVER_DIRECT_CANDIDATES) or (low == "barrel" or low == "muzzle")
+			local is_body = is_in_list(low, BODY_BONE_CANDIDATES)
+			local is_mag = (not is_body) and (not is_recv)
+			return ovec, is_mag, obone, is_recv
+		end
+	end
+
+	if prefer_mag and ov ~= "body" and ov ~= "none" then
+		for _, bname in ipairs(MAG_BONE_CANDIDATES) do
+			local id, _, vec = try_hud_bone(weapon, bname)
+			if id and vec then
+				return vec, true, bname, false
+			end
+		end
+
+		local id, bname, _, vec = scan_hud_bones(weapon, MAG_SCAN_PATTERNS, true)
+		if id and vec then
+			return vec, true, bname, false
+		end
+	end
+
+	for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+		local id, pos = try_hud_bone_raw_pos(weapon, bname)
+		if id and pos then
+			local vec = project_hud_pos(pos)
+			if smart_adjust then
+				local bvec = compute_3d_receiver_blend(weapon, pos, 0.22, 0.50)
+				if bvec then
+					return bvec, false, "__body_smart__", false
+				end
+			end
+
+			if vec and vec.x <= 820 and vec.y <= 680 then
+				return vec, false, bname, false
+			end
+
+			for _, rname in ipairs(RECEIVER_DIRECT_CANDIDATES) do
+				local rid, _, rvec = try_hud_bone(weapon, rname)
+				if rid and rvec then
+					return rvec, false, rname, true
+				end
+			end
+
+			local bvec = compute_3d_receiver_blend(weapon, pos, 0.42, 0.90)
+			if bvec then
+				return bvec, false, "__body_blend__", true
+			end
+
+			if vec then
+				return vec, false, bname, false
+			end
+		end
+	end
+
+	for _, rname in ipairs(RECEIVER_DIRECT_CANDIDATES) do
+		local id, _, vec = try_hud_bone(weapon, rname)
+		if id and vec then
+			return vec, false, rname, true
+		end
+	end
+
+	local id0, _, vec0 = try_hud_bone(weapon, 0)
+	if id0 and vec0 then
+		return vec0, false, "bone0", false
+	end
+
+	return nil, false, nil, false
+end
+
+function get_firemode_hud_screen_pos(weapon, locked_bone)
+	local active = db and db.actor and db.actor:active_item()
+	if not (weapon and active and weapon:id() == active:id()) then
+		return nil, nil
+	end
+
+	local sec = weapon:section()
+	local ov = get_override_bone(sec, true)
+	local has_ov = (ov ~= nil and ov ~= "" and ov ~= "none")
+
+	if locked_bone then
+		if locked_bone == "__fm_body_blend__" then
+			for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+				local id, pos = try_hud_bone_raw_pos(weapon, bname)
+				if id and pos then
+					local bvec = compute_3d_receiver_blend(weapon, pos, 0.35, 0.85)
+					if bvec then
+						return bvec, "__fm_body_blend__"
+					end
+				end
+			end
+		else
+			local id, _, vec = try_hud_bone(weapon, locked_bone, has_ov)
+			if id and vec then
+				return vec, locked_bone
+			end
+			return nil, locked_bone
+		end
+	end
+
+	if has_ov then
+		local ovec, obone = resolve_override_bone_list(weapon, ov)
+		if ovec and obone then
+			return ovec, obone
+		end
+	end
+
+	for _, bname in ipairs(FIREMODE_BONE_CANDIDATES) do
+		local id, _, vec = try_hud_bone(weapon, bname)
+		if id and vec then
+			return vec, bname
+		end
+	end
+
+	local id, bname, _, vec = scan_hud_bones(weapon, FIREMODE_SCAN_PATTERNS, false)
+	if id and vec then
+		return vec, bname
+	end
+
+	for _, bname in ipairs(BODY_BONE_CANDIDATES) do
+		local bid, bpos = try_hud_bone_raw_pos(weapon, bname)
+		if bid and bpos then
+			local vec = project_hud_pos(bpos)
+			if vec and vec.x <= 800 and vec.y <= 670 then
+				return vec, bname
+			end
+			for _, rname in ipairs(RECEIVER_DIRECT_CANDIDATES) do
+				local rid, _, rvec = try_hud_bone(weapon, rname)
+				if rid and rvec then
+					return rvec, rname
+				end
+			end
+			local bvec = compute_3d_receiver_blend(weapon, bpos, 0.35, 0.85)
+			if bvec then
+				return bvec, "__fm_body_blend__"
+			end
+			if vec then
+				return vec, bname
+			end
+		end
+	end
+
+	for _, rname in ipairs(RECEIVER_DIRECT_CANDIDATES) do
+		local rid, _, rvec = try_hud_bone(weapon, rname)
+		if rid and rvec then
+			return rvec, rname
+		end
+	end
+
+	local id0, _, vec0 = try_hud_bone(weapon, 0)
+	if id0 and vec0 then
+		return vec0, "bone0"
+	end
+
+	return nil, nil
+end
+
+function ema_smooth(state, tx, ty, dt_ms, tau_ms)
+	if not tau_ms or tau_ms <= 0 or state.x == nil or state.y == nil then
+		state.x = tx
+		state.y = ty
+		return tx, ty
+	end
+	local a = 1 - math.exp(-(dt_ms or 16) / tau_ms)
+	if a > 1 then a = 1 elseif a < 0.01 then a = 0.01 end
+	state.x = state.x + (tx - state.x) * a
+	state.y = state.y + (ty - state.y) * a
+	return state.x, state.y
+end
+
+function init_bracket_box(xml, parent, prefix)
+	local box = {}
+	box.bg      = xml:InitStatic(prefix .. ":bg", parent)
+	box.bg2     = xml:InitStatic(prefix .. ":bg2", parent)
+	box.bg_grid = xml:InitStatic(prefix .. ":bg_grid", parent)
+	box.b_tl_h  = xml:InitStatic(prefix .. ":b_tl_h", parent)
+	box.b_tl_v  = xml:InitStatic(prefix .. ":b_tl_v", parent)
+	box.b_tr_h  = xml:InitStatic(prefix .. ":b_tr_h", parent)
+	box.b_tr_v  = xml:InitStatic(prefix .. ":b_tr_v", parent)
+	box.b_bl_h  = xml:InitStatic(prefix .. ":b_bl_h", parent)
+	box.b_bl_v  = xml:InitStatic(prefix .. ":b_bl_v", parent)
+	box.b_br_h  = xml:InitStatic(prefix .. ":b_br_h", parent)
+	box.b_br_v  = xml:InitStatic(prefix .. ":b_br_v", parent)
+	box.segs = {
+		box.b_tl_h, box.b_tl_v, box.b_tr_h, box.b_tr_v,
+		box.b_bl_h, box.b_bl_v, box.b_br_h, box.b_br_v
+	}
+	return box
+end
+
+function update_bracket_box(box, w, h, frame_style, thick_px, asp, r, g, b, border_alpha, bg_style, bg_alpha)
+	if not box then return end
+
+	asp = asp or 1
+	local ty = clamp(thick_px or 2.0, 1, 5)
+	local tx = ty / asp
+
+	local bgs = bg_style or 1
+	local bga = clamp(math.floor((bg_alpha or 0) + 0.5), 0, 255)
+	local show_bg = (bgs ~= 0 and bga > 0)
+
+	box.bg:Show(false)
+	box.bg2:Show(false)
+	box.bg_grid:Show(false)
+
+	if show_bg then
+		local sz = vector2():set(w, h)
+		local pos0 = vector2():set(0, 0)
+		if bgs == 1 then
+			box.bg:Show(true)
+			box.bg:SetWndPos(pos0)
+			box.bg:SetWndSize(sz)
+			if box.bg.SetTextureColor then
+				box.bg:SetTextureColor(GetARGB(bga, 200, 200, 200))
+			end
+		elseif bgs == 2 then
+			box.bg:Show(true)
+			box.bg:SetWndPos(pos0)
+			box.bg:SetWndSize(sz)
+			box.bg2:Show(true)
+			box.bg2:SetWndPos(pos0)
+			box.bg2:SetWndSize(sz)
+			local c = GetARGB(bga, 140, 140, 140)
+			if box.bg.SetTextureColor then box.bg:SetTextureColor(c) end
+			if box.bg2.SetTextureColor then box.bg2:SetTextureColor(c) end
+		else
+			box.bg_grid:Show(true)
+			box.bg_grid:SetWndPos(pos0)
+			box.bg_grid:SetWndSize(sz)
+			if box.bg_grid.SetTextureColor then
+				box.bg_grid:SetTextureColor(GetARGB(bga, 8, 10, 10))
+			end
+		end
+	end
+
+	if frame_style == 0 then
+		for _, s in ipairs(box.segs) do s:Show(false) end
+		return
+	end
+
+	local border_clr = GetARGB(border_alpha, r, g, b)
+
+	if frame_style == 1 then
+		box.b_tl_h:Show(true)
+		box.b_tl_h:SetWndPos(vector2():set(0, 0))
+		box.b_tl_h:SetWndSize(vector2():set(w, ty))
+
+		box.b_bl_h:Show(true)
+		box.b_bl_h:SetWndPos(vector2():set(0, h - ty))
+		box.b_bl_h:SetWndSize(vector2():set(w, ty))
+
+		box.b_tl_v:Show(true)
+		box.b_tl_v:SetWndPos(vector2():set(0, 0))
+		box.b_tl_v:SetWndSize(vector2():set(tx, h))
+
+		box.b_tr_v:Show(true)
+		box.b_tr_v:SetWndPos(vector2():set(w - tx, 0))
+		box.b_tr_v:SetWndSize(vector2():set(tx, h))
+
+		box.b_tr_h:Show(false)
+		box.b_bl_v:Show(false)
+		box.b_br_h:Show(false)
+		box.b_br_v:Show(false)
+	else
+		local cl_y = clamp(math.min(10, h * 0.32), 4, 14)
+		local cl_x = clamp(math.min(10 / asp, w * 0.28), 4 / asp, 14 / asp)
+
+		box.b_tl_h:Show(true)
+		box.b_tl_h:SetWndPos(vector2():set(0, 0))
+		box.b_tl_h:SetWndSize(vector2():set(cl_x, ty))
+
+		box.b_tl_v:Show(true)
+		box.b_tl_v:SetWndPos(vector2():set(0, 0))
+		box.b_tl_v:SetWndSize(vector2():set(tx, cl_y))
+
+		box.b_tr_h:Show(true)
+		box.b_tr_h:SetWndPos(vector2():set(w - cl_x, 0))
+		box.b_tr_h:SetWndSize(vector2():set(cl_x, ty))
+
+		box.b_tr_v:Show(true)
+		box.b_tr_v:SetWndPos(vector2():set(w - tx, 0))
+		box.b_tr_v:SetWndSize(vector2():set(tx, cl_y))
+
+		box.b_bl_h:Show(true)
+		box.b_bl_h:SetWndPos(vector2():set(0, h - ty))
+		box.b_bl_h:SetWndSize(vector2():set(cl_x, ty))
+
+		box.b_bl_v:Show(true)
+		box.b_bl_v:SetWndPos(vector2():set(0, h - cl_y))
+		box.b_bl_v:SetWndSize(vector2():set(tx, cl_y))
+
+		box.b_br_h:Show(true)
+		box.b_br_h:SetWndPos(vector2():set(w - cl_x, h - ty))
+		box.b_br_h:SetWndSize(vector2():set(cl_x, ty))
+
+		box.b_br_v:Show(true)
+		box.b_br_v:SetWndPos(vector2():set(w - tx, h - cl_y))
+		box.b_br_v:SetWndSize(vector2():set(tx, cl_y))
+	end
+
+	for _, s in ipairs(box.segs) do
+		if s:IsShown() and s.SetTextureColor then
+			s:SetTextureColor(border_clr)
+		end
+	end
+end

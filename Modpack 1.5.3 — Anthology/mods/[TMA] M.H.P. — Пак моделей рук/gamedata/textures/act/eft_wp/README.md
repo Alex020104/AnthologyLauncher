@@ -1,13 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# eft_wp
 
-# eft&#95;wp
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 13.98 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [pcsshirt&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/eft_wp/pcsshirt_bump%23.dds) | 5.59 МБ | `593fbcb4d191` |
-| [pcsshirt&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/eft_wp/pcsshirt_bump.dds) | 5.59 МБ | `cbdf09bbd2d1` |
-| [pcsshirt&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/eft_wp/pcsshirt_bump.thm) | 138 Б | `fa3c30bbe63e` |
-| [pcsshirt&#95;diff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/eft_wp/pcsshirt_diff.dds) | 2.80 МБ | `e498e91ad529` |
-| [pcsshirt&#95;diff.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/eft_wp/pcsshirt_diff.thm) | 162 Б | `051b0000bbbb` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>pcsshirt_bump#.dds</code> | 5592560 | <code>mo2-mods-050-6906eb33831dc589.zip</code> | <code>593fbcb4d19168ffa58160df945967a8cf19a0fc08c8c62e3e9bbbecebe8270a</code> |
+| <code>pcsshirt_bump.dds</code> | 5592560 | <code>mo2-mods-050-6906eb33831dc589.zip</code> | <code>cbdf09bbd2d1b785b9d78d82092e755b79e21c9b5e6138530be6265736ac8c5e</code> |
+| <code>pcsshirt_diff.dds</code> | 2796344 | <code>mo2-mods-050-6906eb33831dc589.zip</code> | <code>e498e91ad529df13a9dfb885fb4c4b7182f5f4a28a5b7ec11392332baebb951e</code> |

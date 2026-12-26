@@ -1,0 +1,305 @@
+local function hire_from_mcm(role)
+    if camp_specialists_hire and camp_specialists_hire.hire_from_mcm then
+        pcall(camp_specialists_hire.hire_from_mcm, role)
+    end
+end
+
+function hire_trader_from_mcm()   hire_from_mcm("trader") end
+function hire_mechanic_from_mcm() hire_from_mcm("mechanic") end
+function hire_medic_from_mcm()    hire_from_mcm("medic") end
+function hire_barman_from_mcm()   hire_from_mcm("barman") end
+function hire_guide_from_mcm()    hire_from_mcm("guide") end
+
+function setup_base_from_mcm()
+    local base = _G.csp_custom_base
+    if not base then
+        local ok = pcall(require, "csp_custom_base")
+        if ok then base = _G.csp_custom_base end
+    end
+    if base and type(base.setup_from_aim) == "function" then
+        local ok, err = pcall(base.setup_from_aim)
+        if not ok then
+            printf("[camp_specialists_mcm] setup base failed: %s", tostring(err))
+        end
+    else
+        if news_manager and news_manager.send_tip and db and db.actor then
+            pcall(news_manager.send_tip, db.actor, "Custom Base module could not be loaded.", nil, nil, 5000)
+        end
+    end
+end
+
+local function tp_from_mcm(role)
+    if _G.__csp_teleport_specialist_to_aim then
+        pcall(_G.__csp_teleport_specialist_to_aim, role)
+    end
+end
+
+function tp_trader_to_aim()   tp_from_mcm("trader") end
+function tp_mechanic_to_aim() tp_from_mcm("mechanic") end
+function tp_medic_to_aim()    tp_from_mcm("medic") end
+function tp_barman_to_aim()   tp_from_mcm("barman") end
+function tp_guide_to_aim()
+    local fn = _G.__csp_teleport_personal_guide_to_aim
+    if type(fn) ~= "function" then
+        pcall(require, "camp_specialists_behavior")
+        fn = _G.__csp_teleport_personal_guide_to_aim
+    end
+    if type(fn) == "function" then
+        local ok, result = pcall(fn)
+        if not ok then
+            printf("[camp_specialists_mcm] personal Guide teleport failed safely: %s", tostring(result))
+        end
+    else
+        if news_manager and news_manager.send_tip and db and db.actor then
+            pcall(news_manager.send_tip, db.actor,
+                "Personal Guide teleport is unavailable: specialist behavior script did not load.", nil, nil, 5000)
+        end
+    end
+end
+
+local function guard_patch_call(name, ...)
+    local fn = _G[name]
+    if type(fn) ~= "function" then
+        -- Lazy fallback if a script loader delayed the optional extension.
+        pcall(require, "csp_staff_expansion")
+        fn = _G[name]
+    end
+    if type(fn) == "function" then
+        local ok, result = pcall(fn, ...)
+        if not ok then
+            printf("[camp_specialists_mcm] guard extension call failed (%s): %s", tostring(name), tostring(result))
+        end
+        return ok and result or false
+    end
+    if news_manager and news_manager.send_tip and db and db.actor then
+        pcall(news_manager.send_tip, db.actor,
+            "Guard placement patch script could not be loaded. Check that the expansion patch is enabled below Camp Specialists Hire.", nil, nil, 5000)
+    end
+    return false
+end
+
+function tp_guards_to_aim() guard_patch_call("__csp_staff_patch_teleport_guards_to_aim") end
+function hire_guard_novice_at_aim()   guard_patch_call("__csp_staff_patch_hire_guard_at_aim", "novice") end
+function hire_guard_advanced_at_aim() guard_patch_call("__csp_staff_patch_hire_guard_at_aim", "advanced") end
+function hire_guard_veteran_at_aim()  guard_patch_call("__csp_staff_patch_hire_guard_at_aim", "veteran") end
+function hire_guard_alpha_at_aim()    guard_patch_call("__csp_staff_patch_hire_guard_at_aim", "alpha") end
+
+function clear_camp_from_mcm()
+    if _G.__csp_clear_current_camp then
+        pcall(_G.__csp_clear_current_camp)
+    end
+end
+
+function remove_aimed_from_mcm()
+    if _G.__csp_remove_staff_under_crosshair then
+        pcall(_G.__csp_remove_staff_under_crosshair)
+    end
+end
+
+-- OPTIONAL: hand the player a deployable machine gun from "GT Emplacement".
+-- Everything happens inside csp_emplacement_bridge.script, which refuses to do
+-- anything (and says so) when that mod is not installed -- nothing from it is
+-- bundled here.
+local function emplacement_give(which)
+    local br = _G.csp_emplacement_bridge
+    if br and br.csp_empl_give_item then
+        pcall(br.csp_empl_give_item, which)
+    end
+end
+
+-- three separate wrappers: MCM functor_ui takes no arguments
+function give_m2a1_from_mcm() emplacement_give(1) end
+function give_m240_from_mcm() emplacement_give(2) end
+function give_m45_from_mcm()  emplacement_give(3) end
+
+local function emplacement_crew_from_mcm()
+    local br = _G.csp_emplacement_bridge
+    if br and br.csp_empl_crew_toggle then
+        pcall(br.csp_empl_crew_toggle)
+    end
+end
+
+function on_mcm_load()
+    local op = {
+        id = "csp",
+        gr = {
+            {
+                id = "prices",
+                sh = true,
+                gr = {
+                    {
+                        id = "title",
+                        type = "slide",
+                        link = "ui_options_slider_player",
+                        text = "ui_mcm_csp_cat_prices",
+                        size = {512, 50},
+                        spacing = 20,
+                    },
+                    { id = "prices_desc", type = "desc", text = "ui_mcm_csp_prices_desc" },
+                    { id = "line_sp", type = "line" },
+                    { id = "price_trader",   type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 75000 },
+                    { id = "price_mechanic", type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 50000 },
+                    { id = "price_medic",    type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 50000 },
+                    { id = "price_barman",   type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 35000 },
+                    { id = "price_guide",    type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 60000 },
+                    { id = "line_guards", type = "line" },
+                    { id = "guards_desc", type = "desc", text = "ui_mcm_csp_guards_desc" },
+                    { id = "price_guard_novice",   type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 30000 },
+                    { id = "price_guard_advanced", type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 50000 },
+                    { id = "price_guard_veteran",  type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 80000 },
+                    { id = "price_guard_alpha",    type = "track", val = 2, min = 0, max = 500000, step = 5000, def = 125000 },
+                    { id = "line_heli", type = "line" },
+                    { id = "price_heli", type = "track", val = 2, min = 0, max = 5000000, step = 10000, def = 200000 },
+                    { id = "price_heli_rocket", type = "track", val = 2, min = 0, max = 5000000, step = 10000, def = 500000 },
+                    -- Machine-gun emplacements (GT Emplacement). Kept in the
+                    -- PRICES group: they are price settings, so this is where a
+                    -- player looks for them.
+                    { id = "line_empl", type = "line" },
+                    { id = "empl_prices_desc", type = "desc", text = "ui_mcm_csp_empl_prices_desc" },
+                    -- multipliers: 1.0 = the config price, 3.0 = three times
+                    { id = "empl_cost_m2a1", type = "track", val = 2, min = 0.1, max = 10, step = 0.1, def = 1 },
+                    { id = "empl_cost_m240", type = "track", val = 2, min = 0.1, max = 10, step = 0.1, def = 1 },
+                    { id = "empl_cost_m45",  type = "track", val = 2, min = 0.1, max = 10, step = 0.1, def = 1 },
+                },
+            },
+            {
+                id = "hire",
+                sh = true,
+                gr = {
+                    {
+                        id = "title",
+                        type = "slide",
+                        link = "ui_options_slider_player",
+                        text = "ui_mcm_csp_cat_hire",
+                        size = {512, 50},
+                        spacing = 20,
+                    },
+                    { id = "desc_money", type = "desc", text = "ui_mcm_csp_desc_money" },
+                    { id = "setup_base_desc", type = "desc", text = "ui_mcm_csp_setup_base_desc" },
+                    { id = "setup_base", type = "button", text = "ui_mcm_csp_hire_setup_base", functor_ui = {setup_base_from_mcm} },
+                    { id = "line_h1", type = "line" },
+                    { id = "hire_trader",   type = "button", functor_ui = {hire_trader_from_mcm} },
+                    { id = "hire_mechanic", type = "button", functor_ui = {hire_mechanic_from_mcm} },
+                    { id = "hire_medic",    type = "button", functor_ui = {hire_medic_from_mcm} },
+                    { id = "hire_barman",   type = "button", functor_ui = {hire_barman_from_mcm} },
+                    { id = "hire_guide",    type = "button", functor_ui = {hire_guide_from_mcm} },
+                    { id = "line_guard_place", type = "line" },
+                    { id = "guard_place_desc", type = "desc", text = "ui_mcm_csp_guard_place_desc" },
+                    { id = "hire_guard_place_novice", type = "button", functor_ui = {hire_guard_novice_at_aim} },
+                    { id = "hire_guard_place_advanced", type = "button", functor_ui = {hire_guard_advanced_at_aim} },
+                    { id = "hire_guard_place_veteran", type = "button", functor_ui = {hire_guard_veteran_at_aim} },
+                    { id = "hire_guard_place_alpha", type = "button", functor_ui = {hire_guard_alpha_at_aim} },
+                    { id = "line_h2", type = "line" },
+                    { id = "clear_camp_desc", type = "desc", text = "ui_mcm_csp_clear_camp_desc" },
+                    { id = "clear_camp", type = "button", functor_ui = {clear_camp_from_mcm} },
+                    { id = "remove_aimed_desc", type = "desc", text = "ui_mcm_csp_remove_aimed_desc" },
+                    { id = "remove_aimed", type = "button", functor_ui = {remove_aimed_from_mcm} },
+                },
+            },
+            {
+                id = "teleport",
+                sh = true,
+                gr = {
+                    {
+                        id = "title",
+                        type = "slide",
+                        link = "ui_options_slider_player",
+                        text = "ui_mcm_csp_cat_teleport",
+                        size = {512, 50},
+                        spacing = 20,
+                    },
+                    { id = "tp_desc", type = "desc", text = "ui_mcm_csp_tp_desc" },
+                    { id = "line_t1", type = "line" },
+                    { id = "tp_trader",   type = "button", functor_ui = {tp_trader_to_aim} },
+                    { id = "tp_mechanic", type = "button", functor_ui = {tp_mechanic_to_aim} },
+                    { id = "tp_medic",    type = "button", functor_ui = {tp_medic_to_aim} },
+                    { id = "tp_barman",   type = "button", functor_ui = {tp_barman_to_aim} },
+                    { id = "tp_guide",    type = "button", text = "ui_mcm_csp_teleport_tp_guide", functor_ui = {tp_guide_to_aim} },
+                    { id = "line_t_guards", type = "line" },
+                    { id = "tp_guards", type = "button", functor_ui = {tp_guards_to_aim} },
+                },
+            },
+            {
+                id = "settings",
+                sh = true,
+                gr = {
+                    {
+                        id = "title",
+                        type = "slide",
+                        link = "ui_options_slider_player",
+                        text = "ui_mcm_csp_cat_settings",
+                        size = {512, 50},
+                        spacing = 20,
+                    },
+                    { id = "line_s1", type = "line" },
+                    { id = "guard_count", type = "track", val = 2, min = 1, max = 20, step = 1, def = 6, text = "ui_mcm_csp_guard_count" },
+                    { id = "guard_count_desc", type = "desc", text = "ui_mcm_csp_guard_count_desc" },
+                    { id = "line_custom_base", type = "line" },
+                    { id = "base_radius", type = "track", val = 2, min = 50, max = 200, step = 10, def = 100, text = "ui_mcm_csp_base_radius" },
+                    { id = "base_radius_desc", type = "desc", text = "ui_mcm_csp_base_radius_desc" },
+                    { id = "guard_patrol_radius", type = "track", val = 2, min = 10, max = 100, step = 5, def = 20, text = "ui_mcm_csp_guard_patrol_radius" },
+                    { id = "guard_patrol_radius_desc", type = "desc", text = "ui_mcm_csp_guard_patrol_radius_desc" },
+                    { id = "line_s1b", type = "line" },
+                    { id = "ammo_count", type = "track", val = 2, min = 0, max = 30, step = 1, def = 10, text = "ui_mcm_csp_ammo_count" },
+                    { id = "ammo_count_desc", type = "desc", text = "ui_mcm_csp_ammo_count_desc" },
+                    { id = "line_s1b2", type = "line" },
+                    { id = "line_heli_skin", type = "line" },
+                    { id = "heli_skin_desc", type = "desc", text = "ui_mcm_csp_heli_skin_desc" },
+                    { id = "heli_skin_mgun", type = "list", val = 0, def = "veh_mi2_mono", text = "ui_mcm_csp_heli_skin_mgun", content = {
+                        {"veh_mi2_army", "csp_heli_mi2_army"},
+                        {"veh_mi2_mono", "csp_heli_mi2_mono"},
+                        {"veh_mi24_army", "csp_heli_mi24_army"},
+                        {"veh_mi24_mono", "csp_heli_mi24_mono"},
+                    }},
+                    { id = "heli_skin_rocket", type = "list", val = 0, def = "veh_mi24_mono", text = "ui_mcm_csp_heli_skin_rocket", content = {
+                        {"veh_mi2_army", "csp_heli_mi2_army"},
+                        {"veh_mi2_mono", "csp_heli_mi2_mono"},
+                        {"veh_mi24_army", "csp_heli_mi24_army"},
+                        {"veh_mi24_mono", "csp_heli_mi24_mono"},
+                    }},
+
+
+
+
+                    { id = "line_s1c", type = "line" },
+                    { id = "notify_at_camp", type = "check", val = 1, def = false },
+                    { id = "line_s2", type = "line" },
+                    { id = "specialists_peaceful", type = "check", val = 1, def = true },
+                    { id = "specialists_peaceful_desc", type = "desc", text = "ui_mcm_csp_specialists_peaceful_desc" },
+                    { id = "line_s3", type = "line" },
+                    { id = "camp_visitors", type = "check", val = 1, def = true },
+                    { id = "camp_visitors_desc", type = "desc", text = "ui_mcm_csp_camp_visitors_desc" },
+                    { id = "line_s4", type = "line" },
+                    { id = "debug", type = "check", val = 1, def = false, text = "ui_mcm_csp_debug" },
+                    { id = "debug_desc", type = "desc", text = "ui_mcm_csp_debug_desc" },
+                },
+            },
+            {
+                id = "emplacement",
+                sh = true,
+                gr = {
+                    {
+                        id = "title",
+                        type = "slide",
+                        link = "ui_options_slider_player",
+                        text = "ui_mcm_csp_cat_emplacement",
+                        size = {512, 50},
+                        spacing = 20,
+                    },
+                    { id = "empl_desc", type = "desc", text = "ui_mcm_csp_empl_desc" },
+                    { id = "line_e1", type = "line" },
+                    { id = "empl_give_m2a1", type = "button", functor_ui = {give_m2a1_from_mcm} },
+                    { id = "empl_give_m240", type = "button", functor_ui = {give_m240_from_mcm} },
+                    { id = "empl_give_m45",  type = "button", functor_ui = {give_m45_from_mcm} },
+                    { id = "line_e2", type = "line" },
+                    { id = "empl_crew_desc", type = "desc", text = "ui_mcm_csp_empl_crew_desc" },
+                    { id = "empl_crew", type = "button", functor_ui = {emplacement_crew_from_mcm} },
+                    { id = "line_e3", type = "line" },
+                    { id = "empl_any_faction", type = "check", val = 1, def = false, text = "ui_mcm_csp_emplacement_empl_any_faction" },
+                    { id = "empl_any_faction_desc", type = "desc", text = "ui_mcm_csp_emplacement_empl_any_faction_desc" },
+                },
+            },
+        },
+    }
+    return op
+end

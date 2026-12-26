@@ -1,0 +1,58 @@
+-- Полная русская озвучка и английский текст для Антологии 2.1 - 2.2 by Nizrim, 2026
+-- =====================================================================
+-- Подмена иконки на крупный HD-рендер в окне осмотра (чистый CUIStatic)
+-- =====================================================================
+
+local PREVIEW_MAP = {
+    ["pb_military_case"]    = { tex = "ui_pb_preview_case",   w = 220, h = 180 },
+    ["pb_10000_locked"]     = { tex = "ui_pb_preview_locked", w = 132, h = 185 },
+    ["pb_10000_unlocked"]   = { tex = "ui_pb_preview_10k",    w = 120, h = 195 },
+    ["pb_25000_unlocked"]   = { tex = "ui_pb_preview_25k",    w = 120, h = 195 },
+    ["pb_50000_artefact"]   = { tex = "ui_pb_preview_50k",    w = 140, h = 195 },
+}
+
+function on_game_start()
+    CreateTimeEvent("pb_ui_hook", "init_details_preview", 0, function()
+        if ui_itm_details and ui_itm_details.UIItemSheet then
+            local orig_add_icon = ui_itm_details.UIItemSheet.AddIcon
+            if orig_add_icon then
+                ui_itm_details.UIItemSheet.AddIcon = function(self, xml, path, offset, obj, ...)
+                    local sec = obj and obj:section()
+                    local cfg = sec and PREVIEW_MAP[sec]
+
+                    -- Для всех остальных предметов работает родной код
+                    if not cfg then
+                        return orig_add_icon(self, xml, path, offset, obj, ...)
+                    end
+
+                    -- Создаём контейнер строки в списке
+                    local _st = xml:InitStatic("itm_details:form", nil)
+
+                    -- Учитываем широкоформатную коррекцию X-Ray (0.8)
+                    local ratio = utils_xml and utils_xml.is_widescreen() and 0.8 or 1.0
+                    local new_w = cfg.w * ratio
+                    local new_h = cfg.h
+
+                    -- Вычисляем центр по ширине контейнера _st
+                    local st_w = _st:GetWidth()
+                    local pos_x = (st_w - new_w) * 0.5
+
+                    -- Создаём чистый CUIStatic без ограничений UICellItem
+                    local pic = xml:InitStatic("itm_details:form:pic_line", _st)
+                    pic:InitTexture(cfg.tex)
+                    pic:SetStretchTexture(true)
+                    pic:SetWndSize(vector2():set(new_w, new_h))
+                    pic:SetWndPos(vector2():set(pos_x, 5))
+
+                    -- Подгоняем высоту контейнера под картинку + небольшой отступ снизу
+                    _st:SetWndSize(vector2():set(st_w, new_h + 15))
+                    self.scroll:AddWindow(_st, true)
+                    _st:SetAutoDelete(true)
+
+                    return pic
+                end
+            end
+        end
+        return true
+    end)
+end

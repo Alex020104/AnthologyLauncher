@@ -1,0 +1,29 @@
+
+stashes_by_level = {}
+
+function on_game_load()
+    populate_stashes_by_levels_table()
+end
+
+function populate_stashes_by_levels_table()
+    -- Populating happens only once and is later persisted in the save file
+    -- Treasure manager already takes care of blacklisted stashes
+    stashes_by_level = {}
+    for id, _ in pairs(treasure_manager.caches) do
+        local se_obj = alife_object(id)
+        if se_obj then
+            local ok, lvl = pcall(function()
+                local vertex = game_graph():vertex(se_obj.m_game_vertex_id)
+                return vertex and alife():level_name(vertex:level_id())
+            end)
+            if ok and type(lvl) == "string" and lvl ~= "" then
+                stashes_by_level[lvl] = stashes_by_level[lvl] or {}
+                table.insert(stashes_by_level[lvl], id)
+            end
+        end
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_game_load", on_game_load)
+end

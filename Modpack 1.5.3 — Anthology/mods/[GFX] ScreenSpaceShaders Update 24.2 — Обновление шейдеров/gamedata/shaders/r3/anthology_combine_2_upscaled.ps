@@ -1,0 +1,153 @@
+#include "common.h"
+float4 ant25_position(float2 uv)
+{
+#ifdef USE_MSAA
+    uint w, h, count;
+    s_position.GetDimensions(w, h, count);
+    int2 px = clamp(int2(uv * float2(w, h)), 0, int2(w, h) - 1);
+    return s_position.Load(px, 0);
+#else
+    return s_position.SampleLevel(smp_nofilter, uv, 0);
+#endif
+}
+
+#include "dlss_contract.h"
+#include "anomaly_shaders.h"
+#include "check_screenspace.h"
+
+#ifdef SSFX_BEEFS_NVG
+#include "night_vision.h"
+#endif
+
+#ifdef SSFX_DEBAND
+#include "screenspace_debanding.h"
+#endif
+
+uniform float4 fakescope_params3;
+uniform float4 anthology_core_res; // xy: core dimensions, zw: reciprocal dimensions
+
+#ifdef SSFX_LUT_INUSE
+#include "screenspace_lut.h"
+#endif
+
+#ifdef SSFX_BLOOM
+Texture2D s_ssfx_bloom;
+#endif
+
+Texture2D s_distort;
+
+#include "img_corrections.h"
+
+// r_End binds the signed current-frame texture on this pass too.
+Texture2D<float4> s_pip_main_effects;
+float4 ant_unpack_tap(float4 s, float3 resolved)
+{
+    if (s.a < -3.5f) return float4(s.rgb - resolved * saturate(-s.a - 4.0f),0);
+    return float4(s.rgb * saturate(s.a),max(-s.a-1.5f,0.0f));
+}
+float3 ant_impact_tap(int2 p,float3 resolved)
+{
+    float4 q = s_pip_main_effects.Load(int3(p,0));
+    return q.a < -3.5f ? q.rgb - resolved * saturate(-q.a - 4.0f) : 0.0f;
+}
+float3 ant_current_fx(float2 uv, float3 resolved)
+{
+    float2 dim = max(dlss_params.yz, 1.0f);
+    float2 pos = clamp(dlss_raster_uv(uv) * dim - 0.5f, 0.0f, dim - 1.0f);
+    int2 a = int2(pos);
+    int2 b = min(a + 1, int2(dim) - 1);
+    float2 f = frac(pos);
+    float2 t = lerp(f, f*f*(3.0f-2.0f*f), 0.65f);
+    float4 s0=s_pip_main_effects.Load(int3(a,0));
+    float4 s1=s_pip_main_effects.Load(int3(b.x,a.y,0));
+    float4 s2=s_pip_main_effects.Load(int3(a.x,b.y,0));
+    float4 s3=s_pip_main_effects.Load(int3(b,0));
+    float4 tl=ant_unpack_tap(s0,resolved);
+    float4 tr=ant_unpack_tap(s1,resolved);
+    float4 bl=ant_unpack_tap(s2,resolved);
+    float4 br=ant_unpack_tap(s3,resolved);
+    // Reconstruct from this frame only. Clamp the cubic slopes to the
+    // four closest texels so bright spray cannot bleed into clear water.
+    float4 tags=float4(s0.a,s1.a,s2.a,s3.a);
+    [branch] if (any(tags < -3.5f) && all((tags < -3.5f) || (tags == -1.0f) || (tags == 0.0f)))
+    {
+        float3 l=lerp(ant_impact_tap(a+int2(-1,0),resolved),ant_impact_tap(int2(a.x-1,b.y),resolved),f.y);
+        float3 r=lerp(ant_impact_tap(int2(b.x+1,a.y),resolved),ant_impact_tap(b+int2(1,0),resolved),f.y);
+        float3 u=lerp(ant_impact_tap(a+int2(0,-1),resolved),ant_impact_tap(int2(b.x,a.y-1),resolved),f.x);
+        float3 d=lerp(ant_impact_tap(int2(a.x,b.y+1),resolved),ant_impact_tap(b+int2(0,1),resolved),f.x);
+        float3 l0=lerp(tl.rgb,bl.rgb,f.y),r0=lerp(tr.rgb,br.rgb,f.y);
+        float3 u0=lerp(tl.rgb,tr.rgb,f.x),d0=lerp(bl.rgb,br.rgb,f.x);
+        float3 sample0=lerp(l0,r0,f.x);
+        float2 k=0.5f*f*(1.0f-f);
+        float3 lapX=lerp(2.0f*l0-l-r0,2.0f*r0-l0-r,f.x);
+        float3 lapY=lerp(2.0f*u0-u-d0,2.0f*d0-u0-d,f.y);
+        float3 lo=min(min(tl.rgb,tr.rgb),min(bl.rgb,br.rgb));
+        float3 hi=max(max(tl.rgb,tr.rgb),max(bl.rgb,br.rgb));
+        return clamp(sample0+lapX*k.x+lapY*k.y,lo,hi);
+    }
+    float4 mix = lerp(lerp(tl,tr,t.x), lerp(bl,br,t.x), t.y);
+    // Each marked tap stores current Y + 0.5. Remove the resolved Y only
+    // under those same taps. Do not copy the bed or cancel water outside.
+    float4 weights = float4(1-t.x,t.x,1-t.x,t.x) * float4(1-t.y,1-t.y,t.y,t.y);
+    float coverage = dot(weights,step(0.25f,float4(tl.a,tr.a,bl.a,br.a)));
+    float oldY = dot(resolved,float3(0.2126f,0.7152f,0.0722f));
+    float correction = clamp(mix.a - coverage * (oldY + 0.5f), -0.22f*coverage, 0.22f*coverage);
+    return mix.rgb + correction;
+}
+
+float4 main(v2p_aa_AA I) : SV_Target
+{
+	float2 center = I.Tex0;
+	float2 raster = dlss_raster_uv(I.Tex0);
+	float depth = ant25_position(raster).z;
+
+#ifdef USE_DISTORT
+	float4 distort = s_distort.SampleLevel(smp_nofilter, raster, 0.0f);
+	float2 offset = (distort.xy - (127.0f / 255.0f)) * def_distort;
+	center += offset;
+	float depthOffset = ant25_position(dlss_raster_uv(center)).z;
+	if ((depthOffset + 0.001f) < depth)
+		center = I.Tex0;
+#endif
+
+	// Vendor output and every helper sample remain in the same display-referred
+	// domain. Legacy XRay mblur is intentionally not repeated here: SSS motion
+	// blur already ran before this boundary, while packed gbuffer positions are
+	// not valid view-space inputs at display resolution.
+	float3 img = max(s_image.SampleLevel(smp_rtlinear, center, 0.0f).rgb, 0.0f);
+    // This final pass runs even with DLSS sharpness at zero.
+    [branch] if (dlss_params.x > 0.5f)
+        img = max(img + ant_current_fx(center, img), 0.0f);
+
+#ifdef SSFX_BLOOM
+	float4 bloom = s_ssfx_bloom.Sample(smp_rtlinear, center);
+#else
+	float4 bloom = s_bloom.Sample(smp_rtlinear, center);
+#endif
+
+#ifdef SSFX_DEBAND
+	img = lerp(img, ssfx_debanding(img, I.Tex0.xy), depth <= SKY_EPS);
+#endif
+
+#ifdef SSFX_BEEFS_NVG
+	float nvgGeneration = floor(shader_param_8.x);
+	float nvgTubes = frac(shader_param_8.x) * 10.0f;
+	if (nvgGeneration < 0.01f &&
+		compute_lens_mask(aspect_ratio_correction(I.Tex0), nvgTubes) == 0.0f)
+		img = blend_soft(img, bloom.xyz * bloom.w);
+#else
+	img = blend_soft(img, bloom.xyz * bloom.w);
+#endif
+
+	img = img_corrections(img);
+
+#ifdef SSFX_LUT_INUSE
+	img = ssfx_lut_pp(img);
+#endif
+
+#ifdef USE_DISTORT
+	img = lerp(img, bloom.xyz * def_hdr, distort.z);
+#endif
+
+	return float4(img, 1.0f);
+}

@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wpn_sten
 
-# wpn&#95;sten
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 7.69 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [weapon&#95;sten&#95;dm.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_sten/weapon_sten_dm.dds) | 2.10 МБ | `d5e4bcdcbd46` |
-| [weapon&#95;sten&#95;dm.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_sten/weapon_sten_dm.thm) | 170 Б | `899cbbf414df` |
-| [weapon&#95;sten&#95;dm&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_sten/weapon_sten_dm_bump%23.dds) | 240 Б | `5569203d05dc` |
-| [weapon&#95;sten&#95;dm&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_sten/weapon_sten_dm_bump.dds) | 5.59 МБ | `5815046b87c6` |
-| [weapon&#95;sten&#95;dm&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_sten/weapon_sten_dm_bump.thm) | 138 Б | `a648c5dd14ff` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>weapon_sten_dm.dds</code> | 2097280 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>d5e4bcdcbd46d7d81e93fb53dea46aefc7c06a88c7b13826f916363b80159534</code> |
+| <code>weapon_sten_dm_bump.dds</code> | 5592560 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>5815046b87c65ac98527d8ccaab7adebadf0770d45b4bbd2a5f9360c12f05403</code> |

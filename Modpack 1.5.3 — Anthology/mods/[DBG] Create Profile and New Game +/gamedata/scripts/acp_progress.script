@@ -1,0 +1,228 @@
+-- Explicit character progress adapters. Native IDs, functions and live effects stay out.
+local function mod(name)
+    if getFS():exist("$game_scripts$",name..".script") then return assert(_G[name],"addon not loaded: "..name) end
+end
+local PARTS={{"skills","haru_skills"},{"traits","utjan_traits"},{"talents","talents_functions"},
+    {"achievements","achievements_main"},{"notes","pda_inter_gui"},{"sorting","zzz_rax_sortingplus_mcm"}}
+local HEAD_HUNTER_FACTIONS={stalker=true,monolith=true,csky=true,army=true,bandit=true,killer=true,
+    ecolog=true,dolg=true,freedom=true,renegade=true,greh=true}
+
+-- Cold-menu inspection must not initialize gameplay modules.
+function missing(addons)
+    addons=type(addons)=="table" and addons or {}
+    local saved=addons.addon_progress and addons.addon_progress.payload or {}
+    local out={}
+    if getFS():exist("$game_scripts$","pda_inter_wallet.script") and not addons.pda_currency_wallet then out[#out+1]="wallet" end
+    for _,entry in ipairs(PARTS) do
+        if getFS():exist("$game_scripts$",entry[2]..".script") and saved[entry[1]]==nil then out[#out+1]=entry[1] end
+    end
+    return out
+end
+local function number(n,max) return acp_codec.finite(n) and n>=0 and n<=(max or 2000000000) end
+local function integer(n,max) return number(n,max) and n==math.floor(n) end
+local function identifier(s) return type(s)=="string" and #s>0 and #s<=160 and not s:find("[^%w_%.%-]") end
+local function limited(t,limit)
+    assert(type(t)=="table","invalid addon progress table")
+    local count=0;for _ in pairs(t) do count=count+1;assert(count<=limit,"addon progress limit") end
+    return t
+end
+local function flags(t)
+    local out={}
+    for key,value in pairs(limited(t or {},4096)) do
+        if identifier(key) and (type(value)=="boolean" or number(value)) then out[key]=value end
+    end
+    return out
+end
+local function talent_index(m)
+    local out,classes={},{}
+    for _,group in pairs(m.talents_table or {}) do
+        for class,entries in pairs(group) do
+            classes[class]=true
+            for key,row in pairs(entries) do out[key]=row end
+        end
+    end
+    return out,classes
+end
+local function notes(t)
+    limited(t,512);local out={};local bytes=0
+    for _,row in ipairs(t) do
+        assert(type(row)=="table","invalid PDA note")
+        local copy={}
+        for i=1,3 do
+            assert(type(row[i])=="string" and #row[i]<=16384,"invalid PDA note text")
+            bytes=bytes+#row[i];assert(bytes<=262144,"PDA note size limit");copy[i]=row[i]
+        end
+        out[#out+1]=copy
+    end
+    return out
+end
+
+function capture()
+    local out={}
+    local m=mod("haru_skills")
+    if m then
+        assert(type(m.skills_levels)=="table" and next(m.skills_levels),"skill progress not initialized")
+        out.skills={}
+        for key,row in pairs(limited(m.skills_levels,128)) do
+            local values={}
+            for _,field in ipairs({"current_level","experience","prev_requirement","requirement","max_level","base_requirement"}) do
+                assert(number(row[field]),"invalid skill progress");values[field]=row[field]
+            end
+            out.skills[key]=values
+        end
+    end
+    m=mod("utjan_traits")
+    if m then
+        assert(type(m.traits_list)=="table" and next(m.traits_list),"traits not initialized")
+        out.traits={};for key,row in pairs(limited(m.traits_list,512)) do out.traits[key]=row.enabled==true end
+    end
+    m=mod("talents_functions");local levels=mod("talents_leveling")
+    if m and levels then
+        assert(type(m.save_state)=="function" and type(m.talents_table)=="table" and next(m.talents_table),"talents not initialized")
+        local current={};m.save_state(current)
+        local data={class=m.picked_class,talents={},levels={},collector=current.collector_var or 0,
+            trophies=flags(current.monster_hunter_trophies),head_hunter=flags(current.merc_head_hunter_t)}
+        for key,row in pairs(talent_index(m)) do data.talents[key]=row.level end
+        for key,row in pairs(levels.talent_levels or {}) do
+            data.levels[key]={lvl=row.lvl,exp=row.exp,points=row.points,spent_points=row.spent_points}
+        end
+        out.talents=data
+    end
+    m=mod("achievements_main")
+    if m then
+        assert(type(m.achievements_t)=="table" and next(m.achievements_t),"achievements not initialized")
+        local data={current=m.achievements_current_points,total=m.achievements_total_points,entries={}}
+        for key,row in pairs(limited(m.achievements_t,2048)) do
+            local entry={count=row.count,stage=row.stage,collection=row.collection and flags(row.collection),found=row.found and flags(row.found)}
+            if row.game_time_cache then entry.age=acp_compat.age(utils_data.CTime_from_table(row.game_time_cache)) end
+            data.entries[key]=entry
+        end
+        out.achievements=data
+    end
+    m=mod("pda_inter_gui")
+    if m then out.notes=notes(m.pda_notes_t) end
+    m=mod("zzz_rax_sortingplus_mcm")
+    if m then
+        assert(type(m.is_favorite)=="function" and type(m.is_junk)=="function","sorting API missing")
+        out.sorting={}
+        for _,section in ipairs(acp_world.ini_sections(ini_sys)) do
+            if m.is_favorite(section) then out.sorting[section]="favorite"
+            elseif m.is_junk(section) then out.sorting[section]="junk" end
+        end
+    end
+    return out
+end
+
+local function skills(data,m,report)
+    local restored=0
+    for key,row in pairs(limited(data,128)) do
+        local current=m.skills_levels and m.skills_levels[key]
+        local valid=type(row)=="table" and type(current)=="table"
+        for _,field in ipairs({"current_level","experience","prev_requirement","requirement","max_level","base_requirement"}) do
+            valid=valid and number(row[field])
+        end
+        if valid and integer(row.current_level,current.max_level) and row.max_level==current.max_level and row.base_requirement==current.base_requirement then
+            for _,field in ipairs({"current_level","experience","prev_requirement","requirement"}) do current[field]=row[field] end
+            restored=restored+1
+        else report("changed_skill",key) end
+    end
+    if restored>0 then m.on_game_load() end -- Rebuild derived stats using current INI functors.
+    report("restored_skills",restored)
+end
+local function traits(data,m,report)
+    for key,enabled in pairs(limited(data,512)) do
+        local current=m.traits_list and m.traits_list[key]
+        if current and type(enabled)=="boolean" then current.enabled=enabled
+        else report("missing_trait",key) end
+    end
+    m.on_game_load()
+end
+local function talents(data,m,report)
+    local levels=assert(mod("talents_leveling"),"talent levels addon missing")
+    local index,classes=talent_index(m)
+    assert(data.class=="null" or classes[data.class],"saved character class missing")
+    local next_levels={}
+    for key,row in pairs(limited(data.levels,16)) do
+        assert(levels.talent_levels[key] and type(row)=="table" and integer(row.lvl,#levels.typ_levels)
+            and row.lvl>=1 and number(row.exp) and integer(row.points,10000) and integer(row.spent_points,10000),"changed talent branch")
+        next_levels[key]={lvl=row.lvl,exp=row.exp,points=row.points,spent_points=row.spent_points}
+    end
+    for key,value in pairs(limited(data.talents,2048)) do
+        assert(integer(value,1000) and ((index[key] and value<=index[key].max) or value==0),"saved talent missing or changed")
+    end
+    assert(number(data.collector,1500),"invalid collector progress")
+    assert(type(m.remove_all_items_weight)=="function" and type(m.recalc_all_items_weight)=="function","talent weight API missing")
+    local current={};m.save_state(current)
+    current.picked_class=data.class;current.talents_t={}
+    for key in pairs(index) do current.talents_t[key]=data.talents[key] or 0 end
+    current.collector_var=data.collector;current.monster_hunter_trophies=flags(data.trophies)
+    if data.head_hunter then
+        local communities=acp_character.communities()
+        current.merc_head_hunter_t={}
+        for faction,enabled in pairs(flags(data.head_hunter)) do
+            if HEAD_HUNTER_FACTIONS[faction] and communities[faction] and enabled==true then current.merc_head_hunter_t[faction]=true
+            else report("missing_talent_faction",faction) end
+        end
+    end
+    -- Items arrive before talents. Undo only the native talent adjustments, then rebuild once.
+    m.remove_all_items_weight()
+    m.load_state(current)
+    for key,row in pairs(next_levels) do levels.talent_levels[key]=row end
+    m.recalc_all_items_weight()
+    report("restored_talents",data.class)
+end
+local function achievements(data,m,report)
+    assert(number(data.current) and number(data.total) and data.current<=data.total,"invalid achievement points")
+    local entries={}
+    for key,row in pairs(limited(data.entries,2048)) do
+        local target=m.achievements_t[key]
+        if target and type(row)=="table" and number(row.count) and integer(row.stage,#(target.max_count or {})+1) and row.stage>=1 then
+            local next_row={count=row.count,stage=row.stage}
+            if row.collection and target.collection then
+                next_row.collection={}
+                for name,value in pairs(flags(row.collection)) do if target.collection[name]~=nil then next_row.collection[name]=value end end
+            end
+            if row.found and target.found then
+                next_row.found={}
+                for section,value in pairs(flags(row.found)) do if ini_sys:section_exist(section) then next_row.found[section]=value end end
+            end
+            if row.age then
+                local clock=acp_compat.from_age(row.age)
+                if clock then next_row.game_time_cache=utils_data.CTime_to_table(clock) end
+            end
+            entries[key]=next_row
+        else report("changed_achievement",key) end
+    end
+    m.load_state({xcvb_achievements_current_points=data.current,xcvb_achievements_total_points=data.total,xcvb_achievements_t=entries})
+    report("restored_achievements",data.total)
+end
+local function sorting(data,m,report)
+    limited(data,8192)
+    for _,section in ipairs(acp_world.ini_sections(ini_sys)) do
+        m.set_favorite(section,false);m.set_junk(section,false)
+    end
+    for section,kind in pairs(data) do
+        if identifier(section) and ini_sys:section_exist(section) then
+            if kind=="favorite" then m.set_favorite(section,true) elseif kind=="junk" then m.set_junk(section,true) end
+        else report("missing_sorting_item",section) end
+    end
+end
+function restore(data,_,report)
+    if type(data)~="table" then return end
+    for _,entry in ipairs({{"skills","haru_skills",skills},{"traits","utjan_traits",traits},
+        {"talents","talents_functions",talents},{"achievements","achievements_main",achievements},
+        {"notes","pda_inter_gui",function(value,m) m.pda_notes_t=notes(value) end},
+        {"sorting","zzz_rax_sortingplus_mcm",sorting}}) do
+        if data[entry[1]] then
+            local available,m=pcall(mod,entry[2])
+            if not available then report("addon_progress_failed",entry[2]..": "..tostring(m))
+            elseif m then
+                local ok,err=pcall(entry[3],data[entry[1]],m,report)
+                if not ok then report("addon_progress_failed",entry[2]..": "..tostring(err)) end
+            else report("missing_adapter",entry[2]) end
+        end
+    end
+end
+function install()
+    acp_adapters.register("addon_progress",{present=function() return true end,export_character=capture,import_character_late=restore})
+end

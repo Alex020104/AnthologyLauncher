@@ -1,11 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_porn_mag_1
 
-# wg&#95;porn&#95;mag&#95;1
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 3 · 100.66 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_1/page_2.dds) | 33.55 МБ | `54d9e687963e` |
-| [page&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_1/page_3.dds) | 33.55 МБ | `f656339cda86` |
-| [page&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_1/page_4.dds) | 33.55 МБ | `3d43bc1ff829` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_2.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>54d9e687963e2be507ece1246ef4c5bc78f4ec2a2396d06bda95ec7cb378864f</code> |
+| <code>page_3.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>f656339cda86da146739cf9c3b706f4ccd796ca8f0670579b405157366c13bde</code> |
+| <code>page_4.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>3d43bc1ff8290432f8b4d2198bcff79ca65087da71daa9b3aeef7a39f87770c9</code> |

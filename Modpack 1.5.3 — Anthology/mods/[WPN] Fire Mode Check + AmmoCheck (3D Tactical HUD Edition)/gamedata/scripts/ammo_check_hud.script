@@ -1,0 +1,548 @@
+-- Dynamic 3D / tactical bracket HUD for AmmoCheck + Jam + Inspect Ready
+
+local HUD = nil
+
+local cfg = {
+	enable_3d = true,
+	smart_body_adjust = false,
+	box_style = 2,
+	bg_style = 1,
+	bg_opacity = 135,
+	display_style = 2,
+	use_color = true,
+	mystery_phase = true,
+	mystery_delay = 0.7,
+	auto_duration = true,
+	min_duration = 2.0,
+	duration = 1.0,
+	box_scale = 1.0,
+	border_thickness = 2.0,
+	smooth_tau = 50,
+	mag_offset_x = 40,
+	mag_offset_y = -100,
+	body_offsets = {
+		pistol  = { x = -50, y = -150 },
+		shotgun = { x = -50, y = -150 },
+		smg     = { x = -50, y = -150 },
+		rifle   = { x = -50, y = -150 },
+		sniper  = { x = -50, y = -150 },
+		heavy   = { x = -50, y = -150 },
+	},
+	debug_bones = false,
+}
+
+local state = {
+	active = false,
+	wpn_id = nil,
+	wpn_sec = nil,
+	wpn_cat = "rifle",
+	prefer_mag = true,
+	is_inspect = false,
+	used_mag_bone = false,
+	locked_bone = nil,
+	locked_recv_centered = false,
+	has_valid_pos = false,
+	anchor_mode = "bone",
+	start_tg = 0,
+	last_tg = nil,
+	last_valid_x = 512,
+	last_valid_y = 660,
+	ema = { x = nil, y = nil },
+	revealed = false,
+	fade_start_tg = nil,
+	duration_ms = 2000,
+	motion_ms = nil,
+	has_anim = false,
+	mystery_ms = 700,
+	data = nil,
+	last_main = nil,
+	last_sub = nil,
+	debug_logged = false,
+}
+
+function is_active()
+	return state.active == true
+end
+
+local function get_main_font()
+	if GetFontLetterica18Russian then return GetFontLetterica18Russian() end
+	if GetFontLetterica16Russian then return GetFontLetterica16Russian() end
+	if GetFontMedium then return GetFontMedium() end
+	return nil
+end
+
+local function get_sub_font()
+	if GetFontLetterica16Russian then return GetFontLetterica16Russian() end
+	if GetFontSmall then return GetFontSmall() end
+	return nil
+end
+
+function reload_settings()
+	if not ui_mcm or not ui_mcm.get then return end
+
+	local function get_opt(tab, key, def)
+		local v = ui_mcm.get("rax_ammo_check/" .. tab .. "/" .. key)
+		if v == nil then
+			v = ui_mcm.get("rax_ammo_check/" .. key)
+		end
+		if v == nil then return def end
+		return v
+	end
+
+	cfg.enable_3d         = get_opt("ac_ammo", "enable_3d", true)
+	cfg.smart_body_adjust = get_opt("ac_ammo", "smart_body_adjust", false)
+	cfg.box_style         = tonumber(get_opt("ac_ammo", "box_style", 2)) or 2
+	cfg.bg_style          = tonumber(get_opt("ac_ammo", "bg_style", 1)) or 1
+	cfg.bg_opacity        = tonumber(get_opt("ac_ammo", "bg_opacity", 135)) or 135
+	cfg.display_style     = tonumber(get_opt("ac_ammo", "display_style", 2)) or 2
+	cfg.use_color         = get_opt("ac_ammo", "usecolor", true)
+	cfg.mystery_phase     = get_opt("ac_ammo", "mystery_phase", true)
+	cfg.mystery_delay     = tonumber(get_opt("ac_ammo", "mystery_delay", 0.7)) or 0.7
+	cfg.auto_duration     = get_opt("ac_ammo", "auto_duration", true)
+	cfg.min_duration      = tonumber(get_opt("ac_ammo", "min_duration", 2.0)) or 2.0
+	cfg.duration          = tonumber(get_opt("ac_ammo", "duration", 1.0)) or 1.0
+	cfg.box_scale         = tonumber(get_opt("ac_ammo", "box_scale", 1.0)) or 1.0
+	cfg.border_thickness  = tonumber(get_opt("ac_ammo", "border_thickness", 2.0)) or 2.0
+	cfg.smooth_tau        = tonumber(get_opt("ac_ammo", "smooth_tau", 50)) or 50
+	cfg.mag_offset_x      = tonumber(get_opt("ac_ammo", "mag_offset_x", 40)) or 40
+	cfg.mag_offset_y      = tonumber(get_opt("ac_ammo", "mag_offset_y", -100)) or -100
+
+	for _, cat in ipairs({ "pistol", "shotgun", "smg", "rifle", "sniper", "heavy" }) do
+		cfg.body_offsets[cat] = {
+			x = tonumber(get_opt("ac_ammo", cat .. "_body_offset_x", -50)) or -50,
+			y = tonumber(get_opt("ac_ammo", cat .. "_body_offset_y", -150)) or -150,
+		}
+	end
+
+	cfg.debug_bones = get_opt("ac_general", "debug_bones", false)
+end
+
+class "AmmoCheckHUD" (CUIScriptWnd)
+
+function AmmoCheckHUD:__init() super()
+	self:SetAutoDelete(true)
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ammo_check_hud.xml")
+
+	self.root = self.xml:InitStatic("marker", self)
+	self.box = wpn_hud_3d.init_bracket_box(self.xml, self.root, "marker")
+
+	self.main_sh = self.xml:InitTextWnd("marker:main_text_sh", self.root)
+	self.main    = self.xml:InitTextWnd("marker:main_text", self.root)
+	self.sub_sh  = self.xml:InitTextWnd("marker:sub_text_sh", self.root)
+	self.sub     = self.xml:InitTextWnd("marker:sub_text", self.root)
+
+	local mf = get_main_font()
+	local sf = get_sub_font()
+	if mf then
+		self.main_sh:SetFont(mf)
+		self.main:SetFont(mf)
+	end
+	if sf then
+		self.sub_sh:SetFont(sf)
+		self.sub:SetFont(sf)
+	end
+
+	self.root:Show(false)
+end
+
+function AmmoCheckHUD:__finalize()
+end
+
+function AmmoCheckHUD:Update()
+	CUIScriptWnd.Update(self)
+	-- Arena actor callbacks run at 10 Hz; bone tracking must follow rendered frames.
+	if wpn_hud_3d.is_multiplayer() then update() end
+end
+
+function AmmoCheckHUD:HideMarker()
+	if self.root and self.root:IsShown() then
+		self.root:Show(false)
+	end
+end
+
+function AmmoCheckHUD:ApplyDisplay(main_txt, sub_txt, br, bg, bb, tr, tg, tb, alpha_01)
+	local asp = wpn_hud_3d.get_aspect_comp()
+	local sc = wpn_hud_3d.clamp(cfg.box_scale or 1.0, 0.6, 2.0)
+
+	local has_sub = (sub_txt ~= nil and sub_txt ~= "")
+	local main_chars = wpn_hud_3d.utf8_len(main_txt)
+	local sub_chars = has_sub and wpn_hud_3d.utf8_len(sub_txt) or 0
+
+	local req_main_w = main_chars * 8.2 + 18
+	local req_sub_w = has_sub and (sub_chars * 6.8 + 16) or 0
+	local visual_w = math.max(54, req_main_w, req_sub_w) * sc
+	local w = visual_w / asp
+	local h = (has_sub and 40 or 28) * sc
+
+	self.root:SetWndSize(vector2():set(w, h))
+
+	local base_bg_a = wpn_hud_3d.clamp(cfg.bg_opacity or 135, 0, 255)
+	local border_a = math.floor(235 * alpha_01 + 0.5)
+	local bg_a = math.floor(base_bg_a * alpha_01 + 0.5)
+	wpn_hud_3d.update_bracket_box(self.box, w, h, cfg.box_style, cfg.border_thickness, asp, br, bg, bb, border_a, cfg.bg_style, bg_a)
+
+	local main_h = (has_sub and 20 * sc or h)
+	self.main_sh:SetWndPos(vector2():set(1, (has_sub and 2 * sc or 0) + 1))
+	self.main_sh:SetWndSize(vector2():set(w, main_h))
+	self.main:SetWndPos(vector2():set(0, has_sub and 2 * sc or 0))
+	self.main:SetWndSize(vector2():set(w, main_h))
+
+	if state.last_main ~= main_txt then
+		self.main_sh:SetText(main_txt)
+		self.main:SetText(main_txt)
+		state.last_main = main_txt
+	end
+
+	local txt_a = math.floor(255 * alpha_01 + 0.5)
+	local sh_a = math.floor(225 * alpha_01 + 0.5)
+	self.main_sh:SetTextColor(GetARGB(sh_a, 0, 0, 0))
+	self.main:SetTextColor(GetARGB(txt_a, tr, tg, tb))
+	self.main_sh:Show(true)
+	self.main:Show(true)
+
+	if has_sub then
+		local sub_y = 20 * sc
+		local sub_h = 16 * sc
+		self.sub_sh:SetWndPos(vector2():set(1, sub_y + 1))
+		self.sub_sh:SetWndSize(vector2():set(w, sub_h))
+		self.sub:SetWndPos(vector2():set(0, sub_y))
+		self.sub:SetWndSize(vector2():set(w, sub_h))
+
+		if state.last_sub ~= sub_txt then
+			self.sub_sh:SetText(sub_txt)
+			self.sub:SetText(sub_txt)
+			state.last_sub = sub_txt
+		end
+
+		self.sub_sh:SetTextColor(GetARGB(sh_a, 0, 0, 0))
+		self.sub:SetTextColor(GetARGB(txt_a, 255, 255, 255))
+		self.sub_sh:Show(true)
+		self.sub:Show(true)
+	else
+		self.sub_sh:Show(false)
+		self.sub:Show(false)
+		state.last_sub = nil
+	end
+
+	return w, h
+end
+
+function ensure_hud()
+	if HUD == nil and get_hud() then
+		HUD = AmmoCheckHUD()
+		get_hud():AddDialogToRender(HUD)
+	end
+end
+
+function destroy_hud()
+	stop_display()
+	if HUD ~= nil then
+		local hud = get_hud()
+		if hud then hud:RemoveDialogToRender(HUD) end
+		HUD = nil
+	end
+end
+
+function stop_display()
+	state.active = false
+	state.locked_bone = nil
+	state.has_valid_pos = false
+	state.ema.x = nil
+	state.ema.y = nil
+	if HUD then
+		HUD:HideMarker()
+	end
+end
+
+local function compute_duration_and_mystery(opts)
+	local min_ms = math.max(500, (cfg.min_duration or 2.0) * 1000)
+	local dur_ms
+	if opts.duration then
+		dur_ms = opts.duration * 1000
+	elseif cfg.auto_duration then
+		if state.motion_ms and state.motion_ms > 0 then
+			dur_ms = math.max(state.motion_ms, min_ms)
+		else
+			dur_ms = min_ms
+		end
+	else
+		dur_ms = (cfg.duration or 1.0) * 1000
+	end
+
+	state.duration_ms = dur_ms
+	local raw_mys = (cfg.mystery_delay or 0.7) * 1000
+	state.mystery_ms = math.min(raw_mys, math.max(150, dur_ms * 0.45))
+end
+
+function set_motion_duration(wpn_id, motion_ms, anm_name)
+	if not state.active or not wpn_id or state.wpn_id ~= wpn_id then return end
+	if type(motion_ms) == "number" and motion_ms > 0 then
+		state.motion_ms = motion_ms
+		compute_duration_and_mystery({})
+		if cfg.debug_bones then
+			printf("%s", string.format("![WPN_HUD_3D] Motion resolved: %s | anim_len=%.0fms | final_dur=%.0fms",
+				tostring(anm_name), motion_ms, state.duration_ms))
+		end
+	end
+end
+
+function show_check(data, opts)
+	if not data then return end
+	reload_settings()
+	ensure_hud()
+
+	opts = opts or {}
+	local wpn = opts.weapon
+	local tg = time_global()
+	local wpn_id = wpn and wpn:id() or nil
+	local new_is_inspect = (opts.is_inspect == true)
+	local new_prefer_mag = (opts.prefer_mag ~= false)
+	local same_active_wpn = (state.active and wpn_id ~= nil and state.wpn_id == wpn_id and state.has_valid_pos
+		and state.prefer_mag == new_prefer_mag and state.is_inspect == new_is_inspect)
+
+	state.active = true
+	state.data = data
+	state.wpn_id = wpn_id
+	state.wpn_sec = wpn and wpn:section() or nil
+	state.wpn_cat = wpn and wpn_hud_3d.get_weapon_category(wpn) or "rifle"
+	state.prefer_mag = new_prefer_mag
+	state.is_inspect = new_is_inspect
+	state.anchor_mode = (opts.force_static or not cfg.enable_3d or not wpn) and "static_bottom" or "bone"
+	state.start_tg = tg
+	state.last_tg = tg
+	state.fade_start_tg = nil
+	state.last_main = nil
+	state.last_sub = nil
+	state.motion_ms = opts.motion_ms
+	state.has_anim = (opts.has_anim == true)
+	state.debug_logged = false
+
+	if not same_active_wpn then
+		state.used_mag_bone = false
+		state.locked_bone = nil
+		state.locked_recv_centered = false
+		state.has_valid_pos = false
+		state.ema.x = nil
+		state.ema.y = nil
+		state.last_valid_x = 512
+		state.last_valid_y = 670
+	end
+
+	local use_mys = cfg.mystery_phase and (opts.use_mystery ~= false) and (state.anchor_mode == "bone")
+	state.revealed = not use_mys
+
+	compute_duration_and_mystery(opts)
+
+	if cfg.debug_bones and state.anchor_mode == "static_bottom" then
+		printf("%s", "![WPN_HUD_3D] === AmmoCheck (static_bottom) ===")
+		printf("%s", string.format("![WPN_HUD_3D] Weapon: %s | has_anim=%s | dur=%.0fms | %s",
+			tostring(state.wpn_sec), tostring(state.has_anim), state.duration_ms, tostring(data.dbg_ammo or "")))
+		state.debug_logged = true
+	end
+end
+
+local function build_texts_and_colors()
+	local d = state.data
+	if not state.revealed then
+		return "???", nil, 235, 235, 210, 235, 235, 210
+	end
+
+	local br, bg, bb = 235, 235, 235
+	local tr, tg, tb = 235, 235, 235
+	if cfg.use_color or d.force_color then
+		br, bg, bb = d.r, d.g, d.b
+		tr = d.text_r or d.r
+		tg = d.text_g or d.g
+		tb = d.text_b or d.b
+	else
+		tr = d.text_r or 235
+		tg = d.text_g or 235
+		tb = d.text_b or 235
+	end
+
+	if d.is_alert then
+		local sub = nil
+		if (not d.no_sub) and (cfg.display_style == 2 or cfg.display_style == 3) and d.ammo_text and d.ammo_text ~= "" then
+			sub = d.ammo_text
+		end
+		return d.alert_text, sub, br, bg, bb, tr, tg, tb
+	end
+
+	local main_txt
+	if cfg.display_style == 1 or cfg.display_style == 3 then
+		main_txt = d.word_text
+	else
+		main_txt = d.count_text
+	end
+
+	local sub_txt = nil
+	if (cfg.display_style == 2 or cfg.display_style == 3) and d.ammo_text and d.ammo_text ~= "" then
+		sub_txt = d.ammo_text
+	end
+
+	return main_txt, sub_txt, br, bg, bb, tr, tg, tb
+end
+
+function update()
+	if not state.active or not HUD then return end
+
+	if not wpn_hud_3d.is_hud_visible() then
+		HUD:HideMarker()
+		return
+	end
+
+	local tg = time_global()
+	local dt_ms = state.last_tg and wpn_hud_3d.clamp(tg - state.last_tg, 1, 100) or 16
+	state.last_tg = tg
+
+	local elapsed = tg - state.start_tg
+
+	if not state.revealed and elapsed >= state.mystery_ms then
+		state.revealed = true
+		state.last_main = nil
+	end
+
+	local active_wpn = db.actor:active_item()
+	if wpn_hud_3d.is_multiplayer() and state.wpn_id and
+		not (active_wpn and active_wpn:id() == state.wpn_id) then
+		stop_display()
+		return
+	end
+	local fade_in_ms = 100
+	local fade_out_ms = 220
+
+	if state.anchor_mode == "bone" then
+		if not (active_wpn and state.wpn_id and active_wpn:id() == state.wpn_id) then
+			stop_display()
+			return
+		end
+
+		local wpn_state = active_wpn:get_state()
+		if wpn_state == 2 or wpn_state == 7 then
+			stop_display()
+			return
+		end
+
+		if not state.fade_start_tg then
+			local target_fade_start = math.max(150, state.duration_ms - fade_out_ms)
+			if cfg.auto_duration and state.has_anim and (not state.motion_ms or state.motion_ms <= 0) then
+				if (elapsed >= target_fade_start and wpn_state ~= 4) or (elapsed >= math.max(state.duration_ms, 4500)) then
+					state.fade_start_tg = tg
+				end
+			else
+				if elapsed >= target_fade_start then
+					state.fade_start_tg = tg
+				end
+			end
+		end
+	else
+		if not state.fade_start_tg then
+			local target_fade_start = math.max(150, state.duration_ms - fade_out_ms)
+			if elapsed >= target_fade_start then
+				state.fade_start_tg = tg
+			end
+		end
+	end
+
+	local alpha = 1.0
+	if elapsed < fade_in_ms then
+		alpha = elapsed / fade_in_ms
+	elseif state.fade_start_tg then
+		local f_elapsed = tg - state.fade_start_tg
+		if f_elapsed >= fade_out_ms then
+			stop_display()
+			return
+		end
+		alpha = 1.0 - (f_elapsed / fade_out_ms)
+	end
+	alpha = wpn_hud_3d.clamp(alpha, 0.0, 1.0)
+
+	local main_txt, sub_txt, br, bg, bb, tr, tgr, tb = build_texts_and_colors()
+	local box_w, box_h = HUD:ApplyDisplay(main_txt, sub_txt, br, bg, bb, tr, tgr, tb, alpha)
+
+	local cx, cy
+	if state.anchor_mode == "bone" and active_wpn then
+		local vec, is_mag, bname, is_recv_centered
+		if state.is_inspect then
+			vec, bname = wpn_hud_3d.get_inspect_hud_screen_pos(active_wpn, state.locked_bone)
+			is_mag = false
+			is_recv_centered = true
+		else
+			vec, is_mag, bname, is_recv_centered = wpn_hud_3d.get_ammo_hud_screen_pos(
+				active_wpn, state.prefer_mag, cfg.smart_body_adjust, state.locked_bone
+			)
+		end
+
+		if vec and not state.locked_bone then
+			if (not state.prefer_mag) or state.is_inspect or is_mag or state.revealed then
+				state.locked_bone = bname
+				state.locked_recv_centered = (is_recv_centered == true)
+			end
+		end
+
+		if cfg.debug_bones and not state.debug_logged and (state.locked_bone or is_mag or state.revealed) then
+			state.debug_logged = true
+			local tag = state.is_inspect and "InspectReady" or "AmmoCheck"
+			local pos_str = vec and string.format("%.0f,%.0f", vec.x, vec.y) or "nil"
+			local dbg_a = state.data and state.data.dbg_ammo or ""
+			local info = string.format("pos=(%s) | recv_centered=%s | motion=%sms | dur=%.0fms | %s",
+				pos_str, tostring(is_recv_centered == true),
+				state.motion_ms and string.format("%.0f", state.motion_ms) or "nil",
+				state.duration_ms, dbg_a)
+			wpn_hud_3d.debug_dump_weapon_bones(active_wpn, bname, is_mag, tag, info)
+		end
+
+		if is_mag then
+			state.used_mag_bone = true
+		end
+
+		if vec and not (state.used_mag_bone and not is_mag) then
+			local ov_ox, ov_oy, has_ov_off = wpn_hud_3d.get_override_offset(state.wpn_sec, false)
+			local ox, oy = 0, 0
+			if has_ov_off then
+				ox = ov_ox
+				oy = ov_oy
+			elseif state.is_inspect then
+				ox = 0
+				oy = -18
+			elseif is_mag then
+				ox = cfg.mag_offset_x or 0
+				oy = cfg.mag_offset_y or 0
+			else
+				local cat_off = cfg.body_offsets[state.wpn_cat] or cfg.body_offsets.rifle
+				local bx = cat_off and cat_off.x or -50
+				local by = cat_off and cat_off.y or -150
+				if is_recv_centered then
+					bx = bx + 50
+					by = by + 150 - 55
+				end
+				ox = bx
+				oy = by
+			end
+			local sx, sy = wpn_hud_3d.ema_smooth(state.ema, vec.x + ox, vec.y + oy, dt_ms, cfg.smooth_tau)
+			state.last_valid_x = sx
+			state.last_valid_y = sy
+			state.has_valid_pos = true
+			cx, cy = sx, sy
+		elseif state.has_valid_pos then
+			cx, cy = state.last_valid_x, state.last_valid_y
+		else
+			HUD:HideMarker()
+			return
+		end
+	else
+		cx = 512
+		cy = 675
+	end
+
+	local px = wpn_hud_3d.clamp(cx - box_w * 0.5, 12, 1012 - box_w)
+	local py = wpn_hud_3d.clamp(cy - box_h * 0.5, 12, 756 - box_h)
+
+	HUD.root:SetWndPos(vector2():set(math.floor(px + 0.5), math.floor(py + 0.5)))
+	if not HUD.root:IsShown() then
+		HUD.root:Show(true)
+	end
+end

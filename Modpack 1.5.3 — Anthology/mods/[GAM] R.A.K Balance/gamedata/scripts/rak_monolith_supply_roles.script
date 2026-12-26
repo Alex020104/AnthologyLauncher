@@ -1,0 +1,191 @@
+-- Infer services from character metadata and dialogs, including newly added addons.
+local profiles = {}
+local profile_count = 0
+local S = rak_monolith_supply
+
+local function normalize(text)
+    local s = tostring(text or "")
+    -- Character XMLs in this pack mix UTF-8 and CP1251. Compare both as CP1251.
+    s = s:gsub("\208([\144-\191])", function(c) return string.char(c:byte() + 48) end)
+    s = s:gsub("\209([\128-\143])", function(c) return string.char(c:byte() + 112) end)
+    s = s:gsub("\208\129", "\168"):gsub("\209\145", "\184")
+    s = s:lower():gsub("[\192-\223]", function(c) return string.char(c:byte() + 32) end)
+    return s:gsub("\168", "\184")
+end
+
+local function words(text, role)
+    text = normalize(text)
+    for _, word in ipairs(S.split(S.value("role_words", role, ""))) do
+        if word ~= "" and text:find(normalize(word), 1, true) then return true end
+    end
+    return false
+end
+
+local function profile(id)
+    if not profiles[id] and profile_count < 16384 then
+        profiles[id] = {}
+        profile_count = profile_count + 1
+    end
+    return profiles[id] or {}
+end
+
+function character(id, data)
+    if type(id) ~= "string" or type(data) ~= "table" then return end
+    local p = profile(id)
+    local text = id .. " " .. tostring(data.bio or "") .. " " .. tostring(data.name or "")
+    if game and game.translate_string then
+        text = text .. " " .. game.translate_string(data.bio or "") .. " " .. game.translate_string(data.name or "")
+    end
+    for _, role in ipairs({"commander", "medic", "mechanic", "trader"}) do
+        p[role] = p[role] or words(text, role)
+    end
+    p.commander_title = words(id .. " " .. tostring(data.name or ""), "commander")
+    p.mechanic = p.mechanic or data.mechanic_mode == true or tonumber(data.mechanic_mode) == 1
+end
+
+function character_dialogs(id, list)
+    if type(id) ~= "string" then return end
+    local p = profile(id)
+    for _, dialog in ipairs(list:get_dialogs()) do
+        if dialog == "dm_init_mechanic" or dialog == "dm_tech_repair" then p.mechanic = true end
+        if dialog == "dm_init_medic" or dialog == "dm_medic_general" or dialog:find("health_care", 1, true) then p.medic = true end
+        if dialog == "dm_init_trader" or dialog == "dm_init_batender" then p.shop = true end
+    end
+    -- Inject for all profiles: community and role are evaluated on the live NPC.
+    if S.enabled() then
+        list:add("rak_ms_request")
+        list:add("rak_ms_collect")
+        list:add("rak_ms_heal")
+        list:add("rak_ms_upgrade")
+    end
+end
+
+local function npc_profile(npc)
+    local id = npc:profile_name()
+    local p = profiles[id] or {}
+    local found = {}
+    local text = id .. " " .. npc:section() .. " " .. npc:name()
+    for _, role in ipairs({"commander", "medic", "mechanic", "trader"}) do
+        found[role] = p[role] or words(text, role)
+    end
+    found.trader = found.trader or (p.shop and not found.medic and not found.mechanic and not found.commander)
+    if level and level.map_has_object_spot then
+        found.medic = found.medic or level.map_has_object_spot(npc:id(), "ui_pda2_medic_location") ~= 0
+        found.mechanic = found.mechanic or level.map_has_object_spot(npc:id(), "ui_pda2_mechanic_location") ~= 0
+        found.trader = found.trader or level.map_has_object_spot(npc:id(), "ui_pda2_trader_location") ~= 0
+    end
+    found.commander_title = p.commander_title or words(id .. " " .. npc:section(), "commander")
+    return found
+end
+
+function has_role(npc, role)
+    if npc and IsStalker and not IsStalker(npc) then return false end
+    if not npc or not npc.alive or not npc:alive() or not npc.profile_name then return false end
+    if npc:character_community() ~= "monolith" then return false end
+    return npc_profile(npc)[role] or false
+end
+
+local function squad_of(npc)
+    if get_object_squad then return get_object_squad(npc) end
+end
+
+local function smart_of(npc)
+    local sim = alife and alife()
+    if not sim then return nil end
+    local se = sim and sim:object(npc:id())
+    local id = se and se.smart_terrain_id and se:smart_terrain_id()
+    local smart = id and id ~= 65535 and sim:object(id)
+    if smart then return smart end
+    local squad = squad_of(npc)
+    id = squad and squad.smart_id
+    smart = id and id ~= 65535 and sim:object(id)
+    if not smart then
+        id = squad and squad.assigned_target_id
+        smart = id and sim:object(id)
+    end
+    -- A marching squad's distant objective is not its current base.
+    if smart and smart.position and npc:position():distance_to_sqr(smart.position) <= S.number("settings", "base_radius", 85, 10, 300)^2 then
+        return smart
+    end
+end
+
+function base(npc)
+    if not npc or not level or not level.name then return nil end
+    local smart, pos = smart_of(npc), npc:position()
+    return {smart = smart and smart:name() or "", level = level.name(), x = pos.x, y = pos.y, z = pos.z}
+end
+
+function valid_base(b)
+    if type(b) ~= "table" or type(b.smart) ~= "string" or type(b.level) ~= "string" then return false end
+    for _, k in ipairs({"x", "y", "z"}) do
+        if type(b[k]) ~= "number" or b[k] ~= b[k] or math.abs(b[k]) > 100000 then return false end
+    end
+    return #b.smart <= 256 and #b.level <= 128
+end
+
+function copy_base(b)
+    return {smart = b.smart, level = b.level, x = b.x, y = b.y, z = b.z}
+end
+
+function base_owned(b)
+    if not valid_base(b) then return false end
+    if b.smart ~= "" and SIMBOARD and SIMBOARD.smarts_by_names then
+        local smart = SIMBOARD.smarts_by_names[b.smart]
+        if smart and smart.owning_faction and smart.owning_faction ~= "none" then
+            return smart.owning_faction == "monolith"
+        end
+        if _G.WARFARE then return false end
+    end
+    return true
+end
+
+function matches_base(npc, b)
+    if not valid_base(b) or not level or not level.name or level.name() ~= b.level then return false end
+    local smart = smart_of(npc)
+    if smart and b.smart ~= "" then return smart:name() == b.smart end
+    local pos = npc:position()
+    local d = (pos.x - b.x)^2 + (pos.y - b.y)^2 + (pos.z - b.z)^2
+    return d <= S.number("settings", "base_radius", 85, 10, 300)^2
+end
+
+local function commander_score(npc)
+    local r = npc_profile(npc)
+    if r.commander_title then return 4 end
+    -- Task givers and traders are not base leaders, even if the task manager calls them honchos.
+    if r.medic or r.mechanic or r.trader then return 0 end
+    if r.commander then return 3 end
+    local tasks = rawget(_G, "axr_task_manager")
+    if tasks and tasks.drx_sl_main_honcho_table
+        and tasks.drx_sl_main_honcho_table.monolith == npc:profile_name() then return 2 end
+    if _G.WARFARE and S.option("warfare_squad_commanders", true) and not r.medic and not r.mechanic and not r.trader then
+        local squad, smart = squad_of(npc), smart_of(npc)
+        return squad and squad:commander_id() == npc:id() and smart and smart.owning_faction == "monolith"
+            and smart.props and (tonumber(smart.props.base) or 0) > 0 and 1 or 0
+    end
+    return 0
+end
+
+function is_commander(npc)
+    if not S.eligible(npc) or commander_score(npc) == 0 then return false end
+    local b = base(npc)
+    if not b or not base_owned(b) then return false end
+    local best, complete = find_service(b, "commander")
+    return complete and best and best:id() == npc:id() or false
+end
+
+function find_service(b, role)
+    -- Bounded scan for requisitions and medical pickup fallback; never actor_on_update.
+    local count, best, best_id, best_score = 0, nil, math.huge, 0
+    for id, storage in pairs(db.storage or {}) do
+        count = count + 1
+        if count > 4096 then S.report("Online NPC scan limit reached"); return best, false end
+        local npc = storage.object
+        if npc and type(id) == "number" and S.eligible(npc) and matches_base(npc, b) then
+            local score = role == "commander" and commander_score(npc) or (has_role(npc, role) and 1 or 0)
+            if score > 0 and (score > best_score or (score == best_score and id < best_id)) then
+                best, best_id, best_score = npc, id, score
+            end
+        end
+    end
+    return best, true
+end

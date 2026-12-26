@@ -1,0 +1,143 @@
+--[[
+  GENESIS Cold System Overhaul v1.47 - timed consumable effects
+
+  Every warming/chilling or fever-curing item now works over time instead of
+  instantly. An effect delivers its total evenly over its duration:
+      rate = total / duration      (cold points/s, fever points/s)
+
+  Stacking
+    stack = false (default): the same key doesn't stack. Using the same item
+      again while it works keeps whichever is stronger and restarts the
+      timer; it never adds up (5 tablets of Ibuprofen = 1 tablet).
+    stack = true: every use is its own effect (smokes), up to `max` of the
+      same kind at once; a new one replaces the oldest.
+    Different items always add up, but all consumable WARMING together is
+    held to cold_system_balance.WARM_RATE_CAP points per second.
+
+  Effects live in Cold System's save table (cold.fx), stored as seconds
+  left, so they survive save/load. xrRazom: each player's own table.
+
+  Author: GENESIS
+]]
+
+local function B() return cold_system_balance end
+
+local function store()
+	local cs = rawget(_G, "cold_system") or cold_system
+	local c = cs and cs.cold
+	if type(c) ~= "table" then return nil end
+	if type(c.fx) ~= "table" then c.fx = {} end
+	return c.fx
+end
+
+-- for tests / other modules: use a given table instead of cold.fx
+local override
+function use_table(t) override = t end
+local function fx() return override or store() end
+
+local function free_key(t, base)
+	local n = 1
+	while t[base .. "#" .. n] do n = n + 1 end
+	return base .. "#" .. n
+end
+
+-- add(key, { cold = points (+ warms, - chills), fever = points,
+--            time = seconds, kind = "alcohol"|"hot"|"med"|"smoke"|"drug",
+--            stack = bool, max = n })  -> true if applied
+function add(key, o)
+	local t = fx()
+	if not (t and key and o) then return false end
+	local time = math.max(1, tonumber(o.time) or 60)
+	local cold = tonumber(o.cold) or 0
+	local fever = math.max(0, tonumber(o.fever) or 0)
+	if cold == 0 and fever == 0 then return false end
+	local kind = o.kind or "misc"
+
+	if o.stack then
+		if o.max then
+			local n, oldest, left = 0, nil, nil
+			for k, e in pairs(t) do
+				if e.k == kind then
+					n = n + 1
+					if not left or e.left < left then oldest, left = k, e.left end
+				end
+			end
+			if n >= o.max and oldest then t[oldest] = nil end
+		end
+		t[free_key(t, key)] = { k = kind, c = cold / time, f = fever / time, left = time }
+		return true
+	end
+
+	local cur = t[key]
+	if cur and cur.left > 0 then
+		local rem_c = cur.c * cur.left
+		local rem_f = cur.f * cur.left
+		if math.abs(rem_c) >= math.abs(cold) and rem_f >= fever then
+			return false -- still working and at least as strong: nothing added
+		end
+		if math.abs(rem_c) > math.abs(cold) then cold = rem_c end
+		if rem_f > fever then fever = rem_f end
+		time = math.max(time, cur.left)
+	end
+	t[key] = { k = kind, c = cold / time, f = fever / time, left = time }
+	return true
+end
+
+-- Advance all effects by dt seconds. Returns cold points to REMOVE
+-- (negative = chill added) and fever points to remove.
+function tick(dt)
+	local t = fx()
+	if not (t and dt and dt > 0) then return 0, 0 end
+	local warm, chill, fever = 0, 0, 0
+	for k, e in pairs(t) do
+		local step = math.min(dt, e.left or 0)
+		if step > 0 then
+			if e.c > 0 then warm = warm + e.c * step else chill = chill - e.c * step end
+			fever = fever + (e.f or 0) * step
+		end
+		e.left = (e.left or 0) - dt
+		if e.left <= 0 then t[k] = nil end
+	end
+	local cap = (B() and B().WARM_RATE_CAP or 10) * dt
+	if warm > cap then warm = cap end
+	return warm - chill, fever
+end
+
+local function match(e, kinds)
+	if not kinds then return true end
+	if type(kinds) == "string" then return e.k == kinds end
+	return kinds[e.k] and true or false
+end
+
+-- Warming in cold points/s from effects of these kinds (string, set or nil = all).
+function heat(kinds)
+	local t = fx()
+	if not t then return 0 end
+	local s = 0
+	for _, e in pairs(t) do
+		if e.left > 0 and e.c > 0 and match(e, kinds) then s = s + e.c end
+	end
+	return s
+end
+
+-- Is any effect of these kinds running?
+function active(kinds)
+	local t = fx()
+	if not t then return false end
+	for _, e in pairs(t) do
+		if e.left > 0 and match(e, kinds) then return true end
+	end
+	return false
+end
+
+function count(kinds)
+	local t = fx()
+	local n = 0
+	if t then for _, e in pairs(t) do if e.left > 0 and match(e, kinds) then n = n + 1 end end end
+	return n
+end
+
+function clear()
+	local t = fx()
+	if t then for k in pairs(t) do t[k] = nil end end
+end

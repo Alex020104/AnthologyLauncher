@@ -1,0 +1,545 @@
+-- Полная русская озвучка и английский текст для Антологии 2.1 - 2.2 by Nizrim, 2026
+-- =====================================================================
+-- НАСТРОЙКИ КВЕСТА
+-- =====================================================================
+local PPD_BOX_NAME  = "esc_recover_item_4_corpse" -- Постоянный ящик на юго-восточном ППД
+local PPD_LEVEL     = "l01_escape"
+
+-- Переменные сохранения квеста
+local pb_data = {
+    stage           = 0,
+    case_box_id     = nil,
+    start_gt        = nil,
+    timer_type      = nil, -- "new_game_24h", "existing_save_5min", "case_2h", "courier_10h", "sakh_24h", "market_48h"
+    timer_target_gt = nil,
+    market_unlocked = false,
+}
+
+-- =====================================================================
+-- ОЗВУЧКА ДИАЛОГОВ С МНОГОШАГОВОЙ ОЧЕРЕДЬЮ (ДЛЯ NPC И ГЛАВНОГО ГЕРОЯ)
+-- =====================================================================
+local current_dlg_snd   = nil
+local dlg_voice_queue   = {}
+local last_enqueue_tg   = 0
+
+local function stop_dlg_voice()
+    dlg_voice_queue = {}
+    if current_dlg_snd and current_dlg_snd:playing() then
+        current_dlg_snd:stop()
+    end
+    current_dlg_snd = nil
+end
+
+local function start_sound_now(snd_name)
+    if not snd_name or not db.actor then return end
+    local snd = sound_object("characters_voice\\scenario\\powerbank\\" .. snd_name)
+    if snd then
+        current_dlg_snd = snd
+        snd:play(db.actor, 0, sound_object.s2d)
+    end
+end
+
+local function play_dlg_voice(snd_name)
+    if not snd_name or not db.actor then return end
+    local now = time_global()
+
+    if (now - last_enqueue_tg) > 150 then
+        stop_dlg_voice()
+    end
+    last_enqueue_tg = now
+
+    if current_dlg_snd and current_dlg_snd:playing() then
+        table.insert(dlg_voice_queue, snd_name)
+    else
+        start_sound_now(snd_name)
+    end
+end
+
+local function update_dlg_voice()
+    if #dlg_voice_queue > 0 and (not current_dlg_snd or not current_dlg_snd:playing()) then
+        local next_snd = table.remove(dlg_voice_queue, 1)
+        start_sound_now(next_snd)
+    end
+end
+
+-- Озвучка реплик Сидоровича и ГГ в ветке Сидоровича
+function say_sid_start_0()          play_dlg_voice("gg_pb_sid_start_0") end
+function say_sid_start_1()          play_dlg_voice("sid_pb_start_1") end
+function say_sid_start_2()          play_dlg_voice("gg_pb_sid_start_2") end
+function say_sid_start_3()          play_dlg_voice("gg_pb_sid_start_3") end
+function say_sid_start_4()          play_dlg_voice("sid_pb_start_4") end
+function say_sid_start_5()          play_dlg_voice("sid_pb_start_5") end
+function say_sid_return_0()         play_dlg_voice("gg_pb_sid_return_0") end
+function say_sid_deliver_0()        play_dlg_voice("gg_pb_sid_deliver_0") end
+function say_sid_deliver_1()        play_dlg_voice("sid_pb_deliver_1") end
+function say_sid_inspect_0()        play_dlg_voice("gg_pb_sid_inspect_0") end
+function say_sid_inspect_1()        play_dlg_voice("sid_pb_inspect_1") end
+function say_sid_inspect_2()        play_dlg_voice("gg_pb_sid_inspect_2") end
+function say_sid_inspect_3()        play_dlg_voice("sid_pb_inspect_3") end
+function say_sid_inspect_4()        play_dlg_voice("gg_pb_sid_inspect_4") end
+function say_sid_options_5()        play_dlg_voice("sid_pb_options_5") end
+function say_sid_branch_a_6()       play_dlg_voice("gg_pb_sid_branch_a_6") end
+function say_sid_branch_b_7()       play_dlg_voice("gg_pb_sid_branch_b_7") end
+function say_sid_buy_0()            play_dlg_voice("gg_pb_sid_buy_0") end
+function say_sid_buy_1()            play_dlg_voice("sid_pb_buy_1") end
+function say_sid_buy_yes_2()        play_dlg_voice("gg_pb_sid_buy_yes_2") end
+function say_sid_buy_no_3()         play_dlg_voice("gg_pb_sid_buy_no_3") end
+function say_sid_buy_no_4()         play_dlg_voice("sid_pb_buy_no_4") end
+
+-- Озвучка реплик Сахарова и ГГ в ветке Учёных
+function say_sakh_10k_0()           play_dlg_voice("gg_pb_sakh_10k_0") end
+function say_sakh_10k_1()           play_dlg_voice("sakh_pb_10k_1") end
+function say_sakh_10k_pay_2()       play_dlg_voice("gg_pb_sakh_10k_pay_2") end
+function say_sakh_10k_nomoney_3()   play_dlg_voice("gg_pb_sakh_10k_nomoney_3") end
+function say_sakh_10k_nomoney_4()   play_dlg_voice("sakh_pb_10k_nomoney_4") end
+function say_sakh_10k_return_0()    play_dlg_voice("gg_pb_sakh_10k_return_0") end
+function say_sakh_10k_unlock_5()    play_dlg_voice("sakh_pb_10k_unlock_5") end
+function say_sakh_25k_0()           play_dlg_voice("gg_pb_sakh_25k_0") end
+function say_sakh_25k_offer_1()     play_dlg_voice("sakh_pb_25k_offer_1") end
+function say_sakh_25k_pay_2()       play_dlg_voice("gg_pb_sakh_25k_pay_2") end
+function say_sakh_25k_nomoney_3()   play_dlg_voice("gg_pb_sakh_25k_nomoney_3") end
+function say_sakh_25k_nomoney_4()   play_dlg_voice("sakh_pb_25k_nomoney_4") end
+function say_sakh_25k_done_5()      play_dlg_voice("sakh_pb_25k_done_5") end
+function say_sakh_50k_ask_6()       play_dlg_voice("gg_pb_sakh_50k_ask_6") end
+function say_sakh_50k_pitch_7()     play_dlg_voice("sakh_pb_50k_pitch_7") end
+function say_sakh_50k_req_8()       play_dlg_voice("gg_pb_sakh_50k_req_8") end
+function say_sakh_50k_terms_9()     play_dlg_voice("sakh_pb_50k_terms_9") end
+function say_sakh_50k_accept_10()   play_dlg_voice("gg_pb_sakh_50k_accept_10") end
+function say_sakh_50k_refuse_11()   play_dlg_voice("gg_pb_sakh_50k_refuse_11") end
+function say_sakh_50k_refuse_12()   play_dlg_voice("sakh_pb_50k_refuse_12") end
+function say_sakh_50k_start_13()    play_dlg_voice("sakh_pb_50k_start_13") end
+function say_sakh_50k_deliver_0()   play_dlg_voice("gg_pb_sakh_50k_deliver_0") end
+function say_sakh_50k_craft_1()     play_dlg_voice("sakh_pb_50k_craft_1") end
+function say_sakh_50k_thanks_2()    play_dlg_voice("gg_pb_sakh_50k_thanks_2") end
+function say_sakh_50k_bye_3()       play_dlg_voice("sakh_pb_50k_bye_3") end
+
+-- Озвучка реплик в диалоге с техниками
+function say_tech_dlg_0()           play_dlg_voice("gg_pb_tech_dlg_0") end
+function say_tech_dlg_1()           play_dlg_voice("tech_pb_dlg_1") end
+function say_tech_dlg_2()           play_dlg_voice("gg_pb_tech_dlg_2") end
+function say_tech_dlg_3()           play_dlg_voice("gg_pb_tech_dlg_3") end
+function say_tech_dlg_4()           play_dlg_voice("tech_pb_dlg_4") end
+
+-- =====================================================================
+-- ПРОВЕРКА СНА ГГ (ДЛЯ ОТЛОЖЕННЫХ СМС ПОСЛЕ ПРОБУЖДЕНИЯ)
+-- =====================================================================
+local wake_delay_tg = nil
+
+local function is_actor_sleeping()
+    if not db.actor then return false end
+    if has_alife_info("actor_is_sleeping") then
+        return true
+    end
+    if ui_sleep_dialog and ui_sleep_dialog.GUI and ui_sleep_dialog.GUI:IsShown() then
+        return true
+    end
+    if soulslike_sleep_dialog and soulslike_sleep_dialog.GUI and soulslike_sleep_dialog.GUI:IsShown() then
+        return true
+    end
+    return false
+end
+
+-- =====================================================================
+-- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВРЕМЕНИ И СМС
+-- =====================================================================
+local function get_now_gt()
+    return game.get_game_time()
+end
+
+local function gt_to_table(gt)
+    if not gt then return nil end
+    local Y, M, D, h, m, s, ms = gt:get()
+    return {Y = Y, M = M, D = D, h = h, m = m, s = s, ms = ms}
+end
+
+local function table_to_gt(t)
+    if not t then return nil end
+    local gt = game.CTime()
+    gt:set(t.Y, t.M, t.D, t.h, t.m, t.s, t.ms)
+    return gt
+end
+
+local function set_game_timer(t_type, hours)
+    pb_data.timer_type = t_type
+    local target = get_now_gt()
+    local add_sec = game.CTime()
+    add_sec:setHMS(hours, 0, 0)
+    target:add(add_sec)
+    pb_data.timer_target_gt = gt_to_table(target)
+end
+
+local function set_game_timer_seconds(t_type, seconds)
+    pb_data.timer_type = t_type
+    local target = get_now_gt()
+    local add_sec = game.CTime()
+    local hours = math.floor(seconds / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
+    local secs = seconds % 60
+    add_sec:setHMS(hours, minutes, secs)
+    target:add(add_sec)
+    pb_data.timer_target_gt = gt_to_table(target)
+end
+
+local function send_radio_sms(sender_name, text_id, sound_path, icon)
+    local msg = game.translate_string(text_id)
+    local header = game.translate_string(sender_name)
+    db.actor:give_game_news(header, msg, icon or "ui_inGame2_PD_Lider", 0, 8000)
+    if sound_path then
+        local snd = sound_object(sound_path)
+        if snd then
+            snd:play(db.actor, 0, sound_object.s2d)
+        end
+    end
+end
+
+-- =====================================================================
+-- УПРАВЛЕНИЕ СТАДИЯМИ КВЕСТА (ДЛЯ tm_powerbank.ltx)
+-- =====================================================================
+function xr_conditions.pb_stage(actor, npc, p)
+    local req = tonumber(p[1]) or 0
+    return pb_data.stage == req
+end
+
+function xr_effects.pb_set_stage(actor, npc, p)
+    local new_stage = tonumber(p[1]) or 0
+    pb_data.stage = new_stage
+end
+
+local ppd_search_next_try = nil
+local function get_valid_ppd_box(allow_search)
+    if pb_data.case_box_id then
+        local saved_obj = alife_object(pb_data.case_box_id)
+        if saved_obj and saved_obj:section_name() == "inventory_box" and saved_obj:name() == PPD_BOX_NAME then
+            return saved_obj
+        end
+        pb_data.case_box_id = nil
+    end
+
+    if not allow_search then return nil end
+
+    local now = time_global()
+    if ppd_search_next_try and now < ppd_search_next_try then return nil end
+    ppd_search_next_try = now + 15000
+
+    local ok, by_name = pcall(function() return alife():object(PPD_BOX_NAME) end)
+    if ok and by_name and by_name:section_name() == "inventory_box" then
+        pb_data.case_box_id = by_name.id
+        return by_name
+    end
+    for i = 1, 65534 do
+        local se_obj = alife_object(i)
+        if se_obj and se_obj:section_name() == "inventory_box" and se_obj:name() == PPD_BOX_NAME then
+            pb_data.case_box_id = se_obj.id
+            return se_obj
+        end
+    end
+    return nil
+end
+
+function pb_get_ppd_target()
+    local box = get_valid_ppd_box(has_alife_info("pb_quest_start"))
+    if box then
+        return box.id
+    end
+    local sid_obj = get_story_object("esc_m_trader")
+    return sid_obj and sid_obj.id or nil
+end
+
+-- =====================================================================
+-- ТРИГГЕР СТАРТА И ПРОВЕРКА ИГРОВЫХ ТАЙМЕРОВ
+-- =====================================================================
+local function trigger_quest_start_sms()
+    if has_alife_info("pb_sms_sent") then return end
+    give_info("pb_sms_sent")
+    pb_data.stage = 0
+    pb_data.timer_type = nil
+    pb_data.timer_target_gt = nil
+    send_radio_sms("st_pb_sender_sidorovich", "st_pb_sms_sidor_start", "scenario\\powerbank\\sid_pb_sms_start", "ui_inGame2_sid")
+    task_manager.get_task_manager():give_task("pb_main_quest")
+end
+
+local function check_timers()
+    if is_actor_sleeping() then
+        wake_delay_tg = time_global() + 5000
+        return
+    end
+
+    if wake_delay_tg then
+        if time_global() < wake_delay_tg then
+            return
+        end
+        wake_delay_tg = nil
+    end
+
+    if not pb_data.timer_type or not pb_data.timer_target_gt then return end
+    local now = get_now_gt()
+    local target = table_to_gt(pb_data.timer_target_gt)
+    if now >= target then
+        local finished = pb_data.timer_type
+        pb_data.timer_type = nil
+        pb_data.timer_target_gt = nil
+
+        if finished == "new_game_24h" or finished == "existing_save_5min" then
+            trigger_quest_start_sms()
+
+        elseif finished == "case_2h" then
+            give_info("pb_case_opened")
+            send_radio_sms("st_pb_sender_sidorovich", "st_pb_sms_sidor_opened", "scenario\\powerbank\\sid_pb_case_opened", "ui_inGame2_sid")
+
+        elseif finished == "courier_10h" then
+            give_info("pb_courier_returned")
+            send_radio_sms("st_pb_sender_sidorovich", "st_pb_sms_sidor_courier", "scenario\\powerbank\\sid_pb_courier_back", "ui_inGame2_sid")
+
+        elseif finished == "sakh_24h" then
+            give_info("pb_sakh_25k_ready")
+            send_radio_sms("st_pb_sender_sakharov", "st_pb_sms_sakh_25k", "scenario\\powerbank\\sakh_pb_call_25k", "ui_inGame2_sakharov")
+
+        elseif finished == "market_48h" then
+            pb_data.market_unlocked = true
+            give_info("pb_market_unlocked")
+            send_radio_sms("st_pb_sender_sakharov", "st_pb_sms_sakh_network", "scenario\\powerbank\\sakharov_pb_network_news", "ui_inGame2_sakharov")
+        end
+    end
+end
+
+-- =====================================================================
+-- ПРОВЕРКИ УСЛОВИЙ ДЛЯ ДИАЛОГОВ (PRECONDITIONS)
+-- =====================================================================
+function has_military_case()
+    return db.actor:object("pb_military_case") ~= nil
+end
+
+function has_locked_10k()
+    return db.actor:object("pb_10000_locked") ~= nil
+end
+
+function has_10k_money()
+    return db.actor:money() >= 10000
+end
+
+function no_10k_money()
+    return db.actor:money() < 10000
+end
+
+function can_pay_sakh_10k()
+    return has_locked_10k() and has_10k_money()
+end
+
+function has_30k_money()
+    return db.actor:money() >= 30000
+end
+
+function no_30k_money()
+    return db.actor:money() < 30000
+end
+
+function can_upgrade_to_25k()
+    return db.actor:money() >= 20000 and db.actor:object("pb_10000_unlocked") ~= nil
+end
+
+function cannot_upgrade_to_25k()
+    return not can_upgrade_to_25k()
+end
+
+local function find_artefact_by_pattern(pattern)
+    local found_obj = nil
+    db.actor:iterate_inventory(function(temp, obj)
+        if not found_obj and obj and string.find(obj:section(), pattern) then
+            found_obj = obj
+        end
+    end, db.actor)
+    return found_obj
+end
+
+function can_complete_50k_quest()
+    local has_25k = db.actor:object("pb_25000_unlocked") ~= nil
+    local has_bat = find_artefact_by_pattern("af_dummy_battery") ~= nil
+    local has_gen = find_artefact_by_pattern("af_generator") ~= nil
+    local has_cash = db.actor:money() >= 30000
+    return has_25k and has_bat and (has_gen or has_cash)
+end
+
+function xr_conditions.pb_can_complete_50k()
+    return can_complete_50k_quest()
+end
+
+-- =====================================================================
+-- ДЕЙСТВИЯ В ДИАЛОГАХ (ACTIONS) И СПАВН КОФРА НА ППД
+-- =====================================================================
+function on_accept_start_quest()
+    local target_box = get_valid_ppd_box(true)
+    if target_box then
+        alife_create_item("pb_military_case", target_box)
+        pb_data.case_box_id = target_box.id
+    else
+        printf("[Powerbank Quest] Не найден ящик: %s", PPD_BOX_NAME)
+    end
+end
+
+function on_deliver_military_case()
+    local obj = db.actor:object("pb_military_case")
+    if obj then
+        alife_release(alife_object(obj:id()))
+    end
+    dialogs.relocate_money(db.actor, 3000, "in")
+    alife_create_item("vodka", db.actor)
+    alife_create_item("conserva", db.actor)
+    set_game_timer("case_2h", 2)
+end
+
+function on_choose_sidor_branch()
+    set_game_timer("courier_10h", 10)
+end
+
+function on_choose_science_branch()
+    alife_create_item("pb_10000_locked", db.actor)
+end
+
+function on_buy_charger_from_sidor()
+    dialogs.relocate_money(db.actor, 30000, "out")
+    alife_create_item("pb_10000_unlocked", db.actor)
+    set_game_timer("market_48h", 48)
+end
+
+function on_sakh_unlock_10k()
+    dialogs.relocate_money(db.actor, 10000, "out")
+    local obj = db.actor:object("pb_10000_locked")
+    if obj then
+        alife_release(alife_object(obj:id()))
+    end
+    alife_create_item("pb_10000_unlocked", db.actor)
+    set_game_timer("sakh_24h", 24)
+end
+
+function on_sakh_craft_25k()
+    dialogs.relocate_money(db.actor, 20000, "out")
+    local obj = db.actor:object("pb_10000_unlocked")
+    if obj then
+        alife_release(alife_object(obj:id()))
+    end
+    alife_create_item("pb_25000_unlocked", db.actor)
+end
+
+function on_start_50k_quest()
+end
+
+function on_complete_50k_quest()
+    local pb25 = db.actor:object("pb_25000_unlocked")
+    if pb25 then
+        alife_release(alife_object(pb25:id()))
+    end
+
+    local bat = find_artefact_by_pattern("af_dummy_battery")
+    if bat then
+        alife_release(alife_object(bat:id()))
+    end
+
+    local gen = find_artefact_by_pattern("af_generator")
+    if gen then
+        alife_release(alife_object(gen:id()))
+    else
+        dialogs.relocate_money(db.actor, 30000, "out")
+    end
+
+    alife_create_item("pb_50000_artefact", db.actor)
+    set_game_timer("market_48h", 48)
+end
+
+-- =====================================================================
+-- КОЛЛБЭКИ ДВИЖКА (ПОДБОР КОФРА, СТАРТОВЫЕ ТАЙМЕРЫ, СОХРАНЕНИЯ)
+-- =====================================================================
+local function actor_on_item_take(obj)
+    if obj and obj:section() == "pb_military_case" then
+        if has_alife_info("pb_quest_start") and not has_alife_info("pb_case_found") then
+            give_info("pb_case_found")
+        end
+    end
+end
+
+local function actor_on_first_update()
+    if has_alife_info("pb_sms_sent") or pb_data.timer_type then return end
+
+    local elapsed_sec = game.get_game_time():diffSec(level.get_start_time())
+    if elapsed_sec < 86400 then
+        local remaining_sec = math.max(1, 86400 - elapsed_sec)
+        set_game_timer_seconds("new_game_24h", remaining_sec)
+    else
+        set_game_timer_seconds("existing_save_5min", 5 * 60)
+    end
+end
+
+local function actor_on_update()
+    check_timers()
+    update_dlg_voice()
+end
+
+local function on_gui_hide(name)
+    if name == "Dialog" then
+        stop_dlg_voice()
+    end
+end
+
+local function save_state(m_data)
+    m_data.powerbank_quest_data = pb_data
+end
+
+local function load_state(m_data)
+    if m_data.powerbank_quest_data then
+        pb_data = m_data.powerbank_quest_data
+    end
+end
+
+-- =====================================================================
+-- ДОБАВЛЕНИЕ ПАУЭРБАНКОВ В АССОРТИМЕНТ УЧЁНЫХ
+-- =====================================================================
+local SCIENTIST_TRADERS = {
+    ["yan_stalker_sakharov"] = true,
+    ["jup_b6_scientist_tech"] = true,
+}
+
+local MARKET_ITEMS = {
+    "pb_10000_unlocked",
+    "pb_25000_unlocked",
+    "pb_50000_artefact",
+}
+
+local function trader_on_restock(npc)
+    if not has_alife_info("pb_market_unlocked") then return end
+    if not npc then return end
+
+    local sec = npc:section()
+    local comm = character_community(npc)
+    if not SCIENTIST_TRADERS[sec] and comm ~= "ecolog" then return end
+
+    for _, item_sec in ipairs(MARKET_ITEMS) do
+        if not npc:object(item_sec) then
+            alife_create_item(item_sec, npc)
+        end
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_item_take", actor_on_item_take)
+    RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    RegisterScriptCallback("GUI_on_hide", on_gui_hide)
+    RegisterScriptCallback("save_state", save_state)
+    RegisterScriptCallback("load_state", load_state)
+    RegisterScriptCallback("trader_on_restock", trader_on_restock)
+end
+
+-- =====================================================================
+-- OBJECT №12 - СОБСТВЕННЫЙ ФУНКТОР ЦЕЛИ КВЕСТА
+-- =====================================================================
+task_functor.pb_target = function(task_id, field, cond_string, tsk)
+    if field ~= "target" then
+        return
+    end
+    if not db.actor then
+        return nil
+    end
+    if has_alife_info("pb_quest_start") and not has_alife_info("pb_case_found") then
+        return pb_get_ppd_target()
+    end
+    return task_functor.target_condlist(task_id, field, cond_string)
+end

@@ -1,0 +1,128 @@
+-- Assassination board: dynamic Master/Legend targets, never named quest characters.
+local B=pda_inter_business
+local jobs,next_id,revision,generated={},1,0,nil
+local STATE_VERSION=1
+local function touch() revision=revision+1 end
+function all() return jobs end
+function version() return revision end
+function unlocked()
+    return B.bounty_unlocked()
+end
+local function target(who)
+    return B.npc(who)
+end
+function refresh()
+    if not unlocked() or not pda_inter_x_tasks.is_catalog_ready() then return end
+    if generated and B.age(generated)<B.setting("bounty_refresh_hours",24,1,168)*3600 then return end
+    local retained,used={},{}
+    for _,job in ipairs(jobs) do
+        if job.state=="active" or job.state=="reward" then retained[#retained+1]=job;used[job.target.id]=true end
+    end
+    jobs=retained;generated=B.stamp()
+    local candidates={}
+    for id in pairs(pda_inter_x_tasks.get_npc_catalog()) do
+        local se=alife_object(id)
+        local sec=se and se:section_name() or ""
+        local companion=axr_companions and axr_companions.non_task_companions and axr_companions.non_task_companions[id]
+        if se and not used[id] and not companion and B.alive(se) and sec:find("^sim_default_")
+            and not sec:find("trader") and not sec:find("medic") and not sec:find("mechanic") and not sec:find("barman") then
+            local rank=ranks.get_se_obj_rank_name(se)
+            local obj=level.object_by_id(id)
+            if (rank=="master" or rank=="legend") and (not obj or not obj:has_info("npcx_is_companion")) then
+                local who=B.identity(se);who.rank=rank;who.level=pda_inter_locations.level_name(se)
+                candidates[#candidates+1]=who
+            end
+        end
+    end
+    for _,issuer in ipairs(B.participants()) do
+        if issuer.leader and #jobs<48 then
+            local matching={}
+            for _,who in ipairs(candidates) do
+                if not used[who.id] and who.id~=issuer.id and game_relations.is_factions_enemies(issuer.comm,who.comm) then matching[#matching+1]=who end
+            end
+            if #matching>0 then
+                local who=matching[math.random(#matching)];used[who.id]=true
+                local minimum=B.setting("bounty_min_reward",50000,50000,100000000)
+                local reward=math.ceil(minimum*(who.rank=="legend" and 2 or 1)*(1+math.random())/1000)*1000
+                jobs[#jobs+1]={id=next_id,issuer=issuer,target=who,reward=reward,state="offer",created=B.stamp()}
+                next_id=next_id+1
+            end
+        end
+    end
+    touch()
+end
+function accept(id,currency)
+    if not unlocked() then return false,"pda_bounty_locked" end
+    for _,job in ipairs(jobs) do
+        if job.id==id and job.state=="offer" then
+            if not target(job.target) or not B.npc(job.issuer) then return false,"pda_biz_unavailable" end
+            if not B.rate(currency) then return false,"pda_biz_price" end
+            local count=0
+            for _,active in ipairs(jobs) do if active.state=="active" then count=count+1 end end
+            if count>=8 then return false,"pda_biz_limit" end
+            job.currency=currency;job.price=B.amount(job.reward,currency);job.state="active";touch()
+            level.map_add_object_spot_ser(job.target.id,"secondary_task_location",B.text("pda_bounty_marker",job.target.name))
+            B.notify(job.issuer,B.text("pda_bounty_accepted",job.target.name,B.money(job.price,currency)))
+            return true
+        end
+    end
+    return false,"pda_biz_unavailable"
+end
+local function finish(victim_id,killer_id)
+    for _,job in ipairs(jobs) do
+        if job.state=="active" and job.target.id==victim_id then
+            job.state=killer_id==0 and "reward" or "failed"
+            level.map_remove_object_spot(job.target.id,"secondary_task_location");touch()
+            if job.state=="failed" then B.notify(job.issuer,B.text("pda_bounty_failed",job.target.name)) end
+        end
+    end
+end
+function npc_on_death_callback(victim,killer)
+    if victim then finish(victim:id(),killer and killer:id()) end
+end
+function squad_on_npc_death(_,victim,killer)
+    if victim then finish(victim.id,killer and killer.id) end
+end
+function tick()
+    for _,job in ipairs(jobs) do
+        if job.state=="reward" then
+            if B.credit(job.currency,job.price) then
+                job.state="paid";touch()
+                B.notify(job.issuer,B.text("pda_bounty_paid",job.target.name,B.money(job.price,job.currency)))
+            end
+        elseif job.state=="active" and not target(job.target) then
+            finish(job.target.id,nil)
+        elseif job.state=="offer" and (not target(job.target) or not B.npc(job.issuer)) then job.state="failed";touch() end
+    end
+end
+function cancel(id)
+    for _,job in ipairs(jobs) do
+        if job.id==id and job.state=="active" then
+            job.state="cancelled";level.map_remove_object_spot(job.target.id,"secondary_task_location");touch();return true
+        end
+    end
+    return false,"pda_biz_unavailable"
+end
+function save_state(data)
+    data.pda_business_bounties={version=STATE_VERSION,jobs=jobs,next_id=next_id,generated=generated}
+end
+function load_state(data)
+    jobs={};next_id=1;generated=nil;touch()
+    local state=data and data.pda_business_bounties
+    if type(state)~="table" or state.version~=STATE_VERSION then return end
+    for _,job in ipairs(type(state.jobs)=="table" and state.jobs or {}) do
+        if #jobs>=48 then break end
+        if type(job)=="table" and B.integer(job.id) and B.valid_npc(job.issuer) and B.valid_npc(job.target)
+            and B.integer(job.reward) and (job.target.rank=="master" or job.target.rank=="legend")
+            and ({offer=true,active=true,reward=true,paid=true,failed=true,cancelled=true})[job.state]
+            and (job.state=="offer" or job.state=="failed" or B.rate(job.currency) and B.integer(job.price)) then
+            jobs[#jobs+1]=job;next_id=math.max(next_id,job.id+1)
+        end
+    end
+    generated=B.valid_time(state.generated) and state.generated or nil
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save_state);RegisterScriptCallback("load_state",load_state)
+    RegisterScriptCallback("npc_on_death_callback",npc_on_death_callback)
+    RegisterScriptCallback("squad_on_npc_death",squad_on_npc_death)
+end

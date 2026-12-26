@@ -1,0 +1,99 @@
+-- DXML character callback; settings: configs/rak_balance/unique_npc_loot.ltx.
+local config_path = [[rak_balance\unique_npc_loot.ltx]]
+local registry = "rak_unique_npcs"
+local config
+local initialized = false
+local registered = false
+local supplies_cache = {}
+
+local function report(message)
+    if printf then
+        printf("! [RAK unique loot] %s", message)
+    end
+end
+
+local function load_config()
+    if initialized then return config end
+    initialized = true
+    if not (getFS and ini_file) then
+        report("Config API unavailable; keeping original supplies")
+        return
+    end
+    if not getFS():exist("$game_config$", config_path) then
+        report("Missing " .. config_path .. "; keeping original supplies")
+        return
+    end
+    local ok, result = pcall(function() return ini_file(config_path) end)
+    if not ok or not result or not result:section_exist(registry) then
+        report("Invalid settings; keeping original supplies")
+        return
+    end
+    config = result
+    return config
+end
+
+local function build_supplies(ini, character_id)
+    if not ini:section_exist(character_id) then
+        report("Missing section " .. character_id .. "; keeping original supplies")
+        return false
+    end
+    local count = ini:line_count(character_id)
+    if count > 256 then
+        report("Too many items in " .. character_id .. "; keeping original supplies")
+        return false
+    end
+    local lines = {"[spawn]"}
+    local sys = system_ini()
+    for index = 0, count - 1 do
+        local ok, item, value = ini:r_line(character_id, index, "", "")
+        if not ok or type(item) ~= "string" or type(value) ~= "string" then
+            report("Unreadable item in " .. character_id .. "; keeping original supplies")
+            return false
+        end
+        value = value:gsub("%s*=%s*", "=")
+        local first = value:match("^%s*([^,]+)")
+        local amount = tonumber(first)
+        local prob = value:match("prob%s*=%s*([^,%s]+)")
+        local cond = value:match("cond%s*=%s*([^,%s]+)")
+        local chance = prob and tonumber(prob) or (not prob and 1)
+        local condition = cond and tonumber(cond) or (not cond and 1)
+        if not item:match("^[%w_.%-]+$") or not amount
+            or amount < 0 or amount > 1000 or amount ~= math.floor(amount)
+            or not chance or chance ~= chance or chance < 0 or chance > 1
+            or not condition or condition ~= condition or condition < 0 or condition > 1 then
+            report("Invalid item " .. item .. " in " .. character_id .. "; keeping original supplies")
+            return false
+        end
+        -- The engine treats count=0/prob=0 as 1; omit these entries instead.
+        if amount > 0 and chance > 0 then
+            if not sys:section_exist(item) then
+                -- Original engine supplies also skip unknown sections.
+                report("Unknown item " .. item .. " in " .. character_id .. "; skipped")
+            else
+                lines[#lines + 1] = item .. " = " .. value
+            end
+        end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+local function apply_supplies(character_id, data)
+    if type(character_id) ~= "string" or type(data) ~= "table" then return end
+    local ini = load_config()
+    if not ini or not ini:line_exist(registry, character_id) then return end
+    local enabled = ini:r_string(registry, character_id)
+    if type(enabled) ~= "string" then return end
+    enabled = enabled:lower():match("^%s*(.-)%s*$")
+    if enabled ~= "true" and enabled ~= "1" then return end
+    if supplies_cache[character_id] == nil then
+        supplies_cache[character_id] = build_supplies(ini, character_id)
+    end
+    local supplies = supplies_cache[character_id]
+    if supplies then data.supplies = supplies end
+end
+
+function on_xml_read()
+    if registered then return end
+    registered = true
+    RegisterScriptCallback("on_specific_character_init", apply_supplies)
+end

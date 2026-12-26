@@ -1,0 +1,73 @@
+#define SPECAA_EXTERNAL_VARIANCE
+#include "common.h"
+#include "lmodel.h"
+#include "atmos_hud_hs.h"
+
+// Check Screen Space Shaders modules & addons
+#include "check_screenspace.h"
+
+#ifdef SSFX_SSS
+	#define SSFX_PT_LEN_SCALE 1.0f
+	#include "screenspace_shadows.h"
+#endif
+
+//	TODO: DX10: Move to Load
+#ifdef MSAA_OPTIMIZATION
+float4 main ( float4 tc:TEXCOORD0, float4 pos2d : SV_Position, uint iSample : SV_SAMPLEINDEX ) : SV_Target
+#else
+float4 main ( float4 tc:TEXCOORD0, float4 pos2d : SV_Position ) : SV_Target
+#endif
+{
+	const float bias_mul = 0.999f;
+
+ 	// Sample the fat framebuffer:
+	float2	tcProj	= tc.xy / tc.w;
+	gbuffer_data gbd = gbuffer_load_data( GLD_P(tcProj, pos2d, ISAMPLE) );
+
+	float4 _P = float4( gbd.P,gbd.mtl );
+	float4 _N = float4( gbd.N,gbd.hemi );
+	float4 _C = float4( gbd.C, gbd.gloss );
+	
+	float m = xmaterial	;
+#ifndef USE_R2_STATIC_SUN
+	m = _P.w;
+#endif
+	atmos_hud_hs_load(int2(pos2d.xy), m);
+	
+	// FLORA FIXES & IMPROVEMENTS - SSS Update 14.2
+	if (abs(m - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E && !(atmos_flora_pbr(m)))
+	{
+		_N.rgb = -normalize(_P - Ldynamic_pos.xyz);
+		_C.w *= 0.3f;
+	}
+
+	g_specAA_var = atmos_specaa_var(normalize(_N.xyz), m);
+
+	float rsqr;
+	float3 ld  = atmos_light_vec(m, _P.xyz, Ldynamic_pos);
+	float  att = plight_local_att_d(ld, Ldynamic_pos.w, rsqr);
+
+	if (att <= 0.0f)
+		return (float4)0;
+
+	bool is_flora = abs(m - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E;
+	bool skin_ex  = atmos_skin_sun_pass(m, _C);
+	[branch]
+	if (!is_flora && !skin_ex && dot(_N.xyz, ld) <= 0.0f)
+		return (float4)0;
+
+	float4 light = plight_local_shade_d( m, _P.xyz, _N.xyz, _C, ld, att );
+
+#ifdef SSFX_SSS
+	bool pt_hud = !SSFX_IS_TERRAIN(m) && (abs(m - MAT_FLORA_SENTINEL) > MAT_FLORA_SENTINEL_E) && atmos_is_hud_mtl(m);
+	float pt_reach = rsqrt(max(Ldynamic_pos.w, 1e-8f));
+	[branch] if (pt_hud && any(light > 0.0f))
+		light *= atmos_sss_point_hud(float4(_P.xyz, m), tcProj, Ldynamic_pos, pt_reach, 0);
+#endif
+
+#ifdef SSFX_ENHANCED_SHADERS
+	return atmos_light_out(SRGBToLinear(Ldynamic_color.rgb), 1.0f, light);
+#else
+	return atmos_light_out(Ldynamic_color.rgb, Ldynamic_color.w, light);
+#endif
+}

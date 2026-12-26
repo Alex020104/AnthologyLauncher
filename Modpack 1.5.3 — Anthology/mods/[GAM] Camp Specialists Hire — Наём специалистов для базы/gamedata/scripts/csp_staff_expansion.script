@@ -1,0 +1,642 @@
+-- Camp Specialists Hire: optional guard placement extension.
+-- This file is intentionally separate from the original mod scripts so the
+-- added controls can be removed by disabling this patch in MO2.
+
+local MAX_AIM_DISTANCE = 120
+local INVALID_VERTEX = 4294967295
+local placement_serial = 0
+
+local function safe_id(obj)
+    if not obj then return nil end
+    local ok, id = pcall(function() return obj:id() end)
+    if ok then return id end
+    return nil
+end
+
+local function safe_alife(id)
+    if not id or id == 65535 then return nil end
+    local ok, obj = pcall(alife_object, id)
+    if ok then return obj end
+    return nil
+end
+
+local function current_level_name()
+    local name = nil
+    pcall(function() if level and level.name then name = level.name() end end)
+    return name
+end
+
+local function translate_or_fallback(id, fallback)
+    local text = fallback or id
+    pcall(function()
+        if game and game.translate_string then
+            local value = game.translate_string(id)
+            if value and value ~= "" and value ~= id then text = value end
+        end
+    end)
+    return text
+end
+
+local function notify(id, fallback)
+    local text = translate_or_fallback(id, fallback)
+    pcall(function()
+        if news_manager and news_manager.send_tip and db and db.actor then
+            news_manager.send_tip(db.actor, text, nil, nil, 5000)
+        elseif actor_menu and actor_menu.set_msg then
+            actor_menu.set_msg(1, text, 4)
+        end
+    end)
+end
+
+local function snap_to_accessible(pos, max_radius)
+    if not pos or not level or not level.vertex_id or not level.vertex_position then return nil end
+    max_radius = max_radius or 4
+
+    local function try(px, py, pz)
+        local vid = nil
+        pcall(function() vid = level.vertex_id(vector():set(px, py, pz)) end)
+        if not vid or vid < 0 or vid == INVALID_VERTEX then return nil end
+        local vp = nil
+        pcall(function() vp = level.vertex_position(vid) end)
+        if not vp then return nil end
+        return { x = vp.x, y = vp.y, z = vp.z, vid = vid }
+    end
+
+    for _, dy in ipairs({ 0, -0.5, -1.2, 0.5, -2.0, 1.2 }) do
+        local result = try(pos.x, pos.y + dy, pos.z)
+        if result then return result end
+    end
+
+    local radius = 0.75
+    while radius <= max_radius do
+        local steps = math.max(8, math.floor(radius * 8))
+        for i = 0, steps - 1 do
+            local angle = (i / steps) * 2 * math.pi
+            local px = pos.x + radius * math.cos(angle)
+            local pz = pos.z + radius * math.sin(angle)
+            for _, dy in ipairs({ 0, -1.0, 0.8 }) do
+                local result = try(px, pos.y + dy, pz)
+                if result then return result end
+            end
+        end
+        radius = radius + 0.75
+    end
+    return nil
+end
+
+local function get_aim_point(max_dist)
+    max_dist = max_dist or MAX_AIM_DISTANCE
+    local cam_pos, cam_dir = nil, nil
+    pcall(function()
+        if device then
+            cam_pos = device().cam_pos
+            cam_dir = device().cam_dir
+        end
+    end)
+    if not cam_pos or not cam_dir then
+        pcall(function()
+            if db and db.actor then
+                cam_pos = db.actor:position()
+                cam_dir = db.actor:direction()
+            end
+        end)
+    end
+    if not cam_pos or not cam_dir then return nil end
+
+    local hit_dist = nil
+    pcall(function()
+        if level and level.get_target_dist then hit_dist = level.get_target_dist() end
+    end)
+    if hit_dist and hit_dist > 0.5 and hit_dist <= max_dist then
+        local d = math.max(0.5, hit_dist - 0.4)
+        local hit = {
+            x = cam_pos.x + cam_dir.x * d,
+            y = cam_pos.y + cam_dir.y * d,
+            z = cam_pos.z + cam_dir.z * d,
+        }
+        local snapped = snap_to_accessible(hit, 6)
+        if snapped then return snapped end
+    end
+
+    for d = 1.5, max_dist, 0.75 do
+        local point = {
+            x = cam_pos.x + cam_dir.x * d,
+            y = cam_pos.y + cam_dir.y * d,
+            z = cam_pos.z + cam_dir.z * d,
+        }
+        local snapped = snap_to_accessible(point, 2.5)
+        if snapped then
+            local dx = snapped.x - point.x
+            local dz = snapped.z - point.z
+            local dy = math.abs(snapped.y - point.y)
+            if math.sqrt(dx * dx + dz * dz) <= 3.0 and dy <= 3.0 then
+                return snapped
+            end
+        end
+    end
+    return nil
+end
+
+local function sorted_member_ids(squad)
+    local result, seen = {}, {}
+    if not squad then return result end
+    pcall(function()
+        if type(squad.squad_members) == "function" then
+            for member in squad:squad_members() do
+                local id = member and member.id
+                if id and not seen[id] then
+                    seen[id] = true
+                    result[#result + 1] = id
+                end
+            end
+        elseif type(squad.squad_members) == "table" then
+            for id, member in pairs(squad.squad_members) do
+                local mid = id
+                if type(member) == "table" and member.id then mid = member.id end
+                if mid and not seen[mid] then
+                    seen[mid] = true
+                    result[#result + 1] = mid
+                end
+            end
+        end
+    end)
+    table.sort(result, function(a, b)
+        local na, nb = tonumber(a), tonumber(b)
+        if na and nb then return na < nb end
+        return tostring(a) < tostring(b)
+    end)
+    return result
+end
+
+local function hired_slots()
+    if type(_G.__csp_hired_slots) ~= "table" then _G.__csp_hired_slots = {} end
+    return _G.__csp_hired_slots
+end
+
+local function slot_for_squad(squad_id)
+    for key, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and tostring(slot.squad_id) == tostring(squad_id) then
+            return key, slot
+        end
+    end
+    return nil, nil
+end
+
+local function position_for_index(base, index, total)
+    if total <= 1 then
+        return { x = base.x, y = base.y, z = base.z, vid = base.vid }
+    end
+    local zero = index - 1
+    local ring_index = zero % 8
+    local ring = math.floor(zero / 8)
+    local radius = 1.5 + ring * 1.25
+    local angle = (ring_index / 8) * 2 * math.pi
+    local candidate = {
+        x = base.x + math.cos(angle) * radius,
+        y = base.y,
+        z = base.z + math.sin(angle) * radius,
+    }
+    local snapped = snap_to_accessible(candidate, 3.5)
+    if snapped then return snapped end
+    return { x = base.x, y = base.y, z = base.z, vid = base.vid }
+end
+
+local function move_entity_to(id, pos, allow_unloaded)
+    if not id or not pos then return false end
+    local moved = false
+    local obj = nil
+    pcall(function() obj = level and level.object_by_id and level.object_by_id(id) end)
+    if not obj and not allow_unloaded then return false end
+    if obj then
+        local alive = false
+        pcall(function() alive = obj:alive() end)
+        if not alive then return false end
+        pcall(function()
+            if obj.set_npc_position then
+                local target = vector():set(pos.x, pos.y, pos.z)
+                if pos.vid and level and level.vertex_position then
+                    local vertex_pos = level.vertex_position(pos.vid)
+                    if vertex_pos then target = vertex_pos end
+                end
+                obj:set_npc_position(target)
+                moved = true
+            end
+        end)
+    end
+    local se = safe_alife(id)
+    if se then
+        -- Offline member (e.g. a new squad created at a far backend smart): the
+        -- game vertex must change too, otherwise the squad stays where the
+        -- simulation put it. The aim point is next to the actor -> use his gvid.
+        if not obj and pos.vid then
+            pcall(function()
+                local gvid = db and db.actor and db.actor:game_vertex_id()
+                if gvid then
+                    alife():teleport_object(id, gvid, pos.vid, vector():set(pos.x, pos.y, pos.z))
+                    moved = true
+                end
+            end)
+            se = safe_alife(id) or se
+        end
+        pcall(function()
+            if se.position ~= nil then
+                se.position = vector():set(pos.x, pos.y, pos.z)
+                moved = true
+            end
+        end)
+        if pos.vid then
+            pcall(function() se.m_level_vertex_id = pos.vid end)
+            pcall(function() se.level_vertex_id = pos.vid end)
+        end
+    end
+    return moved
+end
+
+local function save_guard_post(slot, id, pos)
+    if not slot or not id or not pos then return end
+    slot.guard_posts = slot.guard_posts or {}
+    -- a new post has to be applied again (once)
+    if slot.guard_applied then slot.guard_applied[tostring(id)] = nil end
+    slot.guard_posts[tostring(id)] = {
+        x = pos.x, y = pos.y, z = pos.z, vid = pos.vid,
+        level = pos.level or current_level_name(),
+    }
+end
+
+local function save_guard_default_post(slot, pos)
+    if not slot or not pos then return end
+    slot.guard_default_post = {
+        x = pos.x, y = pos.y, z = pos.z, vid = pos.vid,
+        level = pos.level or current_level_name(),
+    }
+end
+
+local function collect_member_records(slot)
+    local records = {}
+    if not slot or not slot.squad_id then return records end
+    local squad = safe_alife(slot.squad_id)
+    for _, id in ipairs(sorted_member_ids(squad)) do
+        records[#records + 1] = { id = id, slot = slot }
+    end
+    return records
+end
+
+local function place_member_records(records, center, allow_unloaded)
+    if #records == 0 then return 0 end
+    local placed = 0
+    local default_seen = {}
+    for i, record in ipairs(records) do
+        local pos = position_for_index(center, i, #records)
+        pos.level = center.level or current_level_name()
+        local slot_key = tostring(record.slot and record.slot.squad_id or "")
+        if slot_key ~= "" and not default_seen[slot_key] then
+            -- Keep each one-man guard squad's fallback distinct so several
+            -- newly created squads do not all stack at the same coordinates.
+            save_guard_default_post(record.slot, pos)
+            default_seen[slot_key] = true
+        end
+        save_guard_post(record.slot, record.id, pos)
+        -- patrol anchor: guards patrol around the point they were placed at
+        if record.slot then
+            -- placed by hand: independent of the custom base from now on
+            record.slot.custom_base = false
+            record.slot.custom_base_role = nil
+            record.slot.patrol_center = {
+                x = center.x, y = center.y, z = center.z, vid = center.vid,
+                level = center.level or current_level_name(),
+            }
+        end
+        if move_entity_to(record.id, pos, allow_unloaded) then
+            placed = placed + 1
+            -- the guard was online and has just been put on its post: do not
+            -- move it there again when it re-appears after a game load
+            local online = nil
+            pcall(function() online = level and level.object_by_id and level.object_by_id(record.id) end)
+            if online and record.slot then
+                record.slot.guard_applied = record.slot.guard_applied or {}
+                record.slot.guard_applied[tostring(record.id)] = true
+            end
+        end
+    end
+    return placed
+end
+
+local function nearest_online_guard_slot()
+    local actor_pos = nil
+    pcall(function() if db and db.actor then actor_pos = db.actor:position() end end)
+    if not actor_pos then return nil end
+    local best_slot, best_dist = nil, 1e18
+    for _, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and slot.squad_id then
+            local squad = safe_alife(slot.squad_id)
+            for _, id in ipairs(sorted_member_ids(squad)) do
+                local obj = nil
+                pcall(function() obj = level and level.object_by_id and level.object_by_id(id) end)
+                if obj then
+                    local alive = false
+                    local pos = nil
+                    pcall(function() alive = obj:alive(); pos = obj:position() end)
+                    if alive and pos then
+                        local dx, dy, dz = pos.x - actor_pos.x, pos.y - actor_pos.y, pos.z - actor_pos.z
+                        local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+                        if dist < best_dist then
+                            best_dist, best_slot = dist, slot
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best_slot
+end
+
+local function slots_for_same_camp(reference_slot)
+    local result, seen_squads = {}, {}
+    if not reference_slot then return result end
+    for _, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and slot.squad_id then
+            local same = false
+            if reference_slot.custom_base then
+                same = slot.custom_base == true
+            else
+                same = slot.custom_base ~= true
+            end
+            if same then
+                local matched_smart = false
+                if reference_slot.smart_id and slot.smart_id then
+                    matched_smart = tostring(reference_slot.smart_id) == tostring(slot.smart_id)
+                end
+                if not matched_smart and reference_slot.smart_name and slot.smart_name then
+                    matched_smart = reference_slot.smart_name == slot.smart_name
+                end
+                same = matched_smart
+            end
+            if same and not seen_squads[tostring(slot.squad_id)] then
+                seen_squads[tostring(slot.squad_id)] = true
+                result[#result + 1] = slot
+            end
+        end
+    end
+    table.sort(result, function(a, b) return tostring(a.squad_id) < tostring(b.squad_id) end)
+    return result
+end
+
+local function all_records_for_slots(slots)
+    local records, seen_ids = {}, {}
+    for _, slot in ipairs(slots) do
+        for _, record in ipairs(collect_member_records(slot)) do
+            local key = tostring(record.id)
+            if not seen_ids[key] then
+                seen_ids[key] = true
+                records[#records + 1] = record
+            end
+        end
+    end
+    table.sort(records, function(a, b)
+        local na, nb = tonumber(a.id), tonumber(b.id)
+        if na and nb then return na < nb end
+        return tostring(a.id) < tostring(b.id)
+    end)
+    return records
+end
+
+local function teleport_guards_to_aim()
+    local center = get_aim_point(MAX_AIM_DISTANCE)
+    if not center then
+        notify("st_csp_guard_no_point", "Cannot find a safe ground position under the crosshair.")
+        return false
+    end
+    local nearest = nearest_online_guard_slot()
+    if not nearest then
+        notify("st_csp_guard_no_online", "No hired guard is currently available on this level.")
+        return false
+    end
+    local camp_slots = slots_for_same_camp(nearest)
+    local records = all_records_for_slots(camp_slots)
+    if #records == 0 then
+        records = collect_member_records(nearest)
+    end
+    if #records == 0 then
+        notify("st_csp_guard_no_online", "Could not find the members of this hired guard group.")
+        return false
+    end
+    local placed = place_member_records(records, center, false)
+    if placed == 0 then
+        notify("st_csp_guard_place_fail", "Guard positions were saved, but no live guard could be moved yet.")
+        return false
+    end
+    notify("st_csp_guard_tp_ok", "Hired guards from the nearest camp were moved to the crosshair. Their combat AI remains enabled.")
+    return true
+end
+
+local function hire_guard_at_aim(tier, forced_center)
+    local center = forced_center or get_aim_point(MAX_AIM_DISTANCE)
+    if not center then
+        notify("st_csp_guard_no_point", "Cannot find a safe ground position under the crosshair.")
+        return false
+    end
+    if not (db and db.actor) then return false end
+    local hire_mod = camp_specialists_hire
+    local hire_fn = hire_mod and hire_mod["hire_guard_" .. tostring(tier)]
+    if type(hire_fn) ~= "function" then
+        notify("st_csp_guard_hire_fail", "The requested guard tier is unavailable.")
+        return false
+    end
+
+    local before = {}
+    for _, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and slot.squad_id then
+            before[tostring(slot.squad_id)] = true
+        end
+    end
+
+    -- Guards hired "at aim" belong to the place they are put at, not to the
+    -- custom base: keep csp_custom_base from attaching/relocating them.
+    _G.__csp_skip_base_attach = true
+    local ok, success = pcall(hire_fn, db.actor, nil)
+    _G.__csp_skip_base_attach = false
+    if not ok or not success then
+        notify("st_csp_guard_hire_fail", "Guard hiring failed. Make sure you are near a camp and can afford this guard tier.")
+        return false
+    end
+
+    local new_slots, seen_squads = {}, {}
+    for _, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and slot.squad_id then
+            local sid = tostring(slot.squad_id)
+            if not before[sid] and not seen_squads[sid] then
+                seen_squads[sid] = true
+                new_slots[#new_slots + 1] = slot
+            end
+        end
+    end
+    table.sort(new_slots, function(a, b) return tostring(a.squad_id) < tostring(b.squad_id) end)
+    if #new_slots == 0 then
+        notify("st_csp_guard_place_fail", "The guards were hired, but their new squad IDs were not found for placement.")
+        return false
+    end
+    for i, slot in ipairs(new_slots) do
+        local default_pos = position_for_index(center, i, #new_slots)
+        default_pos.level = current_level_name()
+        save_guard_default_post(slot, default_pos)
+        slot.patrol_center = { x = center.x, y = center.y, z = center.z, vid = center.vid, level = current_level_name() }
+    end
+
+    local records = all_records_for_slots(new_slots)
+    if #records > 0 then
+        local placed = place_member_records(records, center, true)
+        if placed > 0 then
+            notify("st_csp_guard_hired_placed", "Guard squad hired and placed at the crosshair. Their combat AI remains enabled.")
+            return true
+        end
+    end
+
+    -- Some simulation squads finish populating their member list one or two
+    -- ticks after create_squad(). Retry briefly rather than leaving a paid hire
+    -- at its default camp spawn point.
+    placement_serial = placement_serial + 1
+    local serial = placement_serial
+    local done = false
+    if CreateTimeEvent then
+        for attempt, delay in ipairs({ 0.5, 1.5, 3.0, 5.0 }) do
+            pcall(function()
+                CreateTimeEvent("csp_guard_place_retry", tostring(serial) .. "_" .. tostring(attempt), delay, function()
+                    if done then return true end
+                    local current_slots = {}
+                    local current_seen = {}
+                    for _, slot in pairs(hired_slots()) do
+                        if slot and slot.role == "guard" and slot.squad_id then
+                            local sid = tostring(slot.squad_id)
+                            if seen_squads[sid] and not current_seen[sid] then
+                                current_seen[sid] = true
+                                current_slots[#current_slots + 1] = slot
+                            end
+                        end
+                    end
+                    local current_records = all_records_for_slots(current_slots)
+                    if #current_records > 0 then
+                        local placed_now = place_member_records(current_records, center, true)
+                        if placed_now > 0 then
+                            done = true
+                            notify("st_csp_guard_hired_placed", "Guard squad hired and placed at the crosshair. Their combat AI remains enabled.")
+                        end
+                    end
+                    if attempt == 4 and not done then
+                        done = true
+                        notify("st_csp_guard_place_fail", "The guards were hired and their posts were saved; they will be placed when they spawn online.")
+                    end
+                    return true
+                end)
+            end)
+        end
+    else
+        notify("st_csp_guard_place_fail", "The guards were hired and their posts were saved; they will be placed when they spawn online.")
+    end
+    return true
+end
+
+local function find_saved_post_for_member(id, squad_id)
+    local member_key = tostring(id)
+    for _, slot in pairs(hired_slots()) do
+        if slot and slot.role == "guard" and tostring(slot.squad_id) == tostring(squad_id) then
+            local posts = slot.guard_posts
+            local pos = posts and (posts[member_key] or posts[id])
+            if pos and pos.x and pos.y and pos.z then return pos end
+
+            -- If the squad's members were not available at placement time, use
+            -- the persisted squad post and generate a safe offset for this NPC.
+            local fallback = slot.guard_default_post
+            if fallback and fallback.x and fallback.y and fallback.z then
+                local ids = sorted_member_ids(safe_alife(squad_id))
+                local index = 1
+                for i, member_id in ipairs(ids) do
+                    if tostring(member_id) == member_key then index = i; break end
+                end
+                local offset = position_for_index(fallback, index, math.max(1, #ids))
+                offset.level = fallback.level
+                return offset
+            end
+        end
+    end
+    return nil
+end
+
+local function on_hired_guard_spawn(npc, se_obj)
+    local id = safe_id(npc)
+    if not id then return end
+    local se = safe_alife(id) or se_obj
+    local squad_id = nil
+    pcall(function() squad_id = se and se.group_id end)
+    if not squad_id then return end
+    local _, guard_slot = slot_for_squad(squad_id)
+    if not guard_slot or guard_slot.role ~= "guard" then return end
+
+    local function restore_post()
+        local obj = nil
+        pcall(function() obj = level and level.object_by_id and level.object_by_id(id) end)
+        if not obj then return true end
+        -- Only the FIRST time the guard comes online after being hired / placed.
+        -- Afterwards (game load, re-entering the level) it stays wherever it was.
+        if guard_slot.guard_applied and guard_slot.guard_applied[tostring(id)] then return true end
+        local pos = find_saved_post_for_member(id, squad_id)
+        if not pos then return true end
+        local level_name = current_level_name()
+        if pos.level and level_name and pos.level ~= level_name then return true end
+        move_entity_to(id, pos)
+        guard_slot.guard_applied = guard_slot.guard_applied or {}
+        guard_slot.guard_applied[tostring(id)] = true
+        return true
+    end
+
+    if CreateTimeEvent then
+        pcall(function()
+            CreateTimeEvent("csp_guardpost_restore", tostring(id), 1.0, restore_post)
+        end)
+    else
+        pcall(restore_post)
+    end
+end
+
+-- Register at module load rather than in on_game_start: the MCM script may
+-- require this extension after the game-start event has already fired.
+if not _G.__csp_staff_patch_callbacks_registered and RegisterScriptCallback then
+    local ok = pcall(RegisterScriptCallback, "npc_on_net_spawn", on_hired_guard_spawn)
+    if ok then _G.__csp_staff_patch_callbacks_registered = true end
+end
+
+-- Public entry points used by the patched MCM controls and custom-base system.
+-- Reuse the same tested aim/navmesh helper so arbitrary base placement follows
+-- the same reachability checks as guard placement.
+local function set_guard_squad_post(squad_id, pos)
+    if not squad_id or not pos then return false end
+    local slot = slot_for_squad(squad_id)
+    if not slot then return false end
+    save_guard_default_post(slot, pos)
+    local records = all_records_for_slots({ slot })
+    if #records > 0 then
+        place_member_records(records, pos, true)
+    end
+    return true
+end
+
+-- PDA hiring: the crosshair is not usable while the PDA is open, so guards are put ~3 m in front of the player.
+local function hire_guard_in_front(tier)
+    if not (db and db.actor) then return false end
+    local center = nil
+    pcall(function()
+        local ap, ad = db.actor:position(), db.actor:direction()
+        center = snap_to_accessible({ x = ap.x + ad.x * 3, y = ap.y, z = ap.z + ad.z * 3 }, 4)
+        if not center then center = snap_to_accessible({ x = ap.x, y = ap.y, z = ap.z }, 4) end
+    end)
+    if not center then
+        notify("st_csp_guard_no_point", "Cannot find a safe ground position under the crosshair.")
+        return false
+    end
+    return hire_guard_at_aim(tier, center)
+end
+_G.__csp_staff_patch_hire_guard_in_front = hire_guard_in_front
+_G.__csp_staff_patch_get_aim_point = get_aim_point
+_G.__csp_staff_patch_snap_to_accessible = snap_to_accessible
+_G.__csp_staff_patch_set_guard_squad_post = set_guard_squad_post
+_G.__csp_staff_patch_teleport_guards_to_aim = teleport_guards_to_aim
+_G.__csp_staff_patch_hire_guard_at_aim = hire_guard_at_aim

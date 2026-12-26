@@ -1,0 +1,107 @@
+-- Powerbank Quest - DXML
+-- Adds Powerbank dialogs to Sidorovich, Professor Sakharov, and all Mechanics/Technicians
+-- without overwriting original character_desc files.
+-- Полная русская озвучка и английский текст для Антологии 2.1 - 2.2 by Nizrim, 2026
+
+local INSERTS = {
+    [ [[gameplay\character_desc_escape.xml]] ] = {
+        esc_2_12_stalker_trader = {
+            "pb_sidor_start_dialog",
+            "pb_sidor_return_dialog",
+            "pb_sidor_deliver_case_dialog",
+            "pb_sidor_branch_dialog",
+            "pb_sidor_buy_charger_dialog",
+        },
+    },
+
+    [ [[gameplay\character_desc_yantar.xml]] ] = {
+        yan_stalker_sakharov = {
+            "pb_sakh_unlock_10k_dialog",
+            "pb_sakh_unlock_10k_return_dialog",
+            "pb_sakh_upgrade_25k_dialog",
+            "pb_sakh_50k_return_dialog",
+            "pb_sakh_50k_deliver_dialog",
+        },
+    },
+}
+
+local EXTRA_TECH_IDS = {
+    ["esc_mechanic_furgon_pa"] = true,
+    ["esc_smart_terrain_5_7_loner_mechanic_stalker"] = true,
+    ["mar_base_stalker_tech"] = true,
+    ["agr_smart_terrain_1_6_army_mechanic_stalker"] = true,
+    ["val_smart_terrain_7_3_bandit_mechanic_stalker"] = true,
+    ["bar_visitors_stalker_mechanic"] = true,
+    ["mil_smart_terrain_7_7_freedom_mechanic_stalker"] = true,
+    ["mechanic_army_yan_mlr"] = true,
+    ["jup_b6_scientist_tech"] = true,
+    ["jup_b19_freedom_yar"] = true,
+    ["jup_a6_stalker_medik"] = false,
+    ["zat_a2_stalker_mechanic"] = true,
+    ["zat_tech_mlr"] = true,
+    ["cit_killers_merc_mechanic_stalker"] = true,
+    ["pri_monolith_monolith_mechanic_stalker"] = true,
+    ["red_forester_tech"] = true,
+}
+
+local function is_mechanic_profile(char_id, char_class)
+    if EXTRA_TECH_IDS[char_id] ~= nil then
+        return EXTRA_TECH_IDS[char_id]
+    end
+    local id_low = string.lower(char_id or "")
+    local cls_low = string.lower(char_class or "")
+
+    if string.find(id_low, "medic") or string.find(id_low, "doctor") or string.find(id_low, "trader") then
+        return false
+    end
+    if string.find(cls_low, "medic") or string.find(cls_low, "doctor") or string.find(cls_low, "trader") then
+        return false
+    end
+
+    if string.find(id_low, "mechanic") or string.find(id_low, "mechan") or string.find(id_low, "_tech") or string.find(id_low, "furgon") then
+        return true
+    end
+    if string.find(cls_low, "mechanic") or string.find(cls_low, "mechan") or string.find(cls_low, "_tech") then
+        return true
+    end
+
+    return false
+end
+
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        local chars = INSERTS[xml_file_name]
+        if chars then
+            for char_id, dialogs in pairs(chars) do
+                if is_empty(xml_obj:query("specific_character[id=" .. char_id .. "]")) then
+                    printf("[POWERBANK] DXML: character %s not found in %s",
+                        char_id, xml_file_name)
+                else
+                    for _, dialog_id in ipairs(dialogs) do
+                        local el = xml_obj:insertActorDialog(char_id, dialog_id)
+                        printf("[POWERBANK] DXML: insertActorDialog %s for %s -> %s",
+                            dialog_id, char_id, el and "OK" or "FAILED")
+                    end
+                end
+            end
+        end
+
+        if string.find(xml_file_name, "^gameplay\\character_desc_") then
+            local all_chars = xml_obj:query("specific_character")
+            if all_chars and not is_empty(all_chars) then
+                for i = 1, #all_chars do
+                    local node = all_chars[i]
+                    local char_id = xml_obj:getElementAttr(node).id
+                    local cls_nodes = xml_obj:query("class", node)
+                    local char_class = (cls_nodes and cls_nodes[1]) and xml_obj:getText(cls_nodes[1]) or ""
+
+                    if char_id and is_mechanic_profile(char_id, char_class) then
+                        local el = xml_obj:insertActorDialog(char_id, "pb_tech_charge_dialog")
+                        printf("[POWERBANK] DXML: insertActorDialog pb_tech_charge_dialog for %s -> %s",
+                            char_id, el and "OK" or "FAILED")
+                    end
+                end
+            end
+        end
+    end)
+end

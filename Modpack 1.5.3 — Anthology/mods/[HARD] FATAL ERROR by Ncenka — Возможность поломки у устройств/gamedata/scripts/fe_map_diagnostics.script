@@ -1,0 +1,45 @@
+-- Bounded trace for map menus that open but do not execute an action.
+local menu_budget, click_budget, dispatch_budget = 6, 6, 6
+local wrapper
+
+local function menu_opened(_, id, location)
+    if menu_budget <= 0 then return end
+    menu_budget = menu_budget - 1
+    printf("[FE MAP] menu id=%s level=%s", tostring(id), tostring(location))
+end
+
+local function action_dispatched(_, id, location, action)
+    if dispatch_budget <= 0 then return end
+    dispatch_budget = dispatch_budget - 1
+    printf("[FE MAP] dispatch id=%s level=%s action=%s", tostring(id), tostring(location), tostring(action))
+end
+
+local function install()
+    menu_budget, click_budget, dispatch_budget = 6, 6, 6
+    local pda_module = pda
+    local original = pda_module and pda_module.property_box_clicked
+    if type(original) ~= "function" or original == wrapper then return end
+    wrapper = function(box, ...)
+        if click_budget > 0 then
+            click_budget = click_budget - 1
+            local selected = box and box:GetSelectedItem()
+            local text = selected and selected:GetTextItem()
+            local actor = db and db.actor
+            local device = actor and actor:item_in_slot(8)
+            local context = pda_module.map_spot_property
+            local paw = rawget(_G, "tasks_placeable_waypoints")
+            printf("[FE MAP] click selected=%s pda=%s charge=%s context=%s paw_target=%s action=%s",
+                tostring(selected ~= nil), device and device:section() or "none",
+                device and tostring(device:condition()) or "none", tostring(context and context.id),
+                tostring(paw and paw.last_clicked_id), text and text:GetText() or "none")
+        end
+        return original(box, ...)
+    end
+    pda_module.property_box_clicked = wrapper
+end
+
+function on_game_start()
+    RegisterScriptCallback("map_spot_menu_add_property", menu_opened)
+    RegisterScriptCallback("map_spot_menu_property_clicked", action_dispatched)
+    RegisterScriptCallback("actor_on_first_update", install)
+end

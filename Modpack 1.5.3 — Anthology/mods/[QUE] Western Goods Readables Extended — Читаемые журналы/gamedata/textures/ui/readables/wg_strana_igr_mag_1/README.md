@@ -1,11 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_strana_igr_mag_1
 
-# wg&#95;strana&#95;igr&#95;mag&#95;1
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 3 · 100.66 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_strana_igr_mag_1/page_2.dds) | 33.55 МБ | `69d0a9d839c5` |
-| [page&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_strana_igr_mag_1/page_3.dds) | 33.55 МБ | `9e694af94a99` |
-| [page&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_strana_igr_mag_1/page_4.dds) | 33.55 МБ | `4c2a89fdacfa` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_2.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>69d0a9d839c5a6bda7a59a20ee15c6756c7c0337639ada30718aebe22b46f158</code> |
+| <code>page_3.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>9e694af94a9958b27cfb154c2d14b339c3b5da66fe9a683536611602de33af4d</code> |
+| <code>page_4.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>4c2a89fdacfacc4508775a99fb038ae3f3ccb45df8e57c222bd9f7d239407e36</code> |

@@ -1,16 +1,14 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# a_pip_night1_atmos
 
-# a&#95;pip&#95;night1&#95;atmos
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 8 · 41.94 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [night&#95;1#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_1%23small.dds) | 2.10 МБ | `b543a4779170` |
-| [night&#95;1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_1.dds) | 8.39 МБ | `bde22d88b399` |
-| [night&#95;2#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_2%23small.dds) | 2.10 МБ | `8d633ee77b13` |
-| [night&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_2.dds) | 8.39 МБ | `878ff7e2f590` |
-| [night&#95;3#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_3%23small.dds) | 2.10 МБ | `52b444c5dc2f` |
-| [night&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_3.dds) | 8.39 МБ | `58779c6677ed` |
-| [night&#95;4#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_4%23small.dds) | 2.10 МБ | `0c3874fb3aab` |
-| [night&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/a_pip_night1_atmos/night_4.dds) | 8.39 МБ | `b24e0314058f` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>night_1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>b543a477917017b6ac8e8d2b1ff3e9f8a4ca257280088ad01eacf774f94c74bb</code> |
+| <code>night_1.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>bde22d88b399f8049eb2dea37d5c3aa37c65dc0b37d370014fff8ccef51aab5d</code> |
+| <code>night_2#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>8d633ee77b137bb9758b4fcff27266efbbb197d544ac9a7bbaf8c6380a7c8742</code> |
+| <code>night_2.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>878ff7e2f59054646ce3eb2c04a3f661b913adfae478bbca66453629549b8933</code> |
+| <code>night_3#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>52b444c5dc2fccb6e54e71c2ca971a85f0ed33beec2e153ba6317bb0565d9ee6</code> |
+| <code>night_3.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>58779c6677ed412abec32936c54af2ba5a4c5ec4fa0339531aa2af9a40b81f89</code> |
+| <code>night_4#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>0c3874fb3aab6d8ca2cf4dbe189d9eb86a4b47c27b0360dc8042763d1afafdfd</code> |
+| <code>night_4.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>b24e0314058f9c05271d09bd7e6f410df187980d01f0a4d5cbf67baf7e4b0bad</code> |

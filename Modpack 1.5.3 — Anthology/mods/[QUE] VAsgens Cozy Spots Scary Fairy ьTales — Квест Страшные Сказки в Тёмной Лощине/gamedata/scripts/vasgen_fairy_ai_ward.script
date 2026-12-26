@@ -1,0 +1,214 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- Оберег спота (k01_darkscape), версия 3: AI обходит аномалию стороной.
+--
+-- ИСТОРИЯ (почему всё переделано). Версии 1-2 вешали каждому NPC
+-- персональный out-restriction на динамически заспавненные
+-- space_restrictor'ы. В этом движке так НЕЛЬЗЯ: рестриктор, созданный
+-- alife():create (а не из all.spawn), для менеджера рестрикций не
+-- резолвится, и NPC с таким запретом считает недоступным ВООБЩЕ ВСЁ —
+-- отсюда спам "not accessible by its restrictors" / "patrol point -1"
+-- по всей карте, NPC у домика и на ds_kem2 (за 300-450 м от зоны!)
+-- бросали свои animpoint'ы, а движение падало в фолбэк «напрямик»
+-- (кот, бегущий сквозь лагерь). Рестрикции работают только с зонами,
+-- вкомпилированными в all.spawn — пересобирать его для GAMMA нельзя.
+--
+-- Версия 3:
+--  1) ЛЕЧЕНИЕ: у каждого встреченного NPC/мутанта снимаем наши битые
+--     out-рестрикции (fairy_no_ai_zone*), если они остались от старых
+--     версий — AI сразу оживает. Сами зоны-объекты из старых сейвов не
+--     трогаем (снос рестриктора с живыми ссылками = вылет), они инертны.
+--  2) РАЗВОРОТ СКВАДОВ: раз в несколько секунд смотрим сим-отряды на
+--     уровне; отряд, чья позиция оказалась внутри радиуса оберега,
+--     получает scripted_target на «выходной» смарт (сталкеры — лагерь
+--     ds2_lager_st, мутанты — логово ds2_st_hoofs) и уходит; за
+--     границей цель снимается, симуляция живёт дальше своей жизнью.
+--     Компаньонов, резидентов домика (dasc_*) и отряды с уже заданной
+--     скриптовой целью не трогаем.
+--
+-- Плюс выключенный мутантный смарт ds2_st_dogs (см. DLTX-патчи в
+-- configs) — главный магнит трафика у лагеря.
+--
+-- Квестовые NPC (на будущее): секции/story id в WHITELIST.
+-- ======================================================================
+
+local LEVEL    = "k01_darkscape"
+local WARD_POS = vector():set(-69.70, 0.00, -284.90)
+local WARD_R   = 75.0
+local WARD_OUT = 90.0     -- гистерезис: снять разворот, когда отряд дальше
+
+-- ОТКЛЮЧЕНО по решению юзера (2026-07-17): спот теперь защищён вырезкой
+-- связей АИ-сетки (patch_ai_ban), а постоянные развороты сквадов делали
+-- NPC вокруг спота «заторможенными». Скрипт продолжает лечить битые
+-- рестрикции старых версий и один раз снимает наши scripted_target
+-- с уже развёрнутых отрядов.
+local WARD_ENABLED = false
+
+local SMART_OUT_STALKER = "ds2_lager_st"   -- запад, лагерь сталкеров
+local SMART_OUT_MONSTER = "ds2_st_hoofs"   -- восток, мутантное логово
+
+-- Кого пускаем (секция отряда/NPC или story id).
+WHITELIST = {
+    -- заслон Монолита у сканера (квест «Чертовщина в Лощине», акт 2):
+    -- идёт прямо на игрока, разворачивать его нельзя
+    ["fairy_monolith_squad"] = true,
+}
+
+local redirected = {}   -- [squad_id] = true: развёрнут нами
+
+-- ----------------------------------------------------------------------
+-- Уровень за сессию не меняется (смена уровня = загрузка со сбросом
+-- скриптов), поэтому его имя достаточно спросить у движка один раз.
+-- ОПТИМИЗАЦИЯ (2026-07-30): раньше level.name() вызывался в каждом
+-- обработчике на каждый кадр, а в on_npc_update — ещё и на каждого НПС,
+-- то есть тысячи движковых вызовов в секунду впустую.
+-- ----------------------------------------------------------------------
+local cur_level = nil
+local function here()
+    if cur_level == nil then cur_level = level.name() end
+    return cur_level == LEVEL
+end
+
+-- ----------------------------------------------------------------------
+-- 1) Лечение: снять наши битые рестрикции с NPC/мутантов
+-- ----------------------------------------------------------------------
+local healed = {}
+
+local function heal_restrictions(obj)
+    local id = obj:id()
+    if healed[id] then return end
+    healed[id] = true
+    local out = obj:out_restrictions()
+    if not (out and out ~= "") then return end
+    local bad = {}
+    for name in string.gmatch(out, "[^,%s]+") do
+        if string.find(name, "fairy_no_ai_zone", 1, true) then
+            table.insert(bad, name)
+        end
+    end
+    for _, name in ipairs(bad) do
+        obj:remove_restrictions(name, "")
+        printf("[fairy_ward] снял битую рестрикцию '%s' с '%s'", name, obj:name())
+    end
+end
+
+-- Зовётся для КАЖДОГО NPC и мутанта КАЖДЫЙ кадр, поэтому тело обязано
+-- быть максимально дешёвым: сравнение локальной строки, затем выход по
+-- уже вылеченному id.
+local function on_npc_update(obj)
+    if not here() then return end
+    if obj then heal_restrictions(obj) end
+end
+
+-- ----------------------------------------------------------------------
+-- 2) Разворот сквадов на границе оберега
+-- ----------------------------------------------------------------------
+local last_sweep = 0
+
+local function is_monster_squad(sq)
+    local pid = sq.player_id and tostring(sq.player_id) or ""
+    return string.find(pid, "monster") ~= nil
+end
+
+-- Одноразовая уборка после отключения разворотов: отпустить отряды,
+-- которых старая версия оберега уже успела развернуть (их scripted_target
+-- сохраняется в сейв и без снятия они вечно шли бы к «выходным» смартам).
+--
+-- ОПТИМИЗАЦИЯ (2026-07-30): раньше уборка проходила все 65534 серверных id
+-- одним куском — гарантированный фриз на несколько кадров при входе в игру.
+-- Теперь идём порциями по 4000 id за кадр: работа та же, но растянута на
+-- ~16 кадров и незаметна.
+local cleanup_done = false
+local cleanup_from = 1
+local cleanup_ids
+local cleanup_n    = 0
+local CLEAN_CHUNK  = 4000
+
+local function ward_cleanup()
+    if cleanup_done then
+        UnregisterScriptCallback("actor_on_update", ward_cleanup)
+        return
+    end
+    local sim = alife()
+    if not (sim and db.actor) then return end
+    cleanup_ids = cleanup_ids or level.addon_object_ids({classes={[clsid.online_offline_group_s]=true}})
+    local last = math.min(cleanup_from + CLEAN_CHUNK - 1, #cleanup_ids)
+    for i = cleanup_from, last do
+        local sq = sim:object(cleanup_ids[i])
+        if sq and sq:clsid() == clsid.online_offline_group_s
+           and (sq.scripted_target == SMART_OUT_STALKER
+                or sq.scripted_target == SMART_OUT_MONSTER) then
+            sq.scripted_target = nil
+            cleanup_n = cleanup_n + 1
+        end
+    end
+    cleanup_from = last + 1
+    if cleanup_from <= #cleanup_ids then return end   -- продолжим со следующего кадра
+    cleanup_done = true
+    if cleanup_n > 0 then
+        printf(string.format("[fairy_ward] отпущено развёрнутых отрядов: %d", cleanup_n))
+    end
+    UnregisterScriptCallback("actor_on_update", ward_cleanup)
+end
+
+local function squad_sweep()
+    if not here() then return end
+    if not (db.actor and db.actor:alive()) then return end
+    local tg = time_global()
+    if tg < last_sweep + 5000 then return end
+    last_sweep = tg
+    local sim = alife()
+    if not sim then return end
+
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local sq = sim:object(i)
+        if sq and sq:clsid() == clsid.online_offline_group_s and sq.position then
+            local sec = sq:section_name()
+            local dist = math.sqrt((sq.position.x - WARD_POS.x) ^ 2
+                                 + (sq.position.z - WARD_POS.z) ^ 2)
+            -- scripted_target переживает сейв/лоад, а redirected{} — нет:
+            -- отряды с нашей «выходной» целью рядом с обергом усыновляем
+            -- обратно (дальше WARD_OUT не лезем — вдруг цель чужая)
+            if not redirected[i] and dist <= WARD_OUT
+               and (sq.scripted_target == SMART_OUT_STALKER
+                    or sq.scripted_target == SMART_OUT_MONSTER) then
+                redirected[i] = true
+            end
+            if redirected[i] then
+                -- уже развёрнут: за границей отпускаем в симуляцию
+                if dist > WARD_OUT then
+                    sq.scripted_target = nil
+                    redirected[i] = nil
+                    printf("[fairy_ward] отряд '%s' вышел — отпущен", sec)
+                end
+            elseif dist < WARD_R
+               and not WHITELIST[sec]
+               and not string.find(sec, "dasc_", 1, true)          -- резиденты домика
+               and not (axr_companions.companion_squads
+                        and axr_companions.companion_squads[sq.id]) -- компаньоны
+               and sq.scripted_target == nil then                   -- чужие скрипт-цели
+                sq.scripted_target = is_monster_squad(sq)
+                                     and SMART_OUT_MONSTER or SMART_OUT_STALKER
+                redirected[i] = true
+                printf(string.format("[fairy_ward] отряд '%s' (%.0f м) развёрнут прочь", sec, dist))
+            end
+        end
+    end
+end
+
+local function reset()
+    redirected, healed, last_sweep = {}, {}, 0
+    cur_level = nil                    -- имя уровня перечитаем при первом вызове
+    cleanup_from, cleanup_n = 1, 0
+end
+
+function on_game_start()
+    RegisterScriptCallback("npc_on_update", on_npc_update)
+    RegisterScriptCallback("monster_on_update", on_npc_update)
+    if WARD_ENABLED then
+        RegisterScriptCallback("actor_on_update", squad_sweep)
+    else
+        RegisterScriptCallback("actor_on_update", ward_cleanup)
+    end
+    RegisterScriptCallback("actor_on_net_destroy", reset)
+end

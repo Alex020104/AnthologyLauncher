@@ -1,0 +1,140 @@
+-- The basket is a draft; RAK's shared ledger owns every submitted delivery.
+local B=pda_inter_business
+local rows,revision={},0
+local function api() return rawget(_G,"rak_monolith_supply") end
+local function allowed() return pda_inter_monolith.supply_allowed() end
+function version() return revision end
+function basket() return rows end
+function categories()
+    local S=api()
+    return S and S.pending_categories() or {}
+end
+function weapon_classes() return {"pistol","shotgun","assault","machinegun","sniper","launchers"} end
+function class_choices(class)
+    local S=api()
+    if not S then return {} end
+    if class=="launchers" then return S.choices("launchers") end
+    for _,candidate in ipairs(weapon_classes()) do
+        if class==candidate then return S.choices("weapon",class) end
+    end
+    return {}
+end
+function available(category)
+    local S=api()
+    return allowed() and S and type(S.request_delivery_many)=="function" and S.available(category) or false
+end
+function catalog(category,class)
+    local S=api();local out,seen={},{}
+    if not S then return out end
+    local function add(class)
+        for _,section in ipairs(S.choices(category,class)) do
+            if not seen[section] then
+                seen[section]=true
+                out[#out+1]={category=category,section=section,class=class,rank=S.rank(),
+                    amount=S.choice_amount(category,section,class)}
+            end
+        end
+    end
+    if category=="weapon" then
+        for _,candidate in ipairs(weapon_classes()) do
+            if candidate~="launchers" and (not class or class==candidate) then add(candidate) end
+        end
+    else add(nil) end
+    table.sort(out,function(a,b) local na,nb=B.name(a.section),B.name(b.section);return na==nb and a.section<b.section or na<nb end)
+    return out
+end
+function selected(category,section)
+    for _,row in ipairs(rows) do if row.category==category and row.section==section then return true end end
+    return false
+end
+function add(entry)
+    local S=api()
+    if not S or type(entry)~="table" or not available(entry.category) then return false,"pda_msc_locked" end
+    if selected(entry.category,entry.section) then return false,"pda_msc_already_added" end
+    local count=0
+    for _,row in ipairs(rows) do if row.category==entry.category then count=count+1 end end
+    if count>=S.selection_limit(entry.category) or #rows>=64 then return false,"pda_msc_limit" end
+    if entry.rank~=S.rank() or not S.choice_amount(entry.category,entry.section,entry.class) then return false,"pda_msc_changed" end
+    rows[#rows+1]={category=entry.category,section=entry.section,class=entry.class,rank=entry.rank}
+    revision=revision+1;return true
+end
+function remove(entry)
+    for i,row in ipairs(rows) do
+        if row==entry then table.remove(rows,i);revision=revision+1;return true end
+    end
+    return false,"pda_msc_changed"
+end
+function amount(row)
+    local S=api()
+    return S and row and S.choice_amount(row.category,row.section,row.class,row.rank) or 0
+end
+function status(category)
+    local S=api()
+    return S and S.category_status(category) or game.translate_string("pda_ms_supply_absent")
+end
+function deliveries()
+    local S=api()
+    return S and type(S.delivery_orders)=="function" and S.delivery_orders() or {}
+end
+function checkout(destination)
+    local S=api()
+    if not S or not allowed() or #rows==0 then return false,"pda_msc_empty" end
+    if not pda_inter_locations.valid(destination) then return false,"pda_cart_location" end
+    local stash,reason=pda_inter_locations.pick(destination)
+    if not stash then return false,reason end
+    local orders,by_category={},{}
+    local cfg=ini_file("plugins\\pda_monolith_service.ltx")
+    local delay=B.number(cfg:r_string_ex("settings","supply_delivery_hours"),3,0,168)*3600
+    for _,row in ipairs(rows) do
+        if row.rank~=S.rank() or not available(row.category) then return false,"pda_msc_changed" end
+        local amount=S.choice_amount(row.category,row.section,row.class)
+        if not amount then return false,"pda_msc_changed" end
+        local order=by_category[row.category]
+        if not order then
+            order={category=row.category,choices={},delivery={stash_id=stash.id,stash_name=stash:name(),
+                stash_section=stash:section_name(),destination=destination,delay=delay}}
+            by_category[row.category]=order;orders[#orders+1]=order
+        end
+        order.choices[#order.choices+1]={section=row.section,class=row.class}
+    end
+    if not S.request_delivery_many(orders) then return false,"pda_msc_changed" end
+    rows={};revision=revision+1;return true,"pda_msc_ordered"
+end
+function tick()
+    local S=api()
+    if not allowed() or not S or type(S.delivery_step)~="function" then return end
+    local completed=S.delivery_step()
+    for _,entry in ipairs(completed) do
+        local d=entry.delivery
+        -- Use the same map/loot cleanup as shop deliveries.
+        if pda_inter_x_trade and pda_inter_x_trade.delivered_stashes then
+            pda_inter_x_trade.delivered_stashes[d.stash_id]=game.translate_string("pda_ms_supply")
+        end
+        if level and level.map_has_object_spot and level.map_has_object_spot(d.stash_id,"secondary_task_location")==0 then
+            level.map_add_object_spot_ser(d.stash_id,"secondary_task_location",game.translate_string("pda_msc_arrived"))
+        end
+        if dynamic_news_helper then dynamic_news_helper.send_tip(game.translate_string("pda_msc_arrived"),game.translate_string("pda_ms_title")) end
+        revision=revision+1
+    end
+end
+local function save(data) data.pda_monolith_supply_basket={version=1,rows=rows} end
+local function load(data)
+    rows={};revision=revision+1
+    local saved=data and data.pda_monolith_supply_basket
+    if type(saved)~="table" or saved.version~=1 or type(saved.rows)~="table" then return end
+    local seen={}
+    for _,row in ipairs(saved.rows) do
+        if #rows>=64 then break end
+        if type(row)=="table" and type(row.category)=="string" and #row.category<=32
+            and type(row.section)=="string" and #row.section<=128 and type(row.rank)=="string" and #row.rank<=32
+            and (row.class==nil or type(row.class)=="string" and #row.class<=32) then
+            local key=row.category..":"..row.section
+            if not seen[key] then
+                seen[key]=true;rows[#rows+1]={category=row.category,section=row.section,class=row.class,rank=row.rank}
+            end
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save);RegisterScriptCallback("load_state",load)
+end

@@ -1,0 +1,236 @@
+-- PDA-only catalogues. Never write to trader inventories or trade_manager profiles.
+category_order = {"melee","pistols","rifles","ammo","explosives","w_addons","outfits","headgear","backpacks","devices","medicine","food","repair","others","trash"}
+trader_order = {"heades","nimble","dan","dushman","ashot","hernandez","sakharov","li"}
+local ordinary, traders, configs, warned = {}, {}, {}, {}
+local npc_ids, section_owners = {}, {}
+local scan_cursor, scan_after, loaded = nil, 0, false
+local config_path = "plugins\\pda_market.ltx"
+local price_markup = 1
+
+local function warn(message)
+    if warned[message] then return end
+    warned[message] = true
+    printf("[PDA market] %s", message)
+end
+
+local function finite(value, default)
+    local n = tonumber(value)
+    if not n or n ~= n or n == math.huge or n == -math.huge then return default end
+    return n
+end
+
+local function fields(value)
+    local result = {}
+    for s in tostring(value or ""):gmatch("[^,]+") do
+        result[#result+1] = s:match("^%s*(.-)%s*$")
+    end
+    return result
+end
+
+local function valid_section(sec)
+    return ini_sys:section_exist(sec) and ini_sys:r_string_ex(sec,"inv_name")
+        and finite(ini_sys:r_float_ex(sec,"cost"),0) > 0
+end
+
+local function read_items(ini, section)
+    local result = {}
+    if not ini:section_exist(section) then return result end
+    for i=0,ini:line_count(section)-1 do
+        local ok,sec,value = ini:r_line_ex(section,i,"","")
+        if ok and value ~= "false" and value ~= "off" then
+            local f = fields(value)
+            local goodwill = finite(f[1],nil)
+            local supply = finite(f[2],1)
+            local quantity = finite(f[3],100)
+            local mult = finite(f[4],1)
+            if goodwill and supply >= 1 and supply <= 100 and supply == math.floor(supply)
+                and quantity >= 1 and quantity <= 1000 and quantity == math.floor(quantity)
+                and mult > 0 and mult <= 100 and valid_section(sec) then
+                result[sec] = {goodwill=goodwill,supply=supply,quantity=quantity,mult=mult}
+            else warn(section..": invalid item "..tostring(sec)) end
+        end
+    end
+    return result
+end
+
+function load_catalog()
+    ordinary,traders,configs,npc_ids,section_owners = {},{},{},{},{}
+    scan_cursor,scan_after = nil,0
+    local ini = ini_file(config_path)
+    price_markup = finite(ini:r_string_ex("pda_shop","markup"),1)
+    if price_markup <= 0 or price_markup > 100 then
+        warn("pda_shop: invalid markup, using 1.0")
+        price_markup = 1
+    end
+    local groups = {}
+    for _,group in ipairs(category_order) do
+        groups[group] = {}
+        for sec,rule in pairs(read_items(ini,"catalog_"..group)) do
+            if not ordinary[sec] then
+                ordinary[sec] = rule
+                rule.group = group
+                groups[group][#groups[group]+1] = sec
+            end
+        end
+    end
+    for _,key in ipairs(trader_order) do
+        local section = "trader_"..key
+        local def = {key=key,items=read_items(ini,"black_"..key),ranks={}}
+        if ini:section_exist(section) then
+            def.ids = fields(ini:r_string_ex(section,"story_ids"))
+            def.sections = fields(ini:r_string_ex(section,"npc_sections"))
+            def.path = ini:r_string_ex(section,"trade_config")
+            for _,entry in ipairs(fields(ini:r_string_ex(section,"supply_ranks"))) do
+                local name,rank = entry:match("^([^:]+):(%d+)$")
+                if name then def.ranks[name] = tonumber(rank) end
+            end
+        else def.ids,def.sections = {},{} end
+        traders[key],npc_ids[key] = def,{}
+        for _,sec in ipairs(def.sections) do section_owners[sec] = key end
+        groups["black_"..key] = {}
+        for sec in pairs(def.items) do
+            groups["black_"..key][#groups["black_"..key]+1] = sec
+        end
+    end
+    for _,list in pairs(groups) do
+        table.sort(list,function(a,b)
+            local ca,cb = ini_sys:r_float_ex(a,"cost"),ini_sys:r_float_ex(b,"cost")
+            return ca == cb and a < b or ca < cb
+        end)
+    end
+    loaded = true
+    return groups
+end
+
+function ordinary_rule(sec) return ordinary[sec] end
+function markup() return price_markup end
+function trader_items(key) return traders[key] and traders[key].items or {} end
+function trader_key(group) return group and group:match("^black_(.+)$") end
+
+local function alive(se)
+    if not se then return false end
+    local npc = level and level.object_by_id(se.id)
+    if npc and npc.alive then return npc:alive() end
+    return se.alive and se:alive() == true or false
+end
+
+-- Reuse the restored NPC catalogue, with at most 256 IDs per lookup step.
+local function scan_catalog()
+    local now = time_global()
+    if now < scan_after then return end
+    local catalog = pda_inter_x_tasks.get_npc_catalog()
+    if scan_cursor and not catalog[scan_cursor] then scan_cursor = nil end
+    for i=1,256 do
+        scan_cursor = next(catalog,scan_cursor)
+        if not scan_cursor then scan_after = now+5000;return end
+        local se = alife_object(scan_cursor)
+        local key = se and section_owners[se:section_name()]
+        if key and alive(se) then
+            local ids = npc_ids[key]
+            -- One current instance per exact section; story phases stay distinct.
+            ids[se:section_name()] = se.id
+        end
+    end
+end
+
+local function resolve(def)
+    for _,story in ipairs(def.ids) do
+        local id = get_story_object_id(story)
+        local se = id and alife_object(id)
+        if se and alive(se) then return se end
+    end
+    for _,sec in ipairs(def.sections) do
+        local id = npc_ids[def.key][sec]
+        local se = id and alife_object(id)
+        if se and se:section_name() == sec and alive(se) then return se end
+    end
+    scan_catalog()
+    for _,sec in ipairs(def.sections) do
+        local id = npc_ids[def.key][sec]
+        local se = id and alife_object(id)
+        if se and se:section_name() == sec and alive(se) then return se end
+    end
+end
+
+local function pick(config, field, npc)
+    local actor = db and db.actor
+    if not actor then return end
+    local text = config:r_string_ex("trader",field)
+    if not text or text == "" then return end
+    local ok,selected = pcall(function()
+        local conditions = xr_logic.parse_condlist(npc,"trader",field,text)
+        return xr_logic.pick_section_from_condlist(actor,npc,conditions)
+    end)
+    if ok then return selected end
+    warn(field..": "..tostring(selected))
+end
+
+function context(key)
+    if not loaded then load_catalog() end
+    local def = traders[key]
+    local actor = db and db.actor
+    if not (def and actor) then return nil,"pda_market_unavailable" end
+    local se = resolve(def)
+    if not se then return nil,"pda_market_not_alive" end
+    local npc = level and level.object_by_id(se.id)
+    local comm = se:community()
+    local goodwill = relation_registry.community_goodwill(comm,AC_ID)
+    -- PDA black-market deals remain available across hostile faction relations.
+    local path = trade_manager.get_trade_profile(se.id,"cfg_ltx") or def.path
+    if type(path) ~= "string" or path == "" then return nil,"pda_market_unavailable" end
+    local config = trade_manager.get_trade_cfg(path) or configs[path]
+    if not config then config=ini_file(path);configs[path]=config end
+    if not config:section_exist("trader") then return nil,"pda_market_unavailable" end
+    local supply = pick(config,"buy_supplies",npc)
+    if not supply or not config:section_exist(supply) then return nil,"pda_market_unavailable" end
+    local rank = def.ranks[supply] or tonumber(supply:match("_(%d+)$")) or 1
+    local discount_section = pick(config,"discounts",npc)
+    local discount = discount_section and config:r_float_ex(discount_section,"sell")
+    discount = finite(discount,1) * finite(game_difficulties.get_eco_factor("sell"),1)
+    return {key=key,id=se.id,se=se,goodwill=finite(goodwill,0),supply=rank,supply_section=supply,discount=discount}
+end
+
+function can_buy(key,sec,quantity,ctx)
+    if key and not pda_inter_business.rank_at_least("veteran") then return false,"pda_market_rank_locked" end
+    local rule = key and traders[key] and traders[key].items[sec] or (not key and ordinary[sec])
+    if not rule then return false,"pda_market_not_listed" end
+    quantity = finite(quantity,nil)
+    if not quantity or quantity < 1 or quantity ~= math.floor(quantity) or quantity > rule.quantity then
+        return false,"pda_market_quantity"
+    end
+    if key then
+        local reason
+        if ctx == false then return false,"pda_market_unavailable" end
+        if not ctx then ctx,reason=context(key) end
+        if not ctx or ctx.key ~= key then return false,reason or "pda_market_unavailable" end
+        local goodwill = math.max(0,finite(ctx.goodwill,0))
+        if goodwill < rule.goodwill or ctx.supply < rule.supply then return false,"pda_market_locked" end
+    end
+    return true,nil,rule,ctx
+end
+
+function item_price(key,sec,ctx)
+    local ok,reason,rule,current = can_buy(key,sec,1,ctx)
+    if not ok or not current then return nil,reason or "pda_market_unavailable" end
+    local price = finite(ini_sys:r_float_ex(sec,"cost"),0) * current.discount * rule.mult * price_markup
+    if price <= 0 or price >= math.huge then return nil,"pda_market_unavailable" end
+    return math.ceil(price)
+end
+
+function requirement(key,sec)
+    local rule = key and traders[key] and traders[key].items[sec] or ordinary[sec]
+    if not rule then return "" end
+    if key and rule.goodwill <= 0 then
+        return string.format(game.translate_string("pda_market_requirements_free"),rule.supply,rule.quantity)
+    end
+    return string.format(game.translate_string("pda_market_requirements"),rule.goodwill,rule.supply,rule.quantity)
+end
+
+function reset()
+    scan_cursor,scan_after = nil,0
+    for _,key in ipairs(trader_order) do npc_ids[key] = {} end
+end
+
+function on_game_start()
+    RegisterScriptCallback("load_state",reset)
+end

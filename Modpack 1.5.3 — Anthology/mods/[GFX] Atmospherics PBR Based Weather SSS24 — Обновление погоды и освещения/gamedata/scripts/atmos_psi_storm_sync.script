@@ -1,0 +1,48 @@
+-- Psi storm: the event ends when its weather effect ends.
+-- Monkey patch of CPsiStormManager.update and CPsiStormManager.vortex; psi_storm_manager.script is not replaced.
+
+local VORTEX_LIFE = 25      -- seconds from a vortex appearing
+local FX_NAME     = "fx_psi_storm"
+
+local fx_seen = false       -- the storm's weather effect has been playing during this storm
+
+local function storm_fx_playing()
+	return level.is_wfx_playing() and string.find(level.get_weather() or "", FX_NAME, 1, true) ~= nil
+end
+
+-- seconds of the weather effect that are left
+local function storm_fx_left()
+	return level.get_wfx_time() / math.max(level.get_time_factor(), 0.001)
+end
+
+if not (psi_storm_manager and psi_storm_manager.CPsiStormManager and
+    psi_storm_manager.CPsiStormManager.update and psi_storm_manager.CPsiStormManager.vortex and
+    psi_storm_manager.CPsiStormManager.finish and level and level.get_wfx_time and
+    level.get_time_factor and level.get_weather and level.is_wfx_playing) then return end
+local base_update = psi_storm_manager.CPsiStormManager.update
+local base_vortex = psi_storm_manager.CPsiStormManager.vortex
+
+function psi_storm_manager.CPsiStormManager:vortex()
+	-- a vortex that could not finish before the weather is back to normal is not started
+	if fx_seen and storm_fx_playing() and storm_fx_left() < VORTEX_LIFE then
+		return
+	end
+	base_vortex(self)
+end
+
+function psi_storm_manager.CPsiStormManager:update()
+	base_update(self)
+
+	if not (self.started and self.stages and self.stages['beginning']) then
+		fx_seen = false
+		return
+	end
+
+	if storm_fx_playing() then
+		fx_seen = true
+	elseif fx_seen then
+		-- end the storm the normal way
+		fx_seen = false
+		self:finish()
+	end
+end

@@ -1,0 +1,44 @@
+{
+  "version": "0.4.0",
+  "game_runtime_tested": false,
+  "full_story_restoration_confirmed": false,
+  "coverage": {
+    "source_providers": 17,
+    "task_files": 136,
+    "task_source_records_including_overlaps": 2777,
+    "authored_task_catalog": 855,
+    "task_and_auxiliary_groups": 84,
+    "menu_stories_explicitly_mapped": 8,
+    "logic_source_files_including_overlaps": 9999,
+    "script_persistence_files": 242
+  },
+  "source_checks": [
+    "Eight Anthology story names mapped from ui_st_faction_starts_anthology.xml; SAD is Valley of Rustles, WIZ is Forgotten Squad, SP is Path in the Dark",
+    "Every discovered task file assigned to a named family or explicit auxiliary group; all [QUE] providers and task-bearing mods outside [QUE] included",
+    "Literal infoportion links trace task families to scene configs and effect definitions; unresolved links and all unlinked logic files remain in the audit",
+    "Installed archive xr_logic.configure_schemes/activate_by_section/save_obj/load_obj and bind_restrictor.update/save/load verified locally",
+    "Anthology sr_timer computes value from start_value and activation_time; xr_logic uses activation_game_time for on_game_timer",
+    "Local engine xrCore/xr_ini.cpp _parse strips unquoted spaces; the native-config test fixture mirrors this boundary",
+    "All available MO2 mod roots scanned for overrides of xr_logic, bind_restrictor, sr_idle, sr_timer and task_objects: none found",
+    "Redemption private save/load handlers and timer consumers inspected; SGM variable accessors, bank due-day comparison, queue and module state inspected",
+    "No installed mods, game configs, original saves or engine source were edited"
+  ],
+  "implemented": [
+    "Observed named sr_idle/sr_timer stages, terminal nil state, real/game-time age and boolean signals",
+    "Current object identity, position and full runtime INI signature validation before activation",
+    "Deferred offline scene restoration, snapshot re-export, native save/load and import pause clock preservation",
+    "Explicit scene skip/error reporting without per-frame retries after partial failure",
+    "Expanded authored task catalog with runtime checks excluding dynamic/repeatable handlers",
+    "Redemption four private timers and laboratory item count",
+    "SAD/Attribute accumulated amount and six reviewed SGM numbers plus deposit permission/due day",
+    "Diagnostics for Topi quest_anomaly and selected nonempty SGM private queues"
+  ],
+  "limits": [
+    "Source scenes on maps never observed with ACP are not inferred or recovered from old native packets",
+    "NPC schemes, physical objects, cutscenes, helicopters and arbitrary script callback queues remain unsupported",
+    "Restoring a generic restrictor stage does not recreate dependencies produced by arbitrary script effects",
+    "The source audit is not an effective MO2/DLTX overlay or a transitive control-flow proof",
+    "Existing 0.3 limitations for WG escort/helicopter/BTR missions, live Fairy guards/scanner, Duty/iTheon dynamic logic and IGI task classes remain",
+    "Native engine boot, first update and save/load still require the user's game acceptance run"
+  ]
+}

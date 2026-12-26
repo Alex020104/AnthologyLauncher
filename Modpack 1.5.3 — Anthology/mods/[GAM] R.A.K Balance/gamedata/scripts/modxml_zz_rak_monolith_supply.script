@@ -1,0 +1,81 @@
+local registered = false
+local S = rak_monolith_supply
+
+local function has_pattern(text, section)
+    for _, entry in ipairs(S.entries(section)) do
+        local ok, found = pcall(string.find, text, entry[2])
+        if ok and found then return true end
+    end
+    return false
+end
+
+local function paid_dialog(xml, node, id)
+    local exact = S.value("paid_dialogs", id)
+    if exact then return exact == "true" end
+    if has_pattern(id, "reward_dialog_patterns") then return false end
+    if has_pattern(id, "paid_dialog_patterns") then return true end
+    for _, action in ipairs(xml:query("action", node)) do
+        if has_pattern(xml:getText(action) or "", "paid_action_patterns") then return true end
+    end
+    return false
+end
+
+local function patch_xml(file, xml)
+    if not S.enabled() or not file:find("gameplay\\", 1, true) then return end
+    if xml:getElementName(xml:getRoot()) ~= "game_dialogs" then return end
+    if S.option("block_money_services", true) then
+        for _, node in ipairs(xml:query("dialog")) do
+            local id = xml:getElementAttr(node).id or ""
+            if not id:find("^rak_ms_") and paid_dialog(xml, node, id) then
+                local duplicate = false
+                for _, condition in ipairs(xml:query("precondition", node)) do
+                    if xml:getText(condition) == "rak_monolith_supply_dialogs.money_allowed" then duplicate = true end
+                end
+                if not duplicate then
+                    xml:insertFromXMLString("<precondition>rak_monolith_supply_dialogs.money_allowed</precondition>", node)
+                end
+            end
+        end
+    end
+    if file == [[gameplay\dialogs.xml]] and #xml:query('dialog[id="rak_ms_request"]') == 0 then
+        xml:insertFromXMLString([[
+<dialog id="rak_ms_request">
+    <precondition>rak_monolith_supply_dialogs.can_request</precondition>
+    <init_func>rak_monolith_supply_dialogs.init_request</init_func>
+</dialog>
+<dialog id="rak_ms_collect">
+    <precondition>rak_monolith_supply_dialogs.can_collect</precondition>
+    <init_func>rak_monolith_supply_dialogs.init_collect</init_func>
+</dialog>]])
+    end
+    if file == [[gameplay\dialogs.xml]] and #xml:query('dialog[id="rak_ms_heal"]') == 0 then
+        xml:insertFromXMLString([[
+<dialog id="rak_ms_heal">
+    <precondition>rak_monolith_supply_services.can_heal</precondition>
+    <phrase_list>
+        <phrase id="0"><text>rak_ms_free_heal</text><next>1</next></phrase>
+        <phrase id="1"><text>rak_ms_healed</text>
+            <action>rak_monolith_supply_services.heal</action></phrase>
+    </phrase_list>
+</dialog>]])
+    end
+    if file == [[gameplay\dialogs.xml]] and #xml:query('dialog[id="rak_ms_upgrade"]') == 0 then
+        xml:insertFromXMLString([[
+<dialog id="rak_ms_upgrade">
+    <precondition>rak_monolith_supply_services.can_upgrade</precondition>
+    <phrase_list>
+        <phrase id="0"><text>rak_ms_free_upgrade</text><next>1</next></phrase>
+        <phrase id="1"><text>rak_ms_engineer_ready</text>
+            <action>rak_monolith_supply_services.open_upgrade</action></phrase>
+    </phrase_list>
+</dialog>]])
+    end
+end
+
+function on_xml_read()
+    if registered then return end
+    registered = true
+    RegisterScriptCallback("on_specific_character_init", rak_monolith_supply_roles.character)
+    RegisterScriptCallback("on_specific_character_dialog_list", rak_monolith_supply_roles.character_dialogs)
+    RegisterScriptCallback("on_xml_read", patch_xml)
+end

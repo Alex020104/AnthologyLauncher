@@ -1,0 +1,327 @@
+local cmain = cold_system
+local gc = game.translate_string
+
+----------------------- for wind ------------------------------
+function get_max_wind()
+	local max_wind_velocity = 0
+
+	local folder = getFS():file_list_open("$game_weathers$", 1)
+	local folder_size = folder:Size()
+	for i = 1, folder_size - 1 do
+		local file = folder:GetAt(i)
+		local wthr_ini = ini_file_ex("environment\\weathers\\" .. tostring(file) .. "").ini
+		wthr_ini:section_for_each(function(section)
+			local wind_val = wthr_ini:r_float_ex(section, "wind_velocity") or 0
+			if wind_val > max_wind_velocity then
+				max_wind_velocity = wind_val
+			end
+		end)
+	end
+
+	return max_wind_velocity
+end
+
+----------------------- for rain ------------------------------
+function ray_main(add_x, add_y, add_z, range, dir_x, dir_y, dir_z)
+	local pick = ray_pick()
+	local cam_pos = vector():set(device().cam_pos)
+	local box_pos = vector():set(add_x, add_y, add_z)
+	local pos = cam_pos:add(box_pos)
+	pick:set_position(pos)
+	pick:set_direction(vector():set(dir_x, dir_y, dir_z))
+	pick:set_flags(2)
+	pick:set_range(range)
+	pick:query()
+	local distance = pick:get_distance()
+
+	return distance > 0 or nil
+end
+
+function actor_rain_indoors()
+	local hitbox = 0.6
+	local range = 200
+
+	local rain_t = {}
+	rain_t[1] = ray_main(0, 0, 0, range, 0, 0.5, 0)
+	rain_t[2] = ray_main(hitbox, 0, 0, range, 0, 0.5, 0)
+	rain_t[3] = ray_main(-hitbox, 0, 0, range, 0, 0.5, 0)
+	rain_t[4] = ray_main(0, 0, hitbox, range, 0, 0.5, 0)
+	rain_t[5] = ray_main(0, 0, -hitbox, range, 0, 0.5, 0)
+
+	return size_table(rain_t) >= 3
+end
+
+----------------------- for time ------------------------------
+function calc_winter_time()
+	local winter_time
+	local hours = level.get_time_hours() + level.get_time_minutes() / 60
+	local min_period = (hours >= 12 and hours <= 14) and 0.25 or nil
+	local max_period = (hours >= 23 or hours <= 4) and 1 or nil
+
+	if hours > 4 and hours < 12 then
+		winter_time = -0.1036 * hours + 1.44
+	elseif hours > 14 and hours < 23 then
+		winter_time = 0.0816 * hours - 0.897
+	else
+		winter_time = min_period or max_period or 0.25
+	end
+
+	return winter_time * 2
+end
+
+function calc_summer_time()
+	local summer_time
+	local hours = level.get_time_hours() + level.get_time_minutes() / 60
+	local min_period = (hours >= 11 and hours <= 16) and 0 or nil
+	local max_period = (hours >= 1 and hours <= 3) and 0.75 or nil
+
+	if hours >= 0 and hours < 1 then
+		hours = hours + 24
+	end
+
+	if hours > 3 and hours < 11 then
+		summer_time = -0.09 * hours + 1.02
+	elseif hours > 16 and hours < 25 then
+		summer_time = 0.0816 * hours - 1.311
+	else
+		summer_time = min_period or max_period or 0
+	end
+
+	return summer_time
+end
+
+----------------------- calc stuff ------------------------------
+function calc_wind()
+	if GetEvent("current_safe_cover") then return 0 end
+
+	-- GENESIS v1.75: season profile (winter 2, spring/autumn 1, summer 0.5)
+	local season_mult = cold_system_season.get().wind
+	local wind_velocity = weather.get_value_numric("wind_velocity") or 0
+	wind_velocity = clamp(wind_velocity, 1, cmain.max_wind_velocity)
+	local wind_mult = (wind_velocity / cmain.max_wind_velocity)
+	wind_mult = wind_mult * season_mult
+
+	return wind_mult
+end
+
+-- rain actually falling on the player (wets clothes the same in every season)
+function calc_rain_raw()
+	local rain_density = weather.get_value_numric("rain_density") or 0
+	if rain_density <= 0 then return 0 end
+	if actor_rain_indoors() then return 0 end
+
+	return rain_density
+end
+
+-- rain as a cold source (GENESIS v1.75: warm summer rain chills less)
+function calc_rain()
+	return calc_rain_raw() * cold_system_season.get().rain
+end
+
+function calc_time()
+	-- GENESIS v1.75: season profile; winter keeps the old Winter-mode curve
+	local p = cold_system_season.get()
+	local w = p.winter_curve
+	local time_mult = w * calc_winter_time() + (1 - w) * calc_summer_time()
+
+	return time_mult * p.time
+end
+
+-- GENESIS v1.75: mild-air warmth of the season (cold points per tick, like sunshine)
+function calc_season_warmth()
+	local ok, p = pcall(cold_system_season.get)
+	return (ok and p and p.warmth) or 0
+end
+
+function calc_sun()
+	local hours = level.get_time_hours()
+	local is_night = hours < 5 or hours >= 22
+	if is_night then return 0 end
+
+	local sun_color = weather.get_value_vector("sun_color") or 0.01
+	sun_color = (sun_color.x + sun_color.y + sun_color.z) / 3
+	local sun_mult = clamp(sun_color, 0.01, 0.99)
+
+	if GetEvent("current_safe_cover") then
+		sun_mult = sun_mult / 2
+	end
+
+	return sun_mult
+end
+
+function calc_campfire()
+	if not db.actor then return 0 end
+	local camp=cold_system_heat.at(db.actor:position())
+	return camp
+end
+
+function calc_anomaly_heat()
+	if not db.actor then return 0,0,0 end
+	local _,fire,elec=cold_system_heat.at(db.actor:position())
+	return fire+elec,fire,elec
+end
+
+function calc_movement()
+	-- sprint
+	if IsMoveState('mcSprint') then
+		return 0.75
+	end
+
+	-- jog
+	local move_state = level.actor_moving_state()
+	if (move_state <= 26) and (move_state >= 1) then
+		return 0.3
+	end
+
+	-- walk
+	if IsMoveState('mcAccel') then
+		return 0.15
+	end
+
+	return 0
+end
+
+WARM_BUFF = 1.4		-- GENESIS v1.47: warming artefacts and mutant pelts +40 %
+
+function calc_artefacts()
+	local arte_mult = 0
+	db.actor:iterate_belt( function(owner, item)
+		local sec = item:section()
+
+		if sec and cmain.hides[sec] then
+			local tier = ini_sys:r_float_ex(sec, "tier") or 1
+			arte_mult = arte_mult + tier * WARM_BUFF	-- GENESIS v1.47: +40 %
+		end
+
+		for i = 1, #cmain.cold_artefacts do
+			if sec and string.find(sec, cmain.cold_artefacts[i]) then
+				local tier = ini_sys:r_float_ex(cmain.cold_artefacts[i], "tier") or 1
+				arte_mult = arte_mult - tier
+			end
+		end
+
+		for i = 1, #cmain.hot_artefacts do
+			if sec and string.find(sec, cmain.hot_artefacts[i]) then
+				local tier = ini_sys:r_float_ex(cmain.hot_artefacts[i], "tier") or 1
+				arte_mult = arte_mult + tier * 1.10 * WARM_BUFF	-- GENESIS v1.47: +40 %
+			end
+		end
+
+	end)
+
+	arte_mult = arte_mult * 0.05
+
+	return arte_mult
+end
+
+--------------------- medicine ---------------------------------------
+-- GENESIS: fixed fever cure for some medicine (Ibuprofen is an antipyretic).
+-- v1.47: returns the total fever cured over the effect duration, from
+-- cold_system_balance (Ibuprofen 8).
+MED_CURE_FIXED = cold_system_balance.MED_FIXED
+
+function get_med_cure_value(sec)
+	if cold_system_balance.MEDICINE[sec] then return cold_system_balance.med_fever_total(sec) end
+	if MED_CURE_FIXED[sec] then return MED_CURE_FIXED[sec] end
+	local cost = ini_sys:r_float_ex(sec, "cost") or 0
+	local max_use = ini_sys:r_float_ex(sec, "max_uses") or 1
+	local tier = ini_sys:r_float_ex(sec, "tier") or 1
+
+	local cure_val = math.floor(cost / max_use * 0.001 * tier + 0.5)
+
+	if sec == "stimpack_army" or sec == "stimpack_scientic" then
+		cure_val = cure_val * 0.5
+	end
+
+	return cure_val
+end
+
+------------------------ body temperature (GENESIS v1.76) ----------
+-- A readout of Body Chill and fever, not a new simulation: 37 C minus the cold,
+-- plus the fever. Whichever is stronger wins, so a feverish player out in the
+-- cold can read near normal while being both sick and chilled.
+BODY_NORMAL_C = 37.0
+BODY_CHILL_C = {          -- chill ratio -> body temperature
+	{ 0.0, 37.0 },
+	{ 0.3, 36.0 },        -- catching a cold becomes possible
+	{ 0.6, 34.5 },        -- mild hypothermia
+	{ 0.9, 32.5 },        -- health damage starts
+	{ 1.0, 32.0 },
+}
+BODY_FEVER_MAX_C = 3.0    -- full fever (100) adds this: 40 C
+
+function calc_body_c(chill, fever)
+	chill = clamp(tonumber(chill) or 0, 0, 1)
+	fever = clamp(tonumber(fever) or 0, 0, 100)
+	local t = BODY_NORMAL_C
+	for i = 2, #BODY_CHILL_C do
+		local a, b = BODY_CHILL_C[i - 1], BODY_CHILL_C[i]
+		if chill <= b[1] then
+			t = a[2] + (b[2] - a[2]) * (chill - a[1]) / (b[1] - a[1])
+			break
+		end
+	end
+	-- early fever shows quickly (fever 10 is about 38 C), then levels off
+	return t + BODY_FEVER_MAX_C * math.sqrt(fever / 100)
+end
+
+function get_body_c()
+	local c = cmain.cold
+	if not (c and c.val) then return BODY_NORMAL_C end
+	return calc_body_c(c.val / (cmain.max_cold or 2000), c.sickness)
+end
+
+function format_body_c(t)
+	return string.format("%.1f\176C", t)
+end
+
+------------------------ for HUD ------------------------------------
+local hud_font_table = {
+	[1] = GetFontSmall(),  [2] = GetFontMedium(),  [3] = GetFontDI(),  [4] = GetFontLetterica16Russian(),
+	[5] = GetFontLetterica18Russian(),  [6] = GetFontLetterica25(),  [7] = GetFontGraffiti19Russian(),
+	[8] = GetFontGraffiti22Russian(),  [9] = GetFontGraffiti32Russian(),  [10] = GetFontGraffiti50Russian(),
+}
+
+function get_hud_cold_font()
+	local mcm_font = cold_system_mcm.get_config("main_hud_font")
+	local font
+	for id, func in pairs(hud_font_table) do
+		if id == mcm_font then
+			font = func
+		end
+	end
+
+	return font
+end
+
+function get_hud_cold_str()
+	local str_val = format_body_c(get_body_c()) .. "  " .. tostring(r(cmain.cold.val) .. " / " .. cmain.max_cold) .. " (" .. gc("cold_main_sickness_val") .. " " .. tostring(math.floor(cmain.cold.sickness + 0.5)) .. "%)"
+	local str_perc = format_body_c(get_body_c()) .. "  " .. tostring(math.floor( (cmain.cold.val / cmain.max_cold) * 100 + 0.5)) .. "%" .. " (" .. gc("cold_main_sickness_val") .. " " .. tostring(math.floor(cmain.cold.sickness + 0.5)) .. "%)"
+	local main_string_type_mcm = cold_system_mcm.get_config("main_hud_descr_type")
+	local text_str = (main_string_type_mcm == 1 and str_val) or (main_string_type_mcm == 2 and str_perc) or ""
+	return text_str
+end
+
+function get_hud_thermo_font()
+	local mcm_font = cold_system_mcm.get_config("thermo_hud_font")
+	local font
+	for id, func in pairs(hud_font_table) do
+		if id == mcm_font then
+			font = func
+		end
+	end
+
+	return font
+end
+
+function get_hud_thermo_str()
+	local thermo_str_short = gc("cold_thermo_short_str") .. " " .. tostring(r(cmain.hud_freeze_step))
+	local thermo_str_long = gc("cold_thermo_long_env") .. " " .. tostring(r(cmain.hud_env_temp_blue)) .. "  " .. gc("cold_thermo_long_prot") .. " " .. tostring(r(cmain.hud_prot_temp)) .. "  " .. gc("cold_thermo_long_tot") .. " " .. tostring(r(cmain.hud_freeze_step * cmain.tmr_delta))
+	local thermo_string_type_mcm = cold_system_mcm.get_config("thermo_hud_descr_type")
+	local text_str = (thermo_string_type_mcm == 1 and thermo_str_short) or (thermo_string_type_mcm == 2 and thermo_str_long) or ""
+	return text_str
+end
+
+function r(val)
+	return round_idp(val, 2)
+end

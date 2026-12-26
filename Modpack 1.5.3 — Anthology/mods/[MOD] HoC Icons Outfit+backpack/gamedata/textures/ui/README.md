@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 1 · 16.78 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;stalker2&#95;armors.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BMOD%5D%20HoC%20Icons%20Outfit%2Bbackpack/gamedata/textures/ui/ui_stalker2_armors.dds) | 16.78 МБ | `95d9e9217b3b` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_stalker2_armors.dds</code> | 16777344 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>95d9e9217b3b38ef1a2e8f81a59a1ae906601d33913ff31ed69137419c915b07</code> |

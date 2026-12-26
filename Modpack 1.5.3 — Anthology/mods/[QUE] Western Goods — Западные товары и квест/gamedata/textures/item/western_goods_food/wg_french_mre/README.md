@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_french_mre
 
-# wg&#95;french&#95;mre
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 1.05 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wg&#95;french&#95;mre.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_french_mre/wg_french_mre.dds) | 1.05 МБ | `6668ae29b0d0` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wg_french_mre.dds</code> | 1048704 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>6668ae29b0d04b01d6ce5d4efcb03a1e46334fb64c4f0c11d5f321792a85fedc</code> |

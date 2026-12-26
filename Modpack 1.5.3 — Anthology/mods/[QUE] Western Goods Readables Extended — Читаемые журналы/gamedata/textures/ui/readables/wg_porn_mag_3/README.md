@@ -1,13 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_porn_mag_3
 
-# wg&#95;porn&#95;mag&#95;3
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 167.77 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [page&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_3/page_2.dds) | 33.55 МБ | `89caddf80e09` |
-| [page&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_3/page_3.dds) | 33.55 МБ | `c2573f6e1da3` |
-| [page&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_3/page_4.dds) | 33.55 МБ | `9c2863131a34` |
-| [page&#95;5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_3/page_5.dds) | 33.55 МБ | `d84b5d354186` |
-| [page&#95;6.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20Readables%20Extended%20%E2%80%94%20%D0%A7%D0%B8%D1%82%D0%B0%D0%B5%D0%BC%D1%8B%D0%B5%20%D0%B6%D1%83%D1%80%D0%BD%D0%B0%D0%BB%D1%8B/gamedata/textures/ui/readables/wg_porn_mag_3/page_6.dds) | 33.55 МБ | `7b779ac4de3b` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>page_2.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>89caddf80e093cb7717a756f0f1f6167ec5f8a2edbac602b3a3a2c7c028190e5</code> |
+| <code>page_3.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>c2573f6e1da3f0a1b0235213bee35bc7dd7df0184c20cfb8212801823de593db</code> |
+| <code>page_4.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>9c2863131a34284995cdb98d90579a60bc8ac546332e29be0a84aceab97a782b</code> |
+| <code>page_5.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>d84b5d354186b85ac20d3f49e5571b461f426cc80e274e0068db4632e0e2aa6f</code> |
+| <code>page_6.dds</code> | 33554560 | <code>mo2-mods-036-92e96cf4a0220684.zip</code> | <code>7b779ac4de3bcaad2026c11fcde4a055ad74b0de5bcfd5a727eb597a5cce680f</code> |

@@ -1,18 +1,14 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # drinks
 
-**2.2.8** · Файлов с подпапками — 10 · 25.56 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [123water.blend](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water.blend) | 3.83 МБ | `59edb545283c` |
-| [123water.blend1](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water.blend1) | 3.85 МБ | `92429ca38e6e` |
-| [123water&#95;1.blend](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water_1.blend) | 3.83 МБ | `8526b4e4de4a` |
-| [123water&#95;1.blend1](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water_1.blend1) | 3.83 МБ | `21293831c641` |
-| [123water&#95;2.blend](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water_2.blend) | 3.46 МБ | `87e6f18d8640` |
-| [123water&#95;2.blend1](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/123water_2.blend1) | 3.83 МБ | `237ea4c43e8b` |
-| [hercules&#95;hud.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/hercules_hud.ogf) | 75.1 КБ | `b61d70723519` |
-| [water&#95;hud.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/water_hud.ogf) | 178.5 КБ | `8d73db33ec1c` |
-| [wpn&#95;beard&#95;hud.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/wpn_beard_hud.ogf) | 1.34 МБ | `1ec9458da69e` |
-| [wpn&#95;voda&#95;hud.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/meshes/dynamics/drinks/wpn_voda_hud.ogf) | 1.34 МБ | `6a16dc7331bb` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>123water.blend</code> | 3830672 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>59edb545283c54e82e1815052c627934400308c84f8b14dd235e2bf8643286e4</code> |
+| <code>123water.blend1</code> | 3853192 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>92429ca38e6e84536a121163eca78298cbdc87ec2d94a2d607a51216081f74a3</code> |
+| <code>123water_1.blend</code> | 3829152 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>8526b4e4de4ae79fa5f08ff59254d3a76d769a2b4492afe04de80a6df7e82ceb</code> |
+| <code>123water_1.blend1</code> | 3830752 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>21293831c641bd3431d159aeb2595c3ff2f7909ef34bb97d25d421a69256a5f1</code> |
+| <code>123water_2.blend</code> | 3457444 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>87e6f18d864068d7678b3687e773bb032b5e90de8dbc502eca1201779adb0bdc</code> |
+| <code>123water_2.blend1</code> | 3832192 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>237ea4c43e8b4f2b5bbec5d9d7df529aaf1d37a9bea171fcfab0f0d59289002d</code> |
+| <code>wpn_beard_hud.ogf</code> | 1336844 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>1ec9458da69e16183ca53af8d77df4ca390cda90b4f2ef20104cc98cc7a23558</code> |
+| <code>wpn_voda_hud.ogf</code> | 1336842 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>6a16dc7331bbbcab7b4c8fe1bdbacbb40ef3c690be870a352e459d23ccd59513</code> |

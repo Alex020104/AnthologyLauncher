@@ -1,17 +1,83 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# Octokit - GitHub API Client Library for .NET
 
-# Octokit.0.5.0
+Octokit is a client library targeting .NET 4.5 and above that provides an easy
+way to interact with the [GitHub API](http://developer.github.com/v3/).
 
-**2.2.8** · Файлов с подпапками — 8 · 1.43 МБ
+## Usage examples
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [lib](./lib/) | 3 | 1.01 МБ |
+Get public info on a specific user.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [.signature.p7s](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/Octokit.0.5.0/.signature.p7s) | 9.5 КБ | `de8dc2bf7ea8` |
-| [LICENSE.txt](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/Octokit.0.5.0/LICENSE.txt) | 1.1 КБ | `8ae7480ac533` |
-| [Octokit.0.5.0.nupkg](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/Octokit.0.5.0/Octokit.0.5.0.nupkg) | 393.1 КБ | `6476e5bc4e32` |
-| [README.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/Octokit.0.5.0/README.md) | 2.4 КБ | `e6ad604ce2cf` |
-| [ReleaseNotes.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/lib/Octokit.0.5.0/ReleaseNotes.md) | 7.8 КБ | `ce4c0c18841b` |
+```c#
+var github = new GitHubClient(new ProductHeaderValue("MyAmazingApp"));
+var user = await github.User.Get("half-ogre");
+Console.WriteLine(user.Followers + " folks love the half ogre!");
+```
+
+## Supported Platforms
+
+* .NET 4.5 (Desktop / Server)
+* Xamarin.iOS / Xamarin.Android / Xamarin.Mac
+* Mono 3.x
+* Windows 8 / 8.1 Store Apps
+
+## Getting Started
+
+Octokit is available on NuGet.
+
+```
+Install-Package Octokit
+```
+
+In Xamarin Studio you can find this option under the project's context menu: **Add | Add Packages...***.
+
+## Build
+
+Octokit is a single assembly designed to be easy to deploy anywhere. If you 
+prefer to compile it yourself, you’ll need:
+
+* Visual Studio 2013, or Xamarin Studio
+* Windows 8 or higher to build and test the WinRT projects
+
+To clone it locally click the "Clone in Windows" button above or run the 
+following git commands.
+
+```
+git clone git@github.com:octokit/Octokit.net.git Octokit
+cd Octokit
+.\build.cmd
+```
+
+## Contribute
+
+Visit the [Contributor Guidelines](https://github.com/octokit/octokit.net/blob/master/CONTRIBUTING.md) 
+for more details.
+
+## Build Server
+
+The builds and tests for Octokit.net are run on [qed](https://github.com/half-ogre/qed/). This enables us to build and test incoming pull requests: http://half-ogre-qed.cloudapp.net/octokit/octokit.net
+
+## Problems?
+
+Octokit is 100% certified to be bug free. If you find an issue with our 
+certification, please visit the [issue tracker](https://github.com/octokit/octokit.net/issues) 
+and report the issue. 
+
+Please be kind and search to see if the issue is already logged before creating
+a new one. If you're pressed for time, log it anyways.
+
+When creating an issue, clearly explain
+
+* What you were trying to do.
+* What you expected to happen.
+* What actually happened.
+* Steps to reproduce the problem.
+
+Also include any other information you think is relevant to reproduce the 
+problem.
+
+
+## Copyright and License
+
+Copyright 2013 GitHub, Inc.
+
+Licensed under the [MIT License](https://github.com/octokit/octokit.net/blob/master/LICENSE.txt)

@@ -1,0 +1,250 @@
+class "ProfileDialog" (CUIScriptWnd)
+local function tr(id) return game.translate_string(id) end
+local function trace(stage) if printf then printf("[ACP] UI %s",stage) end end
+local function count(values) local n=0; for _ in pairs(values or {}) do n=n+1 end; return n end
+local function actor_ready()
+    return level and level.present() and db and db.actor and db.actor:alive()
+end
+
+function ProfileDialog:__init(menu,mode,return_dialog) super()
+    self.menu,self.return_dialog=menu,return_dialog
+    self.use_inventory,self.use_stashes=true,true
+    self:SetWndRect(Frect():set(0,0,1024,768))
+    trace("parse acp_profile.xml")
+    local xml=CScriptXmlInit()
+    xml:ParseFile("acp_profile.xml")
+    xml:InitStatic("background",self)
+    self.form=xml:InitStatic("form",self)
+    xml:InitTextWnd("form:title",self.form)
+    for _,key in ipairs({"intro","list_title","save_title","restore_title","name_label","full_help","cargo_help"}) do
+        xml:InitTextWnd("form:"..key,self.form)
+    end
+    self.name=xml:InitEditBox("form:name",self.form)
+    self.list=xml:InitListBox("form:list",self.form)
+    self.list:ShowSelectedItem(true)
+    self:Register(self.list,"acp_list")
+    self:AddCallback("acp_list",ui_events.LIST_ITEM_SELECT,self.OnSelect,self)
+    self.details=xml:InitTextWnd("form:details",self.form)
+    self.status=xml:InitTextWnd("form:status",self.form)
+    self.save_hint=xml:InitTextWnd("form:save_hint",self.form)
+    self.restore_hint=xml:InitTextWnd("form:restore_hint",self.form)
+    self.folder=xml:InitTextWnd("form:folder",self.form)
+    self.controls={}
+    for _,entry in ipairs({
+        {"save_character",self.SaveCharacter},{"save_cargo",self.SaveCargo},
+        {"flash",self.Flash},{"restore",self.Restore},{"ngplus",self.NGPlus},{"back",self.Back},
+        {"inventory",self.ToggleInventory},{"stashes",self.ToggleStashes},{"open_folder",self.OpenFolder},{"refresh",self.Reload},
+    }) do
+        local button=xml:Init3tButton("form:"..entry[1],self.form)
+        self.controls[entry[1]]=button
+        self:Register(button,"acp_"..entry[1])
+        local key,action=entry[1],entry[2]
+        self:AddCallback("acp_"..key,ui_events.BUTTON_CLICKED,function(owner)
+            trace("action "..key)
+            local ok,err=pcall(action,owner)
+            if not ok then owner:Error(err) end
+        end,self)
+    end
+    local actor=level and level.present() and db and db.actor
+    self.name:SetText(actor and actor:character_name() or "Stalker")
+    self:Refresh(menu.acp_selection and menu.acp_selection.id)
+    trace("dialog ready")
+end
+function ProfileDialog:Scope()
+    return self.use_inventory and (self.use_stashes and "both" or "inventory") or (self.use_stashes and "stashes" or "none")
+end
+function ProfileDialog:ToggleInventory() self.use_inventory=not self.use_inventory; self:UpdateControls() end
+function ProfileDialog:ToggleStashes() self.use_stashes=not self.use_stashes; self:UpdateControls() end
+function ProfileDialog:UpdateControls()
+    local row=self:Selected()
+    local busy=level and level.present() and acp_profile.busy() or false
+    local loaded=actor_ready() and not busy or false
+    for _,key in ipairs({"save_character","save_cargo","flash"}) do self.controls[key]:Enable(loaded) end
+    self.name:Enable(loaded)
+    self.save_hint:SetText(tr(busy and "acp_import_busy" or loaded and "acp_stash_help" or "acp_need_loaded"))
+    self.controls.restore:Enable(not self.return_dialog and row and row.character~=nil and not busy or false)
+    self.controls.ngplus:Enable(row and row.cargo~=nil and self:Scope()~="none" and not busy or false)
+    for _,key in ipairs({"inventory","stashes"}) do
+        local checked=key=="inventory" and self.use_inventory or key=="stashes" and self.use_stashes
+        self.controls[key]:Enable(row and row.cargo~=nil and not busy or false)
+        self.controls[key]:TextControl():SetText(tr("acp_"..key)..": "..tr(checked and "acp_yes" or "acp_no"))
+    end
+    self.controls.ngplus:TextControl():SetText(tr(self.return_dialog and "acp_apply_cargo" or "acp_ngplus"))
+    local hint=tr(busy and "acp_import_busy" or not row and "acp_no_profile"
+        or self.return_dialog and "acp_cargo_context" or "acp_transfer_hint")
+    if row and row.character and not busy and not self.return_dialog and acp_progress and acp_progress.missing then
+        local missing=acp_progress.missing(row.character.payload.addons)
+        if #missing>0 then
+            local labels={};for _,key in ipairs(missing) do labels[#labels+1]=tr("acp_part_"..key) end
+            hint=tr("acp_missing_progress").." "..table.concat(labels,", ")..". "..tr("acp_reexport_source")
+        end
+    end
+    self.restore_hint:SetText(hint)
+    self.controls.refresh:Enable(not busy)
+end
+function ProfileDialog:UpdateFolder(filename)
+    local row=self:Selected()
+    local ok,path,physical=pcall(acp_store.folder_location,row and row.id,filename)
+    self.folder_path=ok and path or nil
+    self.folder:SetText(tr(physical and "acp_folder_physical" or "acp_folder").." "..(ok and path or "?"))
+    self.controls.open_folder:Enable(ok)
+end
+function ProfileDialog:Refresh(preferred)
+    self.list:RemoveAll(); self.rows={}
+    local ok,rows=pcall(acp_store.list)
+    if not ok then self:Error(rows); self:UpdateControls(); self:UpdateFolder(); return false end
+    self.rows=rows
+    local selected=0
+    for index,row in ipairs(rows) do
+        self.list:AddTextItem(row.name)
+        if row.id==preferred then selected=index-1 end
+    end
+    if #rows>0 then self.list:SetSelectedIndex(selected); self:OnSelect(true)
+    else self.details:SetText(tr("acp_empty")); self:UpdateControls(); self:UpdateFolder() end
+    return true
+end
+function ProfileDialog:Reload()
+    local row=self:Selected()
+    if self:Refresh(row and row.id) then self.status:SetText(tr("acp_refreshed")) end
+end
+function ProfileDialog:Selected()
+    return self.rows and self.rows[(self.list:GetSelectedIndex() or -1)+1]
+end
+function ProfileDialog:OnSelect(preserve_name)
+    local row=self:Selected()
+    if not row then return end
+    if not preserve_name or not actor_ready() then self.name:SetText(row.name) end
+    local c,h=row.character,row.cargo
+    self.use_inventory,self.use_stashes=h~=nil,h~=nil
+    local selected=self.menu.acp_selection
+    if self.return_dialog and selected and selected.id==row.id then
+        local scope=selected.cargo_scope or "both"
+        self.use_inventory=scope=="both" or scope=="inventory"
+        self.use_stashes=scope=="both" or scope=="stashes"
+    end
+    local parts={row.name}
+    if c then
+        parts[#parts+1]=tr("acp_character")..": "..c.saved_at
+        parts[#parts+1]=tr("acp_rank")..": "..tostring(c.payload.rank or 0).." | "..tostring(c.payload.location and c.payload.location.level or "")
+        parts[#parts+1]=string.format(tr("acp_progress_counts"),count(c.payload.tasks),count(c.payload.deaths))
+        local addons=c.payload.addons or {}
+        local wallet=addons.pda_currency_wallet and addons.pda_currency_wallet.payload
+        local progress=addons.addon_progress and addons.addon_progress.payload or {}
+        local absent=tr("acp_not_saved")
+        parts[#parts+1]=tr("acp_rubles")..": "..tostring(c.payload.money or absent)
+        parts[#parts+1]="EUR: "..tostring(wallet and wallet.eur or absent).." | USD: "..tostring(wallet and wallet.usd or absent)
+        parts[#parts+1]=tr("acp_part_skills")..": "..tostring(progress.skills and count(progress.skills) or absent)
+        parts[#parts+1]=tr("acp_part_traits")..": "..tostring(progress.traits and count(progress.traits) or absent)
+        parts[#parts+1]=tr("acp_part_talents")..": "..tostring(progress.talents and progress.talents.class or absent)
+        parts[#parts+1]=tr("acp_part_achievements")..": "..tostring(progress.achievements and progress.achievements.current or absent)
+    else parts[#parts+1]=tr("acp_no_character") end
+    if h then
+        parts[#parts+1]=tr("acp_cargo")..": "..h.saved_at
+        parts[#parts+1]=string.format(tr("acp_counts"),#(h.payload.inventory or {}),#(h.payload.stashes or {}))
+    else parts[#parts+1]=tr("acp_no_cargo") end
+    if c and h and c.world~=h.world then parts[#parts+1]=tr("acp_different_worlds") end
+    self.details:SetText(table.concat(parts,"\n"))
+    self:UpdateControls(); self:UpdateFolder()
+end
+function ProfileDialog:Save(kind)
+    local ok,result,filename=pcall(acp_profile.export_profile,self.name:GetText(),kind)
+    if ok then
+        if self:Refresh(result.id) then
+            self.status:SetText(tr("acp_saved").." "..result.name.." | "..tr("acp_"..kind).." | "..result.saved_at)
+            self:UpdateFolder(filename)
+        end
+    else self:Error(result) end
+end
+function ProfileDialog:Error(err)
+    local message=tostring(err)
+    local id=message:match(":%s*(acp_[%w_]+)%s*$") or message:match("^(acp_[%w_]+)$")
+    self.status:SetText(id and tr(id) or tr("acp_error")); acp_world.log(err)
+end
+function ProfileDialog:SaveCharacter() self:Save("character") end
+function ProfileDialog:SaveCargo() self:Save("cargo") end
+function ProfileDialog:Flash()
+    local ok,result=pcall(acp_world.give_flash)
+    if ok and result then self.status:SetText(tr("acp_flash_given")) else self:Error(result or "acp_need_loaded") end
+end
+function ProfileDialog:OpenFolder()
+    if not self.folder_path then self:Error("acp_storage_unavailable"); return end
+    local ok,err=pcall(acp_paths.open_folder,self.folder_path)
+    if not ok then self:Error(err) end
+end
+function ProfileDialog:Restore()
+    if self.return_dialog then self:Error("acp_cargo_context"); return end
+    local row=self:Selected()
+    if not row then self:Error("acp_no_profile"); return end
+    self.controls.restore:Enable(false)
+    local ok,err=pcall(acp_launch.continue_profile,self.menu,row.id,self:Scope())
+    if ok then self:HideDialog() else self:Error(err); self:UpdateControls() end
+end
+function ProfileDialog:NGPlus()
+    local row=self:Selected()
+    if not row then self:Error("acp_no_profile"); return end
+    local ok,err=pcall(acp_profile.validate_selection,row.id,"cargo",self:Scope())
+    if not ok then self:Error(err); return end
+    self.menu.acp_selection={id=row.id,mode="cargo",name=row.name,cargo_scope=self:Scope()}
+    self:HideDialog()
+    if self.return_dialog then self.return_dialog:ShowDialog(true) else self.menu:ShowFactionUI() end
+    newgame_init(self.menu.new_game_dlg or self.return_dialog,self.menu)
+end
+function ProfileDialog:Back()
+    self:HideDialog()
+    if self.return_dialog then self.return_dialog:ShowDialog(true) else self.menu:ShowDialog(true); self.menu:Show(true) end
+end
+function ProfileDialog:OnKeyboard(key,action)
+    if CUIScriptWnd.OnKeyboard(self,key,action) then return true end
+    if key==DIK_keys.DIK_ESCAPE and action==ui_events.WINDOW_KEY_PRESSED then self:Back(); return true end
+    return false
+end
+function open(menu,mode,return_dialog)
+    trace("open 0.7.5 unified context="..tostring(return_dialog and "newgame" or "menu"))
+    local dialog
+    local ok,err=pcall(function()
+        dialog=ProfileDialog(menu,mode,return_dialog); menu.acp_dialog=dialog
+        if return_dialog then return_dialog:HideDialog() else menu:HideDialog(); menu:Show(false) end
+        dialog:ShowDialog(true)
+    end)
+    if not ok then
+        trace("open failed: "..tostring(err))
+        if dialog then pcall(function() dialog:HideDialog() end) end
+        pcall(function()
+            if return_dialog then return_dialog:ShowDialog(true) else menu:ShowDialog(true); menu:Show(true) end
+        end)
+        if menu and type(menu.SetMsg)=="function" then pcall(function() menu:SetMsg(tr("acp_error"),8,2) end) end
+        return false
+    end
+    trace("opened"); return true
+end
+function newgame_init(dialog,menu)
+    if not dialog then return end
+    if not dialog.templ_options then
+        trace("new-game options container is unavailable")
+        return
+    end
+    if not dialog.acp_button then
+        local xml=CScriptXmlInit(); xml:ParseFile("ui_mm_faction_select.xml")
+        dialog.acp_button=xml:Init3tButton("main_dialog:options:acp_select",dialog.templ_options)
+        dialog.acp_caption=xml:InitTextWnd("main_dialog:options:acp_caption",dialog.templ_options)
+        dialog.acp_clear=xml:Init3tButton("main_dialog:options:acp_clear",dialog.templ_options)
+        dialog:Register(dialog.acp_button,"acp_newgame_select")
+        dialog:Register(dialog.acp_clear,"acp_newgame_clear")
+        dialog:AddCallback("acp_newgame_select",ui_events.BUTTON_CLICKED,function() open(menu,"cargo",dialog) end,dialog)
+        dialog:AddCallback("acp_newgame_clear",ui_events.BUTTON_CLICKED,function()
+            menu.acp_selection=nil; newgame_init(dialog,menu)
+        end,dialog)
+    end
+    local selected=menu.acp_selection
+    dialog.acp_caption:SetText(selected and (tr("acp_ngplus")..": "..selected.name.." | "..tr("acp_scope_"..(selected.cargo_scope or "both"))) or tr("acp_newgame_none"))
+    dialog.acp_clear:Enable(selected~=nil)
+end
+function menu_init(menu)
+    if menu.acp_menu_registered then return end
+    menu.acp_menu_registered=true
+    menu:AddCallback("btn_acp_profile",ui_events.BUTTON_CLICKED,function() open(menu) end,menu)
+    local old_show=menu.ShowFactionUI
+    menu.ShowFactionUI=function(self,...)
+        local result=old_show(self,...); newgame_init(self.new_game_dlg,self); return result
+    end
+end

@@ -1,0 +1,495 @@
+-- Native inventory / contact widgets own their children. Never retain their
+-- pointers across a window rebuild. Only the ranking scroll needs its own rows.
+local profile, badge_xml, ratio
+local ranking, active, next_hint, rank_ids
+local warnings = {}
+local function warn(key, err)
+    if not warnings[key] then
+        warnings[key] = true
+        printf("! [CT NPC] %s: %s", key, tostring(err))
+    end
+end
+
+local function xml_badge()
+    if not badge_xml then
+        badge_xml = CScriptXmlInit()
+        badge_xml:ParseFile("ct_npc_badge.xml")
+        ratio = utils_xml and utils_xml.screen_ratio and utils_xml.screen_ratio() or 0.75
+    end
+    return badge_xml
+end
+
+local function portrait(id)
+    local e = profile(id)
+    if e then e.extra_icon, e.extra_hint = ct_npc_compat.portrait(id) end
+    return e
+end
+
+local function badge(owner, key, portrait, e)
+    local b = owner[key]
+    if b and b.parent ~= portrait then
+        owner[key], b = nil, nil
+    end
+    if not e or not portrait then
+        if b then
+            b.ct, b.details = nil, nil
+            b.class_icon:Show(false)
+            if b.extra then b.extra:Show(false) end
+        end
+        return
+    end
+    if not b then
+        b = {parent = portrait, class_icon = xml_badge():InitStatic("symbol", portrait)}
+        b.class_icon:Enable(false)
+        owner[key] = b
+    end
+    local w, h = portrait:GetWidth(), portrait:GetHeight()
+    local large = w >= 85 and h >= 75
+    local width, height = large and 26 or 19, large and 28 or 21
+    local bottom = 1
+    if e.extra_icon then
+        if not b.extra then
+            b.extra = xml_badge():InitStatic("symbol", portrait)
+            b.extra:Enable(false)
+        end
+        b.extra:SetWndSize(vector2():set(width, height))
+        b.extra:SetWndPos(vector2():set(math.max(0, w - width - 1), math.max(0, h - height - 1)))
+        if b.texture ~= e.extra_icon then
+            b.extra:InitTexture(e.extra_icon)
+            b.extra:SetStretchTexture(true)
+            b.texture = e.extra_icon
+        end
+        b.extra:Show(true)
+        bottom = height + 3
+    elseif b.extra then
+        b.extra:Show(false)
+    end
+    b.ct, b.details = e.ct, nil
+    local icon = b.class_icon
+    local ch = math.min(height, h - bottom - 1)
+    if ch < 8 then icon:Show(false) return end
+    -- Correct the square texture for the game's 1024x768 UI coordinates.
+    local cw = math.min(w-1, math.floor(ch * ratio + 0.5))
+    icon:SetWndSize(vector2():set(cw, ch))
+    icon:SetWndPos(vector2():set(math.max(0, w - cw - 1), h - bottom - ch))
+    if b.class ~= e.ct.class then
+        icon:InitTexture(e.ct.class .. "_pick_icon")
+        icon:SetStretchTexture(true)
+        b.class = e.ct.class
+    end
+    icon:Show(true)
+end
+
+-- The same hint window shows either summary or full talent list. No
+-- additional dialog, mouse capture, timer, or per-row update callback.
+local function hovered(b, normal, cursor)
+    if not b or not b.ct or not b.class_icon or not b.class_icon:IsShown() then return normal end
+    local rect = Frect():set(0,0,0,0)
+    b.class_icon:GetAbsoluteRect(rect)
+    if not utils_data.pos_in_rect(cursor or GetCursorPosition(), rect) then return normal end
+    if not b.details then b.details = ct_npc_talents.description(b.ct, true) end
+    return b.details
+end
+
+local function hint(e, old)
+    if not e then return old or "" end
+    -- Preserve the original portrait text when a skill badge is present.
+    -- Only the class icon opens the list of class talents in that case.
+    local result = e.extra_hint or ct_npc_talents.description(e.ct)
+    if old and old ~= "" then result = result .. [[ \n \n ]] .. old end
+    return result
+end
+
+function update_trade_tip(ui, e)
+    if ui.ct_portrait_tip then
+        -- The other mod's deal wrapper may finish after ours. Refresh
+        -- the portrait on the next hover, once both have returned.
+        ui.ct_tip_pending = e.extra_icon and e.id or nil
+        ui.ct_portrait_tip = hint(e)
+    end
+    if ui.ct_normal then ui.ct_normal.details = nil end
+end
+
+local function inventory_info(self)
+    local repair = self.mode == "repair"
+    local e = not self.npc_is_box and self.npc_id and portrait(self.npc_id)
+    badge(self, "ct_normal", self.npc_icon, not repair and e)
+    badge(self, "ct_repair", self.npc_up_icon, repair and e)
+    self.ct_portrait_tip = e and hint(e)
+    self.ct_tip_pending = nil
+    self.ct_portrait = repair and self.npc_up_icon or self.npc_icon
+    if self.npc_is_companion and self.npc_weight_max and e then
+        local npc = self:GetPartner()
+        local _, _, limit = utils_item.is_overweight(npc, self.npc_id)
+        if limit then
+            self.npc_weight_max:SetText(string.format("(max %.1f %s)", limit, game.translate_string("st_kg")))
+        end
+    end
+end
+
+-- The native frame is shared with stat hints. Undo any extra wrapping width
+-- before passing a different hint (or hide request) back to the inventory.
+local function restore_width(ui)
+    local old = ui.ct_tip_size
+    if not old then return end
+    ui.ct_tip_size = nil
+    local wnd, label = ui.hint_wnd, ui.hint_wnd_text
+    if wnd and label then
+        wnd:SetWndSize(vector2():set(old.frame, wnd:GetHeight()))
+        label:SetWndSize(vector2():set(old.label, label:GetHeight()))
+    end
+end
+
+-- Sota and vanilla both position inventory tips above the cursor. Let the
+-- active UI finish measuring first, then move just the NPC portrait hint.
+local function below_portrait(ui, portrait, text)
+    local wnd = ui.hint_wnd
+    if not wnd or not wnd:IsShown() then return end
+    local rect = Frect():set(0, 0, 0, 0)
+    portrait:GetAbsoluteRect(rect)
+    local w, h = wnd:GetWidth(), wnd:GetHeight()
+    local gap = 6
+    local y = rect.y2 + gap
+    local label = ui.hint_wnd_text
+    -- Sota's 195-unit text area can wrap a veteran's list past the bottom.
+    -- Reflow once per long tooltip, retaining the skin's actual padding.
+    if y + h > 768 - gap and h > 300 and w < 560 and label and not ui.ct_tip_size then
+        local tw, th = label:GetWidth(), label:GetHeight()
+        local wider = math.min(560, w * 2)
+        ui.ct_tip_size = {frame=w, label=tw, text=text}
+        label:SetWndSize(vector2():set(tw + wider - w, th))
+        label:AdjustHeightToText()
+        w, h = wider, h - th + label:GetHeight()
+        wnd:SetWndSize(vector2():set(w, h))
+    end
+    local x = (rect.x1 + rect.x2 - w) * 0.5
+    if y + h > 768 - gap then
+        -- A tall window can overlap the hovered icon. Prefer a free side.
+        if rect.x2 + w + gap * 2 <= 1024 then
+            x = rect.x2 + gap
+        elseif rect.x1 >= w + gap * 2 then
+            x = rect.x1 - w - gap
+        end
+    end
+    x = math.max(gap, math.min(x, 1024 - w - gap))
+    y = math.max(gap, math.min(y, 768 - h - gap))
+    -- hint_wnd is a direct child of UIInventory, unlike the nested icon.
+    if ui.GetAbsoluteRect then
+        ui:GetAbsoluteRect(rect)
+        x, y = x - rect.x1, y - rect.y1
+    end
+    wnd:SetWndPos(vector2():set(x, y))
+end
+
+local function install_inventory(ui)
+    if not (ui and ui.UpdateCharacter) then return warn("inventory", "unsupported UI") end
+    local original = ui.UpdateCharacter
+    ui.UpdateCharacter = function(self, ...)
+        local result = original(self, ...)
+        local ok, err = pcall(inventory_info, self)
+        if not ok then warn("inventory", err) end
+        return result
+    end
+    local set_hint = ui.SetHint
+    if set_hint then
+        ui.SetHint = function(self, text, ...)
+            if not text and self.tg_hint and self.ct_portrait_tip and self.ct_portrait
+                and self.mode ~= "inventory" and self.ct_portrait:IsShown()
+                and self.ct_portrait:IsCursorOverWindow() then
+                if self.ct_tip_pending and self.ct_tip_pending == self.npc_id then
+                    self.ct_portrait_tip = hint(portrait(self.npc_id))
+                    self.ct_tip_pending = nil
+                end
+                text = hovered(self.mode == "repair" and self.ct_repair or self.ct_normal, self.ct_portrait_tip)
+                if self.ct_tip_size and self.ct_tip_size.text ~= text then restore_width(self) end
+                local result = set_hint(self, text, ...)
+                below_portrait(self, self.ct_portrait, text)
+                return result
+            end
+            restore_width(self)
+            return set_hint(self, text, ...)
+        end
+    end
+end
+
+local function decorate_contacts(rows, ids, tip)
+    local count = 0
+    local badges = {}
+    for _, row in ipairs(rows) do
+        if row.icon_field and row.icon_field:IsShown() then count = count + 1 end
+    end
+    -- Do not associate a portrait by character name, which can be duplicated.
+    if count ~= #ids then warn("contacts", "custom row order, skipped mismatched list") end
+    for i, row in ipairs(rows) do
+        local icon = row.icon_field
+        local e = count == #ids and ids[i] and icon and icon:IsShown() and portrait(ids[i])
+        badge(row, "ct_badge", icon, e)
+        if e then
+            row.hint = hint(e, row.hint)
+            -- Two contacts can have the same normal tooltip but different
+            -- classes. Test the actual icon rectangles within that group.
+            local group = badges[row.hint] or {}
+            group[#group+1] = row.ct_badge
+            badges[row.hint] = group
+        end
+    end
+    if tip and tip.Update and (tip.ct_badges or next(badges)) then
+        if not tip.ct_badges then
+            local update = tip.Update
+            tip.Update = function(self, text, ...)
+                local group = self.ct_badges[text]
+                if group then
+                    local cursor = GetCursorPosition()
+                    for i = 1, #group do
+                        local details = hovered(group[i], text, cursor)
+                        if details ~= text then return update(self, details, ...) end
+                    end
+                end
+                return update(self, text, ...)
+            end
+        end
+        tip.ct_badges = badges
+    end
+end
+
+local function install_contacts(tab)
+    if not (tab and tab.Reset and ranks and ranks.get_obj_rank_name) then
+        return warn("contacts", "unsupported UI")
+    end
+    local reset = tab.Reset
+    tab.Reset = function(self, ...)
+        -- Reset owns a local display_list. Record its rank queries in order for
+        -- this synchronous call only, preserving filters and special traders.
+        local ids, get_rank = {}, ranks.get_obj_rank_name
+        ranks.get_obj_rank_name = function(obj, ...)
+            if obj and type(obj.id) == "function" then ids[#ids + 1] = obj:id() end
+            return get_rank(obj, ...)
+        end
+        local ok, result = pcall(reset, self, ...)
+        ranks.get_obj_rank_name = get_rank
+        if not ok then error(result, 0) end
+        local done, err = pcall(decorate_contacts, self.contact_info or {}, ids, self.hint_wnd)
+        if not done then warn("contacts", err) end
+        return result
+    end
+end
+
+local function rank_window()
+    local menu = ActorMenu.get_pda_menu()
+    return menu and menu.GetActiveDialog and menu:GetActiveDialog()
+end
+
+local function suspend_ranking()
+    -- CUIPdaWnd keeps the ranking window and its children when it closes.
+    -- The HUD still calls UpdateRankingWnd after the active dialog becomes
+    -- the task map. Stop refreshing without abandoning the attached list.
+    active, rank_ids, next_hint = false, nil, nil
+end
+
+local function hide_ranking(r)
+    r.list:Show(false)
+    r.tip:Update()
+end
+
+local function close_ranking()
+    local was_active = active
+    suspend_ranking()
+    if not was_active then return end
+    -- The notification may arrive before or after the switch to the map.
+    -- Touch child widgets only if the engine still exposes their live owner.
+    local parent = rank_window()
+    if ranking and parent and parent:WindowName() == ranking.tag then
+        hide_ranking(ranking)
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_info_callback", function(_, info)
+        if info == "ui_pda_hide" then close_ranking() end
+    end)
+end
+
+local function prepare_ranking()
+    -- The engine selects pUIRankingWnd before calling set_active_subdialog,
+    -- then calls Show(true) and coc_rankings_can_show for each native row.
+    local parent = rank_window()
+    if not parent then return false end
+    if ranking and parent:WindowName() == ranking.tag then
+        -- Clear a previous hover even if there was no close notification.
+        hide_ranking(ranking)
+        return true
+    end
+    local xml = CScriptXmlInit()
+    xml:ParseFile("pda_ranking.xml")
+    for _, path in ipairs({"coc_ranking_wnd", "coc_ranking_itm", "coc_ranking_itm:name",
+            "coc_ranking_itm:icon", "coc_ranking_itm:descr"}) do
+        if not xml:NodeExist(path, 0) then return false end
+    end
+    local list = xml:InitScrollView("coc_ranking_wnd", parent)
+    list:Show(false)
+    local tag = "ct_npc_ranking_" .. time_global()
+    parent:SetWindowName(tag)
+    ranking = {xml = xml, list = list, rows = {}, tag = tag, tip = utils_ui.UIHint(parent, 300)}
+    return true
+end
+
+local function rank_row(r)
+    local base = xml_badge():InitStatic("row", r.list)
+    r.xml:InitWindow("coc_ranking_itm", 0, base)
+    local icon = r.xml:InitStatic("coc_ranking_itm:icon", base)
+    icon:SetStretchTexture(true)
+    if icon.SetCoverTexture then icon:SetCoverTexture(true) end
+    return {
+        base = base, icon = icon,
+        name = r.xml:InitTextWnd("coc_ranking_itm:name", base),
+        desc = r.xml:InitTextWnd("coc_ranking_itm:descr", base)
+    }
+end
+
+local function refresh_ranking(r, can_show)
+    -- UpdateRankingWnd is also invoked by the HUD. A PDA skin switch can
+    -- replace the C++ owner without destroying the actor.
+    local parent = rank_window()
+    if not parent or parent:WindowName() ~= r.tag then
+        suspend_ranking()
+        return
+    end
+    local ids, visible = rank_ids, {}
+    local size = pda.get_rankings_array_size()
+    for i = 1, size do
+        if ids[i] and can_show(i) then visible[#visible + 1] = i end
+    end
+    -- A stable count means all widgets and the scroll offset can be reused.
+    local offset
+    if #visible ~= #r.rows then
+        offset = r.list:GetCurrentScrollPos()
+        r.rows = {}
+        r.list:Clear()
+    end
+    if #visible == 0 then r.tip:Update() end
+    for slot, i in ipairs(visible) do
+        local row = r.rows[slot] or rank_row(r)
+        r.rows[slot] = row
+        local id = ids[i]
+        local e = portrait(id)
+        local texture = pda.coc_rankings_set_icon(i)
+        if row.texture ~= texture then
+            row.icon:InitTexture(texture ~= "" and texture or [[ui\ui_noise]])
+            row.texture = texture
+        end
+        row.name:SetText(pda.coc_rankings_set_name(i))
+        row.desc:SetText(pda.coc_rankings_set_description(i))
+        row.desc:AdjustHeightToText()
+        badge(row, "ct_badge", row.icon, e)
+        row.hint = hint(e, pda.coc_rankings_set_hint(i))
+    end
+    if offset then r.list:SetScrollPos(offset) end
+    r.list:Show(#visible > 0)
+    r.size = size
+end
+
+local function install_ranking()
+    if not (pda and pda.set_active_subdialog and pda.coc_rankings_can_show
+        and pda.get_coc_ranking_list and pda.get_rankings_array_size) then
+        return warn("ranking", "unsupported PDA")
+    end
+    local subdialog = pda.set_active_subdialog
+    pda.set_active_subdialog = function(section, ...)
+        close_ranking()
+        local result = subdialog(section, ...)
+        if section == "eptRanking" and not result then
+            local ok, supported = pcall(function()
+                rank_ids = pda.get_coc_ranking_list()
+                return type(rank_ids) == "table" and prepare_ranking()
+            end)
+            if ok and supported then
+                active = true
+            else
+                warn("ranking", ok and "no active native window, text mode" or supported)
+            end
+        end
+        return result
+    end
+
+    local can_show = pda.coc_rankings_can_show
+    pda.coc_rankings_can_show = function(index)
+        if active and index == 1 then
+            local ok, err = pcall(refresh_ranking, ranking, can_show)
+            if not ok then
+                active, next_hint = false, nil
+                hide_ranking(ranking)
+                warn("ranking", err)
+            end
+        end
+        -- Keep the separate native player entry (size + 1) and achievements.
+        if active and ranking and ranking.size and index <= ranking.size then return false end
+        return can_show(index)
+    end
+
+    local name, tooltip = pda.coc_rankings_set_name, pda.coc_rankings_set_hint
+    if name and tooltip then
+        local function fallback(i)
+            if not active and i <= pda.get_rankings_array_size() then
+                if rank_ids and rank_ids[i] then return portrait(rank_ids[i]) end
+            end
+        end
+        pda.coc_rankings_set_name = function(i)
+            local text, e = name(i), fallback(i)
+            if e then return text .. "  " .. game.translate_string("pick_class_" .. e.ct.class .. "_title") end
+            return text
+        end
+        pda.coc_rankings_set_hint = function(i)
+            return hint(fallback(i), tooltip(i))
+        end
+    end
+end
+
+-- CUIRankingWnd overrides Update without calling CUIWindow::Update. Query
+-- actual row rectangles for tooltips only while the ranking pane is active.
+local function rank_hint()
+    local menu = ActorMenu.get_pda_menu()
+    if not menu or not menu:IsShown() or menu:GetActiveSection() ~= "eptRanking" then
+        close_ranking()
+        return
+    end
+    local parent = menu:GetActiveDialog()
+    if not parent or parent:WindowName() ~= ranking.tag then
+        suspend_ranking()
+        return
+    end
+    local pos, rect = GetCursorPosition(), Frect():set(0, 0, 0, 0)
+    ranking.list:GetAbsoluteRect(rect)
+    if utils_data.pos_in_rect(pos, rect) then
+        for _, row in ipairs(ranking.rows) do
+            row.base:GetAbsoluteRect(rect)
+            if utils_data.pos_in_rect(pos, rect) then
+                ranking.tip:Update(hovered(row.ct_badge, row.hint, pos))
+                return
+            end
+        end
+    end
+    ranking.tip:Update()
+end
+
+function update_hint()
+    if not active or not ranking then return end
+    local now = time_global()
+    if next_hint and now < next_hint then return end
+    next_hint = now + 75
+    local ok, err = pcall(rank_hint)
+    if not ok then warn("ranking hint", err) end
+end
+
+function reset()
+    -- Reloads may reuse the same PDA. Only prepare_ranking can reactivate
+    -- the cached widgets, after verifying the current window's marker.
+    suspend_ranking()
+    badge_xml = nil
+end
+
+function install(lookup)
+    profile = lookup
+    install_inventory(ui_inventory and ui_inventory.UIInventory)
+    install_contacts(ui_pda_contacts_tab and ui_pda_contacts_tab.pda_contacts_tab)
+    install_ranking()
+end

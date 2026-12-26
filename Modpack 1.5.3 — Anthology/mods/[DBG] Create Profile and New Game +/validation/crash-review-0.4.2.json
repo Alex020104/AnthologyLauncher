@@ -1,0 +1,15 @@
+{
+  "version": "0.4.2",
+  "game_log_last_stage": "[ACP] UI read profile directory",
+  "windows_event": "AnomalyDX11AVX.exe c0000005 offset 0x1389b5 on both reported crashes",
+  "native_reproduction": "Engine LuaJIT and LuaFileSystem libraries read the first directory entry, then raise c0000005; caught in an isolated process by SEH",
+  "source_defect": "lua-extensions/lfs.c stores the pointer-sized _findfirst result in dir_data.hFile declared as 32-bit long on Win64; _findnext and _findclose receive a truncated handle",
+  "implementation": "acp_directory uses LuaJIT FFI with pointer-sized Win32 handles; directory enumeration is bounded and search handles close on normal completion and Lua errors",
+  "extension_availability": "Engine script_storage.cpp opens LUA_FFILIBNAME during LuaJIT initialization; no extra DLL is shipped",
+  "legacy_lfs_dir_calls_in_addon": 0,
+  "native_storage_checks": 19,
+  "game_runtime_retested": false,
+  "engine_files_changed": false,
+  "portable_format_changed": false,
+  "remaining_retest": "Open Profile through MO2 before/after loading a save, save both profile parts, reopen Profile and check New Game+ selection"
+}

@@ -1,0 +1,83 @@
+-- Stash Marker Fix (for A.N.T.H.O.L.O.G.Y 2.1)
+--
+-- One job: remove a stash's map marker once you have looted it.
+--
+-- The game only removes the marker when it gets an "item taken from box"
+-- report, which take-all / Shift transfer / grid moves don't always send.
+-- So when you close a stash you opened, this checks it: if you took
+-- anything (or it is empty), the marker goes away.
+-- Nothing else is changed. It does not wrap or replace any game function.
+
+local SPOTS = { "treasure", "treasure_searched", "treasure_unique", "treasure_rare" }
+
+local opened = {}   -- [stash id] = item count when you opened it
+
+local function count_items(box)
+	local n = 0
+	pcall(function()
+		box:iterate_inventory_box(function() n = n + 1 end)
+	end)
+	return n
+end
+
+local function has_marker(id)
+	for _, spot in ipairs(SPOTS) do
+		local ok, has = pcall(level.map_has_object_spot, id, spot)
+		if ok and has and has ~= 0 then return true end
+	end
+	return false
+end
+
+local function remove_marker(id)
+	for _, spot in ipairs(SPOTS) do
+		pcall(level.map_remove_object_spot, id, spot)
+	end
+	-- Tell the stash system this stash is found, so it doesn't re-mark it.
+	local tm = rawget(_G, "treasure_manager")
+	if tm and tm.caches and tm.caches[id] == true then
+		tm.caches[id] = false
+	end
+	printf("[Stash Marker Fix] marker removed from looted stash %s", tostring(id))
+end
+
+-- You opened a stash: remember how full it was (after the game fills it).
+local function on_use(box, who)
+	if not (box and IsInvbox(box)) then return end
+	local id = box:id()
+	CreateTimeEvent("stash_marker_fix", "open_" .. id, 0, function()
+		local b = level.object_by_id(id)
+		if b and has_marker(id) then opened[id] = count_items(b) end
+		return true
+	end)
+end
+
+-- You closed the loot window: if you took something, drop the marker.
+local function on_hide(name)
+	if name ~= "UIInventory" then return end
+	for id, before in pairs(opened) do
+		local b = level.object_by_id(id)
+		if b and has_marker(id) then
+			local now = count_items(b)
+			if now < before or (now == 0 and not XrrPeering) then remove_marker(id) end
+		end
+	end
+	opened = {}
+end
+
+-- On load: clear markers left on stashes the game already counts as looted.
+local function sweep()
+	-- Uninitialised local boxes are false on a peer even while the host has
+	-- a pending loot plan. Removing these marks sends STASH_REMOVE upstream.
+	if XrrPeering then return end
+	local tm = rawget(_G, "treasure_manager")
+	if not (tm and tm.caches) then return end
+	for id, state in pairs(tm.caches) do
+		if state == false and has_marker(id) then remove_marker(id) end
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("physic_object_on_use_callback", on_use)
+	RegisterScriptCallback("GUI_on_hide", on_hide)
+	RegisterScriptCallback("actor_on_first_update", sweep)
+end

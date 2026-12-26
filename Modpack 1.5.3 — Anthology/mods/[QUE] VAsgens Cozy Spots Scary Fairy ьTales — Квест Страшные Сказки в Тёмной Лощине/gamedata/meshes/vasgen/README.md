@@ -1,14 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # vasgen
 
-**2.2.8** · Файлов с подпапками — 6 · 6.42 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [coldspot.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/coldspot.ogf) | 4.64 МБ | `1f543bfdd581` |
-| [coldspot.omf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/coldspot.omf) | 242.5 КБ | `8931095741d0` |
-| [firefly.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/firefly.ogf) | 30.2 КБ | `e55e244c447f` |
-| [mush.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/mush.ogf) | 666.0 КБ | `781ca46b196e` |
-| [trava&#95;corpse.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/trava_corpse.ogf) | 5.2 КБ | `641a8e91b77c` |
-| [yaga.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20VAsgens%20Cozy%20Spots%20Scary%20Fairy%20%D1%8CTales%20%E2%80%94%20%D0%9A%D0%B2%D0%B5%D1%81%D1%82%20%D0%A1%D1%82%D1%80%D0%B0%D1%88%D0%BD%D1%8B%D0%B5%20%D0%A1%D0%BA%D0%B0%D0%B7%D0%BA%D0%B8%20%D0%B2%20%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B9%20%D0%9B%D0%BE%D1%89%D0%B8%D0%BD%D0%B5/gamedata/meshes/vasgen/yaga.ogf) | 844.1 КБ | `afef1192aef5` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>coldspot.ogf</code> | 4635852 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>1f543bfdd581e47c2729ced1dd3c6732e5b9cf115760a9ab4841adc2cc9a9ac2</code> |

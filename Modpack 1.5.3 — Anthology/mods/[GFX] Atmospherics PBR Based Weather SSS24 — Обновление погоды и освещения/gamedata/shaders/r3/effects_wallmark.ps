@@ -1,0 +1,17 @@
+#include "common.h"
+
+#define WALLMARK_NEUTRAL_EPS (3.0f / 255.0f)
+
+float4 main ( p_TL I ) : SV_Target
+{
+	float4 res = s_base.Sample( smp_base, I.Tex0 );
+	res.rgb    = lerp( res.rgb, I.Color.rgb, I.Color.a );
+	res.a     *= I.Color.a;
+
+	bool3 neutral = abs( res.rgb - 0.5f ) <= WALLMARK_NEUTRAL_EPS;
+	if ( all( neutral ) )
+		discard;
+
+	res.rgb = neutral ? 0.5f : res.rgb;
+	return res;
+}

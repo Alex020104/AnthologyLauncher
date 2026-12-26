@@ -1,0 +1,149 @@
+local MAX_BYTES = 16777248
+local storage_directory
+
+local function filesystem()
+    local fs = lfs
+    if not fs then
+        local ok, module = pcall(require, "lfs")
+        if ok then fs = module end
+    end
+    assert(fs and type(fs.mkdir) == "function"
+        and type(fs.attributes) == "function", "acp_storage_unavailable")
+    return fs
+end
+
+function directory()
+    if storage_directory then return storage_directory end
+    local relative = "character_profiles"
+    local fs = getFS()
+    if fs:exist("$game_config$", "acp_storage.ltx") then
+        local config = ini_file("acp_storage.ltx")
+        if config:section_exist("storage") and config:line_exist("storage", "directory") then
+            relative = config:r_string("storage", "directory")
+        end
+    end
+    assert(type(relative) == "string", "acp_storage_invalid")
+    relative = relative:match("^%s*(.-)%s*$"):gsub("\\", "/")
+    assert(relative ~= "" and not relative:find('[%c<>"|?*]'), "acp_storage_invalid")
+    -- Drive-relative paths (D:folder) depend on process state and are not portable.
+    assert(not relative:find(":") or relative:match("^%a:/[^:]*$"), "acp_storage_invalid")
+    if not relative:match("^%a:/") and relative:sub(1,2) ~= "//" then
+        assert(relative:sub(1,1) ~= "/", "acp_storage_invalid")
+        assert(fs:path_exist("$fs_root$"), "acp_storage_unavailable")
+        relative = fs:update_path("$fs_root$", ""):gsub("\\", "/"):gsub("/+$", "") .. "/" .. relative
+    end
+    storage_directory = relative:gsub("/+$", "") .. "/"
+    return storage_directory
+end
+
+local function ensure_directory()
+    local fs, root = filesystem(), directory()
+    local function create(folder, depth)
+        assert(depth < 64, "acp_storage_invalid")
+        local mode = fs.attributes(folder, "mode")
+        if mode == "directory" then return end
+        assert(mode == nil, "acp_storage_unavailable")
+        local parent = folder:match("^(.*)/[^/]+$")
+        if parent and parent ~= "" and not parent:match("^%a:$") then create(parent, depth+1) end
+        local ok = fs.mkdir(folder)
+        assert(ok or fs.attributes(folder, "mode") == "directory", "acp_storage_unavailable")
+    end
+    create(root:match("^%a:/$") and root or root:gsub("/+$", ""), 0)
+    return root
+end
+
+local function path(id, kind, slot)
+    assert(acp_codec.valid_id(id), "invalid profile id")
+    assert(kind == "character" or kind == "cargo", "invalid profile kind")
+    assert(slot == "a" or slot == "b", "invalid profile slot")
+    return directory() .. "acp_" .. id .. "_" .. kind .. "_" .. slot .. ".acp"
+end
+
+local function read_file(filename)
+    local f = io.open(filename, "rb")
+    if not f then return nil end
+    local blob = f:read(MAX_BYTES + 1)
+    f:close()
+    if not blob then return nil end
+    local ok, data = pcall(acp_codec.decode, blob)
+    if not ok then return nil end
+    return data
+end
+
+local function valid(data, id, kind)
+    return type(data) == "table" and data.schema == 1 and data.id == id and data.kind == kind
+        and acp_codec.finite(data.revision) and data.revision >= 1
+        and type(data.name) == "string" and type(data.payload) == "table"
+end
+
+function read(id, kind)
+    local a, b = read_file(path(id, kind, "a")), read_file(path(id, kind, "b"))
+    if not valid(a, id, kind) then a = nil end
+    if not valid(b, id, kind) then b = nil end
+    if a and (not b or a.revision >= b.revision) then return a, "a" end
+    if b then return b, "b" end
+    return nil
+end
+
+function write(name, kind, payload, world)
+    local id, cleaned = acp_codec.profile_id(name)
+    local old, slot = read(id, kind)
+    local data = {schema=1, id=id, name=cleaned, kind=kind, world=world,
+        revision=(old and old.revision or 0)+1, saved_at=os.date("%Y-%m-%d %H:%M:%S"), payload=payload}
+    local blob = acp_codec.encode(data)
+    ensure_directory()
+    local filename = path(id, kind, slot == "a" and "b" or "a")
+    -- Overwrite only the older slot. The newest verified slot survives any failed write.
+    local f = io.open(filename, "wb")
+    assert(f, "acp_storage_unavailable")
+    local ok, write_err = f:write(blob)
+    local closed, close_err = f:close()
+    assert(ok and closed, write_err or close_err or "profile write failed")
+    local check = read_file(filename)
+    assert(valid(check, id, kind) and check.revision == data.revision, "profile verification failed")
+    return data,filename
+end
+
+-- Returns a real filesystem location when the OS can resolve a VFS-backed file.
+function folder_location(id,filename)
+    local root=ensure_directory()
+    if not filename and id then
+        for _,kind in ipairs({"character","cargo"}) do
+            local data,slot=read(id,kind)
+            if data then filename=path(id,kind,slot); break end
+        end
+    end
+    if not filename then
+        for _,name in ipairs(acp_directory.list(root,8192)) do
+            if name:match("^acp_[0-9a-f]+_[a-z]+_[ab]%.acp$") then filename=root..name; break end
+        end
+    end
+    local ok,real=pcall(acp_paths.physical,filename or root)
+    if ok then return filename and real:match("^(.*)[/\\][^/\\]+$") or real,true end
+    return root,false
+end
+
+function list()
+    local fs, root = filesystem(), ensure_directory()
+    local ids, result = {}, {}
+    for _,name in ipairs(acp_directory.list(root,8192)) do
+        local id, kind = name:match("^acp_([0-9a-f]+)_([a-z]+)_[ab]%.acp$")
+        if id and acp_codec.valid_id(id) and (kind == "character" or kind == "cargo")
+            and fs.attributes(root .. name, "mode") == "file" then ids[id] = true end
+    end
+    for id in pairs(ids) do
+        local character, cargo = read(id, "character"), read(id, "cargo")
+        local data = character or cargo
+        if data then result[#result+1] = {id=id, name=data.name, character=character, cargo=cargo} end
+    end
+    table.sort(result, function(a,b) return a.name < b.name end)
+    return result
+end
+
+function write_report(text, append)
+    local root = ensure_directory()
+    local f = assert(io.open(root .. "acp_import_report.txt", append and "ab" or "wb"), "acp_storage_unavailable")
+    local ok, err = f:write(text)
+    local closed, close_err = f:close()
+    assert(ok and closed, err or close_err or "report write failed")
+end

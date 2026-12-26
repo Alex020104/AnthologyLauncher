@@ -1,0 +1,103 @@
+-- Hideout Furniture: placed containers and the private inventory of a workbench.
+local function installed()
+    return getFS():exist("$game_scripts$","placeable_furniture.script")
+        and getFS():exist("$game_scripts$","hf_obj_manager.script")
+end
+local function state()
+    return alife_storage_manager and alife_storage_manager.get_state()
+end
+function marker_object(se)
+    if se:section_name()~="workshop_stash" then return se end
+    local data=state()
+    for owner,id in pairs(data and data.workshop_stashes or {}) do
+        if id==se.id then return alife():object(owner) or se end
+    end
+    return se
+end
+local function definition(section)
+    local item=acp_world.ini_string(section,"item_section")
+    if not item or acp_world.ini_string(item,"placeable_section")~=section then return end
+    local kind=acp_world.ini_string(section,"placeable_type") or acp_world.ini_string(item,"placeable_type")
+    if kind~="stash" and kind~="workshop" then return end
+    return item,kind
+end
+function capture(se,box)
+    if not installed() then return end
+    local owner=marker_object(se)
+    local item,kind=definition(owner:section_name())
+    if not item or (se~=owner and kind~="workshop") then return end
+    local data=hf_obj_manager.get_data(owner.id)
+    if data and data.is_world_obj then return end
+    box.furniture={version=1,kind=kind,item_section=item,owner=acp_world.descriptor(owner),
+        angle=acp_world.position(owner.angle)}
+end
+function handles(box)
+    return box.furniture~=nil or box.section=="workshop_stash" or definition(box.section)~=nil
+end
+local function same_place(a,b)
+    return a.section==b.section and a.level==b.level and acp_codec.distance2(a.position,b.position)<=4
+end
+function restore(box,boxes,report)
+    if not installed() then report("missing_stash_adapter","hideout_furniture"); return end
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local saved=box.furniture
+    if not saved then
+        local item,kind=definition(box.section)
+        if kind~="stash" then report("missing_furniture_owner",box.name); return end
+        saved={version=1,kind=kind,item_section=item,owner=box}
+        report("legacy_furniture_rotation",box.name)
+    end
+    local owner=saved.owner
+    if saved.version~=1 or type(owner)~="table" then report("invalid_furniture",box.name); return end
+    local item,kind=definition(owner.section)
+    if not item or item~=saved.item_section or kind~=saved.kind
+        or (kind=="stash" and box.section~=owner.section) or (kind=="workshop" and box.section~="workshop_stash") then
+        report("changed_furniture",box.name); return
+    end
+    local angle=saved.angle or {x=0,y=0,z=0}
+    if acp_codec.distance2(angle,angle)~=0 then report("invalid_furniture_rotation",box.name); return end
+    local visual=acp_world.ini_string(owner.section,"visual")
+    if visual and not visual:match("%.ogf$") then visual=visual..".ogf" end
+    if not visual or not getFS():exist("$game_meshes$",visual) then report("missing_stash_section",owner.section); return end
+    local data=state()
+    if not data then report("missing_stash_registry",box.name); return end
+    local found,ambiguous
+    acp_world.objects(function(se)
+        if se:section_name()==owner.section and same_place(owner,acp_world.descriptor(se)) then
+            if found then ambiguous=true end
+            found=se
+        end
+    end)
+    if ambiguous then report("ambiguous_stash",box.name); return end
+    if not found then
+        local anchor=acp_world.location_anchor(owner)
+        if not anchor then report("missing_stash_location",box.name); return end
+        local id=placeable_furniture.create_object(owner.section,anchor.position,
+            vector():set(angle.x,angle.y,angle.z),anchor.lid,anchor.gid)
+        found=id and sim:object(id)
+        if not found then report("stash_spawn_failed",owner.section); return end
+        report("restored_furniture",owner.name)
+    end
+    local se=found
+    if kind=="workshop" then
+        if not ini_sys:section_exist("workshop_stash") then report("missing_stash_section","workshop_stash"); return end
+        data.workshop_stashes=data.workshop_stashes or {}
+        local stash_id=data.workshop_stashes[found.id]
+        se=stash_id and sim:object(stash_id)
+        if se and se:section_name()~="workshop_stash" then report("changed_furniture",box.name); return end
+        if not se then
+            local p=found.position
+            se=alife_create("workshop_stash",vector():set(p.x,p.y-50,p.z),found.m_level_vertex_id,found.m_game_vertex_id)
+            if not se then report("stash_spawn_failed","workshop_stash"); return end
+            data.workshop_stashes[found.id]=se.id
+        end
+    else
+        data.player_created_stashes=data.player_created_stashes or {}
+        data.player_created_stashes[se.id]=item
+    end
+    local indexed=false
+    for _,entry in ipairs(boxes) do if entry.id==se.id then indexed=true; break end end
+    if not indexed then local entry=acp_world.descriptor(se);entry.id=se.id;boxes[#boxes+1]=entry end
+    return {id=se.id,name=se:name(),section=se:section_name()}
+end

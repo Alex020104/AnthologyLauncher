@@ -1,11 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # catsy
 
-**2.2.8** · Файлов с подпапками — 3 · 18.09 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;argb&#95;control.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5B%5BHUD%5D%20Interaction%20Dot%20Marks/gamedata/textures/catsy/ui_argb_control.dds) | 1.05 МБ | `265edb768547` |
-| [ui&#95;circular&#95;progress.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5B%5BHUD%5D%20Interaction%20Dot%20Marks/gamedata/textures/catsy/ui_circular_progress.dds) | 262.3 КБ | `ebfcb3fb7b5c` |
-| [ui&#95;dotmarks.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5B%5BHUD%5D%20Interaction%20Dot%20Marks/gamedata/textures/catsy/ui_dotmarks.dds) | 16.78 МБ | `216b49ffd0d4` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_argb_control.dds</code> | 1048704 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>265edb768547b175246d61e0d0089c7d10553408dcf74605b851a1dfdd6b1598</code> |
+| <code>ui_dotmarks.dds</code> | 16777344 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>216b49ffd0d4c29e1ee8594e979d9e6030267cab92f0f6bddafd557f9bd8cfdc</code> |

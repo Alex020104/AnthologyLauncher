@@ -1,0 +1,85 @@
+-- FDDA medical screen overlay; only the rebuilt full-exo HUDs are eligible.
+local supported = {
+    ["army_nosorog_outfit"] = true,
+    ["bandit_exo_outfit"] = true,
+    ["cs_exo_outfit"] = true,
+    ["dolg_exo_outfit"] = true,
+    ["dolg_exoseva_outfit"] = true,
+    ["dolg_nosorog_outfit"] = true,
+    ["ecolog_exo_outfit"] = true,
+    ["ecolog_exoseva_outfit"] = true,
+    ["exo_outfit"] = true,
+    ["exobackpack_exo_outfit"] = true,
+    ["exoseva_outfit"] = true,
+    ["freedom_nosorog_outfit"] = true,
+    ["greh_exo_outfit"] = true,
+    ["isg_exo_outfit"] = true,
+    ["isg_exoseva_outfit"] = true,
+    ["isg_nosorog_outfit"] = true,
+    ["kristiano_kx1_exo_outfit"] = true,
+    ["merc_exo_outfit"] = true,
+    ["merc_exoseva_outfit"] = true,
+    ["merc_nosorog_outfit"] = true,
+    ["military_exo_outfit"] = true,
+    ["military_exoseva_outfit"] = true,
+    ["milstalk_exo_outfit"] = true,
+    ["milstalk_exoseva_outfit"] = true,
+    ["milstalk_nosorog_outfit"] = true,
+    ["monolith_exo_outfit"] = true,
+    ["monolith_exoseva_outfit"] = true,
+    ["monolith_nosorog_outfit"] = true,
+    ["mp_exo_outfit"] = true,
+    ["renegade_exo_outfit"] = true,
+    ["spectrum_exo_outfit"] = true,
+    ["svoboda_exo_outfit"] = true,
+    ["svoboda_exoseva_outfit"] = true,
+}
+local items = {
+    ["stimpack_exo"] = true,
+    ["stimpack_army_exo"] = true,
+    ["medkit_elite_exo"] = true,
+    ["stimpack_scientic_exo"] = true,
+    ["antirad_exo"] = true,
+    ["antirad_cystamine_exo"] = true,
+    ["morphine_exo"] = true,
+    ["salicidic_acid_exo"] = true,
+    ["analgetic_exo"] = true,
+    ["medkit_exo"] = true,
+    ["medkit_army_exo"] = true,
+    ["medkit_scientic_exo"] = true,
+}
+local installed = false
+local animation_ini = nil
+local reported = {}
+
+local function mutate(section)
+    if not items[section] then return section end
+    local actor = db and db.actor
+    if not actor or type(SYS_GetParam) ~= "function" then return section end
+    local outfit = actor:item_in_slot(7)
+    local name = outfit and outfit:section()
+    if not name or not supported[name] then return section end
+    local hud = SYS_GetParam(0, name, "player_hud_section", "")
+    if hud ~= "gfy_hands_rebuild_" .. name then return section end
+    local candidate = "gfy_fdda_" .. name .. "_" .. section
+    if not animation_ini or not animation_ini:r_string_ex(candidate, "anm") then return section end
+    if not reported[name] and type(printf) == "function" then
+        reported[name] = true
+        printf("[GFY FDDA screen v6.1.2] outfit=%s animation=%s", name, candidate)
+    end
+    return candidate
+end
+
+local function install()
+    if installed then return end
+    local target = rawget(_G, "liz_fdda_redone_animation_mutator")
+    if type(target) ~= "table" or type(target.add) ~= "function" then return end
+    animation_ini = ini_file("items\\items\\animations_settings.ltx")
+    target.add(7, mutate)
+    installed = true
+end
+
+function on_game_start()
+    install()
+    RegisterScriptCallback("actor_on_first_update", install)
+end

@@ -1,0 +1,1018 @@
+<w>
+    <!-- Background Frame (main border of the tab area) -->
+    <background x="28" y="106" width="764" height="603" stretch="1">
+        <texture>ui_inGame2_pda_buttons_background</texture>
+    </background>
+
+    <!-- Vertical Divider Line separating Left Rail and Panels -->
+    <vertical_line x="198" y="106" width="1" height="603" vertical="1">
+        <texture>ui_inGame2_pda_line_vertical</texture>
+    </vertical_line>
+
+    <!-- Left rail frame (ui_stalker_camp_builder_pda.script inits it) -->
+    <left_frame x="34" y="112" width="166" height="268">
+        <texture>ui_inGame2_pda_buttons_background</texture>
+    </left_frame>
+
+        <!-- Left Rail Tab Container -->
+    <left_container x="40" y="106" width="162" height="603" stretch="1">
+        <btn_tab_overview x="0" y="10" width="148" height="36" check_mode="0">
+            <texture>ui_homestead_tab_active</texture>
+            <text font="letterica18" align="c" vert_align="c" r="238" g="196" b="112">st_pda_tab_overview</text>
+        </btn_tab_overview>
+        
+        <btn_tab_survivors x="0" y="52" width="148" height="36" check_mode="0">
+            <texture>ui_homestead_tab_inactive</texture>
+            <text font="letterica18" align="c" vert_align="c" r="144" g="238" b="144">st_pda_tab_survivors</text>
+        </btn_tab_survivors>
+        
+        <btn_tab_rivals x="0" y="94" width="148" height="36" check_mode="0">
+            <texture>ui_homestead_tab_inactive</texture>
+            <text font="letterica18" align="c" vert_align="c" r="255" g="100" b="100">st_pda_tab_rivals</text>
+        </btn_tab_rivals>
+
+        <btn_tab_radio x="0" y="136" width="148" height="36" check_mode="0">
+            <texture>ui_homestead_tab_inactive</texture>
+            <text font="letterica18" align="c" vert_align="c" r="100" g="200" b="255">st_pda_tab_radio</text>
+        </btn_tab_radio>
+        
+        <btn_tab_guide x="0" y="178" width="148" height="36" check_mode="0">
+            <texture>ui_homestead_tab_inactive</texture>
+            <text font="letterica18" align="c" vert_align="c" r="128" g="222" b="234">st_pda_tab_guide</text>
+        </btn_tab_guide>
+
+        <btn_refresh_survivors x="0" y="224" width="148" height="36" stretch="1">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica18" align="c" vert_align="c" r="238" g="196" b="112">st_pda_btn_refresh_survivors</text>
+        </btn_refresh_survivors>
+    </left_container>
+
+        <!-- Top Status Bar: Signal, Weather, Clock, Active Settlement -->
+    <top_status_bar x="212" y="108" width="564" height="24" stretch="1">
+        <texture>ui_inGame2_pda_buttons_background</texture>
+    </top_status_bar>
+    <status_signal x="216" y="112" width="135" height="16">
+        <text font="letterica16" r="144" g="238" b="144" align="l">SIGNAL: 100% (LOCAL)</text>
+    </status_signal>
+    <status_weather x="356" y="112" width="125" height="16">
+        <text font="letterica16" r="100" g="200" b="255" align="l">ATMOS: OPTIMAL</text>
+    </status_weather>
+    <status_clock x="486" y="112" width="85" height="16">
+        <text font="letterica16" r="238" g="196" b="112" align="l">TIME: --:--</text>
+    </status_clock>
+    <status_camp x="576" y="112" width="195" height="16">
+        <text font="letterica16" r="220" g="220" b="220" align="r"></text>
+    </status_camp>
+
+    <!-- Column 1: Settlements List (Left portion of the panel, visible in Overview & Survivors) -->
+    <list_header_bg x="212" y="136" width="180" height="24" stretch="1">
+        <texture>ui_homestead_module_header</texture>
+    </list_header_bg>
+    <settlement_header x="217" y="140" width="170" height="15">
+        <text font="letterica16" r="140" g="140" b="140" align="c">st_pda_settlements_title</text>
+    </settlement_header>
+    
+    <settlement_list x="212" y="162" width="180" height="510" item_height="88"
+                      can_select="1" always_show_scroll="1" stretch="1">
+        <font r="190" g="190" b="190" font="letterica18"/>
+        <text_color>
+            <e r="238" g="196" b="112"/>
+            <d r="70"  g="70"  b="70"/>
+        </text_color>
+    </settlement_list>
+
+    <!-- Placeholder label if no settlements exist -->
+    <no_settlements_label x="212" y="250" width="560" height="100">
+        <text font="letterica18" align="c" r="200" g="200" b="200">st_pda_no_settlements</text>
+    </no_settlements_label>
+
+    <!-- Tab 1: Scrollable Camp Overview Panel -->
+    <overview_panel x="406" y="136" width="370" height="536" stretch="1">
+        <overview_scroll x="0" y="0" width="370" height="536" always_show_scroll="0" stretch="1"/>
+    </overview_panel>
+
+                <overview_content x="0" y="0" width="350" height="420" stretch="1">
+        <!-- Top Header Card (y=0 to y=68) -->
+        <camp_header_bg x="0" y="0" width="350" height="38" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </camp_header_bg>
+        <camp_name x="0" y="2" width="350" height="20">
+            <text font="letterica18" r="238" g="196" b="112" align="c" vert_align="c" complex_mode="1"/>
+        </camp_name>
+        <camp_spec_badge x="0" y="21" width="350" height="16">
+            <text font="letterica16" r="100" g="200" b="255" align="c" vert_align="t" complex_mode="1"/>
+        </camp_spec_badge>
+        <raid_banner_bg x="0" y="68" width="350" height="20" stretch="1">
+            <texture>ui_homestead_banner_secure</texture>
+        </raid_banner_bg>
+        <raid_banner_lbl x="0" y="70" width="350" height="16">
+            <text font="letterica16" r="144" g="238" b="144" align="c" vert_align="c" complex_mode="1">st_pda_raid_alert_secure</text>
+        </raid_banner_lbl>
+
+        <!-- Module A: Personnel & Habitation (y=82 to y=148, h=66) -->
+        <pop_card_bg x="0" y="94" width="350" height="80" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </pop_card_bg>
+        <pop_header_bg x="0" y="94" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </pop_header_bg>
+        <pop_card_lbl x="8" y="95" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_pop_lbl</text>
+        </pop_card_lbl>
+        <lbl_ov_settlers x="8" y="116" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_settlers</text>
+        </lbl_ov_settlers>
+        <camp_pop x="100" y="116" width="242" height="18">
+            <text font="letterica16" r="238" g="196" b="112" align="l" complex_mode="1"></text>
+        </camp_pop>
+        <lbl_ov_occupancy x="8" y="134" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_occupancy</text>
+        </lbl_ov_occupancy>
+        <camp_pop_gauge x="100" y="134" width="242" height="18">
+            <text font="letterica16" r="170" g="170" b="170" align="l" complex_mode="1"></text>
+        </camp_pop_gauge>
+
+        <!-- Module B: Defense & Perimeter Security (y=152 to y=234, h=82) -->
+        <def_card_bg x="0" y="94" width="350" height="80" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </def_card_bg>
+        <def_header_bg x="0" y="94" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </def_header_bg>
+        <def_card_lbl x="8" y="95" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_def_lbl</text>
+        </def_card_lbl>
+        <lbl_ov_rating x="8" y="116" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_rating</text>
+        </lbl_ov_rating>
+        <camp_def x="100" y="116" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </camp_def>
+        <lbl_ov_perimeter x="8" y="152" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_perimeter</text>
+        </lbl_ov_perimeter>
+        <camp_def_breakdown x="100" y="152" width="242" height="18">
+            <text font="letterica16" r="180" g="180" b="180" align="l" complex_mode="1"></text>
+        </camp_def_breakdown>
+        <lbl_ov_threat x="8" y="202" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_threat</text>
+        </lbl_ov_threat>
+        <camp_threat_lvl x="100" y="202" width="242" height="18">
+            <text font="letterica16" r="238" g="196" b="112" align="l" complex_mode="1"></text>
+        </camp_threat_lvl>
+
+        <!-- Module C: Logistics, Life Support & Morale (y=238 to y=320, h=82) -->
+        <logistics_card_bg x="0" y="94" width="350" height="98" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </logistics_card_bg>
+        <morale_card_bg x="0" y="180" width="350" height="80" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </morale_card_bg>
+        <logistics_header_bg x="0" y="94" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </logistics_header_bg>
+        <morale_header_bg x="0" y="180" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </morale_header_bg>
+        <logistics_card_lbl x="8" y="95" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_supplies_lbl</text>
+        </logistics_card_lbl>
+        <morale_card_lbl x="8" y="181" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_morale_lbl</text>
+        </morale_card_lbl>
+        <lbl_ov_water x="8" y="134" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_water</text>
+        </lbl_ov_water>
+        <camp_water x="100" y="134" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </camp_water>
+        <lbl_ov_needs x="8" y="220" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_needs</text>
+        </lbl_ov_needs>
+        <camp_needs x="100" y="220" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </camp_needs>
+        <lbl_ov_storage x="8" y="152" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_storage</text>
+        </lbl_ov_storage>
+        <camp_storage x="100" y="152" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </camp_storage>
+        <lbl_ov_food x="8" y="116" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_food</text>
+        </lbl_ov_food>
+        <camp_supplies x="100" y="116" width="242" height="18">
+            <text font="letterica16" r="220" g="220" b="220" align="l" complex_mode="1"></text>
+        </camp_supplies>
+        <lbl_ov_morale x="8" y="202" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_morale</text>
+        </lbl_ov_morale>
+        <camp_morale x="100" y="202" width="242" height="18">
+            <text font="letterica16" r="144" g="238" b="144" align="l" complex_mode="1"></text>
+        </camp_morale>
+        <lbl_ov_comfort x="8" y="240" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_comfort</text>
+        </lbl_ov_comfort>
+        <camp_comfort x="100" y="240" width="242" height="18">
+            <text font="letterica16" r="144" g="238" b="144" align="l" complex_mode="1"></text>
+        </camp_comfort>
+
+        <!-- Directives & Actions Section (y=322 to y=500) -->
+        <directives_header_bg x="0" y="94" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </directives_header_bg>
+        <directives_lbl x="8" y="95" width="334" height="14">
+            <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c" complex_mode="1">st_pda_settlement_actions_title</text>
+        </directives_lbl>
+        <directives_bg x="0" y="110" width="350" height="166" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </directives_bg>
+
+        <!-- Primary Action: Full-Width Auto-Sort -->
+        <btn_auto_sort x="6" y="116" width="338" height="28" check_mode="0">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_btn_auto_sort</text>
+        </btn_auto_sort>
+
+        <!-- Row 1: Fast Travel & Track Map -->
+        <btn_travel x="6" y="148" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_btn_travel</text>
+        </btn_travel>
+        <btn_locate_map x="178" y="148" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_btn_locate_map</text>
+        </btn_locate_map>
+
+        <!-- Row 2: Summon Caravan & Recall Settlers -->
+        <btn_summon_caravan x="6" y="178" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_btn_summon_caravan</text>
+        </btn_summon_caravan>
+        <btn_recall_settlers x="178" y="178" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_btn_recall_settlers</text>
+        </btn_recall_settlers>
+
+        <!-- Row 3: Specialization & Rename -->
+        <btn_specialization x="6" y="208" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_specialization_lbl</text>
+        </btn_specialization>
+        <btn_rename x="178" y="208" width="166" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_btn_rename</text>
+        </btn_rename>
+
+        <!-- Row 4: Emergency Dismantle -->
+        <btn_dismantle x="6" y="242" width="338" height="26" check_mode="0">
+            <texture>ui_homestead_btn_danger</texture>
+            <text font="letterica16" align="c" vert_align="c" r="255" g="100" b="100">st_dismantle_camp</text>
+        </btn_dismantle>
+
+        <!-- Mini tabs, the extra cards and the bars (concept C); the script shows one page at a time -->
+        <btn_ov_tab_status x="0" y="42" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_ov_tab_status</text>
+        </btn_ov_tab_status>
+        <btn_ov_tab_defense x="89" y="42" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_ov_tab_defense</text>
+        </btn_ov_tab_defense>
+        <btn_ov_tab_supplies x="178" y="42" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_ov_tab_supplies</text>
+        </btn_ov_tab_supplies>
+        <btn_ov_tab_orders x="267" y="42" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_ov_tab_orders</text>
+        </btn_ov_tab_orders>
+        <threat_card_bg x="0" y="180" width="350" height="60" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </threat_card_bg>
+        <threat_header_bg x="0" y="180" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </threat_header_bg>
+        <threat_card_lbl x="8" y="181" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_threat_lbl</text>
+        </threat_card_lbl>
+        <camp_threat_detail x="8" y="220" width="334" height="18">
+            <text font="letterica16" r="180" g="180" b="180" align="l" complex_mode="1"></text>
+        </camp_threat_detail>
+        <needs_card_bg x="0" y="198" width="350" height="56" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </needs_card_bg>
+        <needs_header_bg x="0" y="198" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </needs_header_bg>
+        <needs_card_lbl x="8" y="199" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_needs_lbl</text>
+        </needs_card_lbl>
+        <bar_pop_bg x="8" y="156" width="334" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_pop_bg>
+        <bar_pop_fill x="9" y="157" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_pop_fill>
+        <bar_morale_bg x="8" y="222" width="334" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_morale_bg>
+        <bar_morale_fill x="9" y="223" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_morale_fill>
+        <bar_def_bg x="8" y="134" width="334" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_def_bg>
+        <bar_def_fill x="9" y="135" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_def_fill>
+        <bar_storage_bg x="8" y="172" width="334" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_storage_bg>
+        <bar_storage_fill x="9" y="173" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_storage_fill>
+        <!-- Security and needs summary on the Status page -->
+        <sumsec_card_bg x="0" y="266" width="350" height="134" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </sumsec_card_bg>
+        <sumsec_header_bg x="0" y="266" width="350" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </sumsec_header_bg>
+        <sumsec_card_lbl x="8" y="267" width="334" height="14">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c" complex_mode="1">st_pda_settlement_sumsec_lbl</text>
+        </sumsec_card_lbl>
+        <sum_lbl_def x="8" y="288" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_rating</text>
+        </sum_lbl_def>
+        <sum_def x="100" y="288" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </sum_def>
+        <sum_lbl_perim x="8" y="324" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_perimeter</text>
+        </sum_lbl_perim>
+        <sum_perim x="100" y="324" width="242" height="18">
+            <text font="letterica16" r="180" g="180" b="180" align="l" complex_mode="1"></text>
+        </sum_perim>
+        <sum_lbl_needs x="8" y="342" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_needs</text>
+        </sum_lbl_needs>
+        <sum_needs x="100" y="342" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </sum_needs>
+        <sum_lbl_food x="8" y="360" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_food</text>
+        </sum_lbl_food>
+        <sum_food x="100" y="360" width="242" height="18">
+            <text font="letterica16" r="220" g="220" b="220" align="l" complex_mode="1"></text>
+        </sum_food>
+        <sum_lbl_water x="8" y="378" width="92" height="18">
+            <text font="letterica16" r="150" g="150" b="150" align="l" complex_mode="1">st_pda_ov_water</text>
+        </sum_lbl_water>
+        <sum_water x="100" y="378" width="242" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"></text>
+        </sum_water>
+        <bar_sumdef_bg x="8" y="306" width="334" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_sumdef_bg>
+        <bar_sumdef_fill x="9" y="307" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_sumdef_fill>
+    </overview_content>
+
+    <!-- Tab 2: Survivors Management Panel -->
+    <survivors_panel x="406" y="136" width="370" height="536" stretch="1">
+        <!-- Roster Filter Chips -->
+        <btn_filter_all x="0" y="0" width="90" height="22" check_mode="0">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_filter_all</text>
+        </btn_filter_all>
+        <btn_filter_exp x="93" y="0" width="90" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_filter_exp</text>
+        </btn_filter_exp>
+        <btn_filter_work x="186" y="0" width="90" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_filter_work</text>
+        </btn_filter_work>
+        <btn_filter_idle x="280" y="0" width="90" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_filter_idle</text>
+        </btn_filter_idle>
+
+        <sv_col_bg x="0" y="26" width="370" height="16" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </sv_col_bg>
+        <sv_col_name x="28" y="26" width="110" height="16">
+            <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="c">st_pda_sv_col_name</text>
+        </sv_col_name>
+        <sv_col_job x="142" y="26" width="130" height="16">
+            <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="c">st_pda_sv_col_job</text>
+        </sv_col_job>
+        <sv_col_rank x="278" y="26" width="30" height="16">
+            <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="c">st_pda_sv_col_rank</text>
+        </sv_col_rank>
+        <sv_col_needs x="310" y="26" width="56" height="16">
+            <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="c">st_pda_sv_col_needs</text>
+        </sv_col_needs>
+
+        <survivor_list x="0" y="44" width="370" height="180" item_height="26"
+                       can_select="1" always_show_scroll="1" stretch="1">
+            <font r="190" g="190" b="190" font="letterica18"/>
+            <text_color>
+                <e r="238" g="196" b="112"/>
+                <d r="70"  g="70"  b="70"/>
+            </text_color>
+        </survivor_list>
+
+        <!-- Job Reassignment sub-panel inside survivors tab -->
+        <job_panel x="0" y="230" width="370" height="306" stretch="1">
+            <job_scroll x="0" y="0" width="370" height="306" always_show_scroll="0" stretch="1"/>
+        </job_panel>
+    </survivors_panel>
+
+    <job_content x="0" y="0" width="350" height="720" stretch="1">
+        <!-- Module 1: Dossier Header Module -->
+        <dossier_portrait_bg x="0" y="0" width="350" height="62" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </dossier_portrait_bg>
+        <dossier_portrait x="6" y="6" width="50" height="50" stretch="1">
+            <texture>ui\ui_noise</texture>
+        </dossier_portrait>
+        <survivor_name x="64" y="4" width="280" height="18">
+            <text font="letterica18" r="238" g="196" b="112" align="l" complex_mode="1"/>
+        </survivor_name>
+        <survivor_rank_badge x="64" y="24" width="280" height="15">
+            <text font="letterica16" r="144" g="238" b="144" align="l" complex_mode="1"/>
+        </survivor_rank_badge>
+        <survivor_xp_bar x="64" y="42" width="28" height="15">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1"/>
+        </survivor_xp_bar>
+        <survivor_xp_val x="216" y="42" width="128" height="15">
+            <text font="letterica16" r="100" g="200" b="255" align="r" complex_mode="1"/>
+        </survivor_xp_val>
+        <bar_xp_bg x="94" y="44" width="118" height="12" stretch="1"><texture>ui_homestead_bar</texture></bar_xp_bg>
+        <bar_xp_fill x="95" y="45" width="1" height="10" stretch="1"><texture>ui_homestead_bar</texture></bar_xp_fill>
+
+        <!-- Module 2: Job Telemetry Module -->
+        <telemetry_header_bg x="0" y="74" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </telemetry_header_bg>
+        <telemetry_lbl x="8" y="76" width="330" height="16">
+            <text font="letterica16" r="100" g="200" b="255" align="l">st_pda_job_telemetry_title</text>
+        </telemetry_lbl>
+        <telemetry_bg x="0" y="92" width="350" height="46" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </telemetry_bg>
+        <survivor_job x="8" y="96" width="334" height="36">
+            <text font="letterica16" r="220" g="220" b="220" align="l" complex_mode="1"></text>
+        </survivor_job>
+
+        <!-- Module 3: Profession Matrix -->
+        <job_header_bg x="0" y="146" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </job_header_bg>
+        <job_header_lbl x="8" y="148" width="330" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="l">st_pda_job_reassign_title</text>
+        </job_header_lbl>
+
+        <!-- 8 Job buttons: 2 columns x 4 rows -->
+        <btn_job_idle x="0" y="170" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_idle_btn</text>
+        </btn_job_idle>
+        <btn_job_guard x="84" y="170" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_guard_btn</text>
+        </btn_job_guard>
+
+        <btn_job_scavenge x="0" y="202" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_scavenge_btn</text>
+        </btn_job_scavenge>
+        <btn_job_hunter x="84" y="202" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_hunter_btn</text>
+        </btn_job_hunter>
+
+        <btn_job_craft x="0" y="234" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_craft_btn</text>
+        </btn_job_craft>
+        <btn_job_repair x="84" y="234" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_repair_btn</text>
+        </btn_job_repair>
+
+        <btn_job_cook x="0" y="266" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_cook_btn</text>
+        </btn_job_cook>
+        <btn_job_medic x="84" y="266" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_medic_btn</text>
+        </btn_job_medic>
+
+        <btn_job_electrician x="0" y="298" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_electrician_btn</text>
+        </btn_job_electrician>
+        <btn_job_woodcutter x="84" y="298" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_woodcutter_btn</text>
+        </btn_job_woodcutter>
+
+        <btn_job_brewer x="0" y="330" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_brewer_btn</text>
+        </btn_job_brewer>
+        <btn_job_scrapper x="84" y="330" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_scrapper_btn</text>
+        </btn_job_scrapper>
+        <btn_job_farmer x="0" y="362" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_farmer_btn</text>
+        </btn_job_farmer>
+        <btn_job_trader x="84" y="362" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_trader_btn</text>
+        </btn_job_trader>
+        <btn_job_raider x="168" y="362" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_raider_btn</text>
+        </btn_job_raider>
+        <btn_job_chemist x="252" y="362" width="83" height="24" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_job_raider_btn</text>
+        </btn_job_chemist>
+
+        <!-- Module 4: Field Station & Orders -->
+        <pos_header_bg x="0" y="366" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </pos_header_bg>
+        <pos_header_lbl x="8" y="368" width="330" height="16">
+            <text font="letterica16" r="144" g="238" b="144" align="l">st_pda_job_orders_title</text>
+        </pos_header_lbl>
+        <pos_bg x="0" y="384" width="350" height="142" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </pos_bg>
+        <survivor_pos x="4" y="388" width="338" height="16">
+            <text font="letterica16" r="140" g="140" b="140" align="l" complex_mode="1"/>
+        </survivor_pos>
+        <btn_position_here x="6" y="406" width="167" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_btn_position_here</text>
+        </btn_position_here>
+        <btn_position_recall x="6" y="432" width="167" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_btn_position_recall</text>
+        </btn_position_recall>
+        <btn_job_directive x="6" y="458" width="338" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_btn_job_directive</text>
+        </btn_job_directive>
+        <btn_rename_survivor x="6" y="484" width="338" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_btn_rename_survivor</text>
+        </btn_rename_survivor>
+
+        <!-- Module 5: Remote Outpost Transfer Module -->
+        <transfer_header_bg x="0" y="534" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </transfer_header_bg>
+        <transfer_lbl x="8" y="536" width="330" height="16">
+            <text font="letterica16" r="100" g="200" b="255" align="l" complex_mode="1">st_pda_transfer_lbl</text>
+        </transfer_lbl>
+        <transfer_bg x="0" y="552" width="350" height="114" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </transfer_bg>
+        <transfer_list x="6" y="558" width="338" height="68" item_height="20"
+                       can_select="1" always_show_scroll="1" stretch="1">
+            <font r="190" g="190" b="190" font="letterica16"/>
+            <text_color>
+                <e r="238" g="196" b="112"/>
+                <d r="70"  g="70"  b="70"/>
+            </text_color>
+        </transfer_list>
+        <btn_transfer x="6" y="632" width="338" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_btn_transfer</text>
+        </btn_transfer>
+
+        <!-- Module 6: Banish Directive -->
+        <btn_banish x="0" y="674" width="350" height="28" check_mode="0">
+            <texture>ui_homestead_btn_danger</texture>
+            <text font="letterica16" align="c" vert_align="c" r="255" g="100" b="100">st_pda_btn_banish</text>
+        </btn_banish>
+
+        <!-- Survivor mini tabs (Job / Orders / Transfer / Stats): the script shows one page at a time -->
+        <btn_sv_tab_job x="0" y="66" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_sv_tab_job</text>
+        </btn_sv_tab_job>
+        <btn_sv_tab_orders x="89" y="66" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_sv_tab_orders</text>
+        </btn_sv_tab_orders>
+        <btn_sv_tab_transfer x="178" y="66" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_sv_tab_transfer</text>
+        </btn_sv_tab_transfer>
+        <btn_sv_tab_stats x="267" y="66" width="83" height="22" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="144" g="238" b="144">st_pda_sv_tab_stats</text>
+        </btn_sv_tab_stats>
+        <sv_sum_bg x="0" y="94" width="350" height="20" stretch="1">
+            <texture>ui_homestead_banner_secure</texture>
+        </sv_sum_bg>
+        <sv_sum_lbl x="0" y="96" width="350" height="16">
+            <text font="letterica16" r="144" g="238" b="144" align="c" vert_align="c" complex_mode="1"></text>
+        </sv_sum_lbl>
+        <stats_header_bg x="0" y="122" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </stats_header_bg>
+        <stats_lbl x="8" y="124" width="330" height="16">
+            <text font="letterica16" r="100" g="200" b="255" align="l">st_pda_sv_stats_title</text>
+        </stats_lbl>
+        <stats_bg x="0" y="140" width="350" height="112" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </stats_bg>
+        <sv_stat_lbl_1 x="8" y="146" width="120" height="18">
+            <text font="letterica16" r="160" g="160" b="160" align="l" complex_mode="1"/>
+        </sv_stat_lbl_1>
+        <sv_stat_val_1 x="130" y="146" width="210" height="18">
+            <text font="letterica16" r="200" g="200" b="200" align="l" complex_mode="1"/>
+        </sv_stat_val_1>
+        <sv_stat_lbl_2 x="8" y="170" width="120" height="18">
+            <text font="letterica16" r="160" g="160" b="160" align="l" complex_mode="1"/>
+        </sv_stat_lbl_2>
+        <sv_stat_val_2 x="130" y="170" width="210" height="18">
+            <text font="letterica16" r="200" g="200" b="200" align="l" complex_mode="1"/>
+        </sv_stat_val_2>
+        <sv_stat_lbl_3 x="8" y="194" width="120" height="18">
+            <text font="letterica16" r="160" g="160" b="160" align="l" complex_mode="1"/>
+        </sv_stat_lbl_3>
+        <sv_stat_val_3 x="130" y="194" width="210" height="18">
+            <text font="letterica16" r="200" g="200" b="200" align="l" complex_mode="1"/>
+        </sv_stat_val_3>
+        <sv_stat_lbl_4 x="8" y="218" width="120" height="18">
+            <text font="letterica16" r="160" g="160" b="160" align="l" complex_mode="1"/>
+        </sv_stat_lbl_4>
+        <sv_stat_val_4 x="130" y="218" width="210" height="18">
+            <text font="letterica16" r="200" g="200" b="200" align="l" complex_mode="1"/>
+        </sv_stat_val_4>
+    </job_content>
+
+    <!-- Tab 3: Scrollable Rival Camps Panel -->
+    <rivals_panel x="406" y="136" width="370" height="536" stretch="1">
+        <rival_scroll x="0" y="0" width="370" height="536" always_show_scroll="0" stretch="1"/>
+    </rivals_panel>
+
+    <rival_content x="0" y="0" width="350" height="490" stretch="1">
+        <!-- Top Rival Header (y=0 to y=66) -->
+        <rival_hero x="0" y="0" width="350" height="118" stretch="1">
+            <texture>ui_homestead_thumb_default</texture>
+        </rival_hero>
+        <rival_hero_shade x="0" y="62" width="350" height="56" stretch="1">
+            <texture r="0" g="0" b="0" a="170">ui_homestead_rule</texture>
+        </rival_hero_shade>
+        <rival_hero_bar x="0" y="0" width="350" height="4" stretch="1">
+            <texture>ui_homestead_banner_threat</texture>
+        </rival_hero_bar>
+        <rival_camp_name x="0" y="68" width="350" height="24">
+            <text font="letterica18" r="238" g="196" b="112" align="c" vert_align="c" complex_mode="1"/>
+        </rival_camp_name>
+        <rival_camp_spec x="0" y="92" width="350" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="c" vert_align="c" complex_mode="1"/>
+        </rival_camp_spec>
+        <rival_banner_bg x="0" y="124" width="350" height="24" stretch="1">
+            <texture>ui_homestead_banner_threat</texture>
+        </rival_banner_bg>
+        <rival_banner_lbl x="0" y="128" width="350" height="18">
+            <text font="letterica16" r="255" g="100" b="100" align="c" vert_align="c" complex_mode="1"></text>
+        </rival_banner_lbl>
+
+        <!-- Module A: Faction Alignment & Combat Readiness (y=72 to y=136, h=64) -->
+        <rival_faction_bg x="0" y="154" width="112" height="58" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </rival_faction_bg>
+        <rival_faction_header_bg x="0" y="154" width="112" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </rival_faction_header_bg>
+        <rival_faction_lbl x="6" y="156" width="104" height="16">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c">st_pda_rival_tile_faction</text>
+        </rival_faction_lbl>
+        <rival_camp_status x="0" y="216" width="350" height="18">
+            <text font="letterica16" r="255" g="120" b="120" align="c" complex_mode="1"></text>
+        </rival_camp_status>
+        <rival_camp_faction x="0" y="186" width="112" height="18">
+            <text font="letterica16" r="180" g="180" b="180" align="c" complex_mode="1"></text>
+        </rival_camp_faction>
+
+        <!-- Module B: Strategic Location & Garrison Force (y=142 to y=206, h=64) -->
+        <rival_loc_gar_bg x="119" y="154" width="112" height="58" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </rival_loc_gar_bg>
+        <rival_loc_gar_header_bg x="119" y="154" width="112" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </rival_loc_gar_header_bg>
+        <rival_loc_gar_lbl x="125" y="156" width="104" height="16">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c">st_pda_rival_tile_garrison</text>
+        </rival_loc_gar_lbl>
+        <rival_camp_location x="238" y="186" width="112" height="18">
+            <text font="letterica16" r="100" g="200" b="255" align="c" complex_mode="1"></text>
+        </rival_camp_location>
+        <rival_camp_garrison x="119" y="186" width="112" height="18">
+            <text font="letterica16" r="238" g="196" b="112" align="c" complex_mode="1"></text>
+        </rival_camp_garrison>
+        <rival_dist_bg x="238" y="154" width="112" height="58" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </rival_dist_bg>
+        <rival_dist_header_bg x="238" y="154" width="112" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </rival_dist_header_bg>
+        <rival_dist_lbl x="244" y="156" width="104" height="16">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c">st_pda_rival_tile_distance</text>
+        </rival_dist_lbl>
+
+        <!-- Module C: Tactical Reconnaissance Intel (y=212 to y=360) -->
+        <rival_intel_bg x="0" y="240" width="350" height="152" stretch="1">
+            <texture>ui_homestead_module_bg</texture>
+        </rival_intel_bg>
+        <rival_intel_header_bg x="0" y="240" width="350" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </rival_intel_header_bg>
+        <rival_intel_lbl x="10" y="242" width="330" height="16">
+            <text font="letterica16" r="220" g="240" b="255" align="l" vert_align="c">st_pda_rival_intel_label</text>
+        </rival_intel_lbl>
+        <rival_camp_intel x="10" y="264" width="330" height="120">
+            <text font="letterica16" r="220" g="220" b="220" align="l" complex_mode="1"></text>
+        </rival_camp_intel>
+
+        <!-- Directives -->
+        <btn_rival_locate x="0" y="400" width="170" height="28" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_btn_locate_map</text>
+        </btn_rival_locate>
+        <btn_refresh x="180" y="400" width="170" height="28" stretch="1">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">ui_st_refresh</text>
+        </btn_refresh>
+        <btn_rival_raid x="0" y="432" width="350" height="28" stretch="1">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">st_pda_raid_btn</text>
+        </btn_rival_raid>
+        <rival_raid_info x="10" y="466" width="330" height="96">
+            <text font="letterica16" r="200" g="200" b="200" align="l" complex_mode="1"></text>
+        </rival_raid_info>
+    </rival_content>
+
+    <rival_list x="212" y="162" width="180" height="510" item_height="100"
+                can_select="1" always_show_scroll="1" stretch="1">
+        <font r="190" g="190" b="190" font="letterica18"/>
+        <text_color>
+            <e r="238" g="196" b="112"/>
+            <d r="70"  g="70"  b="70"/>
+        </text_color>
+    </rival_list>
+
+    <!-- Tab 4: Settlement Radio & Activity Log Transceiver (Full Width: x=212, w=564, h=536) -->
+    <radio_panel x="212" y="136" width="564" height="536" stretch="1">
+        <radio_header_bg x="0" y="0" width="564" height="24" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </radio_header_bg>
+        <radio_header_lbl x="10" y="4" width="544" height="16">
+            <text font="letterica16" r="100" g="200" b="255" align="c">st_pda_radio_title</text>
+        </radio_header_lbl>
+
+        <radio_chan_hdr x="0" y="28" width="150" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </radio_chan_hdr>
+        <radio_chan_lbl x="8" y="30" width="136" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c">st_pda_radio_channels</text>
+        </radio_chan_lbl>
+        <radio_chan_list x="0" y="50" width="150" height="150" item_height="24"
+                         can_select="1" always_show_scroll="1" stretch="1">
+            <font r="200" g="200" b="200" font="letterica16"/>
+            <text_color>
+                <e r="238" g="196" b="112"/>
+                <d r="70"  g="70"  b="70"/>
+            </text_color>
+        </radio_chan_list>
+        <radio_show_hdr x="0" y="206" width="150" height="20" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </radio_show_hdr>
+        <radio_show_lbl x="8" y="208" width="136" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c">st_pda_radio_show</text>
+        </radio_show_lbl>
+
+        <btn_radio_filter_exp x="0" y="230" width="150" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_radio_filter_exp</text>
+        </btn_radio_filter_exp>
+        <btn_radio_filter_work x="0" y="258" width="150" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_radio_filter_work</text>
+        </btn_radio_filter_work>
+        <btn_radio_filter_combat x="0" y="286" width="150" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">st_pda_radio_filter_combat</text>
+        </btn_radio_filter_combat>
+
+        <btn_radio_scan x="0" y="324" width="150" height="26" check_mode="0">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_radio_scan</text>
+        </btn_radio_scan>
+        <btn_radio_clear x="0" y="354" width="150" height="26" check_mode="0">
+            <texture>ui_homestead_btn_danger</texture>
+            <text font="letterica16" align="c" vert_align="c" r="255" g="100" b="100">st_pda_radio_clear</text>
+        </btn_radio_clear>
+
+        <radio_scroll x="156" y="28" width="408" height="506" always_show_scroll="1" stretch="1"/>
+    </radio_panel>
+
+    <radio_card_container x="0" y="0" width="386" height="26" stretch="1"/>
+    <radio_card_bg x="0" y="0" width="386" height="24" stretch="1">
+        <texture>ui_homestead_card_bg</texture>
+    </radio_card_bg>
+    <radio_row_time x="4" y="4" width="38" height="15">
+        <text font="letterica16" r="150" g="150" b="150" align="l" vert_align="t"/>
+    </radio_row_time>
+    <radio_row_badge x="44" y="4" width="34" height="15">
+        <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="t"/>
+    </radio_row_badge>
+    <radio_row_text x="82" y="4" width="298" height="16">
+        <text font="letterica16" r="220" g="220" b="220" align="l" vert_align="t" complex_mode="1"/>
+    </radio_row_text>
+
+    <!-- Tab 5: How to Play Panel -->
+    <guide_panel x="212" y="136" width="564" height="536" stretch="1">
+        <guide_header_bg x="0" y="0" width="564" height="24" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </guide_header_bg>
+        <guide_header_lbl x="10" y="4" width="544" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="c">st_pda_guide_title</text>
+        </guide_header_lbl>
+        <guide_scroll x="0" y="62" width="564" height="466" always_show_scroll="1" stretch="1"/>
+    
+        <guide_qs_hdr x="0" y="28" width="564" height="22" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </guide_qs_hdr>
+        <guide_qs_lbl x="10" y="31" width="544" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c">st_pda_guide_quick</text>
+        </guide_qs_lbl>
+        <guide_qs_text x="10" y="54" width="544" height="196">
+            <text font="letterica16" r="200" g="200" b="200" align="l" vert_align="t" complex_mode="1"/>
+        </guide_qs_text>
+        <guide_tp_hdr x="0" y="256" width="564" height="22" stretch="1">
+            <texture>ui_homestead_module_header</texture>
+        </guide_tp_hdr>
+        <guide_tp_lbl x="10" y="259" width="544" height="16">
+            <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c">st_pda_guide_topics</text>
+        </guide_tp_lbl>
+        <btn_guide_tile_1 x="0" y="286" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_settle</text>
+        </btn_guide_tile_1>
+        <btn_guide_tile_2 x="141" y="286" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_build</text>
+        </btn_guide_tile_2>
+        <btn_guide_tile_3 x="282" y="286" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_settlers</text>
+        </btn_guide_tile_3>
+        <btn_guide_tile_4 x="423" y="286" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_jobs</text>
+        </btn_guide_tile_4>
+        <btn_guide_tile_5 x="0" y="340" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_storage</text>
+        </btn_guide_tile_5>
+        <btn_guide_tile_6 x="141" y="340" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_defense</text>
+        </btn_guide_tile_6>
+        <btn_guide_tile_7 x="282" y="340" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_rivals</text>
+        </btn_guide_tile_7>
+        <btn_guide_tile_8 x="423" y="340" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_radio</text>
+        </btn_guide_tile_8>
+        <btn_guide_tile_9 x="0" y="394" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_morale</text>
+        </btn_guide_tile_9>
+        <btn_guide_tile_10 x="141" y="394" width="138" height="48" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_t_mcm</text>
+        </btn_guide_tile_10>
+
+        <btn_guide_back x="0" y="30" width="150" height="26" check_mode="0" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="100" g="200" b="255">st_pda_guide_back</text>
+        </btn_guide_back>
+        <guide_reader_lbl x="160" y="34" width="394" height="18">
+            <text font="letterica18" r="238" g="196" b="112" align="l" vert_align="c"/>
+        </guide_reader_lbl>
+    </guide_panel>
+
+    <!-- Guide templates -->
+    <guide_text_container x="0" y="0" width="544" height="20" stretch="1"/>
+    <guide_text_template x="0" y="0" width="544" height="20" stretch="1">
+        <text font="letterica16" r="220" g="220" b="220" align="l" vert_align="t" complex_mode="1"/>
+    </guide_text_template>
+
+    <guide_section_header_bg x="0" y="0" width="544" height="24" stretch="1">
+        <texture>ui_homestead_module_header</texture>
+    </guide_section_header_bg>
+    <guide_section_header_lbl x="10" y="4" width="524" height="18" stretch="1">
+        <text font="letterica18" r="238" g="196" b="112" align="l" vert_align="c" complex_mode="1"/>
+    </guide_section_header_lbl>
+
+    <guide_section_header_container x="0" y="0" width="544" height="24" stretch="1"/>
+
+    <!-- Guide Job Sub-Header Template (Distinguishes profession sub-sections) -->
+    <guide_job_header_container x="0" y="0" width="544" height="22" stretch="1"/>
+    <guide_job_header_bg x="0" y="0" width="544" height="22" stretch="1">
+        <texture>ui_homestead_card_bg</texture>
+    </guide_job_header_bg>
+    <guide_job_header_lbl x="14" y="2" width="516" height="18" stretch="1">
+        <text font="letterica16" r="140" g="210" b="240" align="l" vert_align="c"/>
+    </guide_job_header_lbl>
+
+    <guide_section_body_container x="0" y="0" width="544" height="20" stretch="1"/>
+    <guide_section_body_text x="10" y="4" width="524" height="16" stretch="1">
+        <text font="letterica16" r="215" g="215" b="215" align="l" vert_align="t" complex_mode="1"/>
+    </guide_section_body_text>
+
+    <guide_separator_container x="0" y="0" width="544" height="12" stretch="1"/>
+    <guide_separator_line x="10" y="6" width="524" height="1" stretch="1">
+        <texture>ui_homestead_rule</texture>
+    </guide_separator_line>
+
+    <close_button x="769" y="56" width="26" height="34" stretch="1">
+        <texture_t>ui_inGame2_pda_offline_t</texture_t>
+        <texture_e>ui_inGame2_pda_offline_e</texture_e>
+        <texture_h>ui_inGame2_pda_offline_h</texture_h>
+    </close_button>
+
+    <!-- List Row Item Card Templates with Avatars (Flush fit with scrollbars & complex_mode text wrapping) -->
+        <!-- Settlement Card Template (Photo Thumbnail + Caption Bar + Glowing Selection) -->
+    <settlement_card_bg x="0" y="0" width="162" height="84" stretch="1">
+        <texture>ui_homestead_card_bg</texture>
+    </settlement_card_bg>
+    <settlement_card_thumb x="4" y="3" width="154" height="52" stretch="1">
+        <texture>ui_homestead_thumb_default</texture>
+    </settlement_card_thumb>
+    <settlement_row_name x="4" y="58" width="154" height="22">
+        <text font="letterica18" r="238" g="196" b="112" align="c" vert_align="c" complex_mode="1"/>
+    </settlement_row_name>
+
+    <survivor_card_bg x="0" y="0" width="353" height="24" stretch="1">
+        <texture>ui_homestead_card_bg</texture>
+    </survivor_card_bg>
+    <survivor_card_icon_bg x="2" y="1" width="22" height="22" stretch="1">
+        <texture>ui_homestead_module_bg</texture>
+    </survivor_card_icon_bg>
+    <survivor_card_icon x="3" y="2" width="20" height="20" stretch="1">
+        <texture>ui\ui_noise</texture>
+    </survivor_card_icon>
+    <survivor_row_name x="28" y="3" width="112" height="18">
+        <text font="letterica18" r="238" g="196" b="112" align="l" vert_align="t" complex_mode="1"/>
+    </survivor_row_name>
+    <survivor_row_status x="142" y="3" width="132" height="18">
+        <text font="letterica16" r="144" g="238" b="144" align="l" vert_align="t" complex_mode="1"/>
+    </survivor_row_status>
+    <survivor_row_rank x="278" y="3" width="30" height="18">
+        <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="t" complex_mode="1"/>
+    </survivor_row_rank>
+    <survivor_row_needs x="310" y="3" width="42" height="18">
+        <text font="letterica16" r="160" g="160" b="160" align="l" vert_align="t" complex_mode="1"/>
+    </survivor_row_needs>
+
+    <!-- Rival Card Template with Landscape Thumbnail -->
+    <rival_card_bg x="0" y="0" width="162" height="96" stretch="1">
+        <texture>ui_homestead_card_bg</texture>
+    </rival_card_bg>
+    <rival_card_thumb x="4" y="3" width="154" height="52" stretch="1">
+        <texture>ui_homestead_thumb_default</texture>
+    </rival_card_thumb>
+    <rival_row_name x="4" y="58" width="154" height="22">
+        <text font="letterica18" r="238" g="196" b="112" align="c" vert_align="c" complex_mode="1"/>
+    </rival_row_name>
+    <rival_row_bar x="0" y="0" width="162" height="3" stretch="1">
+        <texture>ui_homestead_banner_threat</texture>
+    </rival_row_bar>
+    <rival_row_pill x="8" y="6" width="100" height="16">
+        <text font="letterica16" r="238" g="196" b="112" align="l" vert_align="c" complex_mode="1"/>
+    </rival_row_pill>
+    <rival_row_sub x="4" y="76" width="154" height="18">
+        <text font="letterica16" r="170" g="178" b="186" align="c" vert_align="c" complex_mode="1"/>
+    </rival_row_sub>
+
+    <!-- Settlement / Survivor Rename Dialog Box -->
+    <backpack x="240" y="240" width="320" height="140" stretch="1">
+        <background x="0" y="0" width="320" height="140" stretch="1">
+            <texture>ui_homestead_dialog_bg</texture>
+        </background>
+        <header x="10" y="10" width="300" height="20">
+            <text font="letterica18" r="238" g="196" b="112" align="c">st_rename_settlement_title</text>
+        </header>
+        <input x="20" y="42" width="280" height="28" stretch="1">
+            <text font="letterica16" r="238" g="196" b="112"/>
+        </input>
+        <btn_ok x="30" y="86" width="120" height="28" stretch="1">
+            <texture>ui_homestead_btn_primary</texture>
+            <text font="letterica16" align="c" vert_align="c" r="238" g="196" b="112">ui_st_ok</text>
+        </btn_ok>
+        <btn_cancel x="170" y="86" width="120" height="28" stretch="1">
+            <texture>ui_homestead_btn_tactical</texture>
+            <text font="letterica16" align="c" vert_align="c" r="220" g="220" b="220">ui_st_cancel</text>
+        </btn_cancel>
+    </backpack>
+</w>

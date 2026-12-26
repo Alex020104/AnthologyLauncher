@@ -1,0 +1,102 @@
+// Keep the vendor inputs from the installed renderer, including forward FX.
+#define UPSCALE_PREPARE_DEPTH
+#define main anthology_world_inputs
+#include "anthology_upscale_prepare.ps"
+#undef main
+
+uniform float4 heatvision_params1;
+
+// The full-screen thermal pass reserves alpha 0.25 for hot pixels and
+// 0.5 for secondary heat. Ordinary opaque pixels and out-of-bounds loads
+// (1 and 0 respectively) carry no signal.
+float heat_response(float a)
+{
+    return (a > 0.125 && a < 0.625) ? (a < 0.375 ? 1.0 : 0.65) : 0.0;
+}
+
+// The BEEF display pass runs after reconstruction. Its input, however, has
+// already been packed by combine_1 into luma, light and albedo channels.
+// Match the lens geometry and the Lua packing used by night_vision.h.
+// No new textures, passes, temporal buffers or per-frame CPU updates.
+uniform float4 shader_param_7;
+uniform float4 shader_param_8;
+
+float nvg_lens_distance_px(float2 pixel, float2 dims)
+{
+    float tubes = frac(shader_param_8.x) * 10.0;
+    float flip = floor(shader_param_7.x);
+    float radius = frac(shader_param_7.y);
+    float2 q = pixel / dims;
+    q.x = (q.x - 0.5) * (dims.x / dims.y);
+    q.y = q.y * clamp(5.0 - flip * 0.05, 1.0, 5.0) - (flip * 0.01 - 0.5);
+    float dx = abs(q.x);
+    if (abs(tubes - 4.0) < 0.01)
+        dx = min(abs(dx - 0.2), abs(dx - 0.45));
+    else if (abs(tubes - 2.0) < 0.01)
+        dx = abs(dx - 0.25);
+    else if (abs(tubes - 1.1) < 0.01)
+        dx = abs(q.x + 0.25);
+    else if (abs(tubes - 1.2) < 0.01)
+        dx = abs(q.x - 0.25);
+    else if (abs(tubes - 1.0) >= 0.01)
+        return 4.0;
+    return (length(float2(dx, q.y)) - radius) * dims.y;
+}
+
+float nvg_history_bias(float2 pixel)
+{
+    uint w, h;
+    s_image.GetDimensions(w, h);
+    float dist = nvg_lens_distance_px(pixel, float2(w, h));
+    // The boundary stays in screen space, unlike the reprojected scene.
+    float rim = saturate(1.75 - abs(dist));
+    [branch] if (dist <= 0.0)
+    {
+        // Cover both sides of high-contrast transitions. Use the same input
+        // values for both vendors, before the FSR transfer function.
+        int2 p = int2(pixel);
+        int2 lo = max(p - 1, int2(0, 0));
+        int2 hi = min(p + 1, int2(w, h) - 1);
+        float3 c = s_image.Load(int3(p, 0)).rgb;
+        float3 dx = max(abs(c - s_image.Load(int3(lo.x,p.y,0)).rgb),
+                        abs(c - s_image.Load(int3(hi.x,p.y,0)).rgb));
+        float3 dy = max(abs(c - s_image.Load(int3(p.x,lo.y,0)).rgb),
+                        abs(c - s_image.Load(int3(p.x,hi.y,0)).rgb));
+        float3 contrast = max(dx, dy);
+        float edge = smoothstep(0.055, 0.34, max(contrast.r, max(contrast.g, contrast.b)));
+        rim = max(rim, 0.88 * edge);
+    }
+    return rim;
+}
+
+
+UpscaleInputs main(float4 position : SV_Position)
+{
+    UpscaleInputs result = anthology_world_inputs(position);
+    [branch] if (heatvision_params1.x > 0.5)
+    {
+        int3 p = int3(position.xy, 0);
+        float heat = heat_response(s_image.Load(p).a);
+        // Include the first cold texel at a silhouette. This covers the
+        // disocclusion side, where reusing the old hot color leaves a trail.
+        float edge = max(
+            max(heat_response(s_image.Load(p, int2(-1, 0)).a),
+                heat_response(s_image.Load(p, int2( 1, 0)).a)),
+            max(heat_response(s_image.Load(p, int2(0, -1)).a),
+                heat_response(s_image.Load(p, int2(0,  1)).a)));
+        float weight = max(heat, edge * 0.85);
+        float bias = anthology_upscale_linear.x > 0.5 ? weight * 0.9 : step(0.5, weight);
+        result.reactive = max(result.reactive, bias);
+    }
+    else
+    {
+        [branch] if (shader_param_8.x >= 1.0 && shader_param_8.x < 4.0 && frac(shader_param_7.y) > 0.0)
+        {
+            float weight = nvg_history_bias(position.xy);
+            float bias = anthology_upscale_linear.x > 0.5 ? weight * 0.9 : step(0.5, weight);
+            result.reactive = max(result.reactive, bias);
+        }
+    }
+    return result;
+}
+

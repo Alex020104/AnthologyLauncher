@@ -1,0 +1,25 @@
+{
+  "reviewed": true,
+  "new_or_changed_line_findings": [
+    {
+      "category": "nil-safety",
+      "evidence": "local wanted=list and xr_logic.pick_section_from_condlist(db.actor,npc,list)",
+      "line": 110,
+      "message": "db.actor is used without a nearby db/db.actor guard.",
+      "path": "scripts/western_goods_trade_eur_usd.script",
+      "rule_id": "LUA_UNSAFE_DB_ACTOR",
+      "severity": "high",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard engine-facing access with if not db or not db.actor then return end."
+    }
+  ],
+  "findings": [
+    "The trade profile only changes buy_supplies selection. Existing stock sections, prices, probabilities, currencies and optional weapon-pack injection files remain unchanged. The act-3 supplies_4 section already existed but had no selecting branch. Terminal quest flags support older completions without issuing info portions or replaying rewards.",
+    "The existing WG trade update is the sole runtime integration point. It is already called by the native NPC use callback. Currency trade entry calls it again only for the exact Hades NPC section, so a quest handed in during the same conversation is reflected before opening the shop.",
+    "prepare_hades_stock validates the live actor, exact NPC section, alive status, native profile type, normalized exact trade path, cached INI, selected supply name and actual section before invalidating the saved restock timer. It reads the effective native condlist, including DLTX, instead of duplicating progression in Lua.",
+    "Only an unlocked-tier change or a completed-quest profile lacking revision 1 forces stock. The revision is written only after the original updater reports the intended current_buy_supplies on the same profile object. A single numeric field is stored in the already serialized native trade-manager profile; no userdata or new top-level save format is introduced.",
+    "Both existing updater branches and the WG autoinject callback are preserved. No global trade-manager override, new callback, actor hot path, scan, timer polling, direct item spawning or inventory deletion is added. Stock replacement is performed by the existing native supplier routine.",
+    "The integration tests run the exact old/new WG source with the actual installed native trade_manager and xr_logic parser. They reproduce both old failures and verify three acts, legacy terminal completions, fully completed saves, future timers, same-conversation trade, repeated use, native save/load, daily replenishment, callback routing, other traders, missing profiles/actor and native failures without suppression.",
+    "Remaining static findings are inherited unchanged currency/UI routines. The new helper has dominating world/profile guards. No XML/localization change was made; original CRLF script encoding/layout and all unrelated resources are preserved. Game and engine were not launched/changed."
+  ]
+}

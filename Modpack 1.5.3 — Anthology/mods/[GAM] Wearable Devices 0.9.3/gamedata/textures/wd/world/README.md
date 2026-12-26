@@ -1,23 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # world
 
-**2.2.8** · Файлов с подпапками — 15 · 10.49 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [case.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case.dds) | 699.2 КБ | `fab6092554ed` |
-| [case.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case.thm) | 125 Б | `dd4e01268572` |
-| [case&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_bump%23.dds) | 1.40 МБ | `582396017d6d` |
-| [case&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_bump.dds) | 1.40 МБ | `18d610ae2754` |
-| [case&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_bump.thm) | 107 Б | `ddeec144e79d` |
-| [case&#95;kit.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_kit.dds) | 699.2 КБ | `30ed5c63d1b5` |
-| [case&#95;kit.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_kit.thm) | 129 Б | `24c46c746868` |
-| [case&#95;kit&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_kit_bump%23.dds) | 1.40 МБ | `582396017d6d` |
-| [case&#95;kit&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_kit_bump.dds) | 1.40 МБ | `a986c38ecc2c` |
-| [case&#95;kit&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_kit_bump.thm) | 107 Б | `ddeec144e79d` |
-| [case&#95;module.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_module.dds) | 699.2 КБ | `a52362744034` |
-| [case&#95;module.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_module.thm) | 132 Б | `06eadbc65d91` |
-| [case&#95;module&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_module_bump%23.dds) | 1.40 МБ | `582396017d6d` |
-| [case&#95;module&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_module_bump.dds) | 1.40 МБ | `de068701b177` |
-| [case&#95;module&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/world/case_module_bump.thm) | 107 Б | `ddeec144e79d` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>case_bump#.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>582396017d6df2eb4569ee262fae6e0021bbcfb1fb102bdcd60ab1120a6a6766</code> |
+| <code>case_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>18d610ae27548bd5cedf4e45dd6d0a23f35dd95466b32da43dbc4ce6b430cc2e</code> |
+| <code>case_kit_bump#.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>582396017d6df2eb4569ee262fae6e0021bbcfb1fb102bdcd60ab1120a6a6766</code> |
+| <code>case_kit_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>a986c38ecc2c5f5fc7cf65aa3c46af58933bebb9e56c36bbdefe6408cf2ad2f3</code> |
+| <code>case_module_bump#.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>582396017d6df2eb4569ee262fae6e0021bbcfb1fb102bdcd60ab1120a6a6766</code> |
+| <code>case_module_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>de068701b1779324757af6c941db722e6fa00bbbcaf78d9e20aa0612e5dec285</code> |

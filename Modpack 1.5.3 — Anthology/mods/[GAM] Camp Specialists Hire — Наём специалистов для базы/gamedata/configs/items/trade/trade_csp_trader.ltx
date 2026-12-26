@@ -1,0 +1,1533 @@
+#include "presets\trade_discounts.ltx"
+#include "presets\trade_presets.ltx"
+
+[trader]
+buy_condition = trade_generic_buy
+sell_condition = trade_generic_sell
+buy_supplies = {=actor_goodwill_ge(stalker:1000)} supplies_5, {=heavy_pockets_functor()} supplies_5, {=actor_goodwill_ge(stalker:800)} supplies_4, {=actor_goodwill_ge(stalker:600)} supplies_3, {=actor_goodwill_ge(stalker:400)} supplies_2, supplies_1
+buy_item_condition_factor = 0.50
+buy_item_exponent = 2.25
+sell_item_exponent = 0.75
+discounts = discount_trasher
+
+[trade_generic_buy]:trasher
+isg_patch = 3,3
+greh_patch = 3,3
+
+[trade_generic_sell]:trasher
+
+;##############################################################################
+;  TRADER ASSORTMENT BY LEVEL (read me)
+;  Level 1..5 = supplies_1..supplies_5. Every level inherits the one below it
+;  (supplies_N : supplies_N-1), so the NON-weapon items of lower levels stay in stock.
+;  Format:  item = count, chance      (chance 1 = always, 0.1 = 10 percent)
+;  WEAPONS are listed in full at EVERY level with one common chance:
+;       level 1 = 0.09   level 2 = 0.15   level 3 = 0.25   level 4 = 0.40   level 5 = 0.50
+;  To change a weapon chance of a whole level, edit the number in that level's weapon blocks.
+;  To add a new weapon at level N, add it to the weapon block of level N AND of every higher level.
+;##############################################################################
+
+;==============================================================================
+;  LEVEL 1   (default)   weapon chance = 0.09
+;==============================================================================
+
+;##############################################################################
+;  TRADER ASSORTMENT BY LEVEL (read me)
+;  Level 1..5 = supplies_1..supplies_5. Every level inherits the one below it
+;  (supplies_N : supplies_N-1), so the NON-weapon items of lower levels stay in stock.
+;  Format:  item = count, chance      (chance 1 = always, 0.1 = 10 percent)
+;  WEAPONS follow a GAMMA-style tier list: a weapon is listed ONCE, in the level of its tier T,
+;       tier 1 = old / weak (9x18, 7.62x25, sawn-offs, WW2 and early-20th-century guns)
+;       tier 2 = common 9x19 / .45 pistols, basic AK, pump shotguns, early SMG
+;       tier 3 = 5.45 / 5.56 / 7.62x39 rifles, modern SMG, silenced, heavy pistols
+;       tier 4 = 7.62x51 / 7.62x54 battle and sniper rifles, machine guns, modern rifles
+;       tier 5 = anti-materiel, gauss, launchers
+;  and reaches higher levels through inheritance (supplies_N : supplies_N-1).
+;  The trader never holds more than 30 weapons at once (limit is enforced by the script).
+;  Script also removes OLD tiers from stock: level 3 removes tier 1; level 4 removes tier 1 and
+;  half of tier 2; level 5 removes tiers 1-2 and half of tier 3. Level 1-2 remove nothing.
+;  Every weapon line has the same chance:
+;       0.5 on every level (old tiers are removed by the script, see below)
+;  To change a weapon chance of a whole level, edit the number in that level's weapon blocks.
+;  To move a weapon to another level: delete its line here and add it to the weapon block of the new level.
+;##############################################################################
+
+;==============================================================================
+;  LEVEL 1   (default)   weapon chance = 0.5
+;==============================================================================
+
+;##############################################################################
+;  TRADER ASSORTMENT BY LEVEL (read me)
+;  Level 1..5 = supplies_1..supplies_5. Every level inherits the one below it
+;  (supplies_N : supplies_N-1), so the NON-weapon items of lower levels stay in stock.
+;  Format:  item = count, chance      (chance 1 = always, 0.1 = 10 percent)
+;  WEAPONS follow a GAMMA-style tier list: a weapon is listed ONCE, in the level of its tier T,
+;       tier 1 = old / weak (9x18, 7.62x25, sawn-offs, WW2 and early-20th-century guns)
+;       tier 2 = common 9x19 / .45 pistols, basic AK, pump shotguns, early SMG
+;       tier 3 = 5.45 / 5.56 / 7.62x39 rifles, modern SMG, silenced, heavy pistols
+;       tier 4 = 7.62x51 / 7.62x54 battle and sniper rifles, machine guns, modern rifles
+;       tier 5 = anti-materiel, gauss, launchers
+;  and reaches higher levels through inheritance (supplies_N : supplies_N-1).
+;  The trader never holds more than 30 weapons at once (limit is enforced by the script).
+;  Script also removes OLD tiers from stock: level 3 removes tier 1; level 4 removes tier 1 and
+;  half of tier 2; level 5 removes tiers 1-2 and half of tier 3. Level 1-2 remove nothing.
+;  Every weapon line has the same chance:
+;       0.5 on every level (old tiers are removed by the script, see below)
+;  To change a weapon chance of a whole level, edit the number in that level's weapon blocks.
+;  To move a weapon to another level: delete its line here and add it to the weapon block of the new level.
+;##############################################################################
+
+; ##### STRUCTURE (98.52) #####################################################
+;  Every level is split into three groups so the game never spawns old-tier weapons / armor:
+;     supplies_N_base = everything except armor and weapons (inherits supplies_N-1_base)
+;     supplies_N_arm  = armor, helmets and masks of tier N
+;     supplies_N_wpn  = weapons of tier N
+;  supplies_N (used by [trader] buy_supplies) = base + the arm/wpn groups of the tiers allowed at that level:
+;     level 1: 1   level 2: 1-2   level 3: 2-3 (tier 1 removed)   level 4: 2-4 (tier 1 removed)   level 5: 3-5 (tiers 1-2 removed)
+;  To change the assortment edit the lines INSIDE the groups; do not change the [section] header lines.
+;  The script still removes half of tier 2 at level 4 and half of tier 3 at level 5.
+;#################################################################################
+
+;==============================================================================
+;  LEVEL 1   (default)   weapon chance = 0.5
+;==============================================================================
+[supplies_1_base]
+
+; ---- Ammo ----
+ammo_10x25_ap                 = 30, 1
+ammo_10x25_fmj                = 30, 1
+ammo_10x25_hydrashok          = 30, 1
+ammo_10x70_rio                = 30, 1
+ammo_10x70_zhekan             = 30, 1
+ammo_11.43x23_fmj             = 30, 1
+ammo_11.43x23_hydro           = 30, 1
+ammo_12.7x55_ap               = 30, 1
+ammo_12.7x55_fmj              = 30, 1
+ammo_12.7x99_ap               = 30, 1
+ammo_12.7x99_fmj              = 30, 1
+ammo_12x70_buck               = 30, 1
+ammo_12x70_buck_self          = 30, 1
+ammo_12x76_bull               = 30, 1
+ammo_12x76_dart               = 30, 1
+ammo_12x76_zhekan             = 30, 1
+ammo_14.5x114                 = 30, 1
+ammo_20x70_buck               = 30, 1
+ammo_23x75_barrikada          = 30, 1
+ammo_23x75_shrapnel           = 30, 1
+ammo_3006j                    = 30, 1
+ammo_3006j_hp                 = 30, 1
+ammo_300blackout_ap           = 30, 1
+ammo_300blackout_fmj          = 30, 1
+ammo_338_federal              = 30, 1
+ammo_357_hp_mag               = 30, 1
+ammo_4.6x30_ap                = 30, 1
+ammo_4.6x30_fmj               = 30, 1
+ammo_44magnum_fmj             = 30, 1
+ammo_458socom                 = 30, 1
+ammo_5.45x39_ap               = 30, 1
+ammo_5.45x39_ep               = 30, 1
+ammo_5.45x39_fmj              = 30, 1
+ammo_5.56x45_ap               = 30, 1
+ammo_5.56x45_fmj              = 30, 1
+ammo_5.56x45_ss190            = 30, 1
+ammo_5.7x28_ss190             = 30, 1
+ammo_5.7x28_ss195             = 30, 1
+ammo_500magnum_fmj            = 30, 1
+ammo_50_bmg                   = 30, 1
+ammo_50ae                     = 30, 1
+ammo_50ae_exp                 = 30, 1
+ammo_50beowulf_arx            = 30, 1
+ammo_50beowulf_fmj            = 30, 1
+ammo_6.8x51_ap                = 30, 1
+ammo_7.62x25_asp              = 30, 1
+ammo_7.62x25_p                = 30, 1
+ammo_7.62x25_ps               = 30, 1
+ammo_7.62x25_sah              = 30, 1
+ammo_7.62x39_ap               = 30, 1
+ammo_7.62x39_fmj              = 30, 1
+ammo_7.62x51_ap               = 30, 1
+ammo_7.62x51_fmj              = 30, 1
+ammo_7.62x54_7h1              = 30, 1
+ammo_7.62x54_7h14             = 30, 1
+ammo_7.62x54_ap               = 30, 1
+ammo_7.92x33_ap               = 30, 1
+ammo_7.92x33_fmj              = 30, 1
+ammo_93x64_ap                 = 30, 1
+ammo_93x64_sp                 = 30, 1
+ammo_9x18_ap                  = 30, 1
+ammo_9x18_fmj                 = 30, 1
+ammo_9x18_pmm                 = 30, 1
+ammo_9x18_sap                 = 30, 1
+ammo_9x18_shp                 = 30, 1
+ammo_9x19_ap                  = 30, 1
+ammo_9x19_fmj                 = 30, 1
+ammo_9x19_m                   = 30, 1
+ammo_9x19_ma                  = 30, 1
+ammo_9x19_pbp                 = 30, 1
+ammo_9x21_sp10                = 30, 1
+ammo_9x21cc                   = 30, 1
+ammo_9x39_ap                  = 30, 1
+ammo_9x39_aps                 = 30, 1
+ammo_9x39_pab9                = 30, 1
+ammo_gauss                    = 30, 1
+ammo_gauss_cardan             = 30, 1
+ammo_hornet_ap                = 30, 1
+ammo_jsb_polymag              = 30, 1
+ammo_jsb_scorpion             = 30, 1
+ammo_m209                     = 30, 1
+ammo_magnum_300               = 30, 1
+ammo_needle_ap                = 30, 1
+ammo_og-7b                    = 2, 1
+ammo_pkm_100                  = 30, 1
+ammo_pkm_100                  = 30, 1
+ammo_slug_hp                  = 30, 1
+ammo_terminator_ap            = 30, 1
+ammo_vog-25                   = 30, 1
+lewd_ammo_7.92x33_mh          = 30, 1
+lewd_ammo_7.92x33_sp          = 30, 1
+ammo_44mag                    = 30, 1
+ammo_44mag_boom               = 30, 1
+ammo_5.56x45_fmj              = 30, 1
+ammo_7.62x35                  = 30, 1
+ammo_7.62x51_fmj              = 30, 1
+ammo_9x39_pab9                = 30, 1
+lewd_ammo_7.92x33_fmj         = 30, 1
+ammo_5090sharps               = 20, 1
+ammo_12.7x108_ap              = 20, 1
+ammo_12.7x108_fmj             = 20, 1
+ammo_14.5x114_b32             = 10, 1
+ammo_14.5x114_bzt             = 10, 1
+ammo_7.62x54_7h1              = 30, 1
+ammo_magnum_300               = 30, 1
+
+; ---- Melee ----
+wpn_knife                     = 1, 1
+wpn_knife2                    = 1, 1
+
+; ---- Explosives ----
+grenade_f1                    = 9, 0.4
+grenade_gd-05                 = 1, 0.15
+grenade_rgd5                  = 9, 0.5
+grenade_smoke                 = 1, 0.15
+mine_new                      = 5, 0.3
+
+; ---- Backpacks ----
+backpack                      = 1, 0.4
+equ_military_backpack         = 1, 0.35
+equ_small_backpack            = 1, 0.7
+equ_tourist_backpack          = 1, 0.55
+itm_actor_backpack            = 1, 1
+itm_backpack                  = 1, 1
+
+; ---- Devices (belt artefacts, detectors, night vision) ----
+af_aac                        = 1, 1
+af_grid                       = 1, 1
+af_iam                        = 1, 0.5
+af_ibp                        = 1, 0.35
+af_plates                     = 1, 1
+batteries_dead                = 2, 0.5
+detector_geiger               = 1, 1
+detector_radio                = 1, 1
+detector_simple               = 1, 1
+device_flashlight             = 1, 0.6
+device_pda_1                  = 1, 1
+lead_box                      = 1, 0.4
+
+; ---- Mask filters and oxygen tanks ----
+af_mask_filter_1              = 5, 1
+af_mask_filter_1sci           = 5, 1
+af_mask_filter_2              = 5, 0.5
+af_mask_filter_2dolg          = 5, 0.5
+af_mask_filter_3              = 5, 0.25
+af_mask_filter_3isg           = 5, 0.25
+af_mask_filter_dp1            = 5, 1
+af_mask_filter_fp5            = 5, 0.15
+af_mask_filter_homemade       = 5, 1
+af_mask_filter_mof6           = 5, 0.5
+af_mask_filter_ms4            = 5, 1
+af_mask_filter_r18            = 5, 0.25
+af_oxygen_tank_1              = 2, 0.5
+af_oxygen_tank_1soviet        = 2, 0.5
+af_oxygen_tank_2              = 2, 0.4
+af_oxygen_tank_3              = 2, 0.3
+
+; ---- Camping, tools and misc ----
+army_bowler                   = 1, 1
+bolt                          = 5, 0.8
+bolts_pack                    = 2, 1
+charcoal                      = 2, 0.7
+compression_bag               = 1, 1
+cooking                       = 4, 1
+device_torch                  = 1, 0.7
+fieldcooker                   = 1, 1
+grooming                      = 1, 1
+itm_sleepbag                  = 1, 1
+itm_tent                      = 1, 1
+kit_hunt                      = 1, 1
+matches                       = 3, 1
+swiss_knife                   = 2, 1
+
+; ---- Furniture (Hideout Furniture) ----
+blue_box_item                 = 1, 1
+case_item                     = 1, 1
+decor_arti_display            = 1, 1
+decor_ashtray                 = 1, 1
+decor_barrel_metal            = 1, 1
+decor_bidon                   = 1, 1
+decor_biliard                 = 1, 1
+decor_box_paper               = 1, 1
+decor_box_wood                = 1, 1
+decor_cabinet                 = 1, 1
+decor_clinic_equipments       = 1, 1
+decor_countertop              = 1, 1
+decor_cuttingboard            = 1, 1
+decor_dev_guitar              = 1, 1
+decor_documents_1             = 1, 1
+decor_documents_2             = 1, 1
+decor_door                    = 1, 1
+decor_door02                  = 1, 1
+decor_door03                  = 1, 1
+decor_door04                  = 1, 1
+decor_door05                  = 1, 1
+decor_exoskelet               = 1, 1
+decor_fchair                  = 1, 1
+decor_fuel                    = 1, 1
+decor_game                    = 1, 1
+decor_gaz_balon               = 1, 1
+decor_grave1                  = 1, 1
+decor_grave2                  = 1, 1
+decor_guidebook1              = 1, 1
+decor_guidebook2              = 1, 1
+decor_gun_parts               = 1, 1
+decor_junk                    = 1, 1
+decor_kartina03               = 1, 1
+decor_lead_box_open           = 1, 1
+decor_light1                  = 1, 1
+decor_light2                  = 1, 1
+decor_light3                  = 1, 1
+decor_light4                  = 1, 1
+decor_light5                  = 1, 1
+decor_light6                  = 1, 1
+decor_light7                  = 1, 1
+decor_light8                  = 1, 1
+decor_map1                    = 1, 1
+decor_map2                    = 1, 1
+decor_merc_outfit             = 1, 1
+decor_metal_plate             = 1, 1
+decor_metal_table1            = 1, 1
+decor_metal_table2            = 1, 1
+decor_microscope              = 1, 1
+decor_money_5000              = 1, 1
+decor_notes_writing_book      = 1, 1
+decor_plant2                  = 1, 1
+decor_plant3                  = 1, 1
+decor_plant4                  = 1, 1
+decor_poster1                 = 1, 1
+decor_poster2                 = 1, 1
+decor_poster3                 = 1, 1
+decor_poster4                 = 1, 1
+decor_poster5                 = 1, 1
+decor_poster6                 = 1, 1
+decor_poster7                 = 1, 1
+decor_pot                     = 1, 1
+decor_psi_helmet              = 1, 1
+decor_radiola                 = 1, 1
+decor_rug                     = 1, 1
+decor_shelves                 = 1, 1
+decor_shelves_b               = 1, 1
+decor_shield                  = 1, 1
+decor_shooting_target_1       = 1, 1
+decor_shower                  = 1, 1
+decor_sidetable1              = 1, 1
+decor_sidetable2              = 1, 1
+decor_sink                    = 1, 1
+decor_stalker_outfit          = 1, 1
+decor_stool                   = 1, 1
+decor_storage01               = 1, 1
+decor_storage02               = 1, 1
+decor_storage03               = 1, 1
+decor_storage04               = 1, 1
+decor_storage05               = 1, 1
+decor_storage06               = 1, 1
+decor_storage07               = 1, 1
+decor_storage08               = 1, 1
+decor_stretcher               = 1, 1
+decor_suit                    = 1, 1
+decor_survivalguide           = 1, 1
+decor_teapot                  = 1, 1
+decor_toilet                  = 1, 1
+decor_trophie1                = 1, 1
+decor_trophie2                = 1, 1
+decor_trophie3                = 1, 1
+decor_trophie4                = 1, 1
+decor_trophie5                = 1, 1
+decor_trophie6                = 1, 1
+decor_trophie7                = 1, 1
+decor_trophie8                = 1, 1
+decor_trophie9                = 1, 1
+decor_tv_box                  = 1, 1
+decor_wall                    = 1, 1
+decor_wall02                  = 1, 1
+decor_wall02_metal            = 1, 1
+decor_wall_divider            = 1, 1
+decor_wall_doorway            = 1, 1
+decor_wall_doorway_metal      = 1, 1
+decor_wall_metal              = 1, 1
+decor_wooden_board            = 1, 1
+decor_wooden_plank            = 1, 1
+exo_repair_kit_item           = 1, 1
+piano_item                    = 1, 1
+pistol_shelf_item             = 1, 1
+prop_ammo_box                 = 1, 1
+prop_bed_1                    = 1, 1
+prop_bed_2                    = 1, 1
+prop_bed_3                    = 1, 1
+prop_board_map                = 1, 1
+prop_bong                     = 1, 1
+prop_cans_tuna                = 1, 1
+prop_chair                    = 1, 1
+prop_clock_1                  = 1, 1
+prop_couch_1                  = 1, 1
+prop_counter_1                = 1, 1
+prop_dish1                    = 1, 1
+prop_dish2                    = 1, 1
+prop_fan                      = 1, 1
+prop_fridge                   = 1, 1
+prop_keyboard                 = 1, 1
+prop_lamp1                    = 1, 1
+prop_lamp2                    = 1, 1
+prop_laptop_item              = 1, 1
+prop_med_case_1               = 1, 1
+prop_mice_pad                 = 1, 1
+prop_monitor                  = 1, 1
+prop_mug                      = 1, 1
+prop_pccase                   = 1, 0.5
+prop_poster_vertical_item     = 1, 1
+prop_shelf_1                  = 1, 1
+prop_shelf_2                  = 1, 1
+prop_stove1                   = 1, 1
+prop_stove2                   = 1, 1
+prop_stove_1                  = 1, 1
+prop_stove_2                  = 1, 1
+prop_table_1                  = 1, 1
+prop_table_2                  = 1, 1
+prop_tv                       = 1, 1
+radio_item                    = 1, 1
+sumka6_item                   = 1, 1
+tank_filling_station          = 2, 0.3
+weapon_rack_item              = 1, 1
+workshop_item                 = 1, 1
+
+; ---- Other ----
+alarm_system                  = 1, 1
+alarm_system_pda              = 1, 1
+artifact_harvester            = 1, 1
+battery_portable              = 2, 0.8
+cooking_set                   = 1, 0.4
+drug_charcoal                 = 2, 0.5
+headgear_display              = 1, 1
+itm_cook                      = 1, 0.4
+kit_cook                      = 1, 0.55
+pegboard                      = 1, 1
+pegboard_pistol               = 1, 1
+pistol_turret                 = 1, 1
+stash_lock                    = 4, 1
+trading_computer              = 1, 1
+turret_table                  = 1, 1
+wpn_binoc_inv                 = 1, 1
+
+[supplies_1_arm]
+; ---- Armor ----
+army_outfit                   = 1, 0.5
+atribute_trenchcoat_outfit    = 1, 0.5
+bandit_novice_outfit          = 1, 0.5
+bandit_novice_outfit_alt      = 1, 0.5
+cs_light_novice_outfit        = 1, 0.5
+cs_novice_outfit              = 1, 0.5
+dolg_novice_outfit            = 1, 0.5
+merc_fighter_outfit           = 1, 0.5
+merc_scout_outfit             = 1, 0.5
+milstalk_outfit               = 1, 0.5
+novice_outfit                 = 1, 0.5
+novice_outfit_camo            = 1, 0.5
+novice_outfit_tourist         = 1, 0.5
+redline_novice_outfit         = 1, 0.5
+svoboda_novice_outfit         = 1, 0.5
+trenchcoat_outfit             = 1, 0.5
+ecolog_guard_outfit           = 1, 0.5
+
+; ---- Helmets and masks ----
+helm_bandana                  = 1, 0.5
+helm_cloth_mask               = 1, 0.5
+helm_resp                     = 1, 0.5
+helm_rp_bala                  = 1, 0.5
+tch_helmet                    = 1, 0.5
+
+[supplies_1_wpn]
+; ---- WEAPONS (level 1, chance 0.5): Pistols ----
+wpn_colt1911                  = 1, 0.5
+wpn_cz52                      = 1, 0.5
+wpn_fort                      = 1, 0.5
+wpn_oc33                      = 1, 0.5
+wpn_pb                        = 1, 0.5
+wpn_pm                        = 1, 0.5
+wpn_pmm                       = 1, 0.5
+wpn_tt33                      = 1, 0.5
+wpn_walther                   = 1, 0.5
+wpn_browninghp                = 1, 0.5
+wpn_c96                       = 1, 0.5
+wpn_n1895_j                   = 1, 0.5
+wpn_p08                       = 1, 0.5
+wpn_p38                       = 1, 0.5
+wpn_pm_custom                 = 1, 0.5
+wpn_pm_tac                    = 1, 0.5
+wpn_sw1917                    = 1, 0.5
+wpn_sw1917_snub               = 1, 0.5
+wpn_welrod                    = 1, 0.5
+
+; ---- WEAPONS (level 1, chance 0.5): SMG ----
+wpn_vz61                      = 1, 0.5
+wpn_vz61_alt                  = 1, 0.5
+wpn_vz61_camo                 = 1, 0.5
+wpn_vz61_freedom              = 1, 0.5
+wpn_kiparis                   = 1, 0.5
+
+; ---- WEAPONS (level 1, chance 0.5): Shotguns ----
+wpn_bm16                      = 1, 0.5
+wpn_bm16_alt                  = 1, 0.5
+wpn_bm16_full                 = 1, 0.5
+wpn_bm16_full_alt             = 1, 0.5
+wpn_toz34                     = 1, 0.5
+wpn_toz34_bull                = 1, 0.5
+wpn_toz34_custom              = 1, 0.5
+wpn_toz34_decor               = 1, 0.5
+wpn_toz34_mark4               = 1, 0.5
+wpn_toz34_obrez               = 1, 0.5
+wpn_toz34_obrez_custom        = 1, 0.5
+wpn_toz34_obrez_decor         = 1, 0.5
+wpn_higgins                   = 1, 0.5
+wpn_ithacam37_sawnoff         = 1, 0.5
+wpn_ithacam37_stakeout        = 1, 0.5
+wpn_mp18                      = 1, 0.5
+wpn_ithacam37                 = 1, 0.5
+
+; ---- WEAPONS (level 1, chance 0.5): Rifles / assault rifles ----
+wpn_ak                        = 1, 0.5
+wpn_ak74_old                  = 1, 0.5
+wpn_ak74u_old                 = 1, 0.5
+wpn_ppsh41                    = 1, 0.5
+wpn_ppsh41_rednew             = 1, 0.5
+wpn_ppsh41_woodnew            = 1, 0.5
+wpn_m4_adar                   = 1, 0.5
+
+; ---- WEAPONS (level 1, chance 0.5): Sniper rifles ----
+wpn_k98                       = 1, 0.5
+wpn_mosin                     = 1, 0.5
+wpn_sks                       = 1, 0.5
+wpn_type63                    = 1, 0.5
+wpn_mosin_carbine             = 1, 0.5
+wpn_mosin_k                   = 1, 0.5
+wpn_obrez                     = 1, 0.5
+wpn_sks_molot                 = 1, 0.5
+wpn_steyr_scout               = 1, 0.5
+
+; ---- WEAPONS (level 1, chance 0.5): Other (weapons from other mods / unclassified) ----
+wpn_b725                      = 1, 0.5
+wpn_izh18                     = 1, 0.5
+wpn_kedr                      = 1, 0.5
+wpn_m3a1                      = 1, 0.5
+wpn_mp40                      = 1, 0.5
+wpn_mp43_full                 = 1, 0.5
+wpn_sten                      = 1, 0.5
+wpn_tec9                      = 1, 0.5
+wpn_thompson_m1a1             = 1, 0.5
+
+[supplies_1]:supplies_1_base,supplies_1_arm,supplies_1_wpn
+
+;==============================================================================
+;  LEVEL 2   (stalker goodwill >= 400)   weapon chance = 0.5
+;==============================================================================
+[supplies_2_base]:supplies_1_base
+
+; ---- Ammo ----
+ammo_5.45x39_fmj              = 30, 1
+ammo_7.62x39_fmj              = 30, 1
+ammo_9x18_fmj                 = 30, 1
+ammo_9x19_fmj                 = 30, 1
+
+; ---- Melee ----
+wpn_axe                       = 1, 0.15
+wpn_axe2                      = 1, 0.15
+wpn_knife3                    = 1, 0.15
+
+; ---- Explosives ----
+ied_rpg_new                   = 2, 0.12
+
+; ---- Backpacks ----
+equ_small_pack                = 1, 1
+equ_tourist_backpack          = 1, 0.6
+
+; ---- Devices (belt artefacts, detectors, night vision) ----
+af_iam                        = 1, 0.55
+detector_simple_up            = 1, 1
+device_torch_nv_1             = 1, 1
+
+[supplies_2_arm]
+; ---- Armor ----
+bandit_nbc_outfit             = 1, 0.5
+bandit_ps5_outfit             = 1, 0.5
+bandit_sun_outfit             = 1, 0.5
+banditmerc_outfit             = 1, 0.5
+cs_light_outfit               = 1, 0.5
+cs_medium_outfit              = 1, 0.5
+dolg_outfit                   = 1, 0.5
+dolg_scout_outfit             = 1, 0.5
+isg_lcs_camo_outfit           = 1, 0.5
+isg_lcs_outfit                = 1, 0.5
+isg_lcs_urban_outfit          = 1, 0.5
+isg_outfit                    = 1, 0.5
+killer_outfit                 = 1, 0.5
+merc_jackal_outfit            = 1, 0.5
+merc_outfit                   = 1, 0.5
+merc_sun_outfit               = 1, 0.5
+merc_sunset_outfit            = 1, 0.5
+monolith_nbc_outfit           = 1, 0.5
+monolith_outfit               = 1, 0.5
+monolith_outfit_wings         = 1, 0.5
+nbc_dolg_outfit               = 1, 0.5
+nbc_freedom_outfit            = 1, 0.5
+nbc_outfit                    = 1, 0.5
+renegademerc_outfit           = 1, 0.5
+stalker_bear_outfit           = 1, 0.5
+stalker_drought_outfit        = 1, 0.5
+stalker_monolith_outfit       = 1, 0.5
+stalker_outfit                = 1, 0.5
+stalker_predator_outfit       = 1, 0.5
+stalker_salamander_outfit     = 1, 0.5
+svoboda_light_outfit          = 1, 0.5
+trenchcoat_dolg_brown_outfit  = 1, 0.5
+ecolog_guard_outfit           = 1, 0.5
+
+; ---- Helmets and masks ----
+helm_ach7                     = 1, 0.5
+helm_hardhat                  = 1, 0.5
+helm_respirator               = 1, 0.5
+helm_respirator_gp5           = 1, 0.5
+helm_respirator_joker         = 1, 0.5
+helm_respirator_old           = 1, 0.5
+
+[supplies_2_wpn]
+; ---- WEAPONS (level 2, chance 0.5): Pistols ----
+wpn_beretta                   = 1, 0.5
+wpn_colt_kimber               = 1, 0.5
+wpn_cz75                      = 1, 0.5
+wpn_fn57                      = 1, 0.5
+wpn_gsh18                     = 1, 0.5
+wpn_gsh18_custom              = 1, 0.5
+wpn_hpsa                      = 1, 0.5
+wpn_hpsa_alt                  = 1, 0.5
+wpn_mp443                     = 1, 0.5
+wpn_colt1911                  = 1, 0.5
+wpn_cz52                      = 1, 0.5
+wpn_fort                      = 1, 0.5
+wpn_fort_snag                 = 1, 0.5
+wpn_oc33                      = 1, 0.5
+wpn_tt33                      = 1, 0.5
+wpn_tt33_modern               = 1, 0.5
+wpn_walther                   = 1, 0.5
+wpn_walther_custom            = 1, 0.5
+wpn_fort_snag                 = 1, 0.5
+wpn_cr920                     = 1, 0.5
+wpn_dimon_9mm                 = 1, 0.5
+wpn_fort14                    = 1, 0.5
+wpn_fort17                    = 1, 0.5
+wpn_p320                      = 1, 0.5
+wpn_pdp                       = 1, 0.5
+wpn_pl14                      = 1, 0.5
+wpn_pl15                      = 1, 0.5
+wpn_ppq5                      = 1, 0.5
+
+; ---- WEAPONS (level 2, chance 0.5): SMG ----
+wpn_bizon                     = 1, 0.5
+wpn_mp5                       = 1, 0.5
+wpn_mp5_alt                   = 1, 0.5
+wpn_pp2000                    = 1, 0.5
+wpn_vityaz                    = 1, 0.5
+wpn_mp5sd                     = 1, 0.5
+wpn_agram2000                 = 1, 0.5
+wpn_mac10                     = 1, 0.5
+wpn_mp5k                      = 1, 0.5
+wpn_mp9                       = 1, 0.5
+wpn_uzi_micro                 = 1, 0.5
+wpn_uzi_mini                  = 1, 0.5
+wpn_mp7                       = 1, 0.5
+wpn_thompson_1921             = 1, 0.5
+wpn_scorpion                  = 1, 0.5
+
+; ---- WEAPONS (level 2, chance 0.5): Shotguns ----
+wpn_mp153                     = 1, 0.5
+wpn_wincheaster1300           = 1, 0.5
+wpn_wincheaster1300_trapper   = 1, 0.5
+wpn_fort500                   = 1, 0.5
+wpn_mp133                     = 1, 0.5
+wpn_ithacam37_mag             = 1, 0.5
+wpn_mp43                      = 1, 0.5
+wpn_mts_255                   = 1, 0.5
+wpn_tacowinchester1300        = 1, 0.5
+wpn_ithacam37_trench          = 1, 0.5
+wpn_toz194                    = 1, 0.5
+wpn_uboinik                   = 1, 0.5
+
+; ---- WEAPONS (level 2, chance 0.5): Rifles / assault rifles ----
+wpn_abakan                    = 1, 0.5
+wpn_abakan_camo               = 1, 0.5
+wpn_ak74                      = 1, 0.5
+wpn_ak74_alt                  = 1, 0.5
+wpn_ak74u                     = 1, 0.5
+wpn_ak74u_camo                = 1, 0.5
+wpn_ak74u_custom              = 1, 0.5
+wpn_akm                       = 1, 0.5
+wpn_akms                      = 1, 0.5
+wpn_akms_alt                  = 1, 0.5
+wpn_aks                       = 1, 0.5
+wpn_aks74                     = 1, 0.5
+wpn_aks74_new                 = 1, 0.5
+wpn_ak74m                     = 1, 0.5
+wpn_ak74m_alt                 = 1, 0.5
+wpn_ak74m_camo                = 1, 0.5
+wpn_garand                    = 1, 0.5
+wpn_stg44                     = 1, 0.5
+wpn_ppsh_bas_uptacppsh        = 1, 0.5
+wpn_fnc                       = 1, 0.5
+wpn_m4_adar                   = 1, 0.5
+wpn_rgm40                     = 1, 0.5
+wpn_m79                       = 1, 0.5
+wpn_m320                      = 1, 0.5
+
+; ---- WEAPONS (level 2, chance 0.5): Sniper rifles ----
+wpn_sks_modern                = 1, 0.5
+wpn_svt40_modern              = 1, 0.5
+wpn_g43                       = 1, 0.5
+wpn_garand_j                  = 1, 0.5
+wpn_winchester1873            = 1, 0.5
+wpn_svt40                     = 1, 0.5
+wpn_steyr_scout               = 1, 0.5
+
+; ---- WEAPONS (level 2, chance 0.5): Other (weapons from other mods / unclassified) ----
+wpn_uzi                       = 1, 0.5
+
+[supplies_2]:supplies_2_base,supplies_1_arm,supplies_2_arm,supplies_1_wpn,supplies_2_wpn
+
+;==============================================================================
+;  LEVEL 3   (stalker goodwill >= 600)   weapon chance = 0.5
+;==============================================================================
+[supplies_3_base]:supplies_2_base
+
+; ---- Scopes and silencers ----
+1p29                          = 1, 0.15
+acog                          = 1, 0.15
+kobra                         = 1, 0.15
+ps01                          = 1, 0.15
+pso1m21                       = 1, 0.15
+wpn_addon_grenade_launcher    = 1, 0.15
+wpn_addon_scope_po4x34        = 1, 0.15
+wpn_addon_scope_pu            = 1, 0.15
+wpn_addon_scope_zf4           = 1, 0.15
+wpn_sil_45                    = 1, 0.15
+wpn_sil_6p9                   = 1, 0.15
+wpn_sil_9a91                  = 1, 0.15
+wpn_sil_9mm                   = 1, 0.15
+wpn_sil_aps                   = 1, 0.15
+wpn_sil_atg                   = 1, 0.15
+wpn_sil_gemtech               = 1, 0.09
+wpn_sil_nato                  = 1, 0.15
+wpn_sil_pbs1                  = 1, 0.15
+wpn_sil_pbs4                  = 1, 0.15
+wpn_sil_sr25                  = 1, 0.09
+wpn_sil_tgp-a                 = 1, 0.15
+wpn_sil_vihr                  = 1, 0.09
+0kp2                          = 1, 0.15
+1p76                          = 1, 0.15
+1pn93n2_1gs                   = 1, 0.15
+aimpoint                      = 1, 0.15
+d0cter                        = 1, 0.15
+ekp8_18                       = 1, 0.15
+mepro                         = 1, 0.15
+pgo7gs                        = 1, 0.15
+pka                           = 1, 0.15
+pks07                         = 1, 0.15
+proto_scope                   = 1, 0.15
+pso2                          = 1, 0.15
+rakurs                        = 1, 0.15
+rmr                           = 1, 0.15
+usp1                          = 1, 0.15
+wpn_sil_garand                = 1, 0.15
+wpn_sil_geks545               = 1, 0.15
+wpn_sil_hexagon               = 1, 0.15
+wpn_sil_kek12                 = 1, 0.15
+wpn_sil_l26                   = 1, 0.15
+wpn_sil_rotor                 = 1, 0.15
+wpn_sil_salvo                 = 1, 0.15
+wpn_sil_sr1m                  = 1, 0.15
+wpn_sil_sten                  = 1, 0.15
+wpn_addon_scope_mosin         = 1, 0.15
+wpn_addon_scope_susat         = 1, 0.15
+wpn_addon_silencer            = 1, 0.15
+wpn_addon_scope               = 1, 0.12
+wpn_addon_scope_g43           = 1, 0.12
+wpn_sil_57                    = 1, 0.12
+ekp8_02                       = 1, 0.15
+okp                           = 1, 0.15
+wpn_sil_agram2000             = 1, 0.15
+wpn_sil_m134                  = 1, 0.15
+wpn_sil_m82                   = 1, 0.15
+wpn_sil_minigun               = 1, 0.15
+wpn_sil_mp7                   = 1, 0.15
+wpn_sil_mp9                   = 1, 0.15
+wpn_sil_osp9                  = 1, 0.15
+wpn_sil_shak12                = 1, 0.15
+c-more
+
+; ---- Melee ----
+wpn_axe3                      = 1, 0.15
+wpn_knife4                    = 1, 0.15
+
+; ---- Explosives ----
+ied_new                       = 2, 0.1
+
+; ---- Backpacks ----
+equ_military_backpack         = 1, 0.45
+equ_small_military_pack       = 1, 1
+
+; ---- Devices (belt artefacts, detectors, night vision) ----
+af_camelbak                   = 1, 1
+af_camelbak_up                = 1, 1
+af_frames                     = 1, 1
+af_frames_up                  = 1, 1
+af_freon_up                   = 1, 1
+af_ibp                        = 1, 0.4
+af_kevlar                     = 1, 1
+device_pda_2                  = 1, 1
+device_torch_nv_2             = 1, 1
+
+; ---- Anomalous Stash (mod) ----
+anomalous_backpack            = 1, 0.4
+
+[supplies_3_arm]
+; ---- Armor ----
+atribute_trenchcoat_seva_outfit= 1, 0.5
+bandit_scientific_dark_outfit = 1, 0.5
+bandit_scientific_outfit      = 1, 0.5
+bomber_outfit                 = 1, 0.5
+cs_nbc_outfit                 = 1, 0.5
+cs_scientific_outfit          = 1, 0.5
+cs_scientific_outfit_good     = 1, 0.5
+cs_stalker_outfit             = 1, 0.5
+dolg_red_outfit               = 1, 0.5
+dolg_scientific_outfit        = 1, 0.5
+dolg_scientific_red_outfit    = 1, 0.5
+dolg_scientific_wood_outfit   = 1, 0.5
+dolg_specops_red_outfit       = 1, 0.5
+dolg_voin_outfit              = 1, 0.5
+ecolog_guard_outfit           = 1, 0.5
+ecolog_outfit_blue            = 1, 0.5
+ecolog_outfit_green           = 1, 0.5
+ecolog_outfit_orange          = 1, 0.5
+ecolog_outfit_red             = 1, 0.5
+ecolog_outfit_white           = 1, 0.5
+ecolog_outfit_yello           = 1, 0.5
+greh_armored_camo_outfit      = 1, 0.5
+greh_armored_outfit           = 1, 0.5
+greh_ps5_outfit               = 1, 0.5
+greh_trenchcoat_outfit        = 1, 0.5
+hybrid_outfit                 = 1, 0.5
+isg_camo_outfit               = 1, 0.5
+isg_scientific_outfit         = 1, 0.5
+merc_ace_outfit               = 1, 0.5
+merc_combat_scientific_outfit = 1, 0.5
+merc_coyote_outfit            = 1, 0.5
+merc_nighthunter_outfit       = 1, 0.5
+merc_scientific_armored_outfit= 1, 0.5
+merc_scientific_outfit        = 1, 0.5
+merc_wolven_outfit            = 1, 0.5
+milstalk_specops_outfit       = 1, 0.5
+monolith_scientific_light_outfit= 1, 0.5
+monolith_scientific_outfit    = 1, 0.5
+monolith_trenchcoat_outfit    = 1, 0.5
+nbc_merc_outfit               = 1, 0.5
+nomad_outfit                  = 1, 0.5
+renegade_scientific_outfit    = 1, 0.5
+scientific_outfit             = 1, 0.5
+specops_bandit_outfit         = 1, 0.5
+specops_dolg_outfit           = 1, 0.5
+specops_merc_outfit           = 1, 0.5
+specops_outfit                = 1, 0.5
+spectrum_guard_outfit         = 1, 0.5
+spectrum_scientific_outfit    = 1, 0.5
+stalker_autumn_outfit         = 1, 0.5
+stalker_graphite_outfit       = 1, 0.5
+stalker_tigerstripe_outfit    = 1, 0.5
+svoboda_scientific_outfit     = 1, 0.5
+travel_outfit                 = 1, 0.5
+trenchcoat_brown_outfit       = 1, 0.5
+trenchcoat_freedom_brown_outfit = 1, 0.5
+trenchcoat_green_outfit       = 1, 0.5
+ghillie_outfit                = 1, 0.5
+
+; ---- Helmets and masks ----
+helm_ach7ex                   = 1, 0.5
+helm_hardhat_snag             = 1, 0.5
+helm_m40                      = 1, 0.5
+helm_ppm88                    = 1, 0.5
+helm_protective               = 1, 0.5
+
+[supplies_3_wpn]
+; ---- WEAPONS (level 3, chance 0.5): Pistols ----
+wpn_beretta                   = 1, 0.5
+wpn_beretta_alt               = 1, 0.5
+wpn_beretta_camo              = 1, 0.5
+wpn_beretta_modern            = 1, 0.5
+wpn_colt_kimber               = 1, 0.5
+wpn_cz75                      = 1, 0.5
+wpn_fn57                      = 1, 0.5
+wpn_fnp45                     = 1, 0.5
+wpn_fnp45_custom              = 1, 0.5
+wpn_fnx45                     = 1, 0.5
+wpn_fnx45_alt                 = 1, 0.5
+wpn_fnx45_custom              = 1, 0.5
+wpn_glock                     = 1, 0.5
+wpn_glock_custom              = 1, 0.5
+wpn_glock_modern              = 1, 0.5
+wpn_gsh18                     = 1, 0.5
+wpn_gsh18_custom              = 1, 0.5
+wpn_hpsa                      = 1, 0.5
+wpn_hpsa_alt                  = 1, 0.5
+wpn_mp443                     = 1, 0.5
+wpn_sig220                    = 1, 0.5
+wpn_sig220_custom             = 1, 0.5
+wpn_sig220_nimble             = 1, 0.5
+wpn_usp                       = 1, 0.5
+wpn_usp_custom                = 1, 0.5
+wpn_usp_match                 = 1, 0.5
+wpn_usp_nimble                = 1, 0.5
+wpn_aps                       = 1, 0.5
+wpn_colt1911                  = 1, 0.5
+wpn_cz52                      = 1, 0.5
+wpn_fort                      = 1, 0.5
+wpn_fort_snag                 = 1, 0.5
+wpn_mp412                     = 1, 0.5
+wpn_oc33                      = 1, 0.5
+wpn_tt33                      = 1, 0.5
+wpn_tt33_modern               = 1, 0.5
+wpn_walther                   = 1, 0.5
+wpn_walther_custom            = 1, 0.5
+wpn_fort_snag                 = 1, 0.5
+wpn_sr1m                      = 1, 0.5
+wpn_usp_nimble                = 1, 0.5
+wpn_aps                       = 1, 0.5
+wpn_fnp45                     = 1, 0.5
+wpn_fnp45_custom              = 1, 0.5
+wpn_fnx45                     = 1, 0.5
+wpn_fnx45_alt                 = 1, 0.5
+wpn_fnx45_custom              = 1, 0.5
+wpn_pitviper                  = 1, 0.5
+wpn_colt1911_anarchy          = 1, 0.5
+wpn_colt1911_grizzly          = 1, 0.5
+wpn_colt1911_kimber           = 1, 0.5
+wpn_colt1911_spec             = 1, 0.5
+wpn_ppq5_cinder               = 1, 0.5
+
+; ---- WEAPONS (level 3, chance 0.5): SMG ----
+wpn_mp5sd_custom              = 1, 0.5
+wpn_mp5sd_new                 = 1, 0.5
+wpn_p90                       = 1, 0.5
+wpn_ump45                     = 1, 0.5
+wpn_ump45_custom              = 1, 0.5
+wpn_mp5_custom                = 1, 0.5
+wpn_mp5_nimble                = 1, 0.5
+wpn_storm                     = 1, 0.5
+wpn_kiparis_saw               = 1, 0.5
+wpn_saf                       = 1, 0.5
+
+; ---- WEAPONS (level 3, chance 0.5): Shotguns ----
+wpn_protecta                  = 1, 0.5
+wpn_protecta_aim              = 1, 0.5
+wpn_protecta_camo             = 1, 0.5
+wpn_protecta_custom           = 1, 0.5
+wpn_spas12                    = 1, 0.5
+wpn_spas12_custom             = 1, 0.5
+wpn_spas12_nimble             = 1, 0.5
+wpn_saiga12s                  = 1, 0.5
+wpn_benelli_m1014             = 1, 0.5
+wpn_benelli_m4                = 1, 0.5
+wpn_mp155_ultima              = 1, 0.5
+wpn_saiga12t                  = 1, 0.5
+wpn_ksg12                     = 1, 0.5
+wpn_mossberg590               = 1, 0.5
+wpn_mossberg590_wood          = 1, 0.5
+wpn_w_1887_j                  = 1, 0.5
+wpn_w_1887_j_long             = 1, 0.5
+wpn_remington870              = 1, 0.5
+wpn_benelli_m3                = 1, 0.5
+
+; ---- WEAPONS (level 3, chance 0.5): Rifles / assault rifles ----
+wpn_ace21                     = 1, 0.5
+wpn_ak101                     = 1, 0.5
+wpn_ak101_camo                = 1, 0.5
+wpn_ak102                     = 1, 0.5
+wpn_ak103                     = 1, 0.5
+wpn_ak103_camo                = 1, 0.5
+wpn_ak104                     = 1, 0.5
+wpn_ak105                     = 1, 0.5
+wpn_ak74m_custom              = 1, 0.5
+wpn_ak74m_duty                = 1, 0.5
+wpn_ak74m_pka                 = 1, 0.5
+wpn_aug                       = 1, 0.5
+wpn_aug_custom                = 1, 0.5
+wpn_aug_freedom               = 1, 0.5
+wpn_aug_merc                  = 1, 0.5
+wpn_aug_modern                = 1, 0.5
+wpn_famas3                    = 1, 0.5
+wpn_fn2000                    = 1, 0.5
+wpn_fn2000_camo               = 1, 0.5
+wpn_fn2000_custom             = 1, 0.5
+wpn_fn2000_nimble             = 1, 0.5
+wpn_g36                       = 1, 0.5
+wpn_g36_camo                  = 1, 0.5
+wpn_g36_nimble                = 1, 0.5
+wpn_g36k                      = 1, 0.5
+wpn_groza_nimble              = 1, 0.5
+wpn_l85                       = 1, 0.5
+wpn_l85_alt                   = 1, 0.5
+wpn_l85_custom                = 1, 0.5
+wpn_l85_modern                = 1, 0.5
+wpn_l85a2                     = 1, 0.5
+wpn_l85a2_alt                 = 1, 0.5
+wpn_l85a2_custom              = 1, 0.5
+wpn_l85a2_modern              = 1, 0.5
+wpn_lr300                     = 1, 0.5
+wpn_lr300_camo                = 1, 0.5
+wpn_lr300_custom              = 1, 0.5
+wpn_m16                       = 1, 0.5
+wpn_m16a2                     = 1, 0.5
+wpn_m4                        = 1, 0.5
+wpn_m4a1                      = 1, 0.5
+wpn_m4a1_camo                 = 1, 0.5
+wpn_m4a1_custom               = 1, 0.5
+wpn_sig550                    = 1, 0.5
+wpn_sig550_camo               = 1, 0.5
+wpn_sig550_custom             = 1, 0.5
+wpn_sig550_luckygun           = 1, 0.5
+wpn_sig552                    = 1, 0.5
+wpn_xm8                       = 1, 0.5
+wpn_rpk                       = 1, 0.5
+wpn_rpk74                     = 1, 0.5
+wpn_ak74_modern               = 1, 0.5
+wpn_aek                       = 1, 0.5
+wpn_aek_camo                  = 1, 0.5
+wpn_aek_duty                  = 1, 0.5
+wpn_a545                      = 1, 0.5
+wpn_ace32                     = 1, 0.5
+wpn_ak107                     = 1, 0.5
+wpn_ak12_m1                   = 1, 0.5
+wpn_ak9                       = 1, 0.5
+wpn_ak_alfa                   = 1, 0.5
+wpn_am17                      = 1, 0.5
+wpn_car15                     = 1, 0.5
+wpn_ddm4_300                  = 1, 0.5
+wpn_dp27                      = 1, 0.5
+wpn_dtmdr                     = 1, 0.5
+wpn_fad                       = 1, 0.5
+wpn_grot                      = 1, 0.5
+wpn_hk416_custom              = 1, 0.5
+wpn_hk416a5                   = 1, 0.5
+wpn_hk416c                    = 1, 0.5
+wpn_hk433                     = 1, 0.5
+wpn_howa20                    = 1, 0.5
+wpn_l85_m3                    = 1, 0.5
+wpn_l85a1                     = 1, 0.5
+wpn_m16a4_custom              = 1, 0.5
+wpn_m4_kac                    = 1, 0.5
+wpn_m4_mini                   = 1, 0.5
+wpn_m4_phantom                = 1, 0.5
+wpn_m4_ru556                  = 1, 0.5
+wpn_m4_skryaga                = 1, 0.5
+wpn_m4_skull                  = 1, 0.5
+wpn_m4_tac                    = 1, 0.5
+wpn_m4a1_siber                = 1, 0.5
+wpn_m4a1_viper_custom         = 1, 0.5
+wpn_mk12_h                    = 1, 0.5
+wpn_mk47                      = 1, 0.5
+wpn_qbz95                     = 1, 0.5
+wpn_kochev                    = 1, 0.5
+wpn_ak12                      = 1, 0.5
+wpn_hk416                     = 1, 0.5
+wpn_rpd                       = 1, 0.5
+wpn_rgm40                     = 1, 0.5
+wpn_m79                       = 1, 0.5
+wpn_m320                      = 1, 0.5
+wpn_ak74u_snag                = 1, 0.5
+wpn_bar_j                     = 1, 0.5
+wpn_ak74_custom               = 1, 0.5
+
+; ---- WEAPONS (level 3, chance 0.5): Sniper rifles ----
+wpn_sig550_sniper             = 1, 0.5
+wpn_svd                       = 1, 0.5
+wpn_svd_custom                = 1, 0.5
+wpn_svu                       = 1, 0.5
+wpn_svu_alt                   = 1, 0.5
+wpn_svdm                      = 1, 0.5
+wpn_svds                      = 1, 0.5
+wpn_marlin_tracker            = 1, 0.5
+wpn_l96a1                     = 1, 0.5
+wpn_m24                       = 1, 0.5
+wpn_remington700              = 1, 0.5
+wpn_sv98                      = 1, 0.5
+wpn_sv98_custom               = 1, 0.5
+wpn_win1886                   = 1, 0.5
+wpn_vpo101                    = 1, 0.5
+wpn_sharps_j                  = 1, 0.5
+
+[supplies_3]:supplies_3_base,supplies_2_arm,supplies_3_arm,supplies_2_wpn,supplies_3_wpn
+
+;==============================================================================
+;  LEVEL 4   (stalker goodwill >= 800)   weapon chance = 0.5
+;==============================================================================
+[supplies_4_base]:supplies_3_base
+
+; ---- Ammo ----
+ammo_5.45x39_ap               = 30, 1
+ammo_5090sharps               = 20, 1
+ammo_7.62x39_ap               = 30, 1
+ammo_9x39_ap                  = 30, 1
+lewd_ammo_7.92x33_mh          = 30, 1
+lewd_ammo_7.92x33_sp          = 30, 1
+
+; ---- Scopes and silencers ----
+ac10632                       = 1, 0.06
+ac11090                       = 1, 0.06
+c-more                        = 1, 0.06
+eot                           = 1, 0.06
+wpn_addon_scope_galil         = 1, 0.06
+wpn_sil_kzrzp                 = 1, 0.06
+1p63                          = 1, 0.15
+1p78gs                        = 1, 0.15
+1pn93                         = 1, 0.15
+aim_low                       = 1, 0.15
+cortex                        = 1, 0.15
+e0t2                          = 1, 0.15
+elbit_falcon2                 = 1, 0.15
+exps3                         = 1, 0.15
+garand_scope                  = 1, 0.15
+hartman_mh1                   = 1, 0.15
+he510                         = 1, 0.15
+p4x32                         = 1, 0.15
+pk6                           = 1, 0.15
+po4x34                        = 1, 0.15
+point_aimpro                  = 1, 0.15
+romeo4                        = 1, 0.15
+rusak                         = 1, 0.15
+wpn_sil_aac762                = 1, 0.15
+wpn_sil_daniel                = 1, 0.15
+wpn_sil_kiba                  = 1, 0.15
+wpn_sil_m42k                  = 1, 0.15
+wpn_sil_pl15                  = 1, 0.15
+wpn_sil_tgpv                  = 1, 0.15
+wpn_sil_veresk                = 1, 0.15
+fg42_scope                    = 1, 0.15
+
+; ---- Melee ----
+wpn_knife5                    = 1, 0.15
+
+; ---- Backpacks ----
+equ_military_pack             = 1, 1
+
+; ---- Devices (belt artefacts, detectors, night vision) ----
+af_grid_up                    = 1, 1
+af_surge_up                   = 1, 1
+detector_elite                = 1, 1
+device_pda_3                  = 1, 1
+device_torch_nv_3             = 1, 1
+
+[supplies_4_arm]
+; ---- Armor ----
+atribute_trenchcoat_heavy_outfit= 1, 0.5
+cs_heavy_outfit               = 1, 0.5
+cs_stalker_proto_exo_outfit   = 1, 0.5
+dolg_heavy_redline_outfit     = 1, 0.5
+dolg_pantsir_outfit           = 1, 0.5
+dolg_proto_exo_outfit         = 1, 0.5
+isg_proto_exo_outfit          = 1, 0.5
+light_dolg_outfit             = 1, 0.5
+light_freedom_outfit          = 1, 0.5
+light_isg_outfit              = 1, 0.5
+light_loner_outfit            = 1, 0.5
+light_merc_outfit             = 1, 0.5
+light_monolit_outfit          = 1, 0.5
+light_voen_outfit             = 1, 0.5
+monolith_proto_exo_outfit     = 1, 0.5
+stalker_outfit_anom           = 1, 0.5
+stalker_proto_exo_outfit      = 1, 0.5
+svoboda_heavy_outfit          = 1, 0.5
+svoboda_light_proto_exo_outfit= 1, 0.5
+wastelander_outfit            = 1, 0.5
+military_bandit_outfit        = 1, 0.5
+military_freedom_outfit       = 1, 0.5
+military_merc_outfit          = 1, 0.5
+military_monolit_outfit       = 1, 0.5
+military_outfit               = 1, 0.5
+military_sky_outfit           = 1, 0.5
+milstalk_military_outfit      = 1, 0.5
+ghillie_outfit                = 1, 0.5
+dolg_heavy_outfit             = 1, 0.5
+dolg_heavy_proto_exo_outfit   = 1, 0.5
+ecolog_proto_exo_outfit       = 1, 0.5
+svoboda_heavy_outfit_2        = 1, 0.5
+military_proto_exo_outfit     = 1, 0.5
+spectrum_proto_exo_outfit     = 1, 0.5
+
+; ---- Helmets and masks ----
+helm_battle                   = 1, 0.5
+helm_m50                      = 1, 0.5
+helm_ranger                   = 1, 0.5
+helm_tactic                   = 1, 0.5
+
+[supplies_4_wpn]
+; ---- WEAPONS (level 4, chance 0.5): Pistols ----
+wpn_desert_eagle              = 1, 0.5
+wpn_desert_eagle_custom       = 1, 0.5
+wpn_desert_eagle_modern       = 1, 0.5
+wpn_beretta_modern            = 1, 0.5
+wpn_colt_kimber               = 1, 0.5
+wpn_cz75_auto                 = 1, 0.5
+wpn_fn57                      = 1, 0.5
+wpn_fnp45_custom              = 1, 0.5
+wpn_fnx45_alt                 = 1, 0.5
+wpn_fnx45_custom              = 1, 0.5
+wpn_glock_custom              = 1, 0.5
+wpn_glock_modern              = 1, 0.5
+wpn_gsh18_custom              = 1, 0.5
+wpn_hpsa                      = 1, 0.5
+wpn_hpsa_alt                  = 1, 0.5
+wpn_mp443                     = 1, 0.5
+wpn_sig220_nimble             = 1, 0.5
+wpn_usp                       = 1, 0.5
+wpn_aps                       = 1, 0.5
+wpn_cz52                      = 1, 0.5
+wpn_mp412                     = 1, 0.5
+wpn_oc33                      = 1, 0.5
+wpn_walther_custom            = 1, 0.5
+wpn_glock_fischer             = 1, 0.5
+wpn_desert_eagle_steppe       = 1, 0.5
+wpn_rsh12                     = 1, 0.5
+wpn_taurus                    = 1, 0.5
+wpn_cz75_auto                 = 1, 0.5
+wpn_automav                   = 1, 0.5
+wpn_colt1911_alt              = 1, 0.5
+wpn_colt1911_camo             = 1, 0.5
+wpn_colt1911_custom           = 1, 0.5
+wpn_colt1911_duty             = 1, 0.5
+wpn_colt1911_merc             = 1, 0.5
+wpn_colt1911_modern           = 1, 0.5
+wpn_colt1911_new              = 1, 0.5
+wpn_revolver357               = 1, 0.5
+wpn_fort14_bloodoath          = 1, 0.5
+wpn_colt1911_anarchy          = 1, 0.5
+wpn_colt1911_grizzly          = 1, 0.5
+wpn_colt1911_kimber           = 1, 0.5
+wpn_colt1911_spec             = 1, 0.5
+
+; ---- WEAPONS (level 4, chance 0.5): Shotguns ----
+wpn_vepr                      = 1, 0.5
+wpn_saiga12m                  = 1, 0.5
+
+; ---- WEAPONS (level 4, chance 0.5): Rifles / assault rifles ----
+wpn_9a91                      = 1, 0.5
+wpn_ak74_rpk                  = 1, 0.5
+wpn_aug_a3                    = 1, 0.5
+wpn_fal                       = 1, 0.5
+wpn_fnfal                     = 1, 0.5
+wpn_g3                        = 1, 0.5
+wpn_g3sg1                     = 1, 0.5
+wpn_groza                     = 1, 0.5
+wpn_hk417                     = 1, 0.5
+wpn_m249                      = 1, 0.5
+wpn_mk14                      = 1, 0.5
+wpn_scar                      = 1, 0.5
+wpn_scar_custom               = 1, 0.5
+wpn_scar_new                  = 1, 0.5
+wpn_val                       = 1, 0.5
+wpn_val_modern                = 1, 0.5
+wpn_vihr                      = 1, 0.5
+wpn_vsk94                     = 1, 0.5
+wpn_galil                     = 1, 0.5
+wpn_galil_custom              = 1, 0.5
+wpn_galil_modern              = 1, 0.5
+wpn_ace52                     = 1, 0.5
+wpn_amb17                     = 1, 0.5
+wpn_cetme                     = 1, 0.5
+wpn_dtmdr_black               = 1, 0.5
+wpn_groza_reqiem              = 1, 0.5
+wpn_hk51                      = 1, 0.5
+wpn_mcx                       = 1, 0.5
+wpn_mcx_spear                 = 1, 0.5
+wpn_mg36                      = 1, 0.5
+wpn_rsass                     = 1, 0.5
+wpn_sr25_pmc                  = 1, 0.5
+wpn_vintorez_custom           = 1, 0.5
+wpn_vintorez_isg              = 1, 0.5
+wpn_vintorez_tac              = 1, 0.5
+wpn_double_ar                 = 1, 0.5
+wpn_groza_custom              = 1, 0.5
+wpn_hera_100                  = 1, 0.5
+wpn_m4_butcher                = 1, 0.5
+wpn_m4_lvoa                   = 1, 0.5
+wpn_m4_sai_gry                = 1, 0.5
+wpn_m4_skyraga_tac            = 1, 0.5
+wpn_m4_viper_drum             = 1, 0.5
+wpn_rpk16                     = 1, 0.5
+wpn_rpk74m                    = 1, 0.5
+wpn_ak107_chaser107           = 1, 0.5
+wpn_ak107_custom107           = 1, 0.5
+wpn_ak107_ranger107           = 1, 0.5
+wpn_ak107_raptor107           = 1, 0.5
+wpn_ar15_freedom              = 1, 0.5
+wpn_m4a1_freedom              = 1, 0.5
+wpn_m16_lsw                   = 1, 0.5
+wpn_qbz191                    = 1, 0.5
+wpn_fg42                      = 1, 0.5
+wpn_hk416_hk416_tac           = 1, 0.5
+
+; ---- WEAPONS (level 4, chance 0.5): Sniper rifles ----
+wpn_l96a1m                    = 1, 0.5
+wpn_sr25                      = 1, 0.5
+wpn_svd_nimble                = 1, 0.5
+wpn_trg                       = 1, 0.5
+wpn_vintorez                  = 1, 0.5
+wpn_vintorez_alt              = 1, 0.5
+wpn_vintorez_nimble           = 1, 0.5
+wpn_vintorez_1pn93            = 1, 0.5
+wpn_vssk                      = 1, 0.5
+wpn_dvl_10                    = 1, 0.5
+wpn_t5k                       = 1, 0.5
+wpn_svu_nimble                = 1, 0.5
+wpn_svdk                      = 1, 0.5
+
+; ---- WEAPONS (level 4, chance 0.5): Other (weapons from other mods / unclassified) ----
+wpn_svch                      = 1, 0.5
+wpn_p90tac                    = 1, 0.5
+wpn_sr2_veresk                = 1, 0.5
+wpn_sr2_m1                    = 1, 0.5
+wpn_sr2_m2                    = 1, 0.5
+wpn_krissvektor               = 1, 0.5
+wpn_m32_mgl                   = 1, 0.5
+wpn_rg-6                      = 1, 0.5
+
+[supplies_4]:supplies_4_base,supplies_2_arm,supplies_3_arm,supplies_4_arm,supplies_2_wpn,supplies_3_wpn,supplies_4_wpn
+
+;==============================================================================
+;  LEVEL 5   (stalker goodwill >= 1000 (or heavy pockets))   weapon chance = 0.5
+;==============================================================================
+[supplies_5_base]:supplies_4_base
+
+; ---- Ammo ----
+ammo_12.7x108_ap              = 20, 1
+ammo_12.7x108_fmj             = 20, 1
+ammo_14.5x114_b32             = 10, 1
+ammo_14.5x114_bzt             = 10, 1
+ammo_7.62x54_7h1              = 30, 1
+ammo_magnum_300               = 30, 1
+grenade_at                    = 10, 1
+
+; ---- Scopes and silencers ----
+1p59                          = 1, 0.15
+1p69                          = 1, 0.15
+1p87                          = 1, 0.15
+ado                           = 1, 0.15
+aim_acro                      = 1, 0.15
+bossxe                        = 1, 0.15
+bravo4                        = 1, 0.15
+compm4s                       = 1, 0.15
+deltapoint                    = 1, 0.15
+devo                          = 1, 0.15
+e0t2_magd                     = 1, 0.15
+e0t2_magd_off                 = 1, 0.15
+echo1                         = 1, 0.15
+gauss                         = 1, 0.15
+gauss_sight                   = 1, 0.15
+hamr                          = 1, 0.15
+hco                           = 1, 0.15
+kemper                        = 1, 0.15
+lco1                          = 1, 0.15
+leupold                       = 1, 0.15
+march_f_shorty                = 1, 0.15
+marchf                        = 1, 0.15
+monstrum                      = 1, 0.15
+p1x42                         = 1, 0.15
+pn23                          = 1, 0.15
+pn23fore                      = 1, 0.15
+ps320                         = 1, 0.15
+razorhd                       = 1, 0.15
+romeo8                        = 1, 0.15
+specter                       = 1, 0.15
+susatov                       = 1, 0.15
+t12                           = 1, 0.15
+tac30                         = 1, 0.15
+trihawk                       = 1, 0.15
+uh1_magd                      = 1, 0.15
+uh1_magd_off                  = 1, 0.15
+uh2                           = 1, 0.15
+vulcan                        = 1, 0.15
+wpn_addon_scope_sharps        = 1, 0.15
+wpn_sil_g28                   = 1, 0.15
+wpn_sil_groza                 = 1, 0.15
+wpn_sil_hex23                 = 1, 0.15
+wpn_sil_kac4                  = 1, 0.15
+wpn_sil_slx_68_qd             = 1, 0.15
+wpn_sil_surfire               = 1, 0.15
+wpn_sil_timberwolf            = 1, 0.15
+zf39                          = 1, 0.15
+
+; ---- Backpacks ----
+equ_tourist_pack              = 1, 1
+
+; ---- Devices (belt artefacts, detectors, night vision) ----
+af_cooler_up                  = 1, 1
+lead_box                      = 1, 0.45
+
+; ---- Camping, tools and misc ----
+device_torch                  = 1, 0.6
+
+; ---- Heat Vision (mod) ----
+device_torch_nv_4             = 1, 0.1
+
+[supplies_5_arm]
+; ---- Armor ----
+army_nosorog_outfit           = 1, 0.02
+bandit_exo_outfit             = 1, 0.5
+cs_exo_outfit                 = 1, 0.5
+dolg_exo_outfit               = 1, 0.5
+dolg_exolight_outfit          = 1, 0.5
+dolg_nosorog_outfit           = 1, 0.02
+ecolog_exo_outfit             = 1, 0.5
+exo_dolg_outfit               = 1, 0.5
+exo_dolg_red_outfit           = 1, 0.5
+exo_dolg_urban_outfit         = 1, 0.5
+exo_dolg_wood_outfit          = 1, 0.5
+exo_merc_grass_outfit         = 1, 0.5
+exo_merc_urban_outfit         = 1, 0.5
+exo_merc_wood_outfit          = 1, 0.5
+exo_outfit                    = 1, 0.5
+exo_wood_outfit               = 1, 0.5
+freedom_exo_vineleaf_outfit   = 1, 0.5
+freedom_nosorog_outfit        = 1, 0.02
+ghillie_outfit                = 1, 0.5
+greh_exo_outfit               = 1, 0.5
+isg_exo_outfit                = 1, 0.5
+isg_exolight_outfit           = 1, 0.5
+isg_nosorog_outfit            = 1, 0.02
+merc_exo_outfit               = 1, 0.5
+merc_exolight_outfit          = 1, 0.5
+merc_nosorog_outfit           = 1, 0.02
+military_exo_outfit           = 1, 0.5
+milstalk_exo_outfit           = 1, 0.5
+milstalk_nosorog_outfit       = 1, 0.02
+monolith_exo_outfit           = 1, 0.5
+monolith_nosorog_outfit       = 1, 0.02
+renegade_exo_outfit           = 1, 0.5
+spectrum_exo_outfit           = 1, 0.5
+svoboda_exo_outfit            = 1, 0.5
+svoboda_exolight_outfit       = 1, 0.5
+bandit_exolight_outfit        = 1, 0.5
+cs_exolight_outfit            = 1, 0.5
+exolight_outfit               = 1, 0.5
+military_exolight_outfit      = 1, 0.5
+monolith_exolight_outfit      = 1, 0.5
+
+; ---- Exoseva (mod) ----
+dolg_exoseva_outfit           = 1, 0.5
+ecolog_exoseva_outfit         = 1, 0.5
+exoseva_outfit                = 1, 0.5
+isg_exoseva_outfit            = 1, 0.5
+merc_exoseva_outfit           = 1, 0.5
+military_exoseva_outfit       = 1, 0.5
+monolith_exoseva_outfit       = 1, 0.5
+svoboda_exoseva_outfit        = 1, 0.5
+
+; ---- Helmets and masks ----
+helm_exo                      = 1, 0.5
+helm_metro                    = 1, 0.5
+helm_spartan                  = 1, 0.5
+
+[supplies_5_wpn]
+; ---- WEAPONS (level 5, chance 0.5): Pistols ----
+wpn_desert_eagle              = 1, 0.5
+wpn_desert_eagle_custom       = 1, 0.5
+wpn_desert_eagle_modern       = 1, 0.5
+wpn_beretta_modern            = 1, 0.5
+wpn_colt_kimber               = 1, 0.5
+wpn_cz75_auto                 = 1, 0.5
+wpn_fn57                      = 1, 0.5
+wpn_fnp45_custom              = 1, 0.5
+wpn_fnx45_alt                 = 1, 0.5
+wpn_fnx45_custom              = 1, 0.5
+wpn_glock_custom              = 1, 0.5
+wpn_glock_modern              = 1, 0.5
+wpn_gsh18_custom              = 1, 0.5
+wpn_hpsa                      = 1, 0.5
+wpn_hpsa_alt                  = 1, 0.5
+wpn_mp443                     = 1, 0.5
+wpn_sig220_nimble             = 1, 0.5
+wpn_usp                       = 1, 0.5
+wpn_aps                       = 1, 0.5
+wpn_cz52                      = 1, 0.5
+wpn_mp412                     = 1, 0.5
+wpn_oc33                      = 1, 0.5
+wpn_walther_custom            = 1, 0.5
+wpn_glock_fischer           = 1, 0.5
+
+; ---- WEAPONS (level 5, chance 0.5): Rifles / assault rifles ----
+wpn_m134                      = 1, 0.5
+wpn_miniminigun               = 1, 0.5
+wpn_vulcan_m                  = 1, 0.5
+wpn_mg42                      = 1, 0.5
+wpn_ash12                     = 1, 0.5
+wpn_50bmg_deagle              = 1, 0.5
+wpn_50bmg_deagle_tac          = 1, 0.5
+wpn_hk21                      = 1, 0.5
+wpn_m240                      = 1, 0.5
+wpn_pkm                       = 1, 0.5
+wpn_pkp                       = 1, 0.5
+wpn_pk                        = 1, 0.5
+wpn_pkm_zenit_shorty          = 1, 0.5
+wpn_pkp_tac_siber             = 1, 0.5
+wpn_shak12                    = 1, 0.5
+
+; ---- WEAPONS (level 5, chance 0.5): Sniper rifles ----
+wpn_m82                       = 1, 0.5
+wpn_m98b                      = 1, 0.5
+wpn_wa2000                    = 1, 0.5
+wpn_ptrs                      = 1, 0.5
+wpn_ak50                      = 1, 0.5
+
+; ---- WEAPONS (level 5, chance 0.5): Other (weapons from other mods / unclassified) ----
+wpn_aa12                      = 1, 0.5
+wpn_rg-6                      = 1, 0.5
+wpn_rg6                       = 1, 0.5
+wpn_rpg7                      = 1, 0.5
+wpn_pkm_zulus                 = 1, 0.5
+wpn_m60                       = 1, 0.5
+wpn_deagle_super              = 1, 0.5
+wpn_usas12                    = 1, 0.5
+wpn_raptr                     = 1, 0.5
+wpn_saiga12k                  = 1, 0.5
+wpn_desert_eagle_nimble       = 1, 0.5
+wpn_m32_mgl                   = 1, 0.5
+wpn_rpg26                     = 1, 0.5
+wpn_rpg29                     = 1, 0.5
+wpn_protecta_nimble           = 1, 0.5
+wpn_ks23                      = 1, 0.5
+wpn_saiga12c_dolg             = 1, 0.5
+wpn_ssrs_j                    = 1, 0.5
+
+[supplies_5]:supplies_5_base,supplies_3_arm,supplies_4_arm,supplies_5_arm,supplies_3_wpn,supplies_4_wpn,supplies_5_wpn

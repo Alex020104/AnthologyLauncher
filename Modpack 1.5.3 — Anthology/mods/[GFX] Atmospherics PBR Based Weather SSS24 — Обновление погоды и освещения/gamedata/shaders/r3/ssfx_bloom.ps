@@ -1,0 +1,45 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 22
+ * @ Description: Bloom - Build
+ * @ Modified time: 2026-10-30 20:48:21
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+#include "screenspace_materials.h"
+
+uniform float4 ssfx_bloom_1; // Threshold, Exposure, Emmisive, Sky
+
+Texture2D s_scene;
+Texture2D s_emissive;
+Texture2D s_hud_mask;
+
+float4 main ( p_screen I ) : SV_Target
+{
+
+#ifndef USE_MSAA
+	float3 P = s_position.Sample( smp_nofilter, I.tc0.xy ).xyz;
+#else
+	float3 P = s_position.Load( int3( I.hpos.xy * 2.0f, 0 ), 0 ).xyz;
+#endif
+
+	float3 L = tonemap_sRGB_inv(SRGBToLinear(saturate(s_scene.SampleLevel(smp_linear, I.tc0.xy, 0).rgb)), PBRN_WHITE);
+	L *= P.z <= SKY_EPS ? ssfx_bloom_1.w / 0.6f : 1.0f;
+
+	float br = max(L.r, max(L.g, L.b));
+	float th = clamp(ssfx_bloom_1.x, 1.0f, 10.0f) - 3.5f;
+	float T  = 0.18f * exp2(th * (log2((PBRN_WHITE / PBRN_EXPOSURE) / 0.18f) / 6.5f));
+	float K  = T * 0.5f + 1e-5f;
+	float sk = clamp(br - T + K, 0.0f, 2.0f * K);
+	L *= T > 0.0f ? max(sk * sk / (4.0f * K), br - T) / max(br, 1e-5f) : 1.0f;
+
+	float4 SelfLum = s_emissive.SampleLevel(smp_linear, I.tc0.xy, 0);
+	float Mat_id = s_hud_mask.SampleLevel(smp_nofilter, I.tc0.xy, 0).z;
+
+	float3 Emissive = saturate(SelfLum.rgb + SelfLum.a);
+	if (ssfx_check_MATID(Mat_id, SSFX_MAT_HUD))
+		Emissive *= 0.01f;
+
+	return float4(max(L, Emissive * 12.0f), dot(Emissive, 1.0f / 3.0f));
+}

@@ -1,0 +1,131 @@
+;----------------------------------------------------------------------------------------------------
+;	Logic
+;----------------------------------------------------------------------------------------------------
+[logic@base]
+prior		= 1000
+
+;----------------------------------------------------------------------------------------------------
+;	Schemes
+;----------------------------------------------------------------------------------------------------
+[beh@base]
+combat_ignore_keep_when_attacked	= true
+corpse_detection_enabled			= false
+help_wounded_enabled				= false
+gather_items_enabled				= false
+combat_ignore_cond					= false
+combat_ignore_heli					= true
+target								= nil
+behavior_state						= nil
+walk_dist							= 0
+jog_dist							= 0
+run_anim							= rush
+meet								= no_meet
+
+[beh@emplacement]:beh@base
+init				= emplacement_logic.emplacement_beh_init
+main				= emplacement_logic.emplacement_beh_main
+finalize			= emplacement_logic.emplacement_beh_finalize
+combat_ignore_cond	= {=emplacement_combat_ignore()} true
+run_anim			= {=emplacement_npc_has_enemy()} assault, rush
+
+;----------------------------------------------------------------------------------------------------
+;	esc
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_esc_1]:logic@base
+suitable	= {=emplacement_smart_defender(army) !surge_started()} true
+active		= beh@emplacement_esc_1
+[beh@emplacement_esc_1]:beh@emplacement
+emplacement	= emplacement_esc_1
+
+;----------------------------------------------------------------------------------------------------
+;	agr
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_agr_1]:logic@base
+suitable	= {=emplacement_smart_defender(army) !surge_started()} true
+active		= beh@emplacement_agr_1
+[beh@emplacement_agr_1]:beh@emplacement
+emplacement	= emplacement_agr_1
+
+;----------------------------------------------------------------------------------------------------
+;	yan
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_yan_1]:logic@base
+suitable	= {=emplacement_smart_defender(ecolog) !surge_started()} true
+active		= beh@emplacement_yan_1
+[beh@emplacement_yan_1]:beh@emplacement
+emplacement	= emplacement_yan_1
+
+[logic@emplacement_yan_2]:logic@base
+suitable	= {=emplacement_smart_defender(ecolog) !surge_started()} true
+active		= beh@emplacement_yan_2
+[beh@emplacement_yan_2]:beh@emplacement
+emplacement	= emplacement_yan_2
+
+;----------------------------------------------------------------------------------------------------
+;	bar
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_bar_1]:logic@base
+suitable	= {=emplacement_smart_defender(dolg) !surge_started() -bar_dolg_leader_task_stm_defend} true
+active		= beh@emplacement_bar_1
+[beh@emplacement_bar_1]:beh@emplacement
+emplacement	= emplacement_bar_1
+
+[logic@emplacement_bar_2]:logic@base
+suitable	= {=emplacement_smart_defender(dolg) !surge_started()} true
+active		= beh@emplacement_bar_2
+[beh@emplacement_bar_2]:beh@emplacement
+emplacement	= emplacement_bar_2
+
+;----------------------------------------------------------------------------------------------------
+;	mil
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_mil_1]:logic@base
+suitable	= {=emplacement_smart_defender(freedom) !surge_started() -mil_smart_terrain_7_7_freedom_leader_stalker_task_stm_defend} true
+active		= beh@emplacement_mil_1
+[beh@emplacement_mil_1]:beh@emplacement
+emplacement	= emplacement_mil_1
+
+[logic@emplacement_mil_2]:logic@base
+suitable	= {=emplacement_smart_defender(freedom) !surge_started()} true
+active		= beh@emplacement_mil_2
+[beh@emplacement_mil_2]:beh@emplacement
+emplacement	= emplacement_mil_2
+
+;----------------------------------------------------------------------------------------------------
+;	cit
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_cit_1]:logic@base
+suitable	= {=emplacement_smart_defender(killer)} true
+active		= beh@emplacement_cit_1
+[beh@emplacement_cit_1]:beh@emplacement
+emplacement	= emplacement_cit_1
+
+[logic@emplacement_cit_2]:logic@base
+suitable	= {=emplacement_smart_defender(killer) !surge_started() -cit_killers_merc_trader_stalker_task_stm_defend} true
+active		= beh@emplacement_cit_2
+[beh@emplacement_cit_2]:beh@emplacement
+emplacement	= emplacement_cit_2
+
+;----------------------------------------------------------------------------------------------------
+;	jup
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_jup_1]:logic@base
+suitable	= {=emplacement_smart_defender(ecolog) !surge_started()} true
+active		= beh@emplacement_jup_1
+[beh@emplacement_jup_1]:beh@emplacement
+emplacement	= emplacement_jup_1
+
+[logic@emplacement_jup_2]:logic@base
+suitable	= {=emplacement_smart_defender(ecolog) !surge_started()} true
+active		= beh@emplacement_jup_2
+[beh@emplacement_jup_2]:beh@emplacement
+emplacement	= emplacement_jup_2
+
+;----------------------------------------------------------------------------------------------------
+;	ae1
+;----------------------------------------------------------------------------------------------------
+[logic@emplacement_ae1_1]:logic@base
+suitable	= {=emplacement_smart_defender(monolith)} true
+active		= beh@emplacement_ae1_1
+[beh@emplacement_ae1_1]:beh@emplacement
+emplacement	= emplacement_ae1_1

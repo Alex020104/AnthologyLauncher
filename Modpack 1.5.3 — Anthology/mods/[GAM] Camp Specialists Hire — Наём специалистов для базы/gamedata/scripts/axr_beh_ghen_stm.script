@@ -1,0 +1,49 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+
+local BEH_NET_SPAWN = {}
+
+function save_state(m_data)
+	m_data.GT_BEH_NET_SPAWN = BEH_NET_SPAWN
+end
+
+function load_state(m_data)
+	BEH_NET_SPAWN = m_data.GT_BEH_NET_SPAWN or {}
+end
+
+function on_level_changing()
+	BEH_NET_SPAWN = {}
+end
+
+function npc_on_net_spawn(npc,se)
+	if (BEH_NET_SPAWN[npc:id()]) then
+		return
+	end
+	BEH_NET_SPAWN[npc:id()] = true
+	local beh = db.storage[npc:id()] and db.storage[npc:id()].beh
+	if (beh and beh.net_spawn_pos) then
+		npc:set_npc_position(beh.net_spawn_pos)
+	end
+end
+
+function npc_on_net_destroy(npc)
+	BEH_NET_SPAWN[npc:id()] = nil
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Registers
+------------------------------------------------------------------------------------------------------]]
+function on_game_start()
+	if (_G.GT_BEH_NET_SPAWN ~= true) then
+		_G.GT_BEH_NET_SPAWN = true
+		RegisterScriptCallback("save_state",save_state)
+		RegisterScriptCallback("load_state",load_state)
+		RegisterScriptCallback("on_level_changing",on_level_changing)
+		RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
+		RegisterScriptCallback("npc_on_net_destroy",npc_on_net_destroy)
+	end
+end

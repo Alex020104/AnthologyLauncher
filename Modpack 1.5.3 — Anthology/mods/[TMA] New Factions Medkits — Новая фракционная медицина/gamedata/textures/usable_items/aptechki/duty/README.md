@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # duty
 
-**2.2.8** · Файлов с подпапками — 5 · 3.50 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [aptechka&#95;duty&#95;diffuse.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/duty/aptechka_duty_diffuse.dds) | 699.2 КБ | `e6dddbabae75` |
-| [aptechka&#95;duty&#95;diffuse.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/duty/aptechka_duty_diffuse.thm) | 282 Б | `4839b217c100` |
-| [aptechka&#95;duty&#95;diffusebump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/duty/aptechka_duty_diffusebump%23.dds) | 1.40 МБ | `35725f19df10` |
-| [aptechka&#95;duty&#95;diffusebump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/duty/aptechka_duty_diffusebump.dds) | 1.40 МБ | `221b366e30be` |
-| [aptechka&#95;duty&#95;diffusebump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/duty/aptechka_duty_diffusebump.thm) | 139 Б | `5931703b59c6` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>aptechka_duty_diffusebump#.dds</code> | 1398256 | <code>mo2-mods-051-6c1eb73fbe8fcceb.zip</code> | <code>35725f19df100dcc6318c1d8a13735c91ce7a5302613d1ce7d4dd74b133f5f70</code> |
+| <code>aptechka_duty_diffusebump.dds</code> | 1398256 | <code>mo2-mods-051-6c1eb73fbe8fcceb.zip</code> | <code>221b366e30befcb60eee22815e91bf96de851477c7fbed8cb15fd26176e7ca0c</code> |

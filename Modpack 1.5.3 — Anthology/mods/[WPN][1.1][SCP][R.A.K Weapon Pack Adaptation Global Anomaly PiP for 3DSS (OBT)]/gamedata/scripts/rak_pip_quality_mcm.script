@@ -1,0 +1,126 @@
+local function lens_track(id, command, default, minimum, maximum, step)
+	return {
+		id = id .. "_v1",
+		type = "track",
+		val = 2,
+		def = default,
+		cmd = "scope_lense_" .. command,
+		hint = "rak_pip_" .. id,
+		min = minimum,
+		max = maximum,
+		step = step,
+		prec = 2
+	}
+end
+
+function on_mcm_load()
+	return {
+		id = "rak_pip_quality",
+		sh = true,
+		gr = {
+			{
+				id = "title",
+				type = "slide",
+				link = "ui_options_slider_player",
+				text = "ui_mcm_rak_pip_quality_title",
+				size = {512, 50},
+				spacing = 20
+			},
+			{
+				id = "quality_percent_v2",
+				type = "track",
+				val = 2,
+				def = 100,
+				cmd = "scope_lense_quality_percent",
+				hint = "rak_pip_quality_preset",
+				min = 25,
+				max = 100,
+				step = 5,
+				prec = 0,
+				text = "ui_mcm_rak_pip_quality_preset",
+				desc = "ui_mcm_rak_pip_quality_preset_desc"
+			},
+			{
+				id = "temporal_mode_v1",
+				type = "check",
+				val = 1,
+				def = true,
+				cmd = "scope_lense_temporal_mode",
+				hint = "rak_pip_temporal_mode",
+				bool_to_num = true
+			},
+			{
+				id = "update_interval_v1",
+				type = "track",
+				val = 2,
+				def = 2,
+				cmd = "scope_lense_update_interval",
+				hint = "rak_pip_update_interval",
+				min = 1,
+				max = 8,
+				step = 1,
+				prec = 0
+			},
+			{
+				id = "aim_sensitivity_v1",
+				type = "track",
+				val = 2,
+				def = 1.0,
+				cmd = "scope_lense_aim_sensitivity",
+				hint = "rak_pip_aim_sensitivity",
+				min = 0.25,
+				max = 2.0,
+				step = 0.05,
+				prec = 2,
+				text = "ui_mcm_rak_pip_aim_sensitivity",
+				desc = "ui_mcm_rak_pip_aim_sensitivity_desc"
+			},
+			{
+				id = "allow_nvg_v1",
+				type = "check",
+				val = 1,
+				def = true,
+				cmd = "scope_lense_allow_nvg",
+				hint = "rak_pip_allow_nvg",
+				bool_to_num = true,
+				text = "ui_mcm_rak_pip_allow_nvg",
+				desc = "ui_mcm_rak_pip_allow_nvg_desc"
+			},
+			{
+				id = "allow_thermal_v1",
+				type = "check",
+				val = 1,
+				def = true,
+				cmd = "scope_lense_allow_thermal",
+				hint = "rak_pip_allow_thermal",
+				bool_to_num = true,
+				text = "ui_mcm_rak_pip_allow_thermal",
+				desc = "ui_mcm_rak_pip_allow_thermal_desc"
+			},
+			{ id = "appearance_separator", type = "line" },
+			lens_track("brightness", "brightness", 1.0, 0.5, 1.5, 0.05),
+			lens_track("contrast", "contrast", 1.0, 0.5, 1.5, 0.05),
+			lens_track("saturation", "saturation", 1.0, 0.0, 2.0, 0.05),
+			lens_track("gamma", "gamma", 1.0, 0.5, 1.5, 0.05),
+			lens_track("sharpness", "sharpness", 1.0, 0.0, 2.0, 0.05),
+			lens_track("grain", "grain", 0.0, 0.0, 1.0, 0.05),
+			lens_track("dirt", "dirt", 0.65, 0.0, 2.0, 0.05),
+			{
+				id = "tint_v1",
+				type = "list",
+				val = 2,
+				def = 0,
+				cmd = "scope_lense_tint",
+				hint = "rak_pip_tint",
+				content = {
+					{0, "anth_pip_tint_clear"},
+					{1, "anth_pip_tint_bordeaux"},
+					{2, "anth_pip_tint_green"},
+					{3, "anth_pip_tint_brown"},
+					{4, "anth_pip_tint_yellow"}
+				}
+			},
+			lens_track("tint_intensity", "tint_intensity", 0.3, 0.0, 1.0, 0.05)
+		}
+	}
+end

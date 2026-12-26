@@ -1,0 +1,862 @@
+local px = d_promin_config.get_px()
+local screen_binder = wd_screen.new_binder(d_promin_config.SCREEN_SHADER)
+local set_shown = wd_screen.set_shown
+local place_widget = wd_screen.place_widget
+local place_soft_fill = wd_panel.place_soft_fill
+local SOFT_FILLS = wd_panel.SOFT_FILLS
+
+local BG_NATIVE = {
+    [d_promin_config.DEFAULT_THEME] = "wd_promin_page_bio",
+    [d_promin_config.LARGE_THEME] = "wd_promin_page_bio_large",
+}
+
+local BG_BHS = {
+    [d_promin_config.DEFAULT_THEME] = "wd_promin_page_bio_bhs",
+    [d_promin_config.LARGE_THEME] = "wd_promin_page_bio_large_bhs",
+}
+
+local PANE_POS = {
+    [d_promin_config.DEFAULT_THEME] = { x = 602, y = 76 },
+    [d_promin_config.LARGE_THEME] = { x = 652, y = 76 },
+}
+
+local DEFAULT_CENTER = {
+    x = 386,
+    w = 205,
+    icon_w = 32,
+    bar_x = 424,
+    bar_w = 86,
+    bar_y = 10.75,
+    bar_h = 10.5,
+    bar_inset = 1.5,
+    value_x = 515,
+    value_w = 76,
+    row_h = 32,
+    needs = {
+        { key = "food", y = 75 },
+        { key = "water", y = 107 },
+        { key = "sleep", y = 139 },
+    },
+    weight_y = 188,
+    weight_name_w = 75,
+    weight_value_x = 483,
+    weight_value_w = 108,
+    mobility_y = 220,
+    mobility_icon = 14,
+    mobility_text_h = 15,
+}
+
+local BHS_MOBILITY_RUS_IDS = {
+    ok = "wd_bio_label_bhs_mobility_ok_rus",
+    cant_walk_stamina = "wd_bio_label_bhs_can_t_walk_stamina_rus",
+    cant_walk_weight = "wd_bio_label_bhs_can_t_walk_weight_rus",
+    cant_walk_legs = "wd_bio_label_bhs_can_t_walk_legs_rus",
+    cant_run_leg = "wd_bio_label_bhs_can_t_run_leg_rus",
+    limp = "wd_bio_label_bhs_limp_rus",
+    cant_sprint = "wd_bio_label_bhs_can_t_sprint_rus",
+}
+
+local LARGE_RAD_TILE = {
+    x = 417,
+    y = 214,
+    w = 223,
+    h = 150,
+    label_x = 14,
+    label_y = 12,
+    label_h = 21,
+    icon_right = 14,
+    icon_y = 10,
+    icon_size = 48,
+    number_x = 14,
+    number_y = 58,
+    number_h = 48,
+    unit_gap = 6,
+    unit_y = 80,
+    track_x = 14,
+    track_y = 120,
+    track_w = 195,
+    track_h = 16,
+    track_inset = 2,
+    notice_y = 55,
+    notice_h = 26,
+    notice_pitch = 28,
+}
+
+local LARGE_GEIGER = {
+    x = 417,
+    w = 223,
+    icon_x = 8,
+    icon_y = 5,
+    icon_size = 28,
+    name_x = 44,
+    name_y = 9,
+    name_h = 20,
+    unit_x = 44,
+    unit_y = 40,
+    unit_w = 40,
+    unit_h = 15,
+    value_x = 91,
+    value_y = 35,
+    value_w = 122,
+    value_h = 24,
+    reading_y = 376,
+    scale_y = 438,
+    shield_y = 490,
+    track = { x = 12, y = 7, w = 199, h = 14, inset = 2 },
+    marker = { y = 3, w = 3, h = 22 },
+}
+
+local NONE = "\151"
+local PERCENT_TEXT = "%d %%"
+local GEIGER_RANGE = d_promin_bio_baked.GEIGER.range
+local GEIGER_DECADES = math.log10(GEIGER_RANGE.max / GEIGER_RANGE.min)
+
+local function is_bhs_available()
+    return sys_bhs_ui ~= nil
+        and zzz_player_injuries ~= nil
+        and zzz_player_injuries_mcm ~= nil
+        and type(sys_bhs_ui.build) == "function"
+        and type(zzz_player_injuries.update_display_bars) == "function"
+end
+
+local function is_bhs_enabled()
+    if not is_bhs_available() then
+        return false
+    end
+    if sys_bhs_ui.revision() == 0 and sys_bhs_ui.refresh then
+        sys_bhs_ui.refresh()
+    end
+    if zzz_player_injuries_mcm.get_config then
+        return zzz_player_injuries_mcm.get_config("wearable_style") == true
+    end
+    local settings = sys_bhs_ui.settings and sys_bhs_ui.settings()
+    return settings ~= nil and settings.wearable == true
+end
+
+local function apply_bhs_brightness(view)
+    if not view or not view.sprites then
+        return
+    end
+    local level = d_promin_config.get_ui_level()
+    local scale = level / 255
+    for _, sprite in ipairs(view.sprites) do
+        if sprite.visible and sprite.amount > 0 then
+            local rgb = sprite.rgb
+            if rgb then
+                sprite.wnd:SetTextureColor(GetARGB(
+                    255,
+                    math.floor(rgb[1] * scale + 0.5),
+                    math.floor(rgb[2] * scale + 0.5),
+                    math.floor(rgb[3] * scale + 0.5)
+                ))
+            end
+        end
+    end
+end
+
+local function set_silhouette_shown(silhouette, flag)
+    if not silhouette then
+        return
+    end
+    for _, track in ipairs(silhouette.tracks or {}) do
+        set_shown(track, flag)
+    end
+    for _, widget in ipairs(silhouette.fills or {}) do
+        widget:Show(flag)
+    end
+end
+
+local function set_default_replaced_shown(page, flag)
+    set_silhouette_shown(page.silhouette, flag)
+    for _, row in pairs(page.status or {}) do
+        if row.icon then row.icon.set_visible(flag) end
+        if row.name then row.name.set_visible(flag) end
+        if row.value then row.value.set_visible(flag) end
+        if row.bar then row.bar.set_visible(flag) end
+        if row.cap then set_shown(row.cap, flag) end
+        if row.tick then set_shown(row.tick, flag) end
+    end
+    if page.mobility then
+        page.mobility.cell.set_visible(flag)
+        if not flag then
+            page.mobility.border.set_visible(false)
+        end
+    end
+end
+
+local function set_large_replaced_shown(page, flag)
+    set_silhouette_shown(page.silhouette, flag)
+    for _, tile in pairs(page.vitals or {}) do
+        if tile.label then set_shown(tile.label, flag) end
+        if tile.icon then set_shown(tile.icon, flag) end
+        if tile.number then tile.number.set_visible(flag) end
+        if tile.unit then tile.unit.set_visible(flag) end
+        if tile.bar then tile.bar.set_visible(flag) end
+        if tile.cap then set_shown(tile.cap, flag) end
+        if tile.tick then set_shown(tile.tick, flag) end
+        for _, line in ipairs(tile.notice or {}) do
+            line.set_visible(false)
+        end
+    end
+    if page.vitals and page.vitals.radiation then
+        page.vitals.radiation.shown_readable = nil
+    end
+    local geiger = page.geiger
+    if geiger then
+        for _, key in ipairs({ "reading", "shield" }) do
+            local row = geiger[key]
+            if row then
+                if row.icon then set_shown(row.icon, flag) end
+                if row.name then row.name.set_visible(flag) end
+                if row.value then row.value.set_visible(flag) end
+                if row.unit then set_shown(row.unit, false) end
+            end
+        end
+        if geiger.bar then geiger.bar.set_visible(flag) end
+        if geiger.marker then set_shown(geiger.marker, false) end
+        if not flag then
+            d_promin_health_ui.set_live_shown(geiger, false)
+        end
+    end
+end
+
+local function new_gauge_bar(kit, pane_pos, gauge)
+    local x = pane_pos.x + gauge[1]
+    local y = pane_pos.y + gauge[2]
+    local w = gauge[3]
+    local h = gauge[4]
+    local box = kit.new_box({ fill = "track_fill", border = "track_border", border_w = px.h(1) })
+    box.place(px.x(x), px.y(y), px.w(w), px.h(h))
+    local bar = kit.new_bar({ level = "text", inset = px.w(1.5) })
+    bar.place(px.x(x), px.y(y), px.w(w), px.h(h))
+    return {
+        box = box,
+        bar = bar,
+        steps = w - 3,
+        shown = false,
+    }
+end
+
+local function set_gauge_shown(entry, flag)
+    if not entry then
+        return
+    end
+    entry.shown = flag
+    entry.box.set_visible(flag)
+    entry.bar.set_visible(flag)
+end
+
+local function update_gauge_bar(kit, entry, ratio, rising)
+    if not entry or not entry.shown then
+        return
+    end
+    local snapped = d_promin_health_ui.get_snapped(ratio, entry.steps)
+    entry.bar.set_ratio(snapped)
+    kit.set_role(entry.bar.level, d_promin_config.get_state_role(ratio, rising))
+end
+
+local function build_default_center(kit)
+    local c = DEFAULT_CENTER
+    local center = { needs = {} }
+    local bar_inset = px.w(c.bar_inset)
+    local bar_steps = c.bar_w - 2 * c.bar_inset
+    local val_chars = kit.get_max_chars(px.w(c.value_w) - 2 * kit.style.pad)
+
+    for _, spec in ipairs(c.needs) do
+        local row = {
+            steps = bar_steps,
+            icon = kit.new_cell({
+                icon = { id = "wd_bio_icon_" .. spec.key, w = px.w(16), h = px.h(16) },
+                align = "center",
+                box = false,
+            }),
+            bar = kit.new_bar({ level = "text", inset = bar_inset }),
+            value = kit.new_cell({ chars = val_chars, align = "right", box = false }),
+        }
+        row.icon.place(px.x(c.x), px.y(spec.y), px.w(c.icon_w), px.h(c.row_h))
+        row.bar.place(px.x(c.bar_x), px.y(spec.y + c.bar_y), px.w(c.bar_w), px.h(c.bar_h))
+        row.value.place(px.x(c.value_x), px.y(spec.y), px.w(c.value_w), px.h(c.row_h))
+        center.needs[spec.key] = row
+    end
+
+    local weight_val = kit.new_cell({
+        chars = kit.get_max_chars(px.w(c.weight_value_w) - 2 * kit.style.pad),
+        align = "right",
+        box = false,
+    })
+    weight_val.width = px.w(c.weight_value_w)
+    center.weight = {
+        icon = kit.new_cell({
+            icon = { id = "wd_bio_icon_weight", w = px.w(16), h = px.h(16) },
+            align = "center",
+            box = false,
+        }),
+        name = kit.new_cell({ label = d_promin_health_ui.get_label_id("WEIGHT"), box = false }),
+        value = weight_val,
+    }
+    center.weight.icon.place(px.x(c.x), px.y(c.weight_y), px.w(c.icon_w), px.h(c.row_h))
+    center.weight.name.place(px.x(c.x + c.icon_w), px.y(c.weight_y), px.w(c.weight_name_w), px.h(c.row_h))
+    center.weight.value.place(px.x(c.weight_value_x), px.y(c.weight_y), px.w(c.weight_value_w), px.h(c.row_h))
+
+    local is_rus = wd_lang.is_rus()
+    local mob_label = is_rus and BHS_MOBILITY_RUS_IDS.ok
+        or d_promin_health_ui.get_label_id(d_promin_health_ui.MOBILITY.ok.text)
+    local mob_cell = kit.new_cell({
+        label = mob_label,
+        icon = { id = "wd_bio_icon_walk", w = px.w(c.mobility_icon), h = px.h(c.mobility_icon) },
+        text_h = px.h(c.mobility_text_h),
+        box = false,
+    })
+    mob_cell.place(px.x(c.x), px.y(c.mobility_y), px.w(c.w), px.h(c.row_h))
+    local mob_border = kit.new_box({ border = "warn" })
+    mob_border.place(px.x(c.x), px.y(c.mobility_y), px.w(c.w), px.h(c.row_h))
+    center.mobility = { cell = mob_cell, border = mob_border, is_rus = is_rus }
+
+    return center
+end
+
+local function set_default_center_shown(center, flag)
+    if not center then
+        return
+    end
+    for _, row in pairs(center.needs) do
+        row.icon.set_visible(flag)
+        row.bar.set_visible(flag)
+        row.value.set_visible(flag)
+    end
+    center.weight.icon.set_visible(flag)
+    center.weight.name.set_visible(flag)
+    center.weight.value.set_visible(flag)
+    center.mobility.cell.set_visible(flag)
+    if not flag then
+        center.mobility.border.set_visible(false)
+    end
+end
+
+local function update_default_center(kit, center, conditions)
+    local food, water, sleep = wd_vitals.get_needs(conditions)
+    local vals = { food = food, water = water, sleep = sleep }
+    for key, row in pairs(center.needs) do
+        local ratio = vals[key]
+        if not ratio then
+            row.icon.set_role("dim")
+            row.bar.set_ratio(0)
+            row.shown_value = nil
+            d_promin_health_ui.show_text(row.value, NONE, "dim")
+        else
+            local role = d_promin_config.get_state_role(ratio)
+            row.icon.set_role(role)
+            row.bar.set_ratio(d_promin_health_ui.get_snapped(ratio, row.steps))
+            kit.set_role(row.bar.level, role)
+            row.value.set_role(role)
+            local pct = d_promin_health_ui.get_percent(ratio)
+            if row.shown_value ~= pct then
+                row.shown_value = pct
+                row.value.set_text(string.format(wd_lang.tr(PERCENT_TEXT), pct))
+            end
+        end
+    end
+
+    local total, max = wd_vitals.get_carry_weight(conditions)
+    local wtext = d_promin_health_ui.get_weight_text(
+        kit,
+        math.floor(total + 0.5),
+        math.floor(max + 0.5),
+        center.weight.value.width - 2 * kit.style.pad
+    )
+    d_promin_health_ui.show_text(center.weight.value, wtext, total > max and "crit" or "text")
+
+    local mob_key = wd_vitals.get_mobility(conditions)
+    local mob_state = d_promin_health_ui.MOBILITY[mob_key]
+    local mob_label = center.mobility.is_rus
+        and (BHS_MOBILITY_RUS_IDS[mob_key] or BHS_MOBILITY_RUS_IDS.ok)
+        or d_promin_health_ui.get_label_id(mob_state.text)
+    center.mobility.cell.set_label(mob_label)
+    center.mobility.cell.set_role(mob_state.role)
+    local alert = mob_state.role ~= "dim"
+    if alert then
+        center.mobility.border.set_role(mob_state.role)
+    end
+    center.mobility.border.set_visible(alert)
+end
+
+local function build_large_center(kit, digits_kit)
+    local r = LARGE_RAD_TILE
+    local rad_label = kit.new_image(d_promin_health_ui.get_label_id("RADIATION", "wd_large_label_"), "meta")
+    local rad_label_h = px.h(r.label_h)
+    place_widget(
+        rad_label.widget,
+        px.x(r.x + r.label_x),
+        px.y(r.y + r.label_y),
+        rad_label_h * (wd_screen.get_texture_aspect(rad_label.widget) or 0),
+        rad_label_h
+    )
+    local rad_icon = kit.new_image("wd_large_icon_rad", "text")
+    px.place(rad_icon.widget, r.x + r.w - r.icon_right - r.icon_size, r.y + r.icon_y, r.icon_size, r.icon_size)
+
+    local number_h = px.h(r.number_h)
+    local rad_number = digits_kit.new_text({ chars = 4, height = number_h })
+    rad_number.place(px.x(r.x + r.number_x), px.y(r.y + r.number_y))
+
+    local rad_unit = kit.new_text({ chars = 3 })
+    rad_unit.place(px.x(r.x + r.number_x), px.y(r.y + r.unit_y))
+
+    local rad_bar = kit.new_bar({ level = "text", inset = px.w(r.track_inset) })
+    px.place_box(rad_bar, r.x + r.track_x, r.y + r.track_y, r.track_w, r.track_h)
+
+    local notice = {}
+    for index, word in ipairs({ wd_lang.tr("MODULE"), wd_lang.tr("REQUIRED") }) do
+        local line = kit.new_text({ chars = #word, height = px.h(r.notice_h) })
+        line.place(px.x(r.x + r.number_x), px.y(r.y + r.notice_y + (index - 1) * r.notice_pitch))
+        line.word = word
+        notice[index] = line
+    end
+
+    local rad_tile = {
+        label = rad_label,
+        icon = rad_icon,
+        number = rad_number,
+        number_h = number_h,
+        unit = rad_unit,
+        bar = rad_bar,
+        steps = r.track_w - 2 * r.track_inset,
+        notice = notice,
+    }
+
+    local g = LARGE_GEIGER
+    local function new_geiger_row(icon_name, label_text, base_y)
+        local icon = kit.new_image("wd_large_icon_" .. icon_name, "dim")
+        px.place(icon.widget, g.x + g.icon_x, base_y + g.icon_y, g.icon_size, g.icon_size)
+
+        local name = kit.new_image(d_promin_health_ui.get_label_id(label_text, "wd_large_label_"), "dim")
+        local name_h = px.h(g.name_h)
+        place_widget(
+            name.widget,
+            px.x(g.x + g.name_x),
+            px.y(base_y + g.name_y),
+            name_h * (wd_screen.get_texture_aspect(name.widget) or 0),
+            name_h
+        )
+
+        local unit = kit.new_image(wd_lang.tex("wd_large_geiger_unit"), "art")
+        px.place(unit.widget, g.x + g.unit_x, base_y + g.unit_y, g.unit_w, g.unit_h)
+
+        local value = kit.new_text({
+            chars = 12,
+            width = px.w(g.value_w),
+            height = px.h(g.value_h),
+            align = "right",
+        })
+        value.place(px.x(g.x + g.value_x), px.y(base_y + g.value_y))
+
+        return {
+            icon = icon,
+            name = name,
+            name_x = px.x(g.x + g.name_x),
+            name_y = px.y(base_y + g.name_y),
+            name_h = name_h,
+            unit = unit,
+            value = value,
+        }
+    end
+
+    local track, marker = g.track, g.marker
+    local steps = track.w - 2 * track.inset
+    local geiger_bar = kit.new_bar({ level = "text", inset = px.w(track.inset) })
+    px.place_box(geiger_bar, g.x + track.x, g.scale_y + track.y, track.w, track.h)
+    local geiger_marker = kit.new_soft_fill("text", SOFT_FILLS.line_v)
+
+    local geiger = {
+        reading = new_geiger_row("rad", d_promin_health_ui.GEIGER_OFF.reading.text, g.reading_y),
+        shield = new_geiger_row("prot_rad", d_promin_health_ui.GEIGER_OFF.shield.text, g.shield_y),
+        bar = geiger_bar,
+        marker = geiger_marker,
+        steps = steps,
+        marker_rect = {
+            x = px.x(g.x + track.x + track.inset),
+            w = px.w(steps),
+            y = px.y(g.scale_y + marker.y),
+            marker_w = px.w(marker.w),
+            h = px.h(marker.h),
+        },
+    }
+    geiger.live = { geiger.marker, geiger.reading.unit, geiger.shield.unit }
+
+    return { rad = rad_tile, geiger = geiger }
+end
+
+local function set_large_center_shown(center, flag)
+    if not center then
+        return
+    end
+    local r = center.rad
+    set_shown(r.label, flag)
+    set_shown(r.icon, flag)
+    r.number.set_visible(flag)
+    r.unit.set_visible(flag)
+    r.bar.set_visible(flag)
+    r.shown_readable = nil
+    if not flag then
+        for _, line in ipairs(r.notice) do
+            line.set_visible(false)
+        end
+    end
+
+    local geiger = center.geiger
+    for _, key in ipairs({ "reading", "shield" }) do
+        local row = geiger[key]
+        set_shown(row.icon, flag)
+        set_shown(row.name, flag)
+        row.value.set_visible(flag)
+        if not flag then
+            set_shown(row.unit, false)
+        end
+    end
+    geiger.bar.set_visible(flag)
+    if not flag then
+        set_shown(geiger.marker, false)
+    end
+end
+
+local function update_large_rad_tile(kit, digits_kit, tile, readable)
+    if tile.shown_readable ~= readable then
+        tile.shown_readable = readable
+        kit.set_role(tile.icon, readable and "text" or "dim")
+        kit.set_role(tile.label, readable and "meta" or "dim")
+        for _, line in ipairs(tile.notice) do
+            if readable then
+                line.set_visible(false)
+            else
+                line.show(line.word, "dim")
+            end
+        end
+        if not readable then
+            tile.number.set_visible(false)
+            tile.unit.set_visible(false)
+            tile.bar.set_ratio(0)
+        end
+    end
+    if not readable then
+        return
+    end
+
+    local ratio = wd_vitals.get_radiation()
+    local role = d_promin_config.get_state_role(ratio, true)
+    local msv = wd_vitals.get_radiation_msv()
+    if tile.shown_value ~= msv then
+        tile.shown_value = msv
+        tile.shown_text = tostring(msv)
+        local width = digits_kit.measure(tile.shown_text, tile.number_h)
+        if tile.number_w ~= width then
+            tile.number_w = width
+            local r = LARGE_RAD_TILE
+            tile.unit.place(px.x(r.x + r.number_x) + width + px.w(r.unit_gap), px.y(r.y + r.unit_y))
+        end
+    end
+    tile.number.show(tile.shown_text, role)
+    tile.unit.show(wd_lang.tr("mSv"), role)
+    tile.bar.set_ratio(d_promin_health_ui.get_snapped(ratio, tile.steps))
+    kit.set_role(tile.bar.level, role)
+end
+
+local function show_large_geiger_row(kit, row, label, value_text)
+    kit.set_role(row.icon, label.role)
+    set_shown(row.icon, true)
+    local id = d_promin_health_ui.get_label_id(label.text, "wd_large_label_")
+    if row.name.tex_id ~= id then
+        kit.set_image(row.name, id)
+        place_widget(
+            row.name.widget,
+            row.name_x,
+            row.name_y,
+            row.name_h * (wd_screen.get_texture_aspect(row.name.widget) or 0),
+            row.name_h
+        )
+    end
+    kit.set_role(row.name, label.role)
+    set_shown(row.name, true)
+
+    local text = value_text
+    if text == d_promin_config.OFF_TEXT or text == d_promin_config.UNAVAILABLE_TEXT then
+        text = wd_lang.tr(text)
+    end
+    row.value.show(text, label.role)
+end
+
+local function get_geiger_scale_pos(reading, steps)
+    local ratio = 0
+    if reading > GEIGER_RANGE.min then
+        ratio = math.log10(reading / GEIGER_RANGE.min) / GEIGER_DECADES
+    end
+    return d_promin_health_ui.get_snapped(ratio, steps)
+end
+
+local function update_large_geiger(kit, geiger, conditions, linked)
+    for _, slot in ipairs(geiger.live) do
+        set_shown(slot, linked)
+    end
+    if not linked then
+        for key, label in pairs(d_promin_health_ui.GEIGER_OFF) do
+            show_large_geiger_row(kit, geiger[key], label, label.value)
+        end
+        geiger.bar.set_ratio(0)
+        return
+    end
+
+    local reading = wd_geiger.get_exact_reading()
+    local shield = wd_geiger.get_shield(conditions)
+    local state_key = reading <= 0 and "clear" or (reading > shield and "leaking" or "held")
+    local state = d_promin_health_ui.GEIGER_STATES[state_key]
+
+    show_large_geiger_row(kit, geiger.reading, state.reading, tostring(clamp(math.floor(reading), -999, 9999)))
+    show_large_geiger_row(kit, geiger.shield, state.shield, tostring(clamp(math.floor(shield), -999, 9999)))
+
+    geiger.bar.set_ratio(get_geiger_scale_pos(reading, geiger.steps))
+    kit.set_role(geiger.bar.level, state.reading.role)
+
+    local marker_ratio = get_geiger_scale_pos(shield, geiger.steps)
+    if geiger.marker_ratio ~= marker_ratio then
+        geiger.marker_ratio = marker_ratio
+        local mr = geiger.marker_rect
+        place_soft_fill(geiger.marker, mr.x + mr.w * marker_ratio - mr.marker_w / 2, mr.y, mr.marker_w, mr.h)
+    end
+end
+
+function attach(page, ctx, theme)
+    if not page or page.bhs_attached then
+        return page
+    end
+    page.bhs_attached = true
+    theme = theme or ctx.theme or d_promin_config.DEFAULT_THEME
+
+    local is_large = theme == d_promin_config.LARGE_THEME
+    local pane_pos = PANE_POS[theme] or PANE_POS[d_promin_config.DEFAULT_THEME]
+    local bg_wnd = page.chrome.page or page.chrome.bg
+    local base_view = page.view
+    local proxy_view = setmetatable({}, { __index = base_view })
+    page.view = proxy_view
+
+    local state = {
+        active = false,
+        revision = -1,
+        bg_tex = nil,
+        container = nil,
+        bhs_view = nil,
+        center = nil,
+        stam_bar = nil,
+        rad_bar = nil,
+    }
+
+    local function set_background(use_bhs)
+        local target = use_bhs and BG_BHS[theme] or BG_NATIVE[theme]
+        if bg_wnd and target and state.bg_tex ~= target then
+            state.bg_tex = target
+            screen_binder.set(bg_wnd, target)
+        end
+    end
+
+    local function ensure_bhs_widgets()
+        local kit = page.kit
+        if not kit then
+            return
+        end
+        if not state.container then
+            state.container = CUIWindow()
+            state.container:SetAutoDelete(true)
+            state.container:SetWndPos(vector2():set(0, 0))
+            state.container:SetWndSize(vector2():set(1024, 768))
+            ctx.wnd:AttachChild(state.container)
+        end
+        if not state.center then
+            if is_large then
+                state.center = build_large_center(kit, page.digits_kit)
+            else
+                state.center = build_default_center(kit)
+            end
+        end
+        local rev = sys_bhs_ui.revision()
+        if not state.bhs_view or state.revision ~= rev then
+            if state.bhs_view then
+                state.bhs_view:destroy(state.container)
+            end
+            local style_id = sys_bhs_ui.settings().style
+            local view = sys_bhs_ui.build(state.container, style_id, d_promin_config.SCREEN_SHADER, "wearable_pane")
+            view:transform(px.x(pane_pos.x), px.y(pane_pos.y), px.w(1), px.h(1))
+            view:repaint(255)
+            state.bhs_view = view
+            state.revision = rev
+
+            local gauges = view.definition and view.definition.gauges
+            if gauges then
+                if not state.stam_bar and gauges.stam then
+                    state.stam_bar = new_gauge_bar(kit, pane_pos, gauges.stam)
+                end
+                if not state.rad_bar and gauges.rad then
+                    state.rad_bar = new_gauge_bar(kit, pane_pos, gauges.rad)
+                end
+            end
+        end
+    end
+
+    local function set_bhs_shown(flag)
+        if state.container then
+            state.container:Show(flag == true)
+        end
+        if is_large then
+            set_large_center_shown(state.center, flag)
+        else
+            set_default_center_shown(state.center, flag)
+        end
+        local mask = state.bhs_view and sys_bhs_ui.stock_mask(state.bhs_view) or {}
+        set_gauge_shown(state.stam_bar, flag and not mask.stam)
+        set_gauge_shown(state.rad_bar, flag and not mask.rad)
+    end
+
+    local function apply_mode(visible)
+        if state.active then
+            set_background(true)
+            ensure_bhs_widgets()
+            page.bhs_hide_native_sil = true
+            page.bhs_hide_native_geiger = is_large
+            base_view.set_widgets_shown(page, visible)
+            if visible then
+                if is_large then
+                    set_large_replaced_shown(page, false)
+                else
+                    set_default_replaced_shown(page, false)
+                end
+            end
+            set_bhs_shown(visible)
+        else
+            set_background(false)
+            page.bhs_hide_native_sil = false
+            page.bhs_hide_native_geiger = false
+            set_bhs_shown(false)
+            base_view.set_widgets_shown(page, visible)
+        end
+    end
+
+    local function sync_mode()
+        local want = is_bhs_enabled()
+        local rev = want and sys_bhs_ui.revision() or -1
+        if want == state.active and (not want or rev == state.revision) then
+            return false
+        end
+        state.active = want
+        local visible = page.page_visible and not page.blanked
+        apply_mode(visible)
+        if page.kit then
+            page.allow_slow = wd_core.throttle(d_promin_health_ui.SLOW_REFRESH_MS)
+            page.allow_geiger = wd_core.throttle(wd_geiger.REFRESH_MS)
+        end
+        return true
+    end
+
+    function proxy_view.set_widgets_shown(target_page, flag)
+        state.active = is_bhs_enabled()
+        apply_mode(flag)
+    end
+
+    function proxy_view.show_vitals(target_page, conditions)
+        if state.active then
+            return
+        end
+        base_view.show_vitals(target_page, conditions)
+    end
+
+    function proxy_view.update_slow(target_page, conditions)
+        if state.active and not is_large then
+            return
+        end
+        base_view.update_slow(target_page, conditions)
+    end
+
+    local function update_bhs_content(force)
+        if not state.active or not (page.page_visible and not page.blanked) then
+            return
+        end
+        local view = state.bhs_view
+        if view then
+            view:repaint(255)
+            zzz_player_injuries.update_display_bars(view, sys_bhs_ui.wheel_preview())
+            zzz_player_injuries.update_display_status(view)
+            sys_bhs_ui.update_device_status(view)
+            apply_bhs_brightness(view)
+        end
+
+        local kit = page.kit
+        local conditions = kit and wd_vitals.get_conditions()
+        if not conditions then
+            return
+        end
+
+        local mask = view and sys_bhs_ui.stock_mask(view) or {}
+        if not mask.stam then
+            update_gauge_bar(kit, state.stam_bar, wd_vitals.get_stamina(), false)
+        end
+        if not mask.rad then
+            local rad_ratio = page.dose_readable and wd_vitals.get_radiation() or 0
+            update_gauge_bar(kit, state.rad_bar, rad_ratio, true)
+        end
+
+        if is_large then
+            update_large_rad_tile(kit, page.digits_kit, state.center.rad, page.dose_readable)
+            if force or page.bhs_geiger_dirty then
+                page.bhs_geiger_dirty = false
+                update_large_geiger(kit, state.center.geiger, conditions, wd_geiger.is_linked())
+            end
+        elseif force or page.bhs_slow_dirty then
+            page.bhs_slow_dirty = false
+            update_default_center(kit, state.center, conditions)
+        end
+    end
+
+    local orig_set_visible = page.set_visible
+    local orig_update = page.update
+    local orig_repaint = page.repaint
+
+    function page.set_visible(visible)
+        sync_mode()
+        orig_set_visible(visible)
+        if visible and state.active and not page.blanked then
+            page.dose_readable = wd_geiger.is_dose_readable()
+            update_bhs_content(true)
+        end
+    end
+
+    function page.update()
+        local changed = sync_mode()
+        local orig_allow_geiger = page.allow_geiger
+        local orig_allow_slow = page.allow_slow
+        local geiger_tick = orig_allow_geiger and orig_allow_geiger() or false
+        local slow_tick = orig_allow_slow and orig_allow_slow() or false
+
+        page.allow_geiger = function() return geiger_tick end
+        page.allow_slow = function() return slow_tick end
+        orig_update()
+        page.allow_geiger = orig_allow_geiger
+        page.allow_slow = orig_allow_slow
+
+        if state.active and not page.blanked then
+            if geiger_tick or changed then
+                page.dose_readable = wd_geiger.is_dose_readable()
+                page.bhs_geiger_dirty = true
+            end
+            if slow_tick or changed then
+                page.bhs_slow_dirty = true
+            end
+            update_bhs_content(changed)
+        end
+    end
+
+    function page.repaint()
+        if orig_repaint then
+            orig_repaint()
+        end
+        if state.active and state.bhs_view then
+            apply_bhs_brightness(state.bhs_view)
+        end
+    end
+
+    return page
+end

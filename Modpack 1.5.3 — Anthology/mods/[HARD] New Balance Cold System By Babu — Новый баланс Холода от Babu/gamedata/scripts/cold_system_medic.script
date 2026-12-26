@@ -1,0 +1,135 @@
+--[[
+  GENESIS Cold System Overhaul - medic services
+
+  Every NPC that already offers healing (any dialog with "heal" or "medic" in
+  its id) gets two extra options:
+    - "Warm me up": heat packs and a hot drink, clears body chill
+    - "Treat my fever": cures the fever
+  Each shows only when it applies, quotes a price that scales with how bad it
+  is, and can be declined.
+
+  xrRazom co-op: dialog actions run on the talking player's machine, where that
+  player's cold and fever live, so the treatment applies to the right player.
+
+  Author: GENESIS
+]]
+
+-- Prices in RU
+WARM_BASE       = 200   -- plus WARM_PER_PCT for each % of body chill
+WARM_PER_PCT    = 20
+FEVER_BASE      = 500   -- plus FEVER_PER_POINT for each fever point (0-100)
+FEVER_PER_POINT = 60
+
+-- Offer only when it's worth it
+MIN_CHILL_PCT = 3
+MIN_FEVER     = 1
+
+local function state()
+	local cs = rawget(_G, "cold_system") or cold_system
+	return cs and cs.cold, cs
+end
+
+function get_chill_pct()
+	local c, cs = state()
+	if not (c and c.val) then return 0 end
+	return math.floor(c.val / ((cs and cs.max_cold) or 2000) * 100 + 0.5)
+end
+
+function get_fever()
+	local c = state()
+	if not (c and c.sickness) then return 0 end
+	return math.floor(c.sickness + 0.5)
+end
+
+function warm_up_cost()
+	return WARM_BASE + WARM_PER_PCT * get_chill_pct()
+end
+
+function fever_cost()
+	return FEVER_BASE + FEVER_PER_POINT * get_fever()
+end
+
+local function can_pay(cost)
+	return db.actor and db.actor:money() >= cost
+end
+
+local function price_text(id, cost)
+	local s = game.translate_string(id)
+	return (s:gsub("{price}", tostring(cost)))
+end
+
+-- Dialog preconditions -------------------------------------------------------
+function can_offer_warm_up(first_speaker, second_speaker)
+	return get_chill_pct() >= MIN_CHILL_PCT
+end
+
+function can_offer_fever(first_speaker, second_speaker)
+	return get_fever() >= MIN_FEVER
+end
+
+function can_afford_warm_up(first_speaker, second_speaker)
+	return can_pay(warm_up_cost())
+end
+
+function can_afford_fever(first_speaker, second_speaker)
+	return can_pay(fever_cost())
+end
+
+-- NPC lines with the live price ----------------------------------------------
+function warm_up_offer_text(actor, npc, dialog_name, phrase_id)
+	return price_text("cs_medic_warm_up_1", warm_up_cost())
+end
+
+function fever_offer_text(actor, npc, dialog_name, phrase_id)
+	return price_text("cs_medic_fever_1", fever_cost())
+end
+
+-- Treatments -------------------------------------------------------------------
+local function charge(first_speaker, second_speaker, cost)
+	if dialogs and dialogs.relocate_money_from_actor then
+		dialogs.relocate_money_from_actor(first_speaker, second_speaker, cost)
+	else
+		db.actor:give_money(-cost)
+	end
+end
+
+function do_warm_up(first_speaker, second_speaker)
+	local c = state()
+	if not (c and c.val) then return end
+	local cost = warm_up_cost()
+	if not can_pay(cost) then return end
+	charge(first_speaker, second_speaker, cost)
+	c.val = 0
+	printf("[GENESIS Cold System Overhaul] medic: warmed up for " .. cost .. " RU")
+end
+
+function do_treat_fever(first_speaker, second_speaker)
+	local c = state()
+	if not (c and c.sickness) then return end
+	local cost = fever_cost()
+	if not can_pay(cost) then return end
+	charge(first_speaker, second_speaker, cost)
+	c.sickness = 0
+	-- v1.47: also a cold that is still incubating
+	c.infected = nil
+	c.incubation = nil
+	c.exposure = 0
+	c.warm_t = nil
+	printf("[GENESIS Cold System Overhaul] medic: fever treated for " .. cost .. " RU")
+end
+
+-- Attach to medics -------------------------------------------------------------
+local function on_dialog_list(character_id, dialog_list)
+	if dialog_list:find("heal") or dialog_list:find("medic") then
+		dialog_list:add("cs_medic_warm_up")
+		dialog_list:add("cs_medic_treat_fever")
+	end
+end
+
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	RegisterScriptCallback("on_specific_character_dialog_list", on_dialog_list)
+end

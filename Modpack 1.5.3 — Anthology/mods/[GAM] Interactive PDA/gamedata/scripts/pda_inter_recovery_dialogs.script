@@ -1,0 +1,259 @@
+local B,R=pda_inter_business,pda_inter_recovery
+local previews,quotes={},{}
+local hooked=false
+
+local function npc_from(a,b)
+    local actor=db and db.actor
+    if not actor then return end
+    local npc=a and a:id()~=actor:id() and a or b and b:id()~=actor:id() and b or nil
+    if not npc or #R.pending(npc:id())==0 then return end
+    for _,row in ipairs(R.pending(npc:id())) do if row.hostile then return end end
+    local se=alife_object(npc:id())
+    return se and B.alive(se) and npc or nil
+end
+local function stop(npc)
+    if npc and npc.stop_talk then npc:stop_talk() end
+    if db and db.actor and db.actor.stop_talk then db.actor:stop_talk() end
+end
+function can_talk(a,b) return npc_from(a,b)~=nil end
+local function actor_goodwill(comm)
+    local actor=db and db.actor
+    if not actor then return 0 end
+    return relation_registry and relation_registry.community_goodwill
+        and B.number(relation_registry.community_goodwill(comm,actor:id()),0) or 0
+end
+local function trade_goodwill()
+    local actor=db and db.actor
+    if not actor then return 0 end
+    local best=actor_goodwill("trader")
+    if relation_registry and relation_registry.get_general_goodwill_between then
+        for i,who in ipairs(B.participants()) do
+            if i>64 then break end
+            if who.trader then
+                best=math.max(best,B.number(relation_registry.get_general_goodwill_between(who.id,actor:id()),0))
+            end
+        end
+    end
+    return best
+end
+function intimidation(npc)
+    local actor=db and db.actor
+    if not actor or not npc or not actor.character_rank or not actor.character_reputation
+        or not npc.character_rank or not npc.character_reputation then return false end
+    local rows=R.pending(npc:id())
+    if #rows==0 then return false end
+    return actor:character_rank()>npc:character_rank()
+        and actor:character_reputation()>npc:character_reputation()
+        and trade_goodwill()>=300 and actor_goodwill(rows[1].who.comm)>=300
+end
+local function attack(npc)
+    local actor=db and db.actor
+    if not actor or not npc then return end
+    for _,row in ipairs(R.pending(npc:id())) do row.hostile=true end
+    stop(npc)
+    if npc.force_set_goodwill then npc:force_set_goodwill(-5000,actor) end
+    if npc.set_relation and game_object then npc:set_relation(game_object.enemy,actor) end
+end
+function scare(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return end
+    if intimidation(npc) then R.resolve(npc:id());stop(npc)
+    else B.notify(R.pending(npc:id())[1].who,B.text("pda_scam_scare_failed"));attack(npc) end
+end
+function kill(a,b)
+    local npc=npc_from(a,b)
+    if npc then attack(npc) end
+end
+local function bargaining(npc)
+    local actor=db and db.actor
+    local advantage=actor and actor.character_rank and npc and npc.character_rank
+        and math.max(-3,math.min(3,math.floor((actor:character_rank()-npc:character_rank())/2000))) or 0
+    local goodwill=trade_goodwill()
+    return advantage,goodwill,tostring(advantage)..":"..tostring(math.floor(goodwill/300))
+end
+function fee(id)
+    local value=0
+    for _,row in ipairs(R.pending(id)) do value=value+(row.value or 0) end
+    local advantage,goodwill=bargaining(level and level.object_by_id(id))
+    local factor=math.max(0.5,math.min(2,1-advantage*0.12-goodwill/5000))
+    return math.min(5000,math.max(100,math.ceil(value*0.03*factor)))
+end
+local function negotiate(npc)
+    local advantage,goodwill,context=bargaining(npc)
+    local rows=R.pending(npc:id())
+    local refused
+    for _,row in ipairs(rows) do
+        if row.ransom_context==context and type(row.ransom_refused)=="boolean" then refused=row.ransom_refused;break end
+    end
+    if refused==nil then
+        local chance=math.max(0.05,math.min(0.95,0.5+advantage*0.1+goodwill/4000))
+        refused=math.random()>chance
+    end
+    for _,row in ipairs(rows) do row.ransom_context=context;row.ransom_refused=refused end
+    return not refused
+end
+local function signature(id)
+    local ids={};for _,row in ipairs(R.pending(id)) do ids[#ids+1]=row.id end
+    table.sort(ids);return table.concat(ids,",")
+end
+function ransom_text(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return B.text("pda_biz_unavailable") end
+    if not negotiate(npc) then quotes[npc:id()]=nil;return B.text("pda_scam_ransom_refused") end
+    local amount=fee(npc:id())
+    quotes[npc:id()]={amount=amount,signature=signature(npc:id())}
+    return B.text("pda_scam_ransom_quote",B.money(amount,"rub"))
+end
+function can_pay(a,b)
+    local npc=npc_from(a,b)
+    return npc and quotes[npc:id()]~=nil and B.balance("rub")>=fee(npc:id()) or false
+end
+function pay(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return end
+    local quote=quotes[npc:id()]
+    if not quote or quote.amount~=fee(npc:id()) or quote.signature~=signature(npc:id()) then return end
+    local _,_,context=bargaining(npc)
+    for _,row in ipairs(R.pending(npc:id())) do if row.ransom_refused or row.ransom_context~=context then return end end
+    if not B.debit("rub",quote.amount) then return end
+    quotes[npc:id()]=nil;R.resolve(npc:id())
+end
+
+local function easy(task_id,npc)
+    local ini=task_manager and task_manager.task_ini
+    if not ini or not ini:section_exist(task_id) then return false end
+    local fetch=ini:r_string_ex(task_id,"fetch_func") or ""
+    local category,_,maximum=fetch:match("setup_fetch_task%([^:]+:([%w_]+):(%d+):(%d+)")
+    maximum=tonumber(maximum)
+    if (category~="supplies" and category~="utility_2") or not maximum or maximum>4
+        or ini:r_string_ex(task_id,"status_functor")~="actor_has_fetch_item" then return false end
+    local comm=npc:character_community()
+    for faction in (ini:r_string_ex(task_id,"sim_communities") or ""):gmatch("[^,%s]+") do
+        if faction==comm then return true end
+    end
+    return false
+end
+local function assigned(id)
+    for _,row in ipairs(R.pending(id)) do if row.quest_task then return row.quest_task,row.quest_done end end
+end
+local function find_work(npc)
+    if not task_manager or not task_manager.get_task_manager or not axr_task_manager
+        or not axr_task_manager.trigger_fetch_func then return end
+    local tm=task_manager.get_task_manager()
+    if not tm or type(tm.task_info)~="table" then return end
+    for i=1,128 do
+        local id="simulation_task_"..i
+        if easy(id,npc) and not tm.task_info[id] and xr_conditions and xr_conditions.has_completed_task_prerequisites
+            and xr_conditions.has_completed_task_prerequisites(nil,nil,{id}) then return id end
+    end
+end
+function prepare_work(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return end
+    previews[npc:id()]=nil
+    if assigned(npc:id()) then return end
+    local id=find_work(npc)
+    if id then
+        axr_task_manager.trigger_fetch_func(id)
+        previews[npc:id()]=id
+    end
+end
+function work_text(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return B.text("pda_biz_unavailable") end
+    local id,done=assigned(npc:id())
+    if done then return B.text("pda_scam_work_done") end
+    if id then return B.text("pda_scam_work_active") end
+    id=previews[npc:id()]
+    if not id then return B.text("pda_scam_no_work") end
+    local text=task_manager.task_ini:r_string_ex(id,"fetch_descr")
+    local description=text and string.format(game.translate_string(text),_FETCH_TEXT or "") or ""
+    return B.text("pda_scam_work_offer",description)
+end
+function can_work(a,b)
+    local npc=npc_from(a,b)
+    if not npc or assigned(npc:id()) then return false end
+    local id=previews[npc:id()]
+    local tm=task_manager and task_manager.get_task_manager()
+    return id and tm and not tm.task_info[id] and easy(id,npc) or false
+end
+function accept_work(a,b)
+    local npc=npc_from(a,b)
+    if not npc or not can_work(a,b) then return end
+    local id=previews[npc:id()]
+    local tm=task_manager.get_task_manager()
+    tm:give_task(id,npc:id())
+    local tsk=tm.task_info[id]
+    if not tsk or tsk.task_giver_id~=npc:id() then return end
+    for _,row in ipairs(R.pending(npc:id())) do row.quest_task=id;row.quest_done=false end
+    previews[npc:id()]=nil
+end
+function can_claim(a,b)
+    local npc=npc_from(a,b)
+    if not npc then return false end
+    local _,done=assigned(npc:id());return done==true
+end
+function claim(a,b)
+    local npc=npc_from(a,b)
+    if npc and can_claim(a,b) then R.resolve(npc:id()) end
+end
+local function install_hook()
+    if hooked or not task_manager or type(task_manager.task_callback)~="function" then return end
+    local previous=task_manager.task_callback
+    task_manager.task_callback=function(tsk,state,...)
+        local id=tsk and tsk:get_id()
+        local tm=task_manager.get_task_manager()
+        local current=id and tm and tm.task_info and tm.task_info[id]
+        local giver=current and current.task_giver_id
+        local result=previous(tsk,state,...)
+        if giver and task and (state==task.completed or state==task.fail) then
+            R.work_finished(giver,id,state==task.completed)
+        end
+        return result
+    end
+    hooked=true
+end
+local function enemy_eval(who,enemy,flags)
+    if not who or not enemy or not flags or not db or not db.actor then return end
+    local actor_id=db.actor:id()
+    local npc=who:id()==actor_id and enemy or enemy:id()==actor_id and who or nil
+    if not npc then return end
+    for _,row in ipairs(R.pending(npc:id())) do
+        if row.hostile then flags.override=true;flags.result=true;return end
+    end
+end
+function init(dialog)
+    local function add(parent,id,text,condition,action,scripted)
+        local phrase=dialog:AddPhrase(text,tostring(id),tostring(parent),-10000)
+        if not phrase then return end
+        local script=phrase:GetPhraseScript()
+        if condition then script:AddPrecondition("pda_inter_recovery_dialogs."..condition) end
+        if action then script:AddAction("pda_inter_recovery_dialogs."..action) end
+        if scripted then script:SetScriptText("pda_inter_recovery_dialogs."..scripted) end
+    end
+    add("",0,"pda_scam_dialog_intro")
+    add(0,1,"pda_scam_dialog_answer")
+    add(1,2,"pda_scam_dialog_scare",nil,"scare")
+    add(1,3,"pda_scam_dialog_buy")
+    add(3,4,"",nil,nil,"ransom_text")
+    add(4,5,"pda_scam_dialog_pay","can_pay","pay")
+    add(5,6,"pda_scam_dialog_agreed")
+    add(4,7,"pda_scam_dialog_leave")
+    add(1,8,"pda_scam_dialog_work",nil,"prepare_work")
+    add(8,9,"",nil,nil,"work_text")
+    add(9,10,"pda_scam_dialog_accept_work","can_work","accept_work")
+    add(10,11,"pda_scam_dialog_work_accepted")
+    add(9,12,"pda_scam_dialog_leave")
+    add(1,13,"pda_scam_dialog_claim","can_claim","claim")
+    add(13,14,"pda_scam_dialog_agreed")
+    add(1,15,"pda_scam_dialog_kill",nil,"kill")
+    add(1,16,"pda_scam_dialog_leave")
+end
+function on_game_start()
+    RegisterScriptCallback("on_specific_character_dialog_list",function(_,list)
+        if list and not list:has("pda_scam_recovery_dialog") then list:add_first("pda_scam_recovery_dialog") end
+    end)
+    RegisterScriptCallback("actor_on_first_update",install_hook)
+    RegisterScriptCallback("load_state",function() previews={};quotes={} end)
+    RegisterScriptCallback("on_enemy_eval",enemy_eval)
+end

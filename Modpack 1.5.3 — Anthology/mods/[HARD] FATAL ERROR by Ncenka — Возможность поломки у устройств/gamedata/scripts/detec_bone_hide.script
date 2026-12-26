@@ -1,0 +1,49 @@
+-- Script by Utjan for Barry's Detector Remodel and Reanimations
+
+-- Table of detectors to handle, and which light bones to toggle
+valid_detectors = {
+    ["detector_simple"] = {["light_bone_1"] = true, ["light_bone_3"] = true},
+    ["detector_advanced"] = {["light_bone_1"] = true, ["light_bone_2"] = true, ["screen_bone_1"] = true, ["screen_bone"] = true},
+    ["detector_elite"] = {["light_bone_1"] = true, ["light_bone_2"] = true, ["light_bone_3"] = true, ["light_bone_4"] = true, ["light_bone_5"] = true, ["light_bone_6"] = true, ["light_bone_7"] = true, ["light_bone_8"] = true, ["light_bone_9"] = true, ["cover_power"] = true},
+    ["detector_scientific"] = {["light_bone_1"] = true, ["light_bone_2"] = true, ["light_bone_3"] = true, ["light_bone_4"] = true, ["light_bone_5"] = true, ["light_bone_6"] = true, ["light_bone_7"] = true, ["light_bone_8"] = true, ["light_bone_9"] = true, ["cover_power"] = true},
+    ["detector_radio"] = {["light_bone"] = true, ["light_bone.001"] = true, ["screen_bone"] = true},
+    ["detector_anomaly"] = {["light_bone_1"] = true},
+    ["detector_geiger"] = {["cover"] = true},
+    ["device_flashlight"] = {["light_bone_1"] = true},
+}
+
+local current_key
+local bones = {}
+local last_power
+
+function on_game_start()
+    RegisterScriptCallback("load_state", reset)
+    -- Called by fe_anthology at 10 Hz; no second actor update callback.
+end
+
+function reset()
+    current_key, last_power = nil, nil
+    bones = {}
+end
+
+function actor_on_update()
+    local obj = db.actor and db.actor:active_detector()
+    if not fe_anthology.hud_ready(obj, true) then reset() return end
+    local section = obj:section()
+    local candidates = valid_detectors[section == "detector_geiger2" and "detector_geiger" or section]
+    if not candidates then reset() return end
+    local key = obj:name() .. ":" .. obj:id() .. ":" .. (ini_sys:r_string_ex(section, "hud") or "")
+    if key ~= current_key then
+        reset()
+        current_key = key
+        for name in pairs(candidates) do
+            local bone = obj:bone_id(name, true)
+            if bone and bone >= 0 and bone < 65535 then bones[#bones + 1] = bone end
+        end
+    end
+    local powered = obj:condition() > (item_device.get_power_critical(section) or 0.05)
+        and obj:is_device_enabled() and not fe_utils.is_broken(obj)
+    if last_power == powered then return end
+    for _, bone in ipairs(bones) do obj:set_bone_visible(bone, powered, false, true) end
+    last_power = powered
+end

@@ -1,0 +1,167 @@
+-- WD owns updates, power, map and all status values; this module owns geometry.
+local limbs = {"head","torso","leftarm","rightarm","leftleg","rightleg"}
+local systems = {"health","psy","stam","rad"}
+
+function attach_chrome(chrome, background_texture)
+    if chrome.sys_bhs_attached then return chrome end
+    chrome.sys_bhs_attached = true
+    local layout = sys_bhs_ui.layout_filter()
+    local parts,active = {},false
+    local bg = chrome.bg
+    local bw,bh = bg and bg:GetWidth(),bg and bg:GetHeight()
+    local pos,size,rect = vector2(),vector2(),Frect()
+    -- Draw the native background in disjoint pieces. Only its old bio artwork
+    -- is replaced with the same panel's empty surface, never an alpha cover.
+    local regions = {
+        {0,76,76,498,0,76,76,498},
+        {499,76,601,498,499,76,601,498},
+        {0,574,1100,26,0,574,1100,26},
+        {76,76,423,498,350,270,20,20},
+    }
+    local function apply()
+        local enabled = sys_bhs_ui.settings().wearable
+        if bg and background_texture then
+            if enabled then
+                if #parts == 0 then
+                    for _,box in ipairs(regions) do
+                        local wnd = CUIStatic()
+                        wnd:SetAutoDelete(true); bg:AttachChild(wnd)
+                        wnd:InitTextureEx(background_texture,d_promin_config.SCREEN_SHADER)
+                        wnd:SetStretchTexture(true)
+                        wnd:SetWndPos(pos:set(box[1]*bw/1100,box[2]*bh/600))
+                        wnd:SetWndSize(size:set(box[3]*bw/1100,box[4]*bh/600))
+                        wnd:SetTextureRect(rect:set(box[5],box[6],box[5]+box[7],box[6]+box[8]))
+                        parts[#parts+1] = wnd
+                    end
+                end
+                bg:SetWndSize(size:set(bw,bh*76/600))
+                bg:SetTextureRect(rect:set(0,0,1100,76))
+                local color = GetARGB(d_promin_health_ui.get_ui_alpha(),255,255,255)
+                for _,wnd in ipairs(parts) do wnd:SetTextureColor(color);wnd:Show(true) end
+                active = true
+            elseif active then
+                for _,wnd in ipairs(parts) do wnd:Show(false) end
+                bg:SetWndSize(size:set(bw,bh))
+                bg:SetTextureRect(rect:set(0,0,1100,600))
+                active = false
+            end
+        end
+        if enabled and chrome.hlm_icon then
+            local px = d_promin_health_ui.get_px()
+            layout.place(chrome.hlm_icon.wnd,px.x(438),px.y(83),px.w(38),px.h(35))
+        elseif not enabled then layout.restore() end
+    end
+    for _,name in ipairs({"update","repaint","set_visible"}) do
+        local original = chrome[name]
+        if original then chrome[name] = function(...)
+            original(...)
+            apply()
+        end end
+    end
+    apply()
+    return chrome
+end
+
+function attach(page, ctx)
+    if page.sys_bhs_attached then return page end
+    page.sys_bhs_attached = true
+    local old_update,old_visible,old_repaint = page.update,page.set_visible,page.repaint
+    local visible,container,view,seen = true,nil,nil,-1
+    local filter,layout = sys_bhs_ui.visibility_filter(),sys_bhs_ui.layout_filter()
+    local pos,size = vector2(),vector2()
+    local full = page.bo ~= nil
+    local function ensure_view()
+        if view and seen == sys_bhs_ui.revision() then return end
+        local px = d_promin_health_ui.get_px()
+        if not container then
+            container = ctx.init("silhouette")
+            container:SetTextureColor(GetARGB(0,255,255,255))
+            container:SetWndPos(pos:set(0,0));container:SetWndSize(size:set(0,0))
+        end
+        if view then view:destroy(container) end
+        view = sys_bhs_ui.build(container,sys_bhs_ui.settings().style,d_promin_config.SCREEN_SHADER,"wearable_pane")
+        page.sys_bhs_view = view
+        view:transform(px.x(76),px.y(76),px.w(1),px.h(1))
+        seen = sys_bhs_ui.revision()
+    end
+    local function seat(wnd,x,y,w,h)
+        local px=d_promin_health_ui.get_px()
+        layout.place(wnd,px.x(x),px.y(y),px.w(w),px.h(h))
+    end
+    local function seat_statuses()
+        local mask = sys_bhs_ui.stock_mask(view)
+        for _,system in ipairs(systems) do
+            if not mask[system] then
+                local b = view.definition.gauges[system]
+                local origin = view.root:GetWndPos()
+                for _,suffix in ipairs({"","_track"}) do
+                    layout.bar(page["bar_"..system..suffix],origin.x+b[1]*view.sx,origin.y+b[2]*view.sy,b[3]*view.sx,b[4]*view.sy)
+                end
+            end
+        end
+        if not full then return end
+        for i,slot in ipairs(page.bo or {}) do
+            local cx = 619+((i-1)%4)*112
+            local row = math.floor((i-1)/4)
+            seat(slot.icon,cx-32,110+row*139,64,64)
+            local dx={-32,-17,5,20}
+            for digit=1,4 do seat(slot["d"..digit],cx+dx[digit],187+row*139,13,16) end
+        end
+        for i,need in ipairs({"food","water","sleep"}) do
+            local group = page.nd and page.nd[need]
+            if group then
+                local cx=638+(i-1)*150
+                for digit=1,3 do
+                    seat(group.x[digit].wnd,cx-49+(digit-1)*15,523,13,16)
+                    seat(group.y[digit].wnd,cx+6+(digit-1)*15,523,13,16)
+                end
+            end
+        end
+    end
+    local function update_overlay()
+        if not sys_bhs_ui.settings().wearable then
+            if container then container:Show(false) end
+            return
+        end
+        ensure_view()
+        local actor = db and db.actor
+        local shown = visible and actor and actor:alive() and not page.blanked
+        container:Show(shown == true)
+        filter.hide(page.sil)
+        for _,limb in ipairs(limbs) do
+            for _,suffix in ipairs({"","_temp","_track"}) do
+                local entry = page["bar_"..limb..suffix]
+                if entry then filter.hide(entry.wnd) end
+            end
+        end
+        local mask = sys_bhs_ui.stock_mask(view)
+        for _,system in ipairs(systems) do
+            if mask[system] then
+                for _,suffix in ipairs({"","_track"}) do
+                    local entry = page["bar_"..system..suffix]
+                    if entry then filter.hide(entry.wnd) end
+                end
+            end
+        end
+        seat_statuses()
+        if not shown then return end
+        view:repaint(d_promin_health_ui.get_ui_alpha())
+        zzz_player_injuries.update_display_bars(view,sys_bhs_ui.wheel_preview())
+        zzz_player_injuries.update_display_status(view)
+        sys_bhs_ui.update_device_status(view)
+    end
+    local function before()
+        filter.restore()
+        if not sys_bhs_ui.settings().wearable then layout.restore() end
+    end
+    function page.update(...)
+        before();old_update(...);update_overlay()
+    end
+    function page.set_visible(value)
+        before();visible = value == true;old_visible(value);update_overlay()
+    end
+    function page.repaint(...)
+        before();if old_repaint then old_repaint(...) end;update_overlay()
+    end
+    return page
+end

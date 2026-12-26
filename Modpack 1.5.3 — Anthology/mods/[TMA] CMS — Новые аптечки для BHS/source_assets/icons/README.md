@@ -1,11 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # icons
 
-**2.2.8** · Файлов с подпапками — 3 · 7.09 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [cms.png](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/source_assets/icons/cms.png) | 2.36 МБ | `c0216ba6fff8` |
-| [cms&#95;army.png](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/source_assets/icons/cms_army.png) | 2.36 МБ | `bb37f91f98b7` |
-| [cms&#95;scientific.png](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/source_assets/icons/cms_scientific.png) | 2.36 МБ | `9a2d34367a75` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>cms.png</code> | 2364509 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>c0216ba6fff87cc84e62eb6dfc29cda30836578e76988506bb8801e2d9d8ed1c</code> |
+| <code>cms_army.png</code> | 2364509 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>bb37f91f98b76bc6a8421aee20023835fe9f3d95cef9ab30986244db25861b5e</code> |
+| <code>cms_scientific.png</code> | 2364509 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>9a2d34367a75d7b9fc402f3ebeb13896c0c7ca750b1fc46e889034754854c677</code> |

@@ -1,0 +1,1963 @@
+--[[----------------------------------------------------------------------------
+    csp_emplacement_bridge.script
+
+    OPTIONAL integration with "GT Emplacement" by GhenTuong
+    (https://www.moddb.com/mods/stalker-anomaly/addons/gt-emplacement-153).
+
+    WHAT THIS DOES
+      * adds a button to our MCM menu that hands the player the deploy item for
+        the military heavy machine gun emplacement (emplacement_m2a1_itm);
+      * the placement itself is GT Emplacement's own mechanic -- you aim, the
+        ghost of the gun follows the crosshair, you click and it is deployed;
+      * friendly stalkers nearby will then walk over and man the deployed gun.
+
+    SOFT DEPENDENCE -- IMPORTANT
+      NOTHING from GT Emplacement is copied or redistributed here. This file only
+      CALLS it, and only when it is actually installed. Availability is probed at
+      RUNTIME (never at load time, because our script loads before theirs) via
+      the globals GT Emplacement creates:
+          _G.STM_MGR        -- its manager object
+          db.emplacements   -- its registry of every emplacement in the world
+      If the mod is missing, every entry point here quietly does nothing and the
+      MCM button tells the player to install GT Emplacement first.
+
+    Nothing in D:\GAMMA\mods\GT_emplacement is touched.
+----------------------------------------------------------------------------]]
+
+-- All three guns GT Emplacement can place. GT itself ships a deploy item for the
+-- M2A1 only (its [stm] table has a single line), so the M240 and M45 items are
+-- defined in OUR config patch (mod_system_zzzzzz_csp_emplacement.ltx) and
+-- registered with GT's manager through a ![stm] patch -- no GT file is touched.
+local STM_GUNS = {
+    { id = 1, item = "emplacement_m2a1_itm", object = "emplacement_m2a1_wpn",
+      ammo = "ammo_50_bmg",      count = 100, mcm_key = "empl_cost_m2a1" },
+    { id = 2, item = "emplacement_m240_itm", object = "emplacement_m240_wpn",
+      ammo = "ammo_7.62x51_fmj", count = 200, mcm_key = "empl_cost_m240" },
+    { id = 3, item = "emplacement_m45_itm",  object = "emplacement_m45_wpn",
+      ammo = "ammo_50_bmg",      count = 200, mcm_key = "empl_cost_m45" },
+}
+
+-- Price multiplier for one of our items, read from MCM (csp/empl_cost_*).
+-- Returns nil when the section is not ours or the option is unreadable.
+--
+-- NOTE the FULL path: MCM keys are "<op.id>/<group id>/<option id>". The price
+-- sliders now live inside the PRICES group (moved there from "emplacement",
+-- where they logically belong next to the hire/heli prices), so it must be
+-- "csp/prices/empl_cost_m2a1". Without the group segment ui_mcm.get() returns
+-- nil and the multiplier silently stays 1.
+local MCM_GROUP = "prices"
+local function csp_empl_cost_mult(sec)
+    if not sec then return nil end
+    local key = nil
+    for _, g in pairs(STM_GUNS) do
+        if g.item == sec then key = g.mcm_key break end
+    end
+    if not key then return nil end
+    local v = nil
+    pcall(function()
+        if ui_mcm and ui_mcm.get then
+            v = ui_mcm.get("csp/" .. MCM_GROUP .. "/" .. key)
+        end
+    end)
+    if type(v) ~= "number" then return nil end
+    return v
+end
+
+-- Applied through the game's own on_get_item_cost callback -- the very hook
+-- Demonized's "Configurable Item Cost Modifiers" uses. Because both read
+-- ret.new_cost (falling back to calculated_cost) they stack cleanly instead of
+-- overwriting each other; that mod handles generic kinds, we handle only our
+-- three emplacement items.
+function csp_empl_on_get_item_cost(kind, obj, profile, calculated_cost, ret)
+    pcall(function()
+        local sec = obj and obj:section()
+        local m = csp_empl_cost_mult(sec)
+        if not m or m == 1 then return end
+        local old = (ret and ret.new_cost) or calculated_cost
+        if type(old) ~= "number" then return end
+        ret.new_cost = math.floor(old * m + 0.5)
+    end)
+end
+
+-- Base cost from item section (same as trader), then MCM multiplier.
+local EMPL_BASE_FALLBACK = {
+    emplacement_m2a1_itm = 50000,
+    emplacement_m240_itm = 70000,
+    emplacement_m45_itm  = 140000,
+}
+local function csp_empl_base_cost(sec)
+    local c = nil
+    pcall(function()
+        local ini = system_ini and system_ini()
+        if ini and sec and ini.line_exist and ini:line_exist(sec, "cost") then
+            c = ini:r_float(sec, "cost")
+        end
+    end)
+    if type(c) ~= "number" or c <= 0 then
+        pcall(function()
+            if ini_sys and sec then c = ini_sys:r_float_ex(sec, "cost") end
+        end)
+    end
+    if type(c) == "number" and c > 0 then return c end
+    return EMPL_BASE_FALLBACK[sec] or 50000
+end
+
+local function csp_empl_mcm_price(gun)
+    local sec = gun and gun.item
+    local base = csp_empl_base_cost(sec)
+    local m = csp_empl_cost_mult(sec) or 1
+    if type(m) ~= "number" or m < 0 then m = 1 end
+    return math.floor(base * m + 0.5)
+end
+
+-- How the crew feature behaves (tune here):
+local CREW_ENABLE   = true   -- false = only the MCM button works
+local CREW_EVERY_MS = 2000   -- how often we look for a gun to man
+local CREW_RADIUS   = 120    -- m: how far a stalker may be from the gun
+-- Bearing limits: a machine gun cannot engage a target that is right under the
+-- barrel (dead zone) or so far that the mount's traverse stop blocks the turn.
+-- Targets outside this band are skipped, so the gunner never "hangs".
+--
+-- CREW_MIN_DIST was 6 m -- that was MY safety margin, not a real limit: GT's
+-- binder opens fire as soon as the barrel is within 2 m of the target, so the
+-- mount can actually engage almost point blank. 6 m only meant the gunner stood
+-- there useless while a mutant chewed on him. 1 m keeps a true zero-distance
+-- guard without blocking close work.
+local CREW_MIN_DIST = 1      -- m: only an actual contact is out of reach
+local CREW_MAX_DIST = 300    -- m: further than this = out of practical range
+-- How many times we put a gunner BACK on his gun after his own scheme pulled
+-- him off, before giving up on that gun. GT only pins the npc's scheme for 5 s
+-- (emplacement_attach) and our stalkers have no beh@emplacement scheme at all,
+-- so in a fight they regularly step away -- without this the post goes empty.
+local CREW_REMAN_MAX = 20
+local CREW_ENEMY_R  = 120    -- m: gun is manned only while enemies are this close
+-- GUARD DUTY: a stalker who takes a gun STAYS on it. He used to be taken off
+-- after CREW_IDLE_MS without enemies, which read as "they refuse to sit down".
+-- Now the gun is a post: he mans it and holds it. Set CREW_IDLE_MS > 0 if you
+-- ever want the old behaviour back (ms without enemies before standing up).
+local CREW_IDLE_MS  = 0      -- 0 = never leave the gun on his own
+-- CREW_NEED_ENEMY: true = only man a gun while enemies are nearby (old behaviour)
+local CREW_NEED_ENEMY = false
+local CREW_MAX      = 16     -- never man more than this many guns at once
+local PREFIX = "[camp_specialists] emplacement: "
+
+-- printf() is the engine's global logger. We do NOT reuse the hire script's
+-- local log() -- it is file-local and this is a separate module.
+local function log(msg)
+    pcall(printf, PREFIX .. tostring(msg))
+end
+
+local function dbg(msg)
+    if _G.__csp_debug_on and _G.__csp_debug_on() then
+        log(msg)
+    end
+end
+
+-- Localised string with a fallback: game.translate_string returns the id itself
+-- when the string is missing, so we can detect that.
+local function T(id, fallback)
+    local s = nil
+    pcall(function() s = game.translate_string(id) end)
+    if (not s) or s == "" or s == id then return fallback end
+    return s
+end
+
+-- Is a blowout / psi-storm running right now? During one, every stalker is
+-- supposed to drop what he is doing and run for cover -- including our gunner,
+-- who would otherwise sit on his post through the whole thing (we hold him there
+-- with attach_vehicle + a forced danger state, so his own AI cannot leave).
+-- Both managers are part of the base game (surge_manager / psi_storm_manager);
+-- guarded because a heavily modded build may not expose them.
+--
+-- NOTE: defined here, near the top, ON PURPOSE -- it is a LOCAL function and the
+-- crew tick below uses it; a local defined later would be nil at call time.
+local function is_blowout()
+    local res = false
+    pcall(function()
+        if _G.surge_manager and surge_manager.is_started and surge_manager.is_started() then
+            res = true
+        end
+    end)
+    pcall(function()
+        if _G.psi_storm_manager and psi_storm_manager.is_started
+           and psi_storm_manager.is_started() then
+            res = true
+        end
+    end)
+    return res
+end
+
+--[[----------------------------------------------------------------------------
+    Availability
+----------------------------------------------------------------------------]]
+
+-- Is GT Emplacement installed AND fully initialised? Called lazily: our script
+-- is loaded before theirs (alphabetical order), so at on_game_start STM_MGR does
+-- not exist yet even when the mod IS installed.
+function csp_empl_available()
+    local ok = false
+    pcall(function()
+        ok = (_G.STM_MGR ~= nil) and (db ~= nil) and (db.emplacements ~= nil)
+    end)
+    return ok
+end
+
+-- STOCK THE HIRED TRADER with the three guns -- only when GT Emplacement is here.
+--
+-- They used to sit in supplies_1 of trade_csp_trader.ltx. Without GT the item
+-- sections emplacement_m240_itm / emplacement_m45_itm (ours, built on GT's
+-- sections) have no "class", and the engine's buy_supplies() died on them the
+-- moment a trader was hired: "Can't find variable class in [emplacement_m240_itm]".
+-- Now the trader gets them from here, so a game without GT never touches them.
+-- Three independent guards: GT is up (STM_MGR + db.emplacements), the section
+-- exists, and it really has a "class" line. One of each, never a second copy.
+-- Called by camp_specialists_behavior after a real restock of a hired trader.
+function csp_empl_stock_trader(npc)
+    if not npc then return end
+    if not csp_empl_available() then return end
+    for _, g in ipairs(STM_GUNS) do
+        pcall(function()
+            local sec = g.item
+            local ini = system_ini and system_ini() or nil
+            if not ini then return end
+            if not ini:section_exist(sec) then return end
+            if not ini:line_exist(sec, "class") then return end
+            if npc:object(sec) then return end   -- already in stock
+            if alife_create_item then
+                alife_create_item(sec, npc)
+            elseif alife then
+                alife():create(sec, npc:position(), npc:level_vertex_id(),
+                    npc:game_vertex_id(), npc:id())
+            end
+        end)
+    end
+end
+
+-- Friendly text for the MCM button when the mod is missing.
+function csp_empl_missing_hint()
+    return T("ui_mcm_csp_empl_no_mod", "GT Emplacement is not installed - this option needs it.")
+end
+
+--[[----------------------------------------------------------------------------
+    Giving the deploy item
+----------------------------------------------------------------------------]]
+
+-- Hand the player the deploy item (and some ammo) through GT's own manager, so
+-- its bookkeeping stays consistent. `which` picks one of STM_GUNS (defaults to
+-- the M2A1, so the old no-argument call still works).
+function csp_empl_give_item(which)
+    if not csp_empl_available() then
+        csp_empl_notify(csp_empl_missing_hint())
+        return false
+    end
+
+    local gun = STM_GUNS[tonumber(which) or 1] or STM_GUNS[1]
+    local item, ammo, count = gun.item, gun.ammo, gun.count
+
+    -- Same formula as the trader: config cost * MCM multiplier
+    local price = csp_empl_mcm_price(gun)
+    local money = 0
+    pcall(function()
+        if db and db.actor then money = db.actor:money() or 0 end
+    end)
+    if money < price then
+        csp_empl_notify(T("ui_mcm_csp_empl_no_money",
+            "Not enough money to buy this emplacement."))
+        return false
+    end
+    if price > 0 then
+        pcall(function() db.actor:give_money(-1 * price) end)
+    end
+
+    -- make sure the item is known to STM_MGR before it can be hovered/used
+    pcall(csp_empl_register_items)
+
+    local ok = false
+    pcall(function()
+        STM_MGR:give_item(item, 1)
+        ok = true
+    end)
+    if not ok then
+        -- Fall back to a plain spawn if the manager call failed for any reason.
+        pcall(function()
+            alife_create_item(item, db.actor)
+            ok = true
+        end)
+    end
+    if not ok then
+        if price > 0 then
+            pcall(function() db.actor:give_money(price) end)
+        end
+        csp_empl_notify(T("ui_mcm_csp_empl_fail", "Could not create the emplacement item."))
+        return false
+    end
+
+    pcall(function()
+        alife_create_item(ammo, db.actor, { ammo = count })
+    end)
+
+    -- only %s: strformat() in this build does not expand %d
+    log(strformat("emplacement item given to the player (%s x1, %s x%s)",
+        item, ammo, tostring(count)))
+    csp_empl_notify(T("ui_mcm_csp_empl_given", "Deploy item added to your inventory. Aim and place it."))
+    return true
+end
+
+--[[----------------------------------------------------------------------------
+    Notifications
+----------------------------------------------------------------------------]]
+
+function csp_empl_notify(text)
+    pcall(function()
+        if news_manager and news_manager.send_tip then
+            news_manager.send_tip(db.actor, text, nil, nil, 8000)
+        end
+    end)
+end
+
+--[[----------------------------------------------------------------------------
+    Crewing the deployed guns
+----------------------------------------------------------------------------]]
+
+-- Safe object lookup by id: a stored reference can be destroyed under us, and
+-- touching a destroyed game_object throws "you are trying to use a destroyed
+-- object" (which the BusyHands mod then logs as a runtime error).
+function csp_empl_obj(id)
+    if not id then return nil end
+    local o = nil
+    pcall(function()
+        if level and level.object_by_id then o = level.object_by_id(id) end
+        if not o and db.storage[id] then o = db.storage[id].object end
+    end)
+    return o
+end
+
+-- Whose gun is this? nil = free. GT's binder knows its own user.
+local function owner_of(obj)
+    local owner = nil
+    pcall(function()
+        local mgr = obj:binded_object()
+        if mgr and mgr.GetOwner then owner = mgr:GetOwner() end
+    end)
+    return owner
+end
+
+-- A db.storage entry can hold a DESTROYED object (the npc was removed, the id
+-- was reused). Touching one throws "you are trying to use a destroyed object"
+-- and the BusyHands mod logs every such error, so every sweep over db.storage
+-- goes through this filter first. level.object_by_id() is the cheap and
+-- authoritative "does this object still exist" test.
+local function live_obj(id, o)
+    if not (id and o) then return nil end
+    local ok = false
+    pcall(function() ok = (level.object_by_id(id) ~= nil) end)
+    if not ok then return nil end
+    return o
+end
+
+-- Send a stalker to the gun. GT's binder takes over from there (it aims, fires,
+-- tracks enemies); we only decide WHO sits down and when they get up.
+--
+-- Three things have to happen for the gun to actually TRACK and FIRE, and they
+-- are exactly what GT's own scheme (emplacement_beh_main) does before attaching:
+--   1) the npc must be in DANGER mental state -- the binder's WeaponUpdate only
+--      looks for enemies while the user is in combat posture;
+--   2) he must be in the unarmed stance (assault_no_wpn) with the rifle on his
+--      back -- attaching while he still holds a weapon leaves the gun with no
+--      "user", so it never turns and never fires (this was the bug: the stalker
+--      sat down but the barrel stayed still);
+--   3) only then attach.
+-- Returns: ok, waiting. "waiting" means "nothing is wrong, call me again next
+-- tick" -- the stalker is still lowering his rifle.
+-- GUNNER STATE LOCK ---------------------------------------------------------
+-- Why the gunners twitched and kept the rifle in their hands.
+--
+-- A stalker we put on a gun keeps his OWN logic scheme (walker / camper / smart
+-- terrain job). Every update that scheme calls state_mgr.set_state(...) with ITS
+-- state -- usually one that wants the weapon drawn and a different animation --
+-- and we call it back with "assault_no_wpn". Two writers, one state machine: the
+-- animation restarts over and over (twitching, worst on the seated M2A1) and the
+-- rifle flips between hand and back. A save reload makes it worse: the state
+-- machine is rebuilt, the scheme picks the weapon up again.
+--
+-- No amount of re-asserting our state fixes that, so we take the other writer
+-- out: state_mgr.set_state is wrapped once, and for an npc listed in
+-- `gunner_ids` every call is IGNORED unless it comes from gunner_set_state()
+-- below (flag gun_state_pass). Everybody else is passed through untouched.
+local gunner_ids = {}          -- npc id -> true: our gunner (seated or being prepared)
+local gun_state_pass = false
+local lock_blocked = 0
+
+local function install_state_lock()
+    if _G.__csp_gunner_state_lock then return end
+    if not (_G.state_mgr and state_mgr.set_state) then return end
+    local orig = state_mgr.set_state
+    state_mgr.set_state = function(npc, ...)
+        if (not gun_state_pass) and npc and next(gunner_ids) ~= nil then
+            local id = nil
+            pcall(function() id = npc:id() end)
+            if id and gunner_ids[id] then
+                lock_blocked = lock_blocked + 1
+                if lock_blocked <= 5 then
+                    local sn = select(1, ...)
+                    log(strformat("state lock: ignored set_state(%s) for gunner %s",
+                        tostring(sn), tostring(id)))
+                end
+                return
+            end
+        end
+        return orig(npc, ...)
+    end
+    _G.__csp_gunner_state_lock = true
+    log("gunner state lock installed")
+end
+
+-- The ONLY place in this file that may call state_mgr.set_state for a gunner.
+-- `look` = optional direction vector (look_dir), nil = plain stance.
+local function gunner_set_state(npc, look)
+    if not (_G.state_mgr and state_mgr.set_state) then return end
+    install_state_lock()
+    gun_state_pass = true
+    pcall(function()
+        state_mgr.set_state(npc, "assault_no_wpn", nil, nil,
+            look and { look_dir = look } or nil, { fast_set = true })
+    end)
+    gun_state_pass = false
+end
+
+-- npc id -> true once the "lower your rifle" state was requested. Re-requesting
+-- it every 2 s made a stalker who was slow to strap his weapon twitch in place
+-- (state_mgr restarts the animation, his own scheme pulls him back).
+local prepped = {}
+
+local function field_available(obj)
+    if not obj or XrrPeering or not _G.STM_MGR or STM_MGR:reserved(obj) then return false end
+    local id = obj:id()
+    local sid = get_object_story_id(id)
+    if sid and sid ~= "" then return false end
+    for other_id, other in pairs(db.emplacements or {}) do
+        if id ~= other_id and level.object_by_id(other_id) and not STM_MGR:retiring(other)
+            and (other_id < id or STM_MGR:reserved(other) or owner_of(other))
+            and other:position():distance_to_sqr(obj:position()) < 2.25 then return false end
+    end
+    return true
+end
+
+local function man_gun(npc, obj, waited)
+    if not field_available(obj) or owner_of(obj) or npc:get_attached_vehicle() then return false, false end
+    waited = waited or 0
+    -- 1) combat posture
+    pcall(function()
+        if npc:mental_state() ~= anim.danger then
+            npc:set_mental_state(anim.danger)
+        end
+    end)
+
+    -- 2) unarmed stance, weapon on the back (GT uses state_mgr for this).
+    --    Once per man; repeated only every 4th wait as a reminder.
+    local nid = nil
+    pcall(function() nid = npc:id() end)
+    if nid and prepped[nid] and (waited % 4) ~= 3 then
+        -- already asked, do not restart the animation
+    else
+      if nid then prepped[nid] = true end
+      pcall(function()
+        local dir = vector():sub(obj:position(), npc:position())
+        dir.y = 0
+        local look = (dir:magnitude() > 0.01) and dir:normalize() or nil
+        if nid then gunner_ids[nid] = true end   -- lock his scheme out from now on
+        gunner_set_state(npc, look)
+      end)
+    end
+
+    -- 3) wait until the rifle is actually on his back. GT's own scheme waits for
+    --    the same condition (emplacement_beh_main returns while the weapon is
+    --    still in hand), and attaching too early is what leaves the gun with no
+    --    user -- the stalker sits down, but the barrel never turns and the gun
+    --    never fires.
+    local ready = true
+    pcall(function()
+        if npc:active_item() and not npc:weapon_strapped() then
+            ready = false
+        end
+    end)
+    if not ready then
+        -- A stalker far from the player is animated slowly (or not at all), so he
+        -- may never finish strapping the rifle on his own. After the first
+        -- wait, strap it for him -- otherwise he stands there twitching until
+        -- the player walks up.
+        if waited >= 1 then
+            pcall(function()
+                local it = npc:active_item()
+                if it and object and object.strap then
+                    npc:set_item(object.strap, it)
+                end
+            end)
+        end
+        return false, true
+    end
+    if nid then prepped[nid] = nil end
+
+    -- 4) attach (through GT's helper when available: it also holds the npc's own
+    --    scheme off for 5 s, otherwise his walker scheme yanks him back off)
+    local ok = false
+    pcall(function()
+        local lg = _G.emplacement_logic
+        if lg and lg.emplacement_attach then
+            lg.emplacement_attach(npc, obj)
+        else
+            npc:attach_vehicle(obj)
+        end
+        ok = true
+    end)
+
+    return ok, false
+end
+
+-- HOLD: a seated gunner must not be MOVED by his own scheme. The log showed the
+-- walker/patrol scheme of every gunner calling set_state(walk) / set_state(patrol)
+-- all the time (blocked by the state lock since §48, see "state lock: ignored"),
+-- but the scheme also drives his movement directly: a man bolted to a gun whose
+-- scheme keeps telling him to walk somewhere is what shakes on screen, worst on
+-- the seated M2A1 and the anti-air mount. movement_enabled(false) switches the
+-- engine's movement handling off for him; it is switched back on when he leaves.
+local function hold_gunner(npc, on)
+    pcall(function()
+        if npc and npc.movement_enabled then
+            npc:movement_enabled(not on)
+        end
+    end)
+end
+
+local function unman(npc)
+    hold_gunner(npc, false)
+    pcall(function()
+        if npc:get_attached_vehicle() then
+            local lg = _G.emplacement_logic
+            if lg and lg.emplacement_detach then
+                lg.emplacement_detach(npc, nil)
+            else
+                npc:detach_vehicle()
+            end
+        end
+    end)
+end
+
+-- Keep a gunner in combat posture for as long as he mans the gun: some schemes
+-- flip the mental state back to free/calm and the gun goes quiet.
+-- npc id -> time_global of the last direct strap (see keep_gunner_alert)
+local strap_last = {}
+local STRAP_EVERY_MS = 3000
+local STRAP_SLOW_MS  = 12000   -- after the stance tries are used up
+local STANCE_MAX_TRIES = 3
+local stance_tries = {}        -- npc id -> how many stance requests were made
+
+local function keep_gunner_alert(npc)
+    pcall(function()
+        if npc:mental_state() ~= anim.danger then
+            npc:set_mental_state(anim.danger)
+        end
+    end)
+    -- Weapon back on the shoulder, WITHOUT the state machine.
+    --
+    -- The attach survives a save/load, the "assault_no_wpn" stance does not: after
+    -- an autosave the gunner sits on the gun with his rifle in his hands.
+    -- Re-asserting the stance through state_mgr on every pass (an earlier fix)
+    -- restarted his animation every 2 s and made him twitch, and with no look_dir
+    -- it also threw away the heading set by face_home. So here we only strap the
+    -- weapon directly (npc:set_item(object.strap)) -- no animation restart -- and
+    -- at most once per STRAP_EVERY_MS. If it is already strapped this costs
+    -- nothing and changes nothing.
+    pcall(function()
+        local it = npc:active_item()
+        if it and not npc:weapon_strapped() then
+            local nid = npc:id()
+            local now = time_global()
+            local tries = stance_tries[nid] or 0
+            local gap = (tries < STANCE_MAX_TRIES) and STRAP_EVERY_MS or STRAP_SLOW_MS
+            if (not strap_last[nid]) or (now - strap_last[nid]) >= gap then
+                strap_last[nid] = now
+                -- Every state_mgr call restarts the animation, so the stance is
+                -- requested only STANCE_MAX_TRIES times per gunner (the lock keeps
+                -- his scheme from undoing it). After that only the silent direct
+                -- strap is repeated, slowly. A gunner whose rifle refuses to go
+                -- away must NOT be hit with a new animation every 3 s -- that was
+                -- a twitch of its own.
+                if tries < STANCE_MAX_TRIES then
+                    stance_tries[nid] = tries + 1
+                    gunner_set_state(npc, nil)
+                end
+                if object and object.strap then
+                    npc:set_item(object.strap, it)
+                end
+                -- diagnostics for the log: did the strap take?
+                if tries < 3 then
+                    local after = nil
+                    pcall(function() after = npc:weapon_strapped() end)
+                    log(strformat("gunner %s: weapon in hand, stance try %s, strapped now=%s",
+                        tostring(nid), tostring(tries + 1), tostring(after)))
+                end
+            end
+        end
+    end)
+end
+
+-- Nearest hostile (monster or stalker) around a point. Returns its id, or nil.
+--
+-- This is THE piece that makes the gun shoot. The binder asks
+-- STM_MGR:GetStmEnemy(npc), which reads db.storage[npc_id].beh.stm_enemy_id --
+-- a field normally written by GT's OWN scheme, in
+-- xr_conditions.emplacement_combat_ignore. A stalker we attached ourselves has
+-- no beh@emplacement scheme, so that field stays empty, GetEnemy() returns nil
+-- and the binder never even looks at the barrel: the gun sits silent and frozen.
+-- We therefore publish the enemy into the very same field (see publish_enemy).
+-- Is this a helicopter? Aircraft are neither stalkers nor monsters, so
+-- IsStalker()/IsMonster() both say no and the target search skipped them
+-- entirely -- that is why a machine gun never engaged an enemy helicopter.
+-- The game keeps its own registry of aircraft in db.heli.
+local function is_heli_object(id, o)
+    local res = false
+    pcall(function()
+        if db.heli and db.heli[id] then res = true end
+    end)
+    if res then return true end
+    -- fall back to the clsid check used elsewhere in the pack
+    pcall(function()
+        local c = o and o:clsid()
+        if c and clsid and (c == clsid.script_heli or c == clsid.helicopter) then
+            res = true
+        end
+    end)
+    return res
+end
+
+-- Can the mount actually BEAR on this target? Two things stop a machine gun:
+--   * DEAD ZONE -- a target right under the barrel cannot be engaged at all;
+--   * TRAVERSE LIMIT (lim_horz in the section) -- a target BEHIND the gunner
+--     leaves the turret fighting its stop forever: the gunner "hangs" and never
+--     fires, which is exactly the reported bug.
+-- Both are checked BEFORE a target is accepted, so a target the gun cannot
+-- reach is simply skipped instead of freezing the gun.
+local function gun_can_reach(gun, pos)
+    local ok = true
+    pcall(function()
+        if not (gun and pos) then return end
+        local gp = gun:position()
+        if not gp then return end
+        local d = gp:distance_to(pos)
+        if d < CREW_MIN_DIST then ok = false return end
+        if d > CREW_MAX_DIST then ok = false return end
+
+        local sec = gun:section()
+        local lim = sec and SYS_GetParam(0, sec, "lim_horz")
+        if lim and str_explode then
+            local t = str_explode(lim, ",")
+            local a1 = tonumber(t and t[1])
+            local a2 = tonumber(t and t[2])
+            if a1 and a2 then
+                local gd = gun:direction()
+                local td = vector():sub(pos, gp)
+                td.y = 0
+                if td:magnitude() > 0.01 then
+                    local ga = math.deg(gd:getH())
+                    local ta = math.deg(td:normalize():getH())
+                    -- signed difference in [-180, 180]
+                    local diff = (ta - ga + 180) % 360 - 180
+                    if diff < a1 or diff > a2 then ok = false end
+                end
+            end
+        end
+    end)
+    return ok
+end
+
+-- Is `o` an enemy OF `ref` (a stalker), by FACTION relations?
+--
+-- relation() is NOT usable here: in this build it returns a LEVEL and a neutral
+-- stalker and a real enemy both came back as 1, so neither "<= enemy" (own
+-- faction became the target) nor "< enemy" (nobody matched) is right.
+--
+-- Faction relations are what GT itself uses for its own targeting check
+-- (emplacement.script -> game_relations.is_factions_enemies). Mutants are always
+-- fair game.
+--
+-- NOTE: get_object_community() is called on the game_object DIRECTLY. Going
+-- through alife():object(o:id()) threw "alife():object(id) ! invalid id
+-- specified" every tick -- and those exceptions walked up through
+-- sim_squad_scripted/target_prior, spamming the log and breaking other mods.
+local function community_of(o)
+    local c = nil
+    pcall(function() c = get_object_community(o) end)
+    return c
+end
+
+-- 98.66: the player's companions (info "npcx_is_companion", set by the companion
+-- framework; the NPC Useful Idiots / Companions Are Always For You addons build on it)
+-- are never a target of a gun: only their FACTION may be hostile to the gunner's one.
+local function is_companion(o)
+    local r = false
+    pcall(function() r = (o ~= nil) and o:has_info("npcx_is_companion") == true end)
+    return r
+end
+
+local function is_hostile(ref, o)
+    local res = false
+    pcall(function()
+        if IsMonster(o) then
+            res = true
+            return
+        end
+        if not ref then return end
+        if is_companion(o) or is_companion(ref) then return end
+        local c_other = community_of(o)
+        local c_ref   = community_of(ref)
+        if not (c_other and c_ref) then return end
+        local r = nil
+        if game_relations and game_relations.is_factions_enemies then
+            r = game_relations.is_factions_enemies(c_other, c_ref)
+        end
+        -- IMPORTANT: this returns a NUMBER (an enmity coefficient) in this build,
+        -- not a boolean -- "== true" was always false, so nobody was ever a
+        -- target and the gunner kept walking off. Accept both shapes.
+        if type(r) == "number" then
+            res = (r > 0)
+        else
+            res = (r == true)
+        end
+    end)
+    return res
+end
+
+-- WHO may man a gun.
+-- Default: only stalkers of the PLAYER'S OWN faction (the loners when the player
+-- is a loner). MCM "csp/emplacement/empl_any_faction" ON = neutral and hostile
+-- factions may sit down too. Story characters and camp specialists are excluded
+-- in both modes (csp_npc_is_gun_protected).
+local function player_faction()
+    local c = nil
+    pcall(function() c = db.actor:character_community() end)
+    if (not c or c == "" or c == "actor") and alife_storage_manager then
+        pcall(function()
+            local st = alife_storage_manager.get_state()
+            if st and st.actor_community then c = st.actor_community
+            elseif st and st.player_community then c = st.player_community end
+        end)
+    end
+    c = string.lower(tostring(c or "stalker"))
+    if string.sub(c, 1, 6) == "actor_" then c = string.sub(c, 7) end
+    if c == "" or c == "actor" then c = "stalker" end
+    return c
+end
+
+local function any_faction_allowed()
+    local v = false
+    pcall(function()
+        if ui_mcm and ui_mcm.get then
+            v = ui_mcm.get("csp/emplacement/empl_any_faction")
+        end
+    end)
+    return v == true
+end
+
+local function same_faction(o, pf)
+    local c = community_of(o)
+    if not c then return false end
+    return string.lower(tostring(c)) == pf
+end
+
+-- Nothing to shoot: WHO is actually nearby and why is it not a target? Without
+-- this the only visible symptom is "the stalker walked off the gun", and the
+-- reason (too far / wrong faction / hidden) stays a guess.
+local function diagnose_no_target(npc, pos, rec)
+    rec.nt_n = (rec.nt_n or 0) + 1
+    if rec.nt_n > 4 then return end
+
+    local best, best_d, best_com = nil, nil, nil
+    local actor_id, self_id = nil, nil
+    pcall(function() actor_id = db.actor:id() end)
+    pcall(function() self_id = npc:id() end)
+    pcall(function()
+        for id, st in pairs(db.storage) do
+            local o = live_obj(id, st and st.object)
+            -- skip the player AND the gunner himself (he was showing up as his
+            -- own "nearest", which made the line useless)
+            if o and (id ~= 0) and (id ~= actor_id) and (id ~= self_id) then
+                -- TYPE FIRST, alive SECOND: db.storage also holds inventory
+                -- boxes and other non-creatures, and calling :alive() on one
+                -- throws "cannot access class member Alive!" (378k log lines).
+                local is_creature = false
+                pcall(function() is_creature = (IsMonster(o) or IsStalker(o)) end)
+                if not is_creature then is_creature = is_heli_object(id, o) end
+                if is_creature then
+                    local alive = false
+                    pcall(function() alive = o:alive() end)
+                    if alive then
+                        local p = nil
+                        pcall(function() p = o:position() end)
+                        if p then
+                            local dx, dz = p.x - pos.x, p.z - pos.z
+                            local d2 = dx * dx + dz * dz
+                            if (not best_d) or (d2 < best_d) then
+                                best, best_d = o, d2
+                                best_com = community_of(o)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    -- NOTE: only %s is used here -- strformat() in this build does not expand
+    -- %.0f / %d, which silently shifted every following argument.
+    local dist, host, is_mon = "none", "none", "none"
+    if best then
+        dist = best_d and string.format("%.0f", math.sqrt(best_d)) or "?"
+        host = tostring(is_hostile(npc, best))
+        pcall(function() is_mon = tostring(IsMonster(best)) end)
+    end
+    log(strformat("no-target npc=%s nearest=%s com=%s monster=%s dist=%s hostile=%s radius=%s",
+        tostring(self_id), tostring(best and best:id()), tostring(best_com),
+        is_mon, dist, host, tostring(CREW_ENEMY_R)))
+end
+
+-- Nearest hostile around a point, as seen BY THE SHOOTER. Returns its id or nil.
+--
+-- WHO is hostile is judged from the shooter's own relations (from_npc), NOT from
+-- the player's. That matters: db.storage[0] is the PLAYER, and asking
+-- "player:relation(player) <= enemy" answers true, so the player himself was
+-- being picked as the target -- the gun turned on its owner as soon as the real
+-- enemy died. Judging from the gunner, the player is a friend and never qualifies.
+--
+-- exclude_id -- the gunner himself; nobody already on a gun/vehicle qualifies
+-- (an operator is not a target); id 0 / AC_ID is the player and is skipped too.
+local function nearest_enemy_id(pos, exclude_id, from_npc, gun)
+    local best, best_d = nil, CREW_ENEMY_R * CREW_ENEMY_R
+    if not pos then return nil end
+    local ref = from_npc or db.actor
+    -- the player's own id (0 in this build, but ask rather than assume)
+    local actor_id = nil
+    pcall(function() actor_id = db.actor:id() end)
+    pcall(function()
+        for id, st in pairs(db.storage) do
+            local o = live_obj(id, st and st.object)
+            if o and (id ~= exclude_id) and (id ~= 0) and (id ~= actor_id) then
+                -- TYPE FIRST, alive SECOND: see diagnose_no_target -- a box
+                -- in db.storage would throw on :alive() every single pass
+                local is_creature = false
+                pcall(function() is_creature = (IsMonster(o) or IsStalker(o)) end)
+                -- aircraft count as targets too (see is_heli_object)
+                local heli = false
+                if not is_creature then heli = is_heli_object(id, o) end
+                local alive, busy = false, nil
+                if is_creature or heli then
+                    pcall(function()
+                        alive = o:alive()
+                        busy  = o:get_attached_vehicle()
+                    end)
+                end
+                -- anyone already sitting on a gun/vehicle is an operator, not a
+                -- target. The gunner himself is in db.storage too, and without
+                -- this the search happily returned HIM: the gun then aimed at its
+                -- own operator (barrel jittering, npc:see() always false, no fire).
+                -- (the type was already checked above: is_creature)
+                if alive and (not busy) then
+                    local p = nil
+                    pcall(function() p = o:position() end)
+                    if p then
+                        local dx, dz = p.x - pos.x, p.z - pos.z
+                        local d2 = dx * dx + dz * dz
+                        if d2 < best_d then
+                            -- the gun must be able to point at it at all: a target
+                            -- under the barrel or behind the traverse stop would
+                            -- otherwise lock the turret up (see gun_can_reach).
+                            -- AIRCRAFT are exempt: the horizontal-sector test is
+                            -- meaningless for something overhead (its ground
+                            -- bearing barely changes as it flies over), and the
+                            -- gun can elevate. Rejecting them here was why the
+                            -- gunner still ignored helicopters after the patch.
+                            local air = false
+                            pcall(function() air = is_heli_object(id, o) end)
+                            -- OUR OWN helicopter is never a target. The log showed
+                            -- every gunner locked on the camp helicopter (id of
+                            -- "heli combat instance patched"): they tracked it
+                            -- across the sky, turning and re-facing non-stop --
+                            -- that was the violent twitching. The hire module owns
+                            -- the answer: csp_npc_is_enemy() says false for the
+                            -- camp heli (and for protected staff), true for a
+                            -- foreign aircraft.
+                            local own_heli = false
+                            if air then
+                                local foe = true
+                                pcall(function()
+                                    local hire = _G.camp_specialists_hire
+                                    if hire and hire.csp_npc_is_enemy then
+                                        foe = hire.csp_npc_is_enemy(o, nil)
+                                    end
+                                end)
+                                if not foe then own_heli = true end
+                            end
+                            local reach_ok = true
+                            if not air then reach_ok = gun_can_reach(gun, p) end
+                            -- LINE OF SIGHT: a gunner must not shoot through
+                            -- walls. This search only looked at distance and
+                            -- bearing, so the gun happily took a target behind a
+                            -- building and fired at the wall. npc:see() is the
+                            -- engine's own perception check (it accounts for
+                            -- geometry, not just range).
+                            --
+                            -- Aircraft are exempt: they have no perception at
+                            -- all, see() is always false for them, which is why
+                            -- the heli patch exists in the first place.
+                            local can_see = true
+                            if not air then
+                                local watcher = from_npc
+                                if watcher then
+                                    pcall(function() can_see = watcher:see(o) end)
+                                end
+                            end
+                            if (not own_heli) and is_hostile(ref, o) and reach_ok and can_see then
+                                best, best_d = id, d2
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    return best
+end
+
+-- Publish the target into db.storage[npc].beh.stm_enemy_id -- the exact field
+-- GT's binder reads. Also flags him as "in combat" so the binder keeps the
+-- enemy instead of dropping it on the next pass. Returns the enemy id or nil.
+-- npc id -> { eid, t }: whom the gunner was last turned towards, and when
+local enemy_face = {}
+local FACE_ENEMY_TOL_DEG  = 35
+local FACE_ENEMY_EVERY_MS = 3000
+
+local function publish_enemy(npc, gun, pos)
+    local oid = nil
+    pcall(function() oid = npc:id() end)
+    if not oid then return nil end
+    -- exclude the gunner himself, and judge hostility from HIS relations: the
+    -- player must never become the target (see nearest_enemy_id)
+    local eid = nearest_enemy_id(pos, oid, npc, gun)
+    pcall(function()
+        local st = db.storage[oid]
+        if not st then return end
+        st.beh = st.beh or {}
+        st.beh.stm_enemy_id = eid
+        st.beh.stm_is_enemy = (eid ~= nil)
+    end)
+
+    -- FACE THE TARGET. The binder refuses to open fire while
+    -- npc:see(ene) is false, and "see" depends on where the npc is looking.
+    -- GT's own scheme turns the gunner towards the gun (look_dir = gun), and for
+    -- a scheme-driven npc the combat AI keeps re-facing him at his enemy. Our
+    -- stalkers have no combat AI, so without this they stare straight ahead and
+    -- the gun never fires. Turning them at the enemy fixes that.
+    -- NOTE: npc:set_desired_direction() is a RESET (called with no argument
+    -- everywhere in this pack) -- it does not set a direction, so the stance's
+    -- look_dir is the tool that actually works.
+    if eid then
+        pcall(function()
+            local ene = csp_empl_obj(eid)
+            local ep = ene and ene:position()
+            local np = npc:position()
+            if ep and np then
+                local d = vector():sub(ep, np)
+                d.y = 0
+                if d:magnitude() > 0.01 then
+                    local look = d:normalize()
+                    -- Do NOT call state_mgr every pass: each call restarts the
+                    -- animation and the gunner twitches. Turn him only when the
+                    -- target is new, or he is looking clearly away from it
+                    -- (> FACE_ENEMY_TOL_DEG) and at least FACE_ENEMY_EVERY_MS
+                    -- passed since the last turn.
+                    local now = time_global()
+                    local fs = enemy_face[oid]
+                    local need = (not fs) or fs.eid ~= eid
+                    if not need and (now - fs.t) >= FACE_ENEMY_EVERY_MS then
+                        local nd = npc:direction()
+                        if nd then
+                            local cur = vector():set(nd.x, 0, nd.z)
+                            if cur:magnitude() > 0.01 then
+                                cur:normalize()
+                                local dot = cur.x * look.x + cur.z * look.z
+                                if dot > 1 then dot = 1 elseif dot < -1 then dot = -1 end
+                                if math.deg(math.acos(dot)) > FACE_ENEMY_TOL_DEG then
+                                    need = true
+                                end
+                            end
+                        end
+                    end
+                    if need then
+                        enemy_face[oid] = { eid = eid, t = now }
+                        gunner_set_state(npc, look)
+                    end
+                end
+            end
+        end)
+    end
+
+    return eid
+end
+
+-- FACE HOME. With no enemy around the gunner should stand the way the gun was
+-- placed: looking along the gun's own direction. After a save reload the state
+-- machine is empty, so the gunner keeps whatever heading the engine gave him
+-- and looks the wrong way; after a fight he keeps staring where the enemy was.
+-- `force` skips the "already facing that way" test (used right after a load).
+local FACE_HOME_EVERY_MS = 3000
+local FACE_HOME_TRIES    = 2      -- one-shot turns; the 2nd covers "logic re-init after load"
+
+-- Turn the gunner along the gun ONCE (plus one retry). No periodic re-check: an
+-- earlier version compared npc:direction() with the gun every 3 s, but a seated
+-- gunner's body heading never matches exactly, so it kept firing state_mgr and the
+-- gunner twitched. rec.face_left is armed on: reload (reclaim), fresh manning, and
+-- the end of a fight.
+local function face_home(npc, gun, rec, now)
+    if not rec.face_left or rec.face_left <= 0 then return end
+    if rec.face_next and now < rec.face_next then return end
+    rec.face_next = now + FACE_HOME_EVERY_MS
+    rec.face_left = rec.face_left - 1
+    pcall(function()
+        -- Plain stance, NO look_dir. A seated gunner's body is held by the gun;
+        -- a look_dir makes state_mgr try to turn a body that cannot turn, every
+        -- update -- that was the twitching of the seated M2A1 gunner. Passing no
+        -- look_dir also clears a stale one (the last enemy's bearing), so he goes
+        -- back to sitting the way the gun was placed.
+        gunner_set_state(npc, nil)
+    end)
+end
+
+-- Why is he not firing? The binder needs, in this order: an enemy from
+-- GetEnemy(), npc:see(enemy), and the barrel within 2 m of the target
+-- (WeaponOnTarget). Logged a few times per gun so the log tells us which gate
+-- is closed instead of guessing.
+local function diagnose_gunner(npc, gun, eid, rec)
+    rec.diag_n = (rec.diag_n or 0) + 1
+    if rec.diag_n > 6 then return end
+    if rec.diag_n ~= 1 and (rec.diag_n % 3) ~= 0 then return end
+
+    local see, on_target, owner_ok = nil, nil, nil
+    local mgr = nil
+    pcall(function() mgr = gun:binded_object() end)
+    local ene = eid and csp_empl_obj(eid)
+    pcall(function()
+        if ene then see = npc:see(ene) end
+    end)
+    pcall(function()
+        if mgr and mgr.WeaponOnTarget and ene then
+            on_target = mgr:WeaponOnTarget(ene:center())
+        end
+    end)
+    pcall(function()
+        local ow = mgr and mgr.GetOwner and mgr:GetOwner()
+        owner_ok = (ow ~= nil) and (ow:id() == npc:id())
+    end)
+    -- Relations are logged too: if the gunner himself shows up as the "enemy",
+    -- these numbers say why (enemy = -10000, friend = +10000 in this build).
+    --
+    -- NOT for aircraft: relation() walks into GetRelationType, which a
+    -- helicopter game_object simply does not have -- calling it threw
+    -- "cannot access class member GetRelationType!" on every pass.
+    local rel_npc, rel_ene = nil, nil
+    local heli = false
+    pcall(function() heli = is_heli_object(eid, ene) end)
+    pcall(function() rel_npc = npc:relation(db.actor) end)
+    if not heli then
+        pcall(function() if ene then rel_ene = ene:relation(db.actor) end end)
+    end
+    -- For aircraft also log whether the npc can "see" it at all: see() needs an
+    -- entity with perception, and a helicopter is plain game_object -- this is
+    -- what we need to know to work around GT's see() gate.
+    local vis = nil
+    if heli then
+        pcall(function() vis = npc:isVisible(ene) end)
+    end
+    -- For aircraft also log the raw geometry: where the gun is, where the target
+    -- is, where the barrel points, and where the gun's own aim point ends up.
+    -- WeaponOnTarget compares that aim point with the target, so if the barrel
+    -- never turns these numbers say so directly.
+    local geo = ""
+    if heli then
+        pcall(function()
+            local gp  = mgr and mgr.GetFirePos and mgr:GetFirePos()
+            local gd  = mgr and mgr.GetFireDir and mgr:GetFireDir()
+            local cp  = ene and ene:center()
+            local ep  = ene and ene:position()
+            local f = function(v)
+                if not v then return "nil" end
+                return string.format("(%.0f,%.0f,%.0f)", v.x, v.y, v.z)
+            end
+            geo = " firePos=" .. f(gp) .. " fireDir=" .. f(gd)
+               .. " center=" .. f(cp) .. " tgtPos=" .. f(ep)
+        end)
+    end
+    -- game_object.enemy is logged too: relation() returns a LEVEL, not the
+    -- -10000/+10000 scale, and the comparison must be STRICTLY less than this
+    -- value (GT does the same). Printing it removes all guesswork next time.
+    log(strformat("diag npc=%s enemy=%s heli=%s see=%s visible=%s onTarget=%s owner=%s rel_npc=%s rel_ene=%s go_enemy=%s%s",
+        tostring(npc:id()), tostring(eid), tostring(heli), tostring(see),
+        tostring(vis), tostring(on_target), tostring(owner_ok),
+        tostring(rel_npc), tostring(rel_ene),
+        tostring(game_object and game_object.enemy), geo))
+end
+
+-- Bookkeeping: gun_id -> { npc_id, idle_since }
+-- RE-SEAT after a load. attach_vehicle survives a save, the stance does not, and
+-- a SEATED man cannot play the "rifle on the back" animation at all (the vehicle
+-- owns his animation; log: "weapon in hand, stance try 1..3, strapped now=false"
+-- x3 for every gunner). The fresh-manning flow works because the rifle is put
+-- away BEFORE he sits down. So after a load a gunner who still holds his rifle is
+-- stood up once and put through that same flow: unman -> assault_no_wpn -> wait
+-- for weapon_strapped -> attach. `reseated` makes it happen once per load.
+local function needs_reseat(rec, npc)
+    if not rec.reclaimed or rec.reseated then return false end
+    local armed = false
+    pcall(function()
+        local it = npc:active_item()
+        armed = (it ~= nil) and (not npc:weapon_strapped())
+    end)
+    return armed
+end
+
+local crews = {}
+-- gun_id -> { npc_id, since }: a stalker already sent to a gun (still lowering
+-- his rifle / walking over). Kept so the same man is picked again next tick
+-- instead of the assignment being reshuffled every 2 s.
+local pending = {}
+local PENDING_MS = 20000
+-- npc id -> time_global until which he is not picked again (he failed to sit)
+local bad_until = {}
+local BAD_MS = 60000
+
+-- Rebuild the set the state lock looks at (see "GUNNER STATE LOCK"): everyone
+-- seated on a gun, plus the ones on their way to one.
+local function refresh_gunner_ids()
+    for k in pairs(gunner_ids) do gunner_ids[k] = nil end
+    for _, rec in pairs(crews) do
+        if rec and rec.npc_id then gunner_ids[rec.npc_id] = true end
+    end
+    for _, pd in pairs(pending) do
+        if pd and pd.npc_id then gunner_ids[pd.npc_id] = true end
+    end
+end
+
+-- Diagnostics for the early exits of the crew pass: without these the only
+-- visible symptom is "the stalkers do not sit down", with no clue which gate
+-- stopped us. Capped so it cannot flood the log.
+local diag_exit_n = 0
+local function diag_exit(msg)
+    diag_exit_n = diag_exit_n + 1
+    if diag_exit_n <= 6 then log(msg) end
+end
+
+function csp_empl_crew_tick(now)
+    if XrrPeering or level.name()=="l01_escape" then return end
+    if not CREW_ENABLE then
+        diag_exit("crew tick: auto-crew is OFF (MCM button)")
+        return
+    end
+    if not csp_empl_available() then
+        diag_exit(strformat("crew tick: GT Emplacement not available (STM_MGR=%s, emplacements=%s)",
+            tostring(_G.STM_MGR ~= nil), tostring(db and db.emplacements ~= nil)))
+        return
+    end
+    now = now or (time_global and time_global() or 0)
+
+    -- BLOWOUT / PSI-STORM: everyone drops what he is doing and runs for cover.
+    -- We hold the gunner on the gun (attach_vehicle + forced danger state), so
+    -- his own AI cannot leave on its own -- release him here and man nothing
+    -- until it is over. Normal crewing resumes automatically on the next pass.
+    if is_blowout() then
+        for gun_id, rec in pairs(crews) do
+            local npc = csp_empl_obj(rec.npc_id)
+            if npc then unman(npc) end
+            crews[gun_id] = nil
+        end
+        diag_exit("crew tick: blowout in progress - gunners released to cover")
+        return
+    end
+
+    -- pick up guns that are already manned (mainly after a save reload, when our
+    -- in-memory `crews` table was lost but the stalkers are still attached)
+    pcall(csp_empl_reclaim_gunners)
+    pcall(install_state_lock)
+    refresh_gunner_ids()
+
+    -- 1) look after the guns we already manned
+    local allow_any = any_faction_allowed()
+    local pf_now = player_faction()
+    for gun_id, rec in pairs(crews) do
+        local npc = csp_empl_obj(rec.npc_id)
+        local gun = csp_empl_obj(gun_id)
+        local drop = false
+        if not npc or not gun then
+            drop = true
+        elseif not npc:alive() then
+            drop = true
+        elseif not field_available(gun) then
+            local mounted=npc:get_attached_vehicle()
+            if mounted and mounted:id()==gun_id then unman(npc) end
+            drop=true
+        elseif (not rec.reclaimed) and (not allow_any) and (not same_faction(npc, pf_now)) then
+            -- the faction rule changed (or he was seated under the old rule)
+            unman(npc)
+            drop = true
+            log(strformat("gun %s: gunner is not of the player's faction, released", tostring(gun_id)))
+        elseif npc:get_attached_vehicle() == nil then
+            -- His own scheme pulled him off the gun (walker/combat behaviour
+            -- takes over -- GT only pins the npc's scheme for 5 s in
+            -- emplacement_attach, and our stalkers have no beh@emplacement at
+            -- all). In a fight this repeats, and simply giving up leaves the
+            -- post empty exactly when it matters most. Put him back, but give up
+            -- after a few tries so a genuinely stuck npc cannot loop forever.
+            rec.reman = (rec.reman or 0) + 1
+            local ok_man = false
+            if rec.reman <= CREW_REMAN_MAX then
+                ok_man = man_gun(npc, gun)
+            end
+            if ok_man then
+                rec.idle_since = nil
+                rec.held = true
+                hold_gunner(npc, true)
+                keep_gunner_alert(npc)
+                local p = gun:position()
+                if p then pcall(publish_enemy, npc, gun, p) end
+                if rec.reman <= 3 then
+                    log(strformat("gun %s: gunner got up, put back on post (try %s)",
+                        tostring(gun_id), tostring(rec.reman)))
+                end
+            else
+                drop = true
+            end
+        elseif needs_reseat(rec, npc) then
+            rec.reseated = true
+            unman(npc)
+            pending[gun_id] = { npc_id = rec.npc_id, since = now, waits = 0, reseat = true }
+            drop = true
+            log(strformat("gun %s: gunner %s has his rifle in hand after the load, re-seating him",
+                tostring(gun_id), tostring(rec.npc_id)))
+        else
+            if not rec.held then
+                rec.held = true
+                hold_gunner(npc, true)
+            end
+            -- keep him in combat posture: if his mental state drops back to
+            -- calm/free the binder stops looking for enemies and the gun goes
+            -- silent again
+            keep_gunner_alert(npc)
+
+            -- DIAGNOSTIC: the binder's WeaponUpdate does nothing unless
+            -- self.stm:GetOwner() returns the npc. If our stalker sits on the
+            -- gun but the gun reports no owner, the attach did not take and the
+            -- barrel will never turn. Logged once per gun.
+            local ow = owner_of(gun)
+            local oid = nil
+            pcall(function() oid = ow and ow:id() end)
+            if oid ~= rec.npc_id then
+                rec.owner_warned = (rec.owner_warned or 0) + 1
+                if rec.owner_warned <= 3 then
+                    log(strformat("WARNING gun %s has npc %s attached but GetOwner()=%s",
+                        tostring(gun_id), tostring(rec.npc_id), tostring(oid)))
+                end
+            end
+
+            local p = gun:position()
+            -- Publish the current target for the binder (see publish_enemy) and
+            -- use the result to decide whether the fight is still on.
+            local eid = nil
+            if p then eid = publish_enemy(npc, gun, p) end
+            if eid then
+                rec.idle_since = nil
+                rec.face_next = nil
+                rec.face_left = nil
+                rec.had_target = true
+                diagnose_gunner(npc, gun, eid, rec)
+            else
+                if p then diagnose_no_target(npc, p, rec) end
+                -- nothing to shoot at: stand the way the gun was placed. The
+                -- first pass after a load (rec.reclaimed) is forced.
+                if rec.had_target then
+                    rec.had_target = nil
+                    rec.face_left = FACE_HOME_TRIES   -- fight over: go back home
+                    rec.face_next = nil
+                elseif rec.face_left == nil and not rec.faced_once then
+                    rec.faced_once = true             -- first quiet pass (e.g. after load)
+                    rec.face_left = FACE_HOME_TRIES
+                end
+                face_home(npc, gun, rec, now)
+                -- GUARD DUTY: he keeps the gun. Only an explicit CREW_IDLE_MS > 0
+                -- makes him stand up after a quiet spell (old behaviour).
+                if CREW_IDLE_MS > 0 then
+                    rec.idle_since = rec.idle_since or now
+                    if (now - rec.idle_since) > CREW_IDLE_MS then
+                        unman(npc)
+                        drop = true
+                        log("crew released from gun " .. tostring(gun_id))
+                    end
+                end
+            end
+        end
+        if drop then
+            if npc and not rec.reseated then hold_gunner(npc, false) end
+            crews[gun_id] = nil
+        end
+    end
+
+    -- 2) man the free guns while there is a fight going on.
+    local manned = 0
+    for _ in pairs(crews) do manned = manned + 1 end
+    if manned >= CREW_MAX then return end
+
+    -- Collect the free guns first, then do ONE sweep over db.storage that both
+    -- spots the enemies threatening them and ranks the friendly stalkers near
+    -- each one. (A per-gun sweep would walk thousands of storage entries once
+    -- per gun, every 2 s.)
+    local free, nfree = {}, 0
+    -- never touch the gun the PLAYER is sitting on. GetOwner() may not report the
+    -- actor, and without this check the crew pass could consider the player's gun
+    -- "free" and attach a stalker to it -- which kicks the player off.
+    local player_gun_id = nil
+    pcall(function()
+        local pv = db.actor:get_attached_vehicle()
+        if pv then player_gun_id = pv:id() end
+    end)
+    for gun_id, gun in pairs(db.emplacements or {}) do
+        -- ONLY our own guns. The pack ships 13 pre-placed emplacements that
+        -- belong to the LEVEL, not to the player (emplacement_esc_1 ... _ae1_1,
+        -- see GT's configs/scripts/stm_emplacement_logic.ltx). They carry a
+        -- story_id and their own beh@emplacement scheme with its own faction
+        -- gate (emplacement_smart_defender). Taking one over is what put a
+        -- Loner of the player's faction on the Duty checkpoint gun in the Bar.
+        --
+        -- A gun the player deploys has NO story_id, so that is the marker.
+        local is_story = false
+        pcall(function()
+            local sid = get_object_story_id(gun_id)
+            if sid and sid ~= "" then is_story = true end
+        end)
+        if (not is_story) and (not crews[gun_id]) and field_available(gun) and (gun_id ~= player_gun_id)
+           and (manned + nfree) < CREW_MAX then
+            if not owner_of(gun) then
+                local p = nil
+                pcall(function() p = gun:position() end)
+                if p then
+                    nfree = nfree + 1
+                    free[nfree] = { id = gun_id, obj = gun, pos = p, threat = false }
+                end
+            end
+        end
+    end
+    if nfree == 0 then
+        -- WHY is there nothing to man? Count the guns and show who holds them.
+        local total, occ, owners = 0, 0, {}
+        pcall(function()
+            for gid, g in pairs(db.emplacements or {}) do
+                total = total + 1
+                local ow = owner_of(g)
+                if ow then
+                    occ = occ + 1
+                    local oid = nil
+                    pcall(function() oid = ow:id() end)
+                    owners[#owners + 1] = tostring(gid) .. "->" .. tostring(oid)
+                end
+            end
+        end)
+        diag_exit(strformat("crew tick: no free gun (total=%s occupied=%s playerGun=%s owners=%s)",
+            tostring(total), tostring(occ), tostring(player_gun_id),
+            table.concat(owners, " ")))
+        return
+    end
+
+    local er2 = CREW_ENEMY_R * CREW_ENEMY_R
+    local cr2 = CREW_RADIUS * CREW_RADIUS
+    local cand = {}
+
+    -- forget stale/obsolete "sent to gun" entries
+    for gid, pd in pairs(pending) do
+        local still_free = false
+        for i = 1, nfree do
+            if free[i].id == gid then still_free = true break end
+        end
+        local keep_reseat = pd.reseat and (now - (pd.since or 0)) < 8000
+        if ((not still_free) and not keep_reseat) or (now - (pd.since or 0)) > PENDING_MS then
+            if still_free and pd.npc_id then
+                -- he had PENDING_MS to get ready and did not: try someone else
+                bad_until[pd.npc_id] = now + BAD_MS
+                prepped[pd.npc_id] = nil
+            end
+            pending[gid] = nil
+        end
+    end
+
+    -- Everyone already on a gun is out of the pool.
+    local taken = {}
+    for _, rec in pairs(crews) do
+        if rec.npc_id then taken[rec.npc_id] = true end
+    end
+
+    -- PASS A: one sweep over db.storage. Spots the enemies threatening the free
+    -- guns and collects EVERY eligible friendly stalker (id, obj, position).
+    local pool, npool = {}, 0
+    local pend_npc = {}
+    for _, pd in pairs(pending) do
+        if pd and pd.npc_id then pend_npc[pd.npc_id] = true end
+    end
+    local allow_any = any_faction_allowed()
+    local pf_now = player_faction()
+    pcall(function()
+        local actor_id = nil
+        pcall(function() actor_id = db.actor:id() end)
+        for id, st in pairs(db.storage) do
+            local o = live_obj(id, st and st.object)
+            if o and id ~= 0 and id ~= actor_id and not taken[id]
+               and not (bad_until[id] and bad_until[id] > now) then
+                local p = nil
+                pcall(function() p = o:position() end)
+                if p then
+                    local is_mon = IsMonster(o)
+                    local is_st  = (not is_mon) and IsStalker(o)
+                    if is_mon or is_st then
+                        local busy_any = nil
+                        pcall(function() busy_any = o:get_attached_vehicle() end)
+                        if busy_any and not pend_npc[id] then is_mon, is_st = false, false end
+                    end
+                    if is_mon or is_st then
+                        -- threat check (enemy near any free gun)
+                        for i = 1, nfree do
+                            local f = free[i]
+                            if not f.threat then
+                                local dx, dz = p.x - f.pos.x, p.z - f.pos.z
+                                if dx * dx + dz * dz <= er2 and is_hostile(db.actor, o) then
+                                    f.threat = true
+                                end
+                            end
+                        end
+                        if is_st then
+                            local alive = false
+                            pcall(function() alive = o:alive() end)
+                            if alive then
+                                -- faction rule (see any_faction_allowed)
+                                local fr = allow_any or same_faction(o, pf_now)
+                                -- Story characters and camp specialists (trader,
+                                -- barman, medic, tech...) are never used. Guards
+                                -- and hunters ARE (csp_npc_is_gun_protected).
+                                local prot = false
+                                pcall(function()
+                                    local hire = _G.camp_specialists_hire
+                                    if hire and hire.csp_npc_is_gun_protected then
+                                        prot = hire.csp_npc_is_gun_protected(o)
+                                    elseif hire and hire.csp_npc_is_protected then
+                                        prot = hire.csp_npc_is_protected(o)
+                                    end
+                                end)
+                                if fr and not prot and not o:get_attached_vehicle() then
+                                    npool = npool + 1
+                                    pool[npool] = { id = id, obj = o, pos = p }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    -- PASS B: global assignment. Every (gun, stalker) pair within CREW_RADIUS is
+    -- ranked by distance and handed out greedily, closest first, each stalker to
+    -- ONE gun and each gun to ONE stalker. (The old code kept only the single
+    -- nearest stalker per gun and let that same man be the candidate for every
+    -- gun -- so he took one and the remaining guns stayed empty.) Pairs already
+    -- in `pending` are ranked first so an assignment is not reshuffled each tick.
+    local pairs_list, np = {}, 0
+    for i = 1, nfree do
+        local f = free[i]
+        for j = 1, npool do
+            local c = pool[j]
+            local dx, dz = c.pos.x - f.pos.x, c.pos.z - f.pos.z
+            local d2 = dx * dx + dz * dz
+            if d2 <= cr2 then
+                local rank = d2
+                if pending[f.id] and pending[f.id].npc_id == c.id then rank = -1 end
+                np = np + 1
+                pairs_list[np] = { gi = i, pj = j, rank = rank }
+            end
+        end
+    end
+    table.sort(pairs_list, function(x, y) return x.rank < y.rank end)
+    local gun_done, npc_done = {}, {}
+    for k = 1, np do
+        local pr = pairs_list[k]
+        if not gun_done[pr.gi] and not npc_done[pr.pj] then
+            gun_done[pr.gi] = true
+            npc_done[pr.pj] = true
+            cand[pr.gi] = { npc = pool[pr.pj].obj }
+        end
+    end
+
+    for i = 1, nfree do
+        if manned >= CREW_MAX then break end
+        local f, c = free[i], cand[i]
+        -- GUARD DUTY: by default the gun gets manned even with no enemies around
+        -- (a post, not a battle station). CREW_NEED_ENEMY = true restores the old
+        -- "only while under threat" rule.
+        if c and (f.threat or not CREW_NEED_ENEMY) then
+            local pd0 = pending[f.id]
+            local cid0 = nil
+            pcall(function() cid0 = c.npc:id() end)
+            local waits0 = (pd0 and pd0.npc_id == cid0) and (pd0.waits or 0) or 0
+            local ok_man, waiting = man_gun(c.npc, f.obj, waits0)
+            if ok_man then
+                crews[f.id] = { npc_id = c.npc:id() }
+                pending[f.id] = nil
+                refresh_gunner_ids()
+                crews[f.id].held = true
+                hold_gunner(c.npc, true)
+                crews[f.id].face_left = FACE_HOME_TRIES
+                pcall(face_home, c.npc, f.obj, crews[f.id], now)
+                manned = manned + 1
+                -- publish the target immediately: without this field the binder
+                -- has nothing to aim at and the gun stays frozen (see publish_enemy)
+                pcall(publish_enemy, c.npc, f.obj, f.pos)
+                local nm = "?"
+                pcall(function() nm = c.npc:name() end)
+                log(strformat("emplacement %s manned by %s", tostring(f.id), nm))
+            elseif waiting then
+                local wid = nil
+                pcall(function() wid = c.npc:id() end)
+                if wid then
+                    local pd = pending[f.id]
+                    if pd and pd.npc_id == wid then
+                        -- keep original `since` so the entry can expire
+                        pd.waits = (pd.waits or 0) + 1
+                    else
+                        pending[f.id] = { npc_id = wid, since = now, waits = 1 }
+                    end
+                end
+            elseif not waiting then
+                pending[f.id] = nil
+                -- a real failure (not just "he is still lowering his rifle")
+                local nid = nil
+                pcall(function() nid = c.npc:id() end)
+                log(strformat("FAILED to attach npc %s to gun %s",
+                    tostring(nid), tostring(f.id)))
+            end
+        end
+    end
+end
+
+-- After a SAVE RELOAD our `crews` table is empty again (it only lives in memory),
+-- while the stalkers we put on the guns are still attached -- their attach_vehicle
+-- state IS saved. The crew pass then sees "no free gun" and never looks after
+-- them: no enemy gets published, so the gun sits silent (that was the "gunner
+-- does not shoot after loading a save" report).
+--
+-- Reclaim: any gun that already has a stalker owner goes back into `crews`, so
+-- the normal pass resumes looking after him. The player is skipped -- his gun is
+-- not ours to manage.
+function csp_empl_reclaim_gunners()
+    local n = 0
+    pcall(function()
+        local actor_id = nil
+        pcall(function() actor_id = db.actor:id() end)
+        for gun_id, gun in pairs(db.emplacements or {}) do
+            -- Level-owned guns (story_id) are NOT ours to look after: their
+            -- gunner belongs to GT's own scheme (beh@emplacement), which has
+            -- its own faction gate. Adopting him here would make our pass
+            -- posture/publish targets for a stranger on a Duty post.
+            local is_story = false
+            pcall(function()
+                local sid = get_object_story_id(gun_id)
+                if sid and sid ~= "" then is_story = true end
+            end)
+            if (not is_story) and (not crews[gun_id]) and field_available(gun) then
+                local ow = owner_of(gun)
+                local oid = nil
+                pcall(function() oid = ow and ow:id() end)
+                -- a stalker, not the player, and not a monster
+                if oid and oid ~= actor_id then
+                    local is_st = false
+                    pcall(function() is_st = IsStalker(ow) end)
+                    if is_st then
+                        crews[gun_id] = { npc_id = oid, reclaimed = true }
+                        n = n + 1
+                    end
+                end
+            end
+        end
+    end)
+    if n > 0 then
+        log(strformat("reclaimed %s gunner(s) after load", tostring(n)))
+        pcall(install_state_lock)
+        refresh_gunner_ids()
+    end
+    return n
+end
+
+-- Make the gunner able to shoot at AIRCRAFT.
+--
+-- GT's CEmplacementBinder:WeaponShoot refuses to open fire until npc:see(ene)
+-- is true. That check needs perception, and a helicopter is a plain
+-- game_object -- see() comes back false no matter where it is, so the gun
+-- never engages aircraft even though GT finds them (GetHeliEnemy) and we now
+-- feed them in as targets too.
+--
+-- We therefore replace that ONE method: same logic, except the visibility gate
+-- is skipped when the target is an aircraft. Everything else still applies --
+-- especially WeaponOnTarget, so the gun only fires once the barrel is actually
+-- on the target, not blindly.
+--
+-- WEAPON_STATE_* are file-local in GT (0/1/2), so the numbers are repeated here
+-- with the same meaning.
+local WS_IDLE, WS_FIRE, WS_STOP = 0, 1, 2
+
+local function csp_install_heli_fire_patch()
+    local ok = false
+    pcall(function()
+        local eb = _G.emplacement_bind
+        local cls = eb and eb.CEmplacementBinder
+        if not (cls and cls.WeaponShoot) then return end
+
+        -- CShoot:Validate is the real blocker for aircraft:
+        --     if (ene and (IsStalker(ene) or IsMonster(ene)) and ene:alive())
+        -- A helicopter is neither, so Validate() returned false -- GT then
+        -- bailed out before ever computing the aim point, which is why
+        -- onTarget stayed false no matter what we did with the barrel.
+        -- Accept aircraft as valid targets here.
+        local shoot_cls = _G.CShoot
+        if shoot_cls and shoot_cls.Validate and not shoot_cls.__csp_heli_patched then
+            local orig_val = shoot_cls.Validate
+            shoot_cls.Validate = function(self, ...)
+                -- NOTE: '...' is NOT visible inside the nested pcall function
+                -- ("cannot use '...' outside a vararg function"), so capture it.
+                local args = { ... }
+                local res = nil
+                local done = pcall(function()
+                    local ene = self:Enemy()
+                    if not ene then res = false return end
+                    local air = false
+                    pcall(function() air = is_heli_object(ene:id(), ene) end)
+                    if air then res = true return end
+                    res = orig_val(self, unpack(args))
+                end)
+                if not done then res = orig_val(self, unpack(args)) end
+                return res
+            end
+            shoot_cls.__csp_heli_patched = true
+        end
+
+        if cls.__csp_heli_fire_patched then return end
+        local orig = cls.WeaponShoot
+        cls.WeaponShoot = function(self, ...)
+            local res = nil
+            local done = pcall(function()
+                if not (self.shoot) then
+                    self:WeaponFire(false)
+                    return
+                end
+                self.shoot:Update(self:GetOwner())
+                local pos = self.shoot:Position()
+                if not (pos) then
+                    self:WeaponFire(false)
+                    self:WeaponShootReset()
+                    return
+                end
+                self:WeaponTurn(pos)
+                if self.shoot.state == WS_IDLE then
+                    local npc = self:GetOwner()
+                    local ene = self.shoot:Enemy()
+                    if not (npc and ene and self.shoot:Validate()) then
+                        self:WeaponFire(false)
+                        self:WeaponShootReset()
+                        return
+                    end
+                    -- the only change: aircraft are exempt from the see() gate
+                    local air = false
+                    pcall(function() air = is_heli_object(ene:id(), ene) end)
+                    if (not air) and (not npc:see(ene)) then
+                        self:WeaponFire(false)
+                        return
+                    end
+                    if not self:WeaponOnTarget(pos) then
+                        self:WeaponFire(false)
+                        return
+                    end
+                    self.shoot.state = WS_FIRE
+                    self.shoot.timer = time_global() + self:WeaponShootDuration(ene)
+                end
+                if self.shoot.state == WS_FIRE then
+                    if self.shoot.timer > time_global() then
+                        self:WeaponFire(true)
+                        return
+                    end
+                    local ene = self.shoot:Enemy()
+                    self.shoot.state = WS_STOP
+                    self.shoot.timer = time_global() + self:WeaponDelayDuration(ene)
+                end
+                if self.shoot.state == WS_STOP then
+                    self:WeaponFire(false)
+                    if self.shoot.timer > time_global() then
+                        return
+                    end
+                    self:WeaponShootReset()
+                end
+            end)
+            if not done then
+                -- never leave the gun in a broken state: fall back to GT's own
+                res = orig(self, ...)
+            end
+            return res
+        end
+        cls.__csp_heli_fire_patched = true
+        ok = true
+    end)
+    if ok then log("heli fire patch installed on CEmplacementBinder") end
+    return ok
+end
+
+-- Register our extra deploy items with GT's manager at RUNTIME.
+--
+-- WHY THIS IS CODE AND NOT A CONFIG PATCH:
+-- STM_MGR builds its item<->object table by reading the file DIRECTLY --
+--     self.ini = ini_file([[items\settings\deploy_stm.ltx]])
+-- -- so a DLTX ![stm] patch does NOT reach it (DLTX only rewrites configs that
+-- go through ini_sys). GT's own table therefore knows about the M2A1 only.
+--
+-- Without this, STM_MGR:ItemToObject("emplacement_m240_itm") returns nil, and
+-- emplacement_items.deploy_desc does
+--     ui_item.get_sec_name(nil) -> r_string_ex(nil) -> __concat on nil
+-- which is a hard CTD the moment you hover the item in the inventory.
+-- Poking the two lookup tables directly is the supported way to extend it.
+function csp_empl_register_items()
+    local ok = false
+    pcall(function()
+        local mgr = _G.STM_MGR
+        if not (mgr and mgr.cfg_item_to_object and mgr.cfg_object_to_item) then
+            return
+        end
+        for _, g in pairs(STM_GUNS) do
+            -- skip the M2A1: GT already knows it, and we must not fight its data
+            if g.item ~= "emplacement_m2a1_itm" then
+                mgr.cfg_item_to_object[g.item] = g.object
+                mgr.cfg_object_to_item[g.object] = g.item
+            end
+        end
+        ok = true
+    end)
+    if ok then
+        log("extra deploy items registered with STM_MGR")
+    end
+
+    -- Belt and braces. GT's deploy_desc is
+    --     ui_item.get_sec_name(STM_MGR:ItemToObject(obj:section()))
+    -- and get_sec_name(nil) walks into r_string_ex(nil) -> __concat on nil,
+    -- which is a HARD CTD, not a Lua error you can ignore. If anything is ever
+    -- missing from the table again, the item tooltip must degrade to a hint
+    -- instead of taking the game down. Wrapped once.
+    pcall(function()
+        local ei = _G.emplacement_items
+        if ei and ei.deploy_desc and not ei.__csp_wrapped then
+            local orig = ei.deploy_desc
+            ei.deploy_desc = function(obj)
+                local pok, res = pcall(orig, obj)
+                if pok and res then return res end
+                return T("ui_mcm_csp_empl_given",
+                    "Aim and place this machine gun emplacement.")
+            end
+            ei.__csp_wrapped = true
+        end
+    end)
+
+    return ok
+end
+
+--[[----------------------------------------------------------------------------
+    Entry points
+----------------------------------------------------------------------------]]
+
+-- MCM toggle: should friendly stalkers man deployed guns by themselves?
+-- Returns the new state.
+function csp_empl_crew_toggle()
+    CREW_ENABLE = not CREW_ENABLE
+    if not CREW_ENABLE then
+        -- let everyone off the guns we were managing
+        for gun_id, rec in pairs(crews) do
+            local npc = csp_empl_obj(rec.npc_id)
+            if npc then unman(npc) end
+            crews[gun_id] = nil
+        end
+    end
+    local state = CREW_ENABLE and "enabled" or "disabled"
+    log("auto-crew " .. state)
+    if CREW_ENABLE then
+        csp_empl_notify(T("ui_mcm_csp_empl_on", "Emplacement auto-crew enabled."))
+    else
+        csp_empl_notify(T("ui_mcm_csp_empl_off", "Emplacement auto-crew disabled."))
+    end
+    return CREW_ENABLE
+end
+
+function csp_empl_crew_state()
+    return CREW_ENABLE
+end
+
+--[[----------------------------------------------------------------------------
+    BYPASS: stalkers walking past must not get stuck on a deployed gun.
+
+    A GT Emplacement gun is a solid physics object, but the AI map knows nothing
+    about it: a stalker whose road runs straight through the gun keeps walking
+    into it and never gets out. We cannot change GT's collision, so we help the
+    walker instead: an npc that stands still right next to a gun (and is not
+    fighting, not manning a gun, not talking to the player) is put on the far
+    side of the gun, on the AI map, a couple of metres further along his heading.
+----------------------------------------------------------------------------]]
+local BYPASS_ENABLE   = true
+local BYPASS_EVERY_MS = 500     -- how often we look
+local BYPASS_R        = 2.6     -- m: only npcs this close to a gun are checked
+local BYPASS_MOVED    = 0.12    -- m: moved less than this since last look = standing
+local BYPASS_STILL_N  = 3       -- looks in a row (~1.5 s) before we step in
+local BYPASS_HOP      = 3.2     -- m: how far past the gun we put him
+local bypass_prev = {}          -- npc id -> { x, z, n }
+
+local function is_gunner(npc_id)
+    for _, rec in pairs(crews) do
+        if rec and rec.npc_id == npc_id then return true end
+    end
+    return false
+end
+
+-- Nearest usable AI-map vertex around `pos`, looking along `dir` first and then
+-- to both sides. nil when nothing walkable was found.
+local function bypass_vertex(npc, dir)
+    local lvid = npc:level_vertex_id()
+    if not lvid or lvid < 0 or lvid >= 4294967295 or not npc:accessible(lvid) then return end
+    local tries = {
+        { 0 }, { 35 }, { -35 }, { 70 }, { -70 },
+    }
+    for _, t in ipairs(tries) do
+        local a = math.rad(t[1])
+        local c, sn = math.cos(a), math.sin(a)
+        local d = vector():set(dir.x * c - dir.z * sn, 0, dir.x * sn + dir.z * c)
+        local v = nil
+        pcall(function() v = level.vertex_in_direction(lvid, d, BYPASS_HOP) end)
+        if v and v >= 0 and v < 4294967295 and v ~= lvid then
+            local ok = false
+            pcall(function() ok = npc:accessible(v) end)
+            if ok then return v end
+        end
+    end
+    return nil
+end
+
+function csp_empl_bypass_tick()
+    if XrrPeering or level.name()=="l01_escape" then return end
+    if not BYPASS_ENABLE then return end
+    if not csp_empl_available() then return end
+    if is_blowout() then return end
+
+    -- collect gun positions once per tick
+    local guns = {}
+    for gid, g in pairs(db.emplacements or {}) do
+        local gpos = nil
+        pcall(function() gpos = g:position() end)
+        if gpos then guns[#guns + 1] = { id = gid, pos = gpos } end
+    end
+    if #guns == 0 then bypass_prev = {} return end
+
+    local seen = {}
+    for id, st in pairs(db.storage) do
+        local npc = st and live_obj(id, st.object)
+        if npc then
+            pcall(function()
+                if not (IsStalker(npc) and npc:alive()) then return end
+                if id == 0 or npc:get_attached_vehicle() or npc:is_talking() then return end
+                local pos = npc:position()
+                for _, g in ipairs(guns) do
+                    local dx, dz = pos.x - g.pos.x, pos.z - g.pos.z
+                    if dx * dx + dz * dz <= BYPASS_R * BYPASS_R
+                       and math.abs(pos.y - g.pos.y) < 2.5 then
+                        seen[id] = true
+                        local prev = bypass_prev[id]
+                        if prev and (pos.x - prev.x) ^ 2 + (pos.z - prev.z) ^ 2
+                                    < BYPASS_MOVED * BYPASS_MOVED then
+                            prev.n = prev.n + 1
+                        else
+                            prev = { n = 0 }
+                            bypass_prev[id] = prev
+                        end
+                        prev.x, prev.z = pos.x, pos.z
+
+                        if prev.n >= BYPASS_STILL_N
+                           and not is_gunner(id)
+                           and not npc:best_enemy()
+                           and not (npc:see(db.actor) and npc:position():distance_to(db.actor:position()) < 4) then
+                            local dir = npc:direction()
+                            dir.y = 0
+                            if dir:magnitude() < 0.01 then return end
+                            dir:normalize()
+                            local v = bypass_vertex(npc, dir)
+                            if v then
+                                local dest=level.vertex_position(v)
+                                if not dest or math.abs(dest.y-pos.y)>0.8 then return end
+                                for _,p in ipairs(guns) do
+                                    if dest:distance_to_sqr(p.pos)<2.25 then return end
+                                end
+                                npc:set_dest_level_vertex_id(v)
+                            end
+                            prev.n = 0
+                        end
+                        return
+                    end
+                end
+            end)
+        end
+    end
+    -- forget npcs that left the gun's neighbourhood
+    for id in pairs(bypass_prev) do
+        if not seen[id] then bypass_prev[id] = nil end
+    end
+end
+
+local bypass_next = 0
+
+local next_tick = 0
+
+local function on_update()
+    local now = 0
+    pcall(function() now = time_global() end)
+    if now < next_tick then return end
+    next_tick = now + CREW_EVERY_MS
+    pcall(csp_empl_crew_tick, now)
+end
+
+local function on_update_bypass()
+    local now = 0
+    pcall(function() now = time_global() end)
+    if now < bypass_next then return end
+    bypass_next = now + BYPASS_EVERY_MS
+    pcall(csp_empl_bypass_tick)
+end
+
+function on_game_start()
+    pcall(RegisterScriptCallback, "actor_on_update", on_update)
+    pcall(RegisterScriptCallback, "actor_on_update", on_update_bypass)
+    -- MCM price multipliers for our three items (csp/empl_cost_*)
+    pcall(RegisterScriptCallback, "on_get_item_cost", csp_empl_on_get_item_cost)
+    -- GT creates STM_MGR in its own on_game_start, which runs AFTER ours
+    -- (csp_... < emplacement...), so the registration has to wait for the first
+    -- actor update. Without it, hovering the M240/M45 item in the inventory CTDs.
+    pcall(RegisterScriptCallback, "actor_on_first_update", function()
+        pcall(csp_empl_register_items)
+        -- let the gunner shoot at aircraft (see csp_install_heli_fire_patch)
+        pcall(csp_install_heli_fire_patch)
+        -- after a save reload the guns are still manned but our `crews` table is
+        -- empty -- pick the gunners back up so they start shooting again
+        pcall(csp_empl_reclaim_gunners)
+    end)
+    log("emplacement bridge armed (GT Emplacement " ..
+        (csp_empl_available() and "detected" or "not detected - waiting") .. ")")
+end

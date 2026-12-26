@@ -1,0 +1,75 @@
+-- Shared heat resolver: never infer fire from a generic "fire" substring.
+-- Query-only: this module never lights or enables any object.
+local cache={}
+local count=0
+local function invoke(o,method) return o[method](o) end
+local function call(o,method)
+ local ok,v=pcall(invoke,o,method)
+ return ok and v or nil
+end
+local function lit(o)
+ local cf=call(o,"get_campfire")
+ if cf then return call(cf,"is_on")==true,true end
+ return false,false
+end
+function kind(sec)
+ if not sec or not sec:match("^zone_") or sec:find("campfire",1,true)
+  or sec:find("fireplace",1,true) then return nil end
+ local hit=ini_sys:r_string_ex(sec,"hit_type")
+ if hit=="burn" then return "fire" end
+ if hit=="shock" then return "electric" end
+ -- Typed zone-family fallback for configs without hit_type.
+ if sec:match("^zone_mine_thermal") or sec:match("^zone_zharka") then return "fire" end
+ if sec:match("^zone_mine_electric") or sec:match("^zone_witches_galantine") then return "electric" end
+end
+local function active(o)
+ local v=call(o,"is_enabled")
+ if v==nil then v=call(o,"enabled") end
+ return v~=false
+end
+function at(pos)
+ if not pos then return 0,0,0 end
+ -- Cache only the local actor's exact query; NPC positions never share it.
+ local now=time_global()
+ local key=string.format("%.2f:%.2f:%.2f",pos.x,pos.y,pos.z)
+ local c=cache[key]
+ if c and now-c.t<250 and now>=c.t then return c.c,c.f,c.e end
+ local camp,fire,elec=0,0,0
+ local seen={}
+ local function add_camp(o,cf)
+  if not (o and cf) or call(cf,"is_on")~=true then return end
+  local id=o:id()
+  if seen[id] then return end
+  seen[id]=true
+  local d=pos:distance_to(o:position())
+  if d<5 then camp=math.max(camp,3*clamp(1-d/5,0,1)) end
+ end
+ for _,b in pairs(bind_campfire.campfires_all or {}) do
+  if b and b.object then pcall(add_camp,b.object,b.campfire) end
+ end
+ if level.iterate_nearest then
+  level.iterate_nearest(pos,6,function(o)
+   if not o then return end
+   local cf=call(o,"get_campfire")
+   if cf then add_camp(o,cf);return end -- unlit fires excluded from ALL other paths
+   local sec=o:section()
+   if not sec or not sec:match("^zone_") then return end
+   local name=(o:name() or ""):lower()
+   -- Fixed flame-associated lamps (including marsh campfire lights) require live on-state.
+   if name:find("campfire",1,true) or name:find("fireplace",1,true) then
+    -- Local workaround: skip name-only lamp candidates; registered fires handled above.
+    return
+   end
+   local k=kind(sec)
+   if not (k and IsAnomaly(o) and active(o)) then return end
+   local d=pos:distance_to(o:position())
+   if k=="fire" then fire=fire+3*clamp(1-d/6,0,1)
+   elseif d<4 then elec=elec+0.3*clamp(1-d/4,0,1) end
+  end)
+ end
+ fire,elec=math.min(fire,3),math.min(elec,0.3)
+ if not c then count=count+1 end
+ if count>64 then cache={};count=1 end
+ cache[key]={t=now,c=camp,f=fire,e=elec}
+ return camp,fire,elec
+end

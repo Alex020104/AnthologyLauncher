@@ -1,0 +1,432 @@
+local MARKER = "acp_profile_flash"
+local ITEM_FAMILIES={}
+for family,classes in pairs({
+    item="ARTEFACT SCRPTART II_ATTCH II_BTTCH TORCH_S TORCH DET_SIMP DET_ADVA DET_ELIT DET_SCIE E_STLK E_HLMET EQU_STLK EQU_HLMET II_BANDG II_MEDKI II_ANTIR II_BOTTL II_FOOD S_FOOD II_BOLT S_EXPLO II_EXPLO G_F1_S G_RGD5_S WP_SCOPE WP_SILEN WP_GLAUN",
+    item_document="II_DOC",item_pda="S_PDA D_PDA",
+    ammo="AMMO AMMO_S S_OG7B S_VOG25 S_M209",
+    weapon="WP_AK74 WP_ASHTG WP_BINOC WP_BM16 WP_GROZA WP_HPSA WP_KNIFE WP_LR300 WP_PM WP_RG6 WP_RPG7 WP_SVD WP_SVU WP_VAL W_MOUNTD W_STMGUN",
+}) do
+    for class_name in classes:gmatch("%S+") do ITEM_FAMILIES[class_name]=family end
+end
+
+function context()
+    local actor=db and db.actor
+    local sim=type(alife)=="function" and alife() or nil
+    if not actor or not sim or not level or not level.present() then return nil end
+    return actor,sim
+end
+
+function log(message)
+    if printf then printf("[ACP] %s", tostring(message)) end
+end
+
+function try(label, fn, ...)
+    local ok, value = pcall(fn, ...)
+    if not ok then log(label .. ": " .. tostring(value)); return nil, tostring(value) end
+    return value
+end
+
+function method(obj, key, ...)
+    if not obj then return nil end
+    local ok, fn = pcall(function() return obj[key] end)
+    if not ok or type(fn) ~= "function" then return nil end
+    return try(key, fn, obj, ...)
+end
+
+function position(v)
+    return v and {x=v.x, y=v.y, z=v.z} or nil
+end
+
+function level_name(se)
+    local sim=type(alife)=="function" and alife() or nil
+    if not sim then return nil end
+    local gid = se and se.m_game_vertex_id
+    if not gid or not game_graph():valid_vertex_id(gid) then return nil end
+    return sim:level_name(game_graph():vertex(gid):level_id())
+end
+
+function descriptor(se)
+    return {name=se:name(), section=se:section_name(), level=level_name(se), position=position(se.position)}
+end
+
+function location_anchor(saved)
+    local actor,sim=context()
+    if not actor or type(saved)~="table" or type(saved.level)~="string"
+        or acp_codec.distance2(saved.position,saved.position)~=0 then return end
+    local gg,best,distance=game_graph(),nil,math.huge
+    for gid=0,65534 do
+        if not gg:valid_vertex_id(gid) then break end
+        local vertex=gg:vertex(gid)
+        if sim:level_name(vertex:level_id())==saved.level then
+            local d=acp_codec.distance2(saved.position,position(vertex:level_point()))
+            if d<distance then best,distance={gid=gid,lid=vertex:level_vertex_id()},d end
+        end
+    end
+    if not best then return end
+    local p=saved.position
+    best.position=vector():set(p.x,p.y,p.z)
+    if saved.level==level.name() and type(level.get_nearby_vertices)=="function" then
+        local nodes=level.get_nearby_vertices(best.position,3)
+        local closest=math.huge
+        local count=0
+        for id in pairs(nodes or {}) do
+            count=count+1; if count>4096 then break end
+            local d=acp_codec.distance2(p,position(level.vertex_position(id)))
+            if d<closest then best.lid,closest=id,d end
+        end
+        if closest>100 then return end
+    end
+    return best
+end
+
+function objects(visitor)
+    local sim = alife()
+    if not sim then return end
+    if type(sim.iterate_objects) == "function" then
+        sim:iterate_objects(function(se) visitor(se); return false end)
+    elseif type(getFS)=="function" and getFS():exist("$game_scripts$","aoe_id32_queries.script") then
+        for _aoe_index, id in ipairs(aoe_id32_queries.object_ids(true)) do
+            local se = sim:object(id)
+            if se then visitor(se) end
+        end
+    else
+        for id=0,65534 do
+            local se=sim:object(id)
+            if se then visitor(se) end
+        end
+    end
+end
+
+function boxes()
+    local result = {}
+    objects(function(se)
+        if IsInvbox(nil, se:clsid()) then
+            local entry = descriptor(se)
+            entry.id = se.id -- Runtime index only; never export this field.
+            result[#result+1] = entry
+        end
+    end)
+    return result
+end
+
+function ini_string(section, key)
+    if type(section) ~= "string" or not ini_sys:section_exist(section) then return nil end
+    if not ini_sys:line_exist(section, key) then return nil end
+    return ini_sys:r_string(section, key)
+end
+
+function csv(value)
+    local out = {}
+    for item in (value or ""):gmatch("[^,%s]+") do out[#out+1] = item end
+    return out
+end
+
+function ini_sections(ini,limit)
+    limit=limit or 262144
+    assert(ini and type(ini.section_for_each)=="function","INI section_for_each unavailable")
+    local count=ini:section_count()
+    assert(type(count)=="number" and count>=0 and count<=limit,"INI section limit exceeded")
+    local out,invalid={},false
+    ini:section_for_each(function(section)
+        if type(section)~="string" or #out>=limit then invalid=true; return true end
+        out[#out+1]=section
+        return false
+    end)
+    assert(not invalid and #out==count,"INI section enumeration incomplete")
+    return out
+end
+
+function section_story_id(section)
+    local custom=ini_string(section,"custom_data")
+    if custom and custom~="" and not custom:find("..",1,true) and getFS():exist("$game_config$",custom) then
+        local ini=ini_file(custom)
+        if ini:section_exist("story_object") and ini:line_count("story_object")>0 then
+            local ok,key,value=ini:r_line("story_object",0,"","")
+            if ok and key and key~="" then return key=="story_id" and value~="" and value or key end
+        end
+    end
+    return ini_string(section,"story_id")
+end
+
+function item_section(section)
+    return type(section) == "string" and #section <= 160 and ini_sys:section_exist(section)
+        and ini_sys:line_exist(section, "inv_name") and ini_sys:line_exist(section, "inv_weight")
+        and ITEM_FAMILIES[ini_string(section,"class")]~=nil
+end
+
+function available_item(section)
+    if not item_section(section) then return false end
+    local visual = ini_string(section, "visual")
+    if visual and visual ~= "" then
+        if not visual:match("%.ogf$") then visual = visual .. ".ogf" end
+        if not getFS():exist("$game_meshes$", visual) then return false end
+    end
+    return true
+end
+
+local function read_data(se)
+    local family=ITEM_FAMILIES[ini_string(se:section_name(),"class")]
+    local getter=family and utils_stpk and utils_stpk["get_"..family.."_data"]
+    if type(getter)~="function" then return nil end
+    return try("read item " .. se:section_name(), getter, se)
+end
+
+function capture_item(se, index, slots)
+    if not se or not level or not level.present() then return nil end
+    local section = se:section_name()
+    if not item_section(section) then return nil end
+    if acp_adapters and acp_adapters.credited_banknote and acp_adapters.credited_banknote(se) then return nil end
+    if IsItem("anim",section) then return nil end
+    local obj = level.object_by_id(se.id)
+    local data = read_data(se)
+    if type(data) ~= "table" or not acp_codec.finite(data.condition) then
+        log("skip unsupported item " .. section)
+        return nil
+    end
+    local result = {section=section, class=ini_string(section,"class"),
+        name=game.translate_string(ini_string(section,"inv_name") or section),
+        condition=method(obj,"condition") or data.condition, order=index,
+        upgrades={}, slot=slots and slots[se.id] or nil}
+    for _, upgrade in ipairs(data.upgrades or {}) do
+        if type(upgrade) == "string" then result.upgrades[#result.upgrades+1] = upgrade end
+    end
+    if obj and type(obj.iterate_installed_upgrades) == "function" then
+        result.upgrades = {}
+        obj:iterate_installed_upgrades(function(upgrade) result.upgrades[#result.upgrades+1] = upgrade; return false end)
+    end
+    if data.ammo_left then result.ammo_count = method(obj, "ammo_get_count") or data.ammo_left end
+    if data.ammo_elapsed then
+        result.ammo_elapsed = method(obj,"get_ammo_in_magazine") or data.ammo_elapsed
+        local atype = method(obj,"get_ammo_type") or data.ammo_type or 0
+        result.ammo_section = csv(ini_string(section,"ammo_class"))[atype+1]
+        result.addon_flags = data.addon_flags
+        result.scope = ini_string(section,"scope_name")
+        result.silencer = ini_string(section,"silencer_name")
+        result.launcher = ini_string(section,"grenade_launcher_name")
+    end
+    if IsItem("multiuse", section) then result.uses = method(obj,"get_remaining_uses") end
+    if acp_adapters then result.addons = acp_adapters.capture_item(se, obj) end
+    return result
+end
+
+function capture_cargo()
+    local actor=context()
+    assert(actor,"acp_need_loaded")
+    local by_parent, marked, containers, slots = {}, {}, {}, {}
+    for slot=0,16 do
+        local item = actor:item_in_slot(slot)
+        if item then slots[item:id()] = slot end
+    end
+    objects(function(se)
+        if IsInvbox(nil, se:clsid()) then containers[se.id] = se end
+        local parent = se.parent_id
+        if parent and parent ~= 65535 then
+            by_parent[parent] = by_parent[parent] or {}
+            by_parent[parent][#by_parent[parent]+1] = se
+            if se:section_name() == MARKER then marked[parent] = true end
+        end
+    end)
+    local total, skipped = 0, 0
+    local function contents(id, equipped)
+        local out, children = {}, by_parent[id] or {}
+        table.sort(children, function(a,b) return a.id < b.id end)
+        for _, se in ipairs(children) do
+            total = total+1
+            assert(total <= 20000, "too many items; profile not written")
+            local item = try("capture item "..se:section_name(),capture_item,se,#out+1,equipped)
+            if item then out[#out+1] = item else skipped = skipped+1 end
+        end
+        return out
+    end
+    local result = {inventory=contents(actor:id(), slots), stashes={}}
+    for id in pairs(marked) do
+        if containers[id] then
+            local box = descriptor(containers[id])
+            if acp_stashes then acp_stashes.capture(containers[id],box) end
+            box.items = contents(id)
+            result.stashes[#result.stashes+1] = box
+        end
+    end
+    table.sort(result.stashes, function(a,b) return (a.level or "")..a.name < (b.level or "")..b.name end)
+    result.skipped_at_export = skipped
+    return result
+end
+
+local function allowed_upgrades(section)
+    local found, groups = {}, csv(ini_string(section,"upgrades"))
+    local seen, cursor = {}, 1
+    while cursor <= #groups and cursor <= 256 do
+        local group = groups[cursor]
+        cursor = cursor+1
+        if not seen[group] then
+            seen[group] = true
+            for _, upgrade in ipairs(csv(ini_string(group,"elements"))) do
+                if ini_sys:section_exist(upgrade) then
+                    found[upgrade] = true
+                    for _, effect in ipairs(csv(ini_string(upgrade,"effects"))) do groups[#groups+1] = effect end
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function clamp(value, low, high)
+    if not acp_codec.finite(value) then return low end
+    return math.max(low, math.min(high, value))
+end
+
+local function finish_spawn(sim,se)
+    -- create(..., false) is unregistered only for an online parent. World
+    -- objects and offline stash contents are already in the ALife registry.
+    if sim:object(se.id) then return se end
+    -- register destroys its argument and returns a different server object.
+    return sim:register(se)
+end
+
+function spawn_item(item, parent)
+    local actor,sim=context()
+    if not actor then return nil,"world_unavailable" end
+    if type(item) ~= "table" or not available_item(item.section) then return nil,"missing_item" end
+    if item.class ~= ini_string(item.section,"class") then return nil,"changed_item_class" end
+    local family=ITEM_FAMILIES[item.class]
+    local setter=family and utils_stpk and utils_stpk["set_"..family.."_data"]
+    if type(setter)~="function" or type(utils_stpk["get_"..family.."_data"])~="function" then return nil,"unsupported_item" end
+    if not parent or not parent.position or not game_graph():valid_vertex_id(parent.m_game_vertex_id) then
+        return nil,"missing_parent"
+    end
+    local se = alife_create(item.section, parent.position, parent.m_level_vertex_id,
+        parent.m_game_vertex_id, parent.id, false)
+    if not se then return nil,"spawn_failed" end
+    local data = read_data(se)
+    if not data or data.condition == nil then
+        -- release() asserts for objects absent from the ALife registry.
+        se=finish_spawn(sim,se)
+        if se then sim:release(se, true) end
+        return nil,"unsupported_item"
+    end
+    data.condition = clamp(item.condition, 0, 1)
+    local allowed = allowed_upgrades(item.section)
+    data.upgrades = {}
+    for _, upgrade in ipairs(item.upgrades or {}) do
+        if allowed[upgrade] then data.upgrades[#data.upgrades+1] = upgrade end
+    end
+    if data.ammo_left then
+        data.ammo_left = math.floor(clamp(item.ammo_count, 0, tonumber(ini_string(item.section,"box_size")) or 65535))
+    end
+    if data.ammo_elapsed then
+        data.ammo_elapsed, data.ammo_type = 0, 0
+        for i, section in ipairs(csv(ini_string(item.section,"ammo_class"))) do
+            if section == item.ammo_section and item_section(section) then
+                data.ammo_type = i-1
+                data.ammo_elapsed = math.floor(clamp(item.ammo_elapsed,0,tonumber(ini_string(item.section,"ammo_mag_size")) or 0))
+            end
+        end
+        data.addon_flags = 0
+        for _, attachment in ipairs({{"scope","scope_name",1},{"silencer","silencer_name",2},{"launcher","grenade_launcher_name",4}}) do
+            local value = item[attachment[1]]
+            if value and value == ini_string(item.section,attachment[2])
+                and math.floor((item.addon_flags or 0)/attachment[3])%2 == 1 then
+                data.addon_flags = data.addon_flags+attachment[3]
+            end
+        end
+    end
+    local ok,err=pcall(setter,data,se)
+    if not ok then
+        se=finish_spawn(sim,se)
+        if se then sim:release(se,true) end
+        log("restore item "..item.section..": "..tostring(err))
+        return nil,"item_state_failed"
+    end
+    se=finish_spawn(sim,se)
+    if not se then return nil,"spawn_failed" end
+    -- Preserve only a small, remapped per-item payload for online restoration.
+    if item.uses or item.slot then
+        se_save_var(se.id, se:name(), "acp_online", {uses=item.uses,slot=item.slot})
+    end
+    if acp_adapters then acp_adapters.restore_item(se, item.addons or {}) end
+    return se.id
+end
+
+function apply_online(obj)
+    local actor=context()
+    if not obj or not actor then return end
+    local metadata = se_load_var(obj:id(), obj:name(), "acp_online")
+    if type(metadata) ~= "table" then return end
+    if metadata.uses and IsItem("multiuse", obj:section()) then
+        method(obj,"set_remaining_uses",clamp(metadata.uses,0,method(obj,"get_max_uses") or metadata.uses))
+    end
+    if metadata.slot and obj:parent() and obj:parent():id() == actor:id() then
+        local slot = tonumber(metadata.slot)
+        if slot and slot >= 0 and slot <= 16 and not actor:item_in_slot(slot) then
+            method(actor,"move_to_slot",obj,slot)
+        elseif slot and actor:item_in_slot(slot) and actor:item_in_slot(slot):id()~=obj:id() then
+            return -- Retry once at the end of the import, after starting gear is removed.
+        end
+    end
+    se_save_var(obj:id(), obj:name(), "acp_online", nil)
+end
+
+function default_start_location()
+    if not getFS():exist("$game_config$","plugins\\new_game_start_locations.ltx") then return end
+    local ini=ini_file("plugins\\new_game_start_locations.ltx")
+    if not ini:section_exist("rookie_village") then return end
+    local point={x=ini:r_float_ex("rookie_village","x"),y=ini:r_float_ex("rookie_village","y"),z=ini:r_float_ex("rookie_village","z")}
+    if acp_codec.distance2(point,point)==0 then return {level="l01_escape",position=point} end
+end
+
+function restore_location(saved)
+    local actor,sim=context()
+    if not actor then return false end
+    if type(saved) ~= "table" or type(saved.level) ~= "string" then return false end
+    local point = saved.position
+    if acp_codec.distance2(point,point) ~= 0 then return false end
+    local vec = vector():set(point.x,point.y,point.z)
+    if level.name() == saved.level then
+        -- Player positions on stairs/props need not occupy an AI grid cell.
+        -- Nearby vertices also avoid vertex_id's native out-of-bounds assert.
+        if type(level.get_nearby_vertices)=="function" then
+            local nearest,distance,checked=nil,math.huge,0
+            for lid in pairs(level.get_nearby_vertices(vec,3) or {}) do
+                checked=checked+1
+                if checked>4096 then break end
+                local candidate=level.vertex_position(lid)
+                local d=acp_codec.distance2(point,position(candidate))
+                if d<distance then nearest,distance=candidate,d end
+            end
+            if nearest and distance<=100 then
+                actor:set_actor_position(vec)
+                return true
+            end
+            return false
+        end
+        local lid = level.vertex_id(vec)
+        if lid and lid >= 0 and lid < 4294967295 then
+            local valid = level.vertex_position(lid)
+            if acp_codec.distance2(point,position(valid)) <= 100 then
+                actor:set_actor_position(vec)
+                return true
+            end
+        end
+        return false
+    end
+    -- Resolve a new graph vertex on the destination map. Never reuse saved graph IDs.
+    local gg, best, best_distance = game_graph(), nil, math.huge
+    for gid=0,65534 do
+        if not gg:valid_vertex_id(gid) then break end
+        local vertex = gg:vertex(gid)
+        if sim:level_name(vertex:level_id()) == saved.level then
+            local distance = acp_codec.distance2(point,position(vertex:level_point()))
+            if distance < best_distance then best,best_distance = gid,distance end
+        end
+    end
+    if not best then return false end
+    local vertex = gg:vertex(best)
+    ChangeLevel(vertex:level_point(),vertex:level_vertex_id(),best,VEC_ZERO)
+    return true
+end
+
+function give_flash()
+    if not db or not db.actor or not available_item(MARKER) then return false end
+    return alife_create_item(MARKER,db.actor) ~= nil
+end

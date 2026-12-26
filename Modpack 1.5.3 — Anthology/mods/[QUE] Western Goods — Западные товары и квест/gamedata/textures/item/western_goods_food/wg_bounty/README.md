@@ -1,14 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_bounty
 
-# wg&#95;bounty
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 6 · 5.72 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [food&#95;wg&#95;bounty.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/food_wg_bounty.dds) | 4.19 МБ | `b91e939674bd` |
-| [food&#95;wg&#95;bounty.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/food_wg_bounty.thm) | 192 Б | `6d4b6fe2458c` |
-| [food&#95;wg&#95;bounty&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/food_wg_bounty_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [food&#95;wg&#95;bounty&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/food_wg_bounty_bump.dds) | 1.40 МБ | `599b9ce2ebe2` |
-| [food&#95;wg&#95;bounty&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/food_wg_bounty_bump.thm) | 139 Б | `77febcf2db07` |
-| [wg&#95;bounty.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_food/wg_bounty/wg_bounty.dds) | 131.2 КБ | `7b8f36f33fe4` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>food_wg_bounty.dds</code> | 4194432 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>b91e939674bd97a278c93494c5297910303ecaca8531907085c27d9ef60f52a7</code> |
+| <code>food_wg_bounty_bump.dds</code> | 1398256 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>599b9ce2ebe2bddb467ebece63ff5e8d477fadc2bef53b760a39a675db29fda7</code> |

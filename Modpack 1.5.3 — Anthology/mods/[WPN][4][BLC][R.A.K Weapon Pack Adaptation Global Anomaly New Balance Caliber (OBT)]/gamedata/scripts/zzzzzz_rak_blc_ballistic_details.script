@@ -1,0 +1,216 @@
+-- Extend the existing item stats flow; leave descriptions and inventory XML alone.
+local installed = false
+local revision = 0
+local warned = {}
+local format = string.format
+local min, max = math.min, math.max
+local zones = {
+    { "head", { "bip01_head", "eye_left", "eye_right", "jaw_1" } },
+    { "neck", { "bip01_neck" } },
+    { "torso", { "bip01_spine", "bip01_spine1", "bip01_spine2", "bip01_pelvis" } },
+    { "arms", { "bip01_l_upperarm", "bip01_r_upperarm", "bip01_l_forearm", "bip01_r_forearm", "bip01_l_hand", "bip01_r_hand" } },
+    { "legs", { "bip01_l_thigh", "bip01_r_thigh", "bip01_l_calf", "bip01_r_calf", "bip01_l_foot", "bip01_r_foot" } },
+}
+
+local function warn_once(key, err)
+    if warned[key] then return end
+    warned[key] = true
+    if printf then printf("[RAK BLC info] %s: %s", key, tostring(err)) end
+end
+
+local function finite(value)
+    local n = tonumber(value)
+    if n and n == n and n > -math.huge and n < math.huge then return n end
+end
+
+local function read(sec, key)
+    if not (sec and ini_sys and ini_sys:section_exist(sec)) then return nil end
+    return ini_sys:r_string_ex(sec, key)
+end
+
+local function tr(key)
+    return game.translate_string("st_rak_blc_info_" .. key)
+end
+
+local function gentle()
+    return rak_blc_ballistic_modes
+        and rak_blc_ballistic_modes.is_gentle_enabled
+        and rak_blc_ballistic_modes.is_gentle_enabled() or false
+end
+
+local function number(value)
+    return (format("%.2f", value):gsub("0+$", ""):gsub("%.$", ""))
+end
+
+local function range(low, high, scale)
+    local a, b = number(low * scale), number(high * scale)
+    return a == b and a or (a .. "-" .. b)
+end
+
+local function config_armor(section, bone)
+    local raw = read(section, bone) or read(section, "default")
+    local fields = raw and str_explode(raw, ",")
+    return max(0, fields and finite(fields[2]) or 0)
+end
+
+local function armor_rows(obj, sec, is_helmet, active)
+    local bones = read(sec, "bones_koeff_protection")
+    if not bones then return nil end
+    local native, actor, condition
+    if obj then
+        actor = db and db.actor
+        if not actor then return nil end
+        if is_helmet then native = obj:cast_Helmet()
+        else native = obj:cast_CustomOutfit() end
+        condition = finite(obj:condition())
+        if not native or not condition then return nil end
+        condition = max(0, min(condition, 1))
+    else
+        condition = 1
+    end
+    local out = { tr(obj and "armor_live" or "armor_base") }
+    for _, zone in ipairs(zones) do
+        if not is_helmet or zone[1] == "head" or zone[1] == "neck" then
+            local low, high
+            for _, bone in ipairs(zone[2]) do
+                local value
+                if native then
+                    local id = finite(actor:get_bone_id(bone))
+                    if id and id >= 0 and id < 65535 then
+                        value = finite(native:GetBoneArmor(id))
+                    end
+                else
+                    value = config_armor(bones, bone)
+                end
+                if value then
+                    value = max(0, value) * condition
+                    low, high = min(low or value, value), max(high or value, value)
+                end
+            end
+            if low then
+                local row = tr(zone[1]) .. ": " .. range(low, high, 100)
+                if active then
+                    local multiplier = rak_blc_ballistic_modes.damage_multiplier
+                    row = row .. "  (" .. format(tr("reduction"),
+                        range(1 - multiplier(low), 1 - multiplier(high), 100)) .. ")"
+                end
+                out[#out + 1] = row
+            end
+        end
+    end
+    return #out > 1 and out or nil
+end
+
+local function ammo_rows(sec)
+    local ap, power = finite(read(sec, "k_ap")), finite(read(sec, "k_hit"))
+    if not ap and not power then return nil end
+    local out = {}
+    if ap then out[#out + 1] = tr("penetration") .. ": " .. number(ap * 100) end
+    if power then out[#out + 1] = tr("ammo_power") .. ": x" .. number(power) end
+    local count = finite(read(sec, "buck_shot"))
+    if count and count > 1 then out[#out + 1] = tr("pellets") .. ": " .. number(count) end
+    return out
+end
+
+local function weapon_rows(obj, sec)
+    if not (utils_item and utils_item.get_wpn_param) then return nil end
+    local power = finite(utils_item.get_wpn_param(obj, sec, "hit_power", nil))
+    if not power then return nil end
+    return { tr("weapon_power") .. ": " .. number(power), tr("weapon_ammo") }
+end
+
+function build_details(obj, sec)
+    sec = obj and obj:section() or sec
+    if not (sec and IsItem) then return nil end
+    local active = gentle()
+    local rows
+    if IsItem("outfit", sec) or IsItem("helmet", sec) then
+        rows = armor_rows(obj, sec, IsItem("helmet", sec), active)
+    elseif IsItem("ammo", sec) then
+        rows = ammo_rows(sec)
+    elseif read(sec, "ammo_class") and not IsItem("fake_ammo_wpn", sec) then
+        rows = weapon_rows(obj, sec)
+    end
+    if not rows then return nil end
+    local title = utils_xml.get_color("ui_gray_2")
+    local text = utils_xml.get_color("ui_gray_1")
+    local mode = game.translate_string(active and "ui_mcm_lst_rak_blc_gentle"
+        or "ui_mcm_lst_rak_blc_current")
+    return title .. tr("title") .. "  |  " .. tr("mode") .. ": " .. mode
+        .. "\\n" .. text .. table.concat(rows, "\\n") .. text
+end
+
+local function hide_blocks(self)
+    if self.rak_blc_stats then self.rak_blc_stats:Show(false) end
+end
+
+local function add_block(self, parent, field)
+    local ok, value = pcall(build_details, self.rak_blc_object, self.section)
+    if not ok then
+        warn_once("details", value)
+        return
+    end
+    if not value then return end
+    if parent == self.desc then
+        parent:SetText(parent:GetText() .. "\\n\\n" .. value)
+        parent:AdjustHeightToText()
+        return
+    end
+    local text = self[field]
+    if not text then
+        text = CUITextWnd()
+        parent:AttachChild(text)
+        text:SetAutoDelete(true)
+        text:SetTextComplexMode(true)
+        self[field] = text
+    end
+    -- Use the live inventory font and available width, including Sota aspect ratios.
+    text:SetFont(self.desc:GetFont())
+    text:SetTextColor(self.desc:GetTextColor())
+    text:SetWndPos(vector2():set(0, parent:GetHeight() + 4))
+    text:SetWndSize(vector2():set(parent:GetWidth(), 0))
+    text:SetText(value)
+    text:AdjustHeightToText()
+    text:Show(true)
+    parent:SetWndSize(vector2():set(parent:GetWidth(),
+        text:GetWndPos().y + text:GetHeight() + 4))
+end
+
+function refresh()
+    revision = revision + 1
+end
+
+function on_game_start()
+    if installed or not (utils_ui and utils_ui.UIInfoItem) then return end
+    local class = utils_ui.UIInfoItem
+    local update, finale = class.Update, class.Sync_Finale
+    if not (update and finale) then return end
+
+    class.Update = function(self, obj, sec, flags)
+        if self.rak_blc_revision ~= revision then
+            self.id, self.section = nil, nil
+            self.rak_blc_revision = revision
+        end
+        self.rak_blc_object = obj
+        self.rak_blc_started = false
+        local result = update(self, obj, sec, flags)
+        self.rak_blc_object = nil
+        return result
+    end
+    class.Sync_Finale = function(self, cond, syncer, resizer, adapter, offset)
+        if resizer == self.desc and not syncer and not self.rak_blc_started then
+            self.rak_blc_started = true
+            self.rak_blc_added_stats = false
+            hide_blocks(self)
+            -- Ammo has no vanilla stats panel; append after its existing properties.
+            if cond then add_block(self, self.desc, "rak_blc_desc") end
+        elseif resizer == self.stats_dialog and syncer == self.desc and not self.rak_blc_added_stats then
+            self.rak_blc_added_stats = true
+            add_block(self, self.stats_dialog, "rak_blc_stats")
+        end
+        return finale(self, cond, syncer, resizer, adapter, offset)
+    end
+    RegisterScriptCallback("on_option_change", refresh)
+    RegisterScriptCallback("on_localization_change", refresh)
+    installed = true
+end

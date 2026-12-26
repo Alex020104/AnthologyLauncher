@@ -1,0 +1,87 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: Water Blur
+ * @ Modified time: 2024-03-30 12:15
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+//#include "common.h"
+#include "screenspace_common.h"
+#include "atmos_water_mask.h"
+
+Texture2D water_buffer;
+
+uniform float4 blur_setup; // Buffer Res [ x:width | y:height | z:scale | w:offset size ]
+uniform float4 ssfx_water;
+//uniform float4 shader_param_7;
+
+float4 main ( p_screen I ) : SV_Target
+{
+
+	// First pass reads 1/scale. The vertical pass always reads half resolution.
+    float2 halfPx = 0.5f / screen_res.xy;
+    float2 lastPx = (max(ceil(screen_res.xy * (0.5f * blur_setup.w) - 0.5f), 1.0f) - 0.5f) / screen_res.xy;
+    float2 tc = clamp(I.tc0.xy * blur_setup.w, halfPx, lastPx);
+	float2 buffer_pixel_size = 1.0 / ((screen_res.xy / 2.0f) * ssfx_water.x);
+
+	float2 offset = blur_setup.xy * buffer_pixel_size * clamp(ssfx_water.y * 2.0, 1.0f, 2.0f);
+
+	float2 blur_tc = 0;
+	
+
+	float3 c_sum = 0.0f;
+	float  w_sum = 0.0f;
+	float  k_sum = 0.0f;
+	float  k_cnt = 0.0f;
+
+	[branch]
+	if (blur_setup.x > 0.5f)
+	{
+		float4 base_image = water_buffer.SampleLevel(smp_linear, tc, 0);
+		for (int i = -6; i <= 6; i++)
+		{
+			blur_tc = clamp(tc + i * offset, halfPx, lastPx);
+
+			float4 t = water_buffer.SampleLevel(smp_linear, blur_tc, 0);
+			c_sum += t.rgb;
+			w_sum += 1.0f - t.a;
+			float2 m = atmos_wtr_mask_tap(water_buffer, blur_tc);
+			k_sum += m.x * m.y;
+			k_cnt += m.y;
+		}
+		if (w_sum <= 0.02f)
+			return ATMOS_WTR_NONE;
+		float  mask   = (k_cnt > 0.0f) ? k_sum / k_cnt : 1.0f;
+		float3 c_blur = c_sum / w_sum;
+		float  w_mid  = 1.0f - base_image.a;
+		float3 c_base = (w_mid > 0.5f) ? base_image.rgb / w_mid : c_blur;
+		return float4(lerp(c_base, c_blur, ssfx_water.y), atmos_wtr_pack(mask, w_sum / 13.0f));
+	}
+
+	uint bw, bh;
+	water_buffer.GetDimensions(bw, bh);
+	int2 lim = max(int2(bw, bh) / 2, int2(1, 1)) - 1;
+	for (int i = -6; i <= 6; i++)
+	{
+		blur_tc = tc + i * offset;
+		float  ty = blur_tc.y * bh - 0.5f;
+		float  fy = ty - floor(ty);
+		int2   p0 = int2(blur_tc.x * bw, floor(ty));
+		float4 t0 = water_buffer.Load(int3(clamp(p0, int2(0, 0), lim), 0));
+		float4 t1 = water_buffer.Load(int3(clamp(p0 + int2(0, 1), int2(0, 0), lim), 0));
+		float3 u0 = atmos_wtr_unpack(t0.a);
+		float3 u1 = atmos_wtr_unpack(t1.a);
+		float  w0 = (1.0f - fy) * u0.y * u0.z;
+		float  w1 = fy * u1.y * u1.z;
+		c_sum += t0.rgb * w0 + t1.rgb * w1;
+		k_sum += u0.x * w0 + u1.x * w1;
+		w_sum += w0 + w1;
+	}
+	if (w_sum <= 0.0f)
+		return ATMOS_WTR_NONE;
+	float4 t = water_buffer.Load(int3(clamp(int2(tc * float2(bw, bh)), int2(0, 0), lim), 0));
+	float3 c_blur = c_sum / w_sum;
+	float3 c_base = (atmos_wtr_unpack(t.a).z > 0.5f) ? t.rgb : c_blur;
+	return float4(lerp(c_base, c_blur, ssfx_water.y), (k_sum / w_sum) * ATMOS_WTR_M_MAX);
+}

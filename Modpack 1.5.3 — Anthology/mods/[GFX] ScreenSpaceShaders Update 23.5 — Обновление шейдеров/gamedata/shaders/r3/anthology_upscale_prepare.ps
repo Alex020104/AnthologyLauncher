@@ -1,0 +1,69 @@
+Texture2D<float4> s_image;
+float4 anthology_upscale_linear;
+float3 prepare_color(float3 color)
+{
+    // FSR consumes linear RGB. DLSS LDR explicitly consumes gamma-encoded RGB.
+    return anthology_upscale_linear.x > 0.5 ? pow(max(color, 0), 2.2) : color;
+}
+
+#ifdef UPSCALE_PREPARE_DEPTH
+Texture2D<float> s_depth;
+Texture2D<float4> s_forward_delta;
+struct UpscaleInputs
+{
+	float4 color : SV_Target0;
+	float depth : SV_Target1;
+	float reactive : SV_Target2;
+};
+
+UpscaleInputs main(float4 position : SV_Position)
+{
+	int3 pixel = int3(position.xy, 0);
+	UpscaleInputs result;
+	result.color = float4(prepare_color(s_image.Load(pixel).rgb), 1.0f);
+	result.depth = s_depth.Load(pixel);
+	// Forward water/particles cannot use the motion of the opaque surface behind
+	// them. Mark their contribution in the same raster grid as color and depth.
+    result.reactive = 0.0f;
+    [branch] if (anthology_upscale_linear.y > 0.5f)
+    {
+        // Use the signed forward difference, not opaque depth or sprite alpha.
+        // Fade in below the former 0.03 cutoff. Protect a narrow trailing edge.
+        float4 fx = s_forward_delta.Load(pixel);
+        // Exact impact layer: no sprite in this input, no vendor bias.
+        if (fx.a < -3.5f) return result;
+        // A moving ring must not inherit the zero bias of bare water.
+        // Leave the full colour in the input; the display pass replaces
+        // history luminance once, without adding a second copy of the ring.
+        [branch] if (fx.a < -1.5f)
+        {
+            result.reactive = 1.0f;
+            return result;
+        }
+        // Water differs from the opaque bed on every frame. This difference
+        // is not a new sprite. Let DLSS use the ordinary temporal weights.
+        // Leave the FSR reactive mask and uncovered shore unchanged.
+        [branch] if (fx.a < 0.0f && anthology_upscale_linear.x < 0.5f)
+            return result;
+        // FSR expects linear RGB. Remove the signed contribution before the transfer.
+        if (fx.a > 0.0f)
+            result.color.rgb = prepare_color(max(s_image.Load(pixel).rgb - fx.rgb * fx.a, 0.0f));
+        float3 delta = abs(fx.rgb);
+        float strength = max(delta.r, max(delta.g, delta.b));
+        float3 edges = max(
+            max(abs(s_forward_delta.Load(pixel, int2(-1,0)).rgb), abs(s_forward_delta.Load(pixel, int2(1,0)).rgb)),
+            max(abs(s_forward_delta.Load(pixel, int2(0,-1)).rgb), abs(s_forward_delta.Load(pixel, int2(0,1)).rgb)));
+        float rim = 0.42f * smoothstep(1.0f/255.0f, 6.0f/255.0f, max(edges.r, max(edges.g,edges.b)));
+        float coverage = smoothstep(0.65f/255.0f, 4.0f/255.0f, strength);
+        float fsr = max(min(0.90f, strength * 4.0f), 0.85f * coverage);
+        result.reactive = max(rim, anthology_upscale_linear.x > 0.5f ? fsr : coverage);
+    }
+	return result;
+}
+#else
+float4 main(float4 position : SV_Position) : SV_Target
+{
+	// Keep the existing display-referred signal without filtering subpixels.
+	return float4(s_image.Load(int3(position.xy, 0)).rgb, 1.0f);
+}
+#endif

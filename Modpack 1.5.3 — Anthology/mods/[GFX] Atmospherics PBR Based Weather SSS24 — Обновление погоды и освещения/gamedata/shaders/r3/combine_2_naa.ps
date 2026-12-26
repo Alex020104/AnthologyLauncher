@@ -1,0 +1,332 @@
+#ifndef ANT24_CLARITY_ONLY
+#include "common.h"
+#include "anomaly_shaders.h"
+
+// Check Screen Space Shaders modules
+#include "check_screenspace.h"
+#include "atmos_features.h"
+#include "atmos_dither.h"
+
+#ifdef SSFX_BEEFS_NVG
+    #include "night_vision.h"
+#endif
+
+#ifdef SSFX_DEBAND
+    #include "screenspace_debanding.h"
+#endif
+
+uniform float4 fakescope_params3;
+
+#ifdef SSFX_LUT_INUSE
+    #include "screenspace_lut.h"
+#endif
+
+#ifdef SSFX_BLOOM
+    Texture2D s_ssfx_bloom;
+#endif
+
+//////////////////////////////////////////////////////////////////////////////////////////
+#ifndef USE_MSAA
+Texture2D             s_distort;
+#define    EPSDEPTH    0.001
+#else
+    #ifndef SM_5
+        Texture2DMS<float4,MSAA_SAMPLES> s_distort;
+    #else
+        Texture2DMS<float4>    s_distort;
+    #endif
+#define    EPSDEPTH    0.001
+#endif
+//////////////////////////////////////////////////////////////////////////////////////////
+float4 e_barrier;
+// x=norm(.8f), y=depth(.1f), z=clr
+float4 e_weights;    // x=norm, y=depth, z=clr
+float4 e_kernel;
+// x=norm, y=depth, z=clr
+
+//////////////////////////////////////////////////////////////////////////////////////////
+#include "mblur.h"
+#include "img_corrections.h"
+#include "tonemapping.h"
+
+float3 atmos_bloom_add(float3 img, float4 bloom)
+{
+#if defined(SSFX_BLOOM) && ATMOS_BLOOM_PHYS
+    float3 lin = tonemap_sRGB_inv(SRGBToLinear(img), PBRN_WHITE);
+    return tonemap_sRGB_delta(img, lin, lin * (1.0f - bloom.a) + bloom.rgb, PBRN_WHITE);
+#else
+    return tonemap_add_sRGB(img, bloom.xyz*bloom.w, PBRN_WHITE);
+#endif
+}
+//////////////////////////////////////////////////////////////////////////////////////////
+
+float safe_dither_hash(float2 p)
+{
+    float3 p3  = frac(float3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+#endif
+#if ATMOS_CLARITY
+uniform float4 ssfx_issvp, heatvision_params1, scope_lense_imaging;
+
+bool ant24_world_view()
+{
+#ifdef SSFX_BEEFS_NVG
+    if (shader_param_8.x >= 1.0f) return false;
+#endif
+    return ssfx_issvp.x < 0.5f && heatvision_params1.x < 0.5f && !any(scope_lense_imaging.xy > 0.5f);
+}
+
+#ifdef ANT24_CLARITY_ONLY
+    #define CLARITY_AMOUNT 0.18f
+#else
+    #define CLARITY_AMOUNT 0.14f
+#endif
+
+#if ATMOS_CLARITY_SKY
+float3 apply_sky_clarity(float3 img, float2 tc)
+{
+    const float3 luma_weights = float3(0.2126f, 0.7152f, 0.0722f);
+    float luma_c = dot(img, luma_weights);
+    if (luma_c <= 0.005f) return img;
+
+    static const float2 k_sky[8] =
+    {
+        float2( 0.0225f,  0.0225f),
+        float2(-0.0225f,  0.0225f),
+        float2( 0.0225f, -0.0225f),
+        float2(-0.0225f, -0.0225f),
+        float2( 0.01575f,  0.0f),
+        float2(-0.01575f,  0.0f),
+        float2( 0.0f,  0.01575f),
+        float2( 0.0f, -0.01575f),
+    };
+
+    float2 unit_uv = float2(screen_res.y * screen_res.z, 1.0f);
+    float2 uv_min  = 0.5f * screen_res.zw;
+    float2 uv_max  = 1.0f - uv_min;
+    float  inv_sig = rcp(max(luma_c, 0.005f) * 0.35f);
+    float  sum_l   = luma_c * 0.25f;
+    float  sum_w   = 0.25f;
+    float  sum_n   = 0.0f;
+
+    [unroll]
+    for (int i = 0; i < 8; i++)
+    {
+        float2 uv = clamp(tc + k_sky[i] * unit_uv, uv_min, uv_max);
+#ifndef USE_MSAA
+        float nz = s_position.SampleLevel(smp_nofilter, uv, 0).z;
+#else
+        float nz = s_position.Load(int3(uv * screen_res.xy, 0), 0).z;
+#endif
+        if (nz <= SKY_EPS)
+        {
+            float nl = dot(s_image.Load(int3(uv * screen_res.xy, 0), 0).rgb, luma_weights);
+            float d  = (nl - luma_c) * inv_sig;
+            float w  = exp2(-d * d * 2.0f);
+            sum_l += nl * w;
+            sum_w += w;
+            sum_n += 1.0f;
+        }
+    }
+
+    float l_broad   = sum_l / sum_w;
+    float hi_mask   = 1.0f - smoothstep(0.85f, 0.99f, max(luma_c, l_broad));
+    float edge_fade = saturate((sum_n - 2.0f) * 0.25f);
+    float detail    = luma_c - l_broad;
+    float shaped    = detail * exp2(-200.0f * detail * detail);
+    float boost     = shaped * (CLARITY_AMOUNT * 0.85f) * hi_mask * edge_fade;
+    float target_l  = max(luma_c + boost, 0.0f);
+    return img * (target_l / max(luma_c, 1e-4f));
+}
+#endif
+
+float3 apply_smart_clarity(float3 img, float2 tc, float depth)
+{
+#if ATMOS_CLARITY_SKY
+    if (depth <= SKY_EPS) return apply_sky_clarity(img, tc);
+#else
+    if (depth <= SKY_EPS) return img;
+#endif
+    float dist_fade = 1.0f - smoothstep(80.0f, 260.0f, depth);
+    if (dist_fade <= 0.01f) return img;
+
+    const float3 luma_weights = float3(0.2126f, 0.7152f, 0.0722f);
+    float luma_c = dot(img, luma_weights);
+    if (luma_c <= 0.005f) return img;
+
+    float l_fine = dot(s_blur_2.SampleLevel(smp_rtlinear, tc, 0).rgb, luma_weights);
+
+    static const float2 k_offs[4] =
+    {
+        float2( 0.0075f,  0.0075f),
+        float2(-0.0075f,  0.0075f),
+        float2( 0.0075f, -0.0075f),
+        float2(-0.0075f, -0.0075f),
+    };
+
+    float2 unit_uv   = float2(screen_res.y * screen_res.z, 1.0f);
+    float  inv_depth = rcp(max(depth, 0.05f));
+    float  inv_sig   = rcp(max(luma_c, 0.005f) * 0.35f);
+    float  d0        = (l_fine - luma_c) * inv_sig;
+    float  w_l0      = exp2(-d0 * d0 * 2.0f) * 1.5f;
+    float  sum_l     = luma_c * 0.25f + l_fine * w_l0;
+    float  sum_w     = 0.25f + w_l0;
+    float  sum_wz    = 0.0f;
+
+    [unroll]
+    for (int i = 0; i < 4; i++)
+    {
+        float2 uv = saturate(tc + k_offs[i] * unit_uv);
+#ifndef USE_MSAA
+        float nz = s_position.SampleLevel(smp_nofilter, uv, 0).z;
+#else
+        float nz = s_position.Load(int3(uv * screen_res.xy, 0), 0).z;
+#endif
+        float w_z = (nz > SKY_EPS) ? saturate(1.0f - abs(nz - depth) * inv_depth * 5.0f) : 0.0f;
+        sum_wz += w_z;
+        if (w_z > 0.001f)
+        {
+            float nl  = dot(s_blur_2.SampleLevel(smp_rtlinear, uv, 0).rgb, luma_weights);
+            float d   = (nl - luma_c) * inv_sig;
+            float w_l = exp2(-d * d * 2.0f);
+            float w   = w_z * w_l;
+            sum_l += nl * w;
+            sum_w += w;
+        }
+    }
+
+    float l_broad   = sum_l / sum_w;
+    float hi_mask   = 1.0f - smoothstep(0.85f, 0.99f, l_broad);
+    float edge_fade = saturate((sum_wz - 0.15f) / 1.85f);
+    float detail    = luma_c - l_broad;
+    float shaped    = detail * exp2(-200.0f * detail * detail);
+    float boost     = shaped * (CLARITY_AMOUNT * 0.85f) * hi_mask * edge_fade * dist_fade;
+    float target_l  = max(luma_c + boost, 0.0f);
+    return img * (target_l / max(luma_c, 1e-4f));
+}
+#endif
+
+#ifndef ANT24_CLARITY_ONLY
+struct c2_out
+{
+    float4    Color : SV_Target;
+#ifdef USE_MSAA
+    float    Depth : SV_Depth;
+#endif
+};
+
+c2_out main( v2p_aa_AA I )
+{
+    c2_out    res;
+    res.Color = float4(0,0,0,0);
+
+    int iSample = 0;
+
+    gbuffer_data gbd    = gbuffer_load_data(I.Tex0, I.HPos, iSample );
+    float     depth     = gbd.P.z;
+
+#ifdef      USE_DISTORT
+#ifndef USE_MSAA
+    float4     distort    = s_distort.SampleLevel(smp_rtlinear, I.Tex0, 0);
+#else
+    float4     distort    = s_distort.Load( int3( I.Tex0 * screen_res.xy, 0 ), iSample );
+#endif
+    float2    offset    = (distort.xy-(127.0h/255.0h))*def_distort;
+    float2    center    = I.Tex0 + offset;
+
+    gbuffer_data gbdx    = gbuffer_load_data_offset(I.Tex0, center, I.HPos, iSample);
+
+    float     depth_x    = gbdx.P.z;
+    // Soften small refractive offsets across a sloping bed while rejecting foreground edges.
+    float tol = clamp(abs(depth) * 0.012, 0.025, 0.28);
+    float keep = 1.0 - smoothstep(tol*0.25, tol, depth-depth_x);
+    center = lerp(I.Tex0,center,keep);
+#else
+    float2    center     = I.Tex0;
+#endif
+
+#if defined(USE_DISTORT) && !defined(USE_MSAA)
+    float3 img = s_image.SampleLevel(smp_rtlinear,center,0).rgb;
+#else
+    float3 img = s_image.Load(int3(center.xy * screen_res.xy, 0),0);
+#endif
+
+#ifdef SSFX_BLOOM
+    float4 bloom = s_ssfx_bloom.Sample(smp_rtlinear, center);
+#else
+    float4 bloom = s_bloom.Sample(smp_rtlinear, center);
+#endif
+
+    img = mblur( center, ( gbd ).P, img.rgb);
+
+    float t_phase = frac(floor(timers.x * 60.0f) * 0.61803399f);
+    float ign     = frac(atmos_ign(I.HPos.xy) + t_phase);
+
+#ifdef SSFX_DEBAND
+    [branch]
+    if (depth <= SKY_EPS)
+        img = ssfx_debanding_atmos_n(img, I.Tex0.xy, ign);
+#endif
+
+#if ATMOS_CLARITY
+    [branch] if (ant24_world_view())
+        img = apply_smart_clarity(img, center, depth);
+#endif
+
+#ifdef SSFX_BEEFS_NVG
+    float lua_param_nvg_num_tubes = frac(shader_param_8.x) * 10.0f;
+    bool add_bloom = shader_param_8.x < 1.0f;
+    [branch]
+    if (add_bloom && lua_param_nvg_num_tubes > 0.99f)
+        add_bloom = compute_lens_mask(aspect_ratio_correction(I.Tex0), lua_param_nvg_num_tubes) < 0.5f;
+    if (add_bloom)
+    {
+        img = atmos_bloom_add(img, bloom);
+    }
+#else
+    img = atmos_bloom_add(img, bloom);
+#endif
+
+// Color grading --------------------------------
+#ifndef SSFX_ENHANCED_SHADERS
+    if (tnmp_onoff == 1.0)
+    {
+        img = Uncharted2ToneMapping(img);
+    }
+#endif
+
+    img = img_corrections(img);
+
+#ifdef SSFX_LUT_INUSE
+    img = ssfx_lut_pp(img);
+#endif
+// ----------------------------------------------
+
+#ifdef      USE_DISTORT
+#if defined(SSFX_BLOOM) && ATMOS_BLOOM_PHYS
+     float3    blurred    = s_blur_2.Sample(smp_rtlinear, center).rgb;
+#else
+     float3    blurred    = bloom*def_hdr    ;
+#endif
+            img        = lerp    (img,blurred,distort.z);
+#endif
+
+    img = saturate(img);
+    float luma = dot(img, float3(0.299, 0.587, 0.114));
+    float dither_mask = smoothstep(0.0f, 0.002f, luma);
+    float d0 = frac(ign + 0.381966f);
+    float d1 = frac(atmos_ign(I.HPos.xy + float2(47.0f, 17.0f)) - t_phase);
+    img += (d0 + d1 - 1.0f) * (ATMOS_DITHER_STEPS / 255.0f) * dither_mask;
+    res.Color = float4(saturate(img), 1.0);
+
+#ifdef USE_MSAA
+    float4 ptp = mul(m_P, float4(gbd.P, 1));
+    res.Depth = ptp.w==0?1:ptp.z/ptp.w;
+#endif
+
+    return res;
+}
+#endif

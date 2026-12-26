@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wpn_mac10
 
-# wpn&#95;mac10
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 44.74 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [mac10&#95;main.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_mac10/mac10_main.dds) | 22.37 МБ | `cfeb8c9e8b84` |
-| [mac10&#95;main.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_mac10/mac10_main.thm) | 167 Б | `468cd101de93` |
-| [mac10&#95;main&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_mac10/mac10_main_bump%23.dds) | 384 Б | `effb05bb44c2` |
-| [mac10&#95;main&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_mac10/mac10_main_bump.dds) | 22.37 МБ | `28475d0c1516` |
-| [mac10&#95;main&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/wpn_mac10/mac10_main_bump.thm) | 138 Б | `18b64d5bb80a` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>mac10_main.dds</code> | 22369796 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>cfeb8c9e8b8440d4bc3e1646534fdc99ddfb6f45b2a038b18ebd89b2cdc77f42</code> |
+| <code>mac10_main_bump.dds</code> | 22369796 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>28475d0c1516172387b98c5d91be83f75d8fba7c7880cd3d2328b7849676b783</code> |

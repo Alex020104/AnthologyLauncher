@@ -1,0 +1,216 @@
+; STORYLINES 3.0.2: Last Dawn and Operation Monolith for Anthology 2.1.
+; Broken unrelated legacy tasks and duplicate Kuznetsov tasks were removed.
+
+[cs_task6_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(gamajun_squad:pri_b35_mercs) =create_squad(monolith_cs_story_squad_1:pri_b35_military)%
+target = gamajun
+title = {+monolith_cs_story_squad_1_death} cs_task6_storytask_name1, cs_task6_storytask_name
+descr = cs_task6_storytask_descr
+condlist_0 = {+gamajun_cs_story_dialog1_bil} complete
+condlist_1 = {+gamajun_squad_death} fail
+on_complete = %=reward_stash(true) =complete_task_inc_goodwill(50:csky)%
+
+[cs_task7_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(roger_cs_task_squad:pri_b301) =create_squad(monolith_pri_b36_smart_terrain_defense_squad:pri_b36_smart_terrain)%
+target = monolith_pri_b36_smart_terrain_defense
+title = cs_task7_storytask_name
+descr = cs_task7_storytask_descr
+condlist_0 = {=actor_has_item(cs_deshefrator)} complete
+condlist_1 = {+gamajun_squad_death} fail
+on_complete = %=reward_stash(true) =complete_task_inc_goodwill(50:csky)%
+
+[cs_task0_ambush_renegade_story]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(clearsky_cs_story_squad_1:mar_smart_terrain_5_8) =create_squad(renegade_cs_story_squad_1:mar_smart_terrain_5_8)%
+target = renegade_cs_story_squad_1
+title = {+renegade_cs_story_squad_1_death} cs_task0_ambush_renegade_story_name, cs_task0_ambush_renegade_story_name1
+descr = cs_task0_ambush_renegade_story_descr
+condlist_0 = {+cs_story_task0_ambush_renegade_done} complete
+on_complete = %=reward_random_money(1800:2400) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(cs_light_novice_outfit)%
+
+[cs_task0_ambush_renegade_story2]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(clearsky_cs_story_squad_2:mar_smart_terrain_base) =create_squad(renegade_cs_story_squad_2:mar_smart_terrain_11_11)%
+target = renegade_cs_story_squad_2
+title = {+renegade_cs_story_squad_2_death} cs_task0_ambush_renegade_story_name3, cs_task0_ambush_renegade_story_name4
+descr = cs_task0_ambush_renegade_story_descr2
+condlist_0 = {+cs_story_task0_ambush_renegade_done2} complete
+on_complete = %=reward_random_money(2400:3200) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(stimpack:medkit:morphine:drug_booster:tetanus:af_grid_up:af_freon_up:af_cooler_up:af_kevlar_up)%
+
+[cs_task0_ambush_renegade_story3]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(clearsky_cs_story_squad_3:mar_smart_terrain_base) =create_squad(renegade_cs_story_squad_3:mar_smart_terrain_10_5)%
+target = renegade_cs_story_squad_3
+title = {+renegade_cs_story_squad_3_death} cs_task0_ambush_renegade_story_name3, cs_task0_ambush_renegade_story_name6
+descr = cs_task0_ambush_renegade_story_descr3
+condlist_0 = {+cs_story_task0_ambush_renegade_done3} complete
+on_complete = %=reward_random_money(2800:3800) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(cs_medium_outfit)%
+
+[cs_task8_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+on_init = %=create_squad(monolith_assault_squad_pri:pri_a28_heli)%
+target = {+monolith_assault_squad_pri_death} gamajun, monolith_assault_squad_pri
+title = {+monolith_assault_squad_pri_death} cs_task8_storytask_name1, cs_task8_storytask_name
+descr = cs_task8_storytask_descr
+condlist_0 = {+cs_task8_storytask_done} complete
+condlist_1 = {+gamajun_squad_death} fail
+
+[cs_task9_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+target = brodyaga
+title = cs_task9_storytask_name
+descr = cs_task9_storytask_descr
+condlist_0 = {+brodyaga_cs_story_dialog2_bil} complete
+on_complete = %=reward_random_money(16000:20000) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(stimpack:medkit:morphine:drug_booster:tetanus:af_grid_up:af_freon_up:af_cooler_up:af_kevlar_up)%
+
+[cs_task10_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+target = mar_smart_terrain_base_stalker_leader_marsh
+title = cs_task10_storytask_name
+descr = cs_task10_storytask_descr
+condlist_0 = {+holod_end_cs_story_bil} complete
+on_complete = %=reward_random_money(18000:22000) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(cs_heavy_outfit)%
+
+[cs_task11_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+target = brodyaga
+title = cs_task11_storytask_name
+descr = cs_task11_storytask_descr
+condlist_0 = {+brodyaga_cs_story_dialog1_bil} complete
+
+[cs_story_task3_start]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+title = cs_story_task3_start_name
+descr = cs_story_task3_start_descr
+condlist_0 = {+cs_task3_start} complete
+
+[cs_task3_storytask]
+icon = ui_iconsTotal_storyline
+prior = 200
+storyline = true
+title = cs_task3_storytask_name
+descr = cs_task3_storytask_descr
+condlist_0 = {+cs_task3_start_done} complete
+
+[cs_task4_storytask]
+icon = ui_iconsTotal_gar_car_graveyard_quest
+prior = 200
+storyline = true
+on_init = %=create_squad(dragun_squad:zat_b103_merc_smart) =create_squad(brodyaga_squad:jup_a9)%
+title = cs_task4_storytask_name
+descr = cs_task4_storytask_descr
+target = dragun
+condlist_0 = {+cs_task4_storytask_done} complete
+condlist_1 = {=actor_has_item(pda_dragun)} complete
+
+[cs_task5_storytask]
+icon = ui_iconsTotal_defend_lager
+prior = 200
+storyline = true
+on_init = %=create_squad(cs_storytask5_monsters:zat_b56)%
+title = cs_task5_storytask_name
+descr = cs_task5_storytask_descr
+target = cs_storytask5_monsters
+condlist_0 = {+cs_storytask5_monsters_death} complete
+condlist_1 = {+dragun_squad_death} fail
+
+[cs_story_task0]
+icon = ui_iconsTotal_yan_find_scientist
+prior = 200
+storyline = true
+title = {=actor_has_item(cs_anom_pribor)} cs_story_task0_name, cs_story_task0_name1
+descr = cs_story_task0_descr
+target = {=actor_has_item(cs_anom_pribor)} mar_base_owl_stalker_trader, nil
+condlist_0 = {+cs_story_task0_done} complete
+on_complete = %=reward_random_money(1800:2400) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(equ_small_military_pack)%
+
+[cs_story_task1]
+icon = ui_iconsTotal_yan_find_vasilyev_task
+prior = 200
+storyline = true
+title = cs_story_task1_name
+descr = cs_story_task1_descr
+condlist_0 = {=actor_has_item(cs_informer_pda)} complete
+condlist_1 = {+cs1_fail} fail
+on_complete = %=reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(stimpack:medkit:morphine:drug_booster:tetanus:af_grid_up:af_freon_up:af_cooler_up:af_kevlar_up)%
+
+[cs_story_task2]
+icon = ui_iconsTotal_yan_find_vasilyev_task
+prior = 200
+storyline = true
+on_init = %=create_squad(simulation_bloodsucker_swamp_cs_task1:mar_smart_terrain_6_4)%
+title = cs_story_task2_name
+descr = cs_story_task2_descr
+target = mar_base_owl_stalker_trader
+condlist_0 = {+cs_story_task2_done} complete
+on_complete = %=reward_random_money(2400:3200) =reward_stash(true) =complete_task_inc_goodwill(50:csky) =reward_random_item(detector_advanced)%
+
+[come_to_aes]
+icon = ui_iconsTotal_aes_military_task
+prior = 200
+storyline = true
+on_init = %=create_squad(kvartet_squad:aes_smart_terran_soldier) =create_squad(army_ambush_squad_1:rad_antenna_monolith)%
+title = come_to_aes_name
+descr = come_to_aes_descr
+target = kvartet
+condlist_0 = {+assault_is_began} complete
+
+[army_assault_1]
+icon = ui_iconsTotal_aes_military_task
+prior = 200
+storyline = true
+on_init = %=create_squad(monolith_defense_squad_1:aes_smart_terrain_monolit_blockpost) =create_squad(monolith_defense_squad_2:aes_smart_terrain_monolit_blockpost2) =create_squad(monolith_defense_squad_3:aes_smart_terrain_monolit_blockpost4) =create_squad(army_assault_squad_1:aes_smart_terran_soldier) =create_squad(army_assault_squad_2:aes_smart_terran_soldier2)%
+title = army_assault_1_name
+descr = army_assault_1_descr
+target = {+monolith_defense_squad_1_death} nil, monolith_defense_squad_1
+condlist_0 = {+monolith_defense_squad_1_death} complete
+
+[army_assault_2]
+icon = ui_iconsTotal_aes_military_task
+prior = 200
+storyline = true
+title = army_assault_2_name
+descr = army_assault_2_descr
+target = {+monolith_defense_squad_2_death} nil, monolith_defense_squad_2
+condlist_0 = {+monolith_defense_squad_2_death} complete
+
+[army_assault_3]
+icon = ui_iconsTotal_aes_military_task
+prior = 200
+storyline = true
+title = army_assault_3_name
+descr = army_assault_3_descr
+target = {+monolith_defense_squad_3_death} nil, monolith_defense_squad_3
+condlist_0 = {+monolith_defense_squad_3_death} complete
+
+[assault_gen]
+icon = ui_iconsTotal_mil_blockpost_job
+prior = 200
+storyline = true
+on_init = %=create_squad(army_gen_squad_1:gen_smart_terrain_cemetery) =create_squad(monolith_defense_squad_gen:gen_smart_terrain_lab_entrance)%
+title = {+assault_gen_is_began} assault_gen_1_name, assault_gen_name
+descr = assault_gen_descr
+target = {+assault_gen_is_began} monolith_defense_squad_gen, vasil_nevezuchi
+condlist_0 = {+monolith_defense_squad_gen_death} complete

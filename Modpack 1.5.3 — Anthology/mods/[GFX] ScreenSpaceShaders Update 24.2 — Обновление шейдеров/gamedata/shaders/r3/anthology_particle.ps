@@ -1,0 +1,172 @@
+uniform float4 heatvision_params1;
+uniform float4 shader_param_8;
+#include "common.h"
+#include "dlss_contract.h"
+
+struct v2p
+{
+    float2 tc : TEXCOORD0;
+    float4 c : COLOR0;
+#ifdef USE_SOFT_PARTICLES
+    float4 tctexgen : TEXCOORD1;
+#endif
+    float4 current_clip : TEXCOORD2;
+    float4 previous_clip : TEXCOORD3;
+    float motion_enabled : TEXCOORD4;
+    float fog : FOG;
+    float4 hpos : SV_Position;
+};
+struct particle_output
+{
+    float4 color : SV_Target0;
+    float4 heat : SV_Target1;
+    float4 motion : SV_Target2;
+    float4 impact : SV_Target3;
+};
+uniform float4 particle_blend_mode;
+
+// The two 128px impact maps use the same material. Match only the
+// shipped water-wave texture (clear centre and two opaque side crests).
+// Leave replacement assets, foam, droplets and other particle maps alone.
+bool ant_wave_map()
+{
+    uint w,h;
+    s_base.GetDimensions(w,h);
+    if (w != 128u || h != 128u) return false;
+    float4 centre = s_base.Load(int3(64,64,0));
+    if (centre.a > 0.01f || any(abs(centre.rgb - float3(123,139,134)/255.0f) > 0.024f))
+        return false;
+    float2 sides=float2(s_base.Load(int3(32,64,0)).a,s_base.Load(int3(96,64,0)).a);
+    return all(abs(sides - float2(120,92)/255.0f) < 0.025f);
+}
+
+// Integrate a narrow crest over a projected pixel. Broadening attenuates
+// the peak instead of making a bright, solid disc at grazing angles.
+float ant_wave_band(float d,float sigma,float footprint)
+{
+    float var=sigma*sigma+footprint*footprint*(1.0f/12.0f);
+    return (sigma*rsqrt(var))*exp2(-0.7213475f*d*d/var);
+}
+float4 ant_wave_sprite(float2 uv,float2 dx,float2 dy,float4 src)
+{
+    float2 q=2.0f*uv-1.0f;
+    float r=length(q);
+    float2 axis=q/max(r,0.001f);
+    float2 radial=2.0f*float2(dot(axis,dx),dot(axis,dy));
+    float pixelWidth=max(length(radial),0.002f);
+    float swell=axis.x*axis.y*(axis.x-axis.y);
+    float2 chop=sin(float2(dot(q,float2(19.0f,-9.0f)),dot(q,float2(5.0f,26.0f))));
+    float micro=1.0f-smoothstep(0.055f,0.17f,pixelWidth);
+    float radius=r+0.023f*swell+0.009f*(chop.x+chop.y)*micro;
+    float detail=1.0f-smoothstep(0.08f,0.24f,pixelWidth);
+    float crest=ant_wave_band(radius-0.64f,0.032f,pixelWidth);
+    float trough=ant_wave_band(radius-0.552f,0.037f,pixelWidth);
+    float wake=ant_wave_band(radius-0.427f,0.027f,pixelWidth);
+    float sheen=saturate(0.45f+0.36f*axis.y-0.23f*axis.x+0.22f*micro*(chop.x-chop.y));
+    float bright=crest*(0.18f+0.30f*sheen)+wake*detail*(0.075f+0.10f*sheen);
+    float dark=trough*(0.21f+0.16f*detail);
+    float a=(bright+dark)*smoothstep(0.12f,0.30f,r)*(1.0f-smoothstep(0.80f,0.97f,r));
+    float3 tint=lerp(float3(0.06f,0.09f,0.12f),float3(0.79f,0.90f,0.96f),bright/max(bright+dark,1e-5f));
+    return float4(tint,a*(0.91f+0.09f*saturate(src.a*2.0f)));
+}
+
+particle_output main(v2p I)
+{
+    particle_output O;
+    float2 dx = ddx(I.tc), dy = ddy(I.tc);
+    float4 sprite = s_base.SampleGrad(smp_base, I.tc, dx, dy);
+    // Recover local sprite contrast before the alpha blend. No added energy on transparent/solid texels.
+    // Newborn sprites have no previous position. Their current texture is still valid.
+    bool splitView = dlss_params.x > 0.5f && heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f;
+    // The separated impact is reconstructed at output size. Avoid
+    // sharpening alpha twice on a moving, subpixel spray texture.
+    [branch] if ((splitView && I.motion_enabled <= 1.5f) ||
+                 (!splitView && dlss_params.x > 0.5f && I.motion_enabled > 0.5f))
+    {
+        float2 tap = min(abs(dx)+abs(dy),0.015f) * 0.65f;
+        float4 avg = (s_base.SampleGrad(smp_base, I.tc + float2(tap.x,0), dx,dy) +
+                      s_base.SampleGrad(smp_base, I.tc - float2(tap.x,0), dx,dy) +
+                      s_base.SampleGrad(smp_base, I.tc + float2(0,tap.y), dx,dy) +
+                      s_base.SampleGrad(smp_base, I.tc - float2(0,tap.y), dx,dy)) * 0.25f;
+        float4 limit = 0.38f * min(saturate(sprite), saturate(1.0f - sprite));
+        float4 detail = clamp((sprite-avg) * 0.80f,-limit,limit);
+        // The neutral multiplier of a MUL_2X sprite is mid-grey.
+        if (particle_blend_mode.x > 3.5f && particle_blend_mode.x < 4.5f)
+            detail.rgb *= saturate(abs(sprite.rgb-0.5f)*8.0f);
+        sprite += detail;
+    }
+    // With temporal reconstruction the renderer identifies only the
+    // impact group via motion_enabled=2. Native and PiP use regular blend.
+    [branch] if ((!splitView || I.motion_enabled > 1.5f) && abs(particle_blend_mode.x-1.0f) < 0.1f)
+    {
+        [branch] if (ant_wave_map()) sprite = ant_wave_sprite(I.tc,dx,dy,sprite);
+        else if (splitView && I.motion_enabled > 1.5f)
+        {
+            // Droplets are composited after temporal AA. Integrate their
+            // premultiplied colours and coverage inside one raster pixel.
+            float2 u=(dx+dy)*0.285f, v=(dx-dy)*0.285f;
+            float4 a=s_base.SampleGrad(smp_base,I.tc+u,dx,dy);
+            float4 b=s_base.SampleGrad(smp_base,I.tc-u,dx,dy);
+            float4 c=s_base.SampleGrad(smp_base,I.tc+v,dx,dy);
+            float4 d=s_base.SampleGrad(smp_base,I.tc-v,dx,dy);
+            float sum=a.a+b.a+c.a+d.a;
+            sprite=float4((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(sum,1e-5f),sum*0.25f);
+        }
+    }
+    float4 result = I.c * sprite;
+#ifdef USE_SOFT_PARTICLES
+    float2 projected = I.tctexgen.xy / I.tctexgen.w;
+    gbuffer_data gbd = gbuffer_load_data(projected, I.hpos.xy);
+    float spaceDepth = gbd.P.z - I.tctexgen.z - 0.1;
+    if (spaceDepth < -0.2) spaceDepth = 100000.0;
+    result *= Contrast(saturate(spaceDepth * 1.3), 2);
+#endif
+    clip(result.a - (0.01 / 255.0));
+    result.a *= I.fog * I.fog;
+    // A previous.w of 2 is assigned by the engine only to the four
+    // impact emitters with the transient MRT bound. Keep depth testing,
+    // the original blend order, soft intersection and fog on the sprite.
+    O.impact = 0;
+    [branch] if (splitView && I.motion_enabled > 1.5f)
+    {
+        O.impact = result;
+        O.color = 0;
+        O.heat = 0;
+        O.motion = 0;
+        return O;
+    }
+    O.color = result;
+    O.heat = result.a > 0.2 ? float4(0, (result.r + result.g + result.b) / 3.0, 0, 1) : 0;
+
+    // Black texels of additive sprites are transparent despite alpha=1.
+    // Multiplicative sprites use their distance from the neutral multiplier.
+    float peak = max(result.r, max(result.g, result.b));
+    float coverage = result.a;
+    if (particle_blend_mode.x > 1.5 && particle_blend_mode.x < 2.5)
+        coverage = saturate(peak);
+    else if (particle_blend_mode.x > 2.5 && particle_blend_mode.x < 3.5)
+        coverage = saturate(1.0 - min(result.r, min(result.g, result.b)));
+    else if (particle_blend_mode.x > 3.5 && particle_blend_mode.x < 4.5)
+    {
+        float3 delta = abs(result.rgb * 2.0 - 1.0);
+        coverage = saturate(max(delta.r, max(delta.g, delta.b)));
+    }
+    else if (particle_blend_mode.x > 4.5)
+        coverage = saturate(peak * result.a);
+
+    float2 velocity = 0;
+    if (I.motion_enabled > 0.5 && I.current_clip.w > 0.001 && I.previous_clip.w > 0.001)
+        velocity = (I.current_clip.xy / I.current_clip.w - I.previous_clip.xy / I.previous_clip.w) * float2(0.5, -0.5);
+    else
+        coverage = 0;
+    if (any(abs(velocity) > 1.0)) { velocity = 0; coverage = 0; }
+    // Leave background motion intact under faint sprites. Their current-frame
+    // contribution is composited after the temporal filter, not tracked twice.
+    float blend = saturate(coverage);
+    if (splitView)
+        blend *= smoothstep(0.06f, 0.58f, blend);
+    else if (dlss_params.x > 0.5f)
+        blend = lerp(blend, sqrt(blend), smoothstep(0.25f, 1.75f, length(velocity * dlss_params.yz)));
+    O.motion = float4(velocity, 0, blend);
+    return O;
+}

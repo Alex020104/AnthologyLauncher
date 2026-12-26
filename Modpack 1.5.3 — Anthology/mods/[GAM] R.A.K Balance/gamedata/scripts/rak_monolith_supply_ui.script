@@ -1,0 +1,522 @@
+-- Section previews only: nothing is spawned or reserved until Take is pressed.
+local S = rak_monolith_supply
+local R = rak_monolith_supply_roles
+local classes = {"pistol", "shotgun", "assault", "machinegun", "sniper", "launchers"}
+local function class_choices(class)
+    if class == "launchers" then return S.choices("launchers") end
+    return S.choices("weapon", class)
+end
+local PAGE_SIZE = 6
+local queued
+GUI = nil -- Anomaly's UI registry releases this instance on world teardown.
+
+local function tr(key)
+    return game.translate_string(key)
+end
+
+local function item_name(section)
+    return tr(system_ini():r_string_ex(section, "inv_name") or section)
+end
+
+local function search_text(value)
+    -- XRay can supply CP1251 strings; fixtures/tools can supply UTF-8.
+    local text = tostring(value or "")
+    local utf8, i = true, 1
+    while i <= #text do
+        local b = text:byte(i)
+        local size = b < 128 and 1 or (b >= 194 and b <= 223 and 2 or (b >= 224 and b <= 239 and 3 or (b >= 240 and b <= 244 and 4 or 0)))
+        if size == 0 or i + size - 1 > #text then utf8 = false; break end
+        for j = i + 1, i + size - 1 do
+            local c = text:byte(j)
+            if c < 128 or c > 191 then utf8 = false; break end
+        end
+        if not utf8 then break end
+        i = i + size
+    end
+    if not utf8 then
+        text = text:gsub("[\128-\255]", function(c)
+            local b = c:byte()
+            if b >= 192 then
+                local n = b - 192 + 1040
+                return string.char(192 + math.floor(n / 64), 128 + n % 64)
+            end
+            if b == 168 or b == 184 then return "\208\181" end
+            return c
+        end)
+    end
+    text = text:gsub("\208([\144-\175])", function(c)
+        local b = c:byte()
+        return b < 160 and string.char(208, b + 32) or string.char(209, b - 32)
+    end):gsub("\208\129", "\208\181"):gsub("\209\145", "\208\181")
+    text = text:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)
+    return text:gsub("%%c%b[]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function item_stats(section)
+    local ini, lines, seen = system_ini(), {}, {}
+    local function line(label, value)
+        lines[#lines + 1] = {text = tr(label) .. ": " .. tostring(value)}
+    end
+    local function numeric(key, label, unit)
+        if seen[key] then return end
+        local n = tonumber(ini:r_string_ex(section, key))
+        if n and n == n and math.abs(n) < math.huge then
+            line(label, string.format("%.4g", n) .. (unit and " " .. tr(unit) or ""))
+        end
+    end
+    numeric("inv_weight", "rak_ms_stat_weight", "rak_ms_unit_kg")
+    -- Use the same section-based values, units and scaling as the pack's inventory.
+    local ui = rawget(_G, "utils_ui")
+    if ui and type(ui.get_stats_table) == "function" and type(ui.get_stats_string_value) == "function" then
+        local ok, group = pcall(ui.get_stats_table, section)
+        if ok and type(group) == "table" then
+            local ordered = {}
+            for key, data in pairs(group) do
+                if type(data) == "table" then ordered[#ordered + 1] = {key = key, data = data} end
+            end
+            table.sort(ordered, function(a, b)
+                local x, y = tonumber(a.data.index) or 999, tonumber(b.data.index) or 999
+                return x == y and a.key < b.key or x < y
+            end)
+            for i = 1, math.min(#ordered, 48) do
+                local stat = ordered[i]
+                local good, value = pcall(ui.get_stats_string_value, nil, section, stat.data, stat.key, true)
+                if good and value ~= nil and value ~= false and type(stat.data.name) == "string" then
+                    lines[#lines + 1] = {text = tr(stat.data.name) .. ": " .. tostring(value), stat = stat}
+                    seen[stat.key] = true
+                end
+            end
+        end
+    end
+    for _, entry in ipairs({
+        {"ammo_mag_size", "rak_ms_stat_mag"}, {"rpm", "rak_ms_stat_rpm", "rak_ms_unit_rpm"},
+        {"bullet_speed", "rak_ms_stat_speed", "rak_ms_unit_speed"},
+        {"fire_distance", "rak_ms_stat_distance", "rak_ms_unit_m"},
+        {"fire_dispersion_base", "rak_ms_stat_dispersion", "rak_ms_unit_deg"},
+        {"box_size", "rak_ms_stat_box"}, {"k_ap", "rak_ms_stat_ap"},
+        {"k_hit", "rak_ms_stat_hit"}, {"buck_shot", "rak_ms_stat_pellets"},
+        {"artefact_count", "rak_ms_stat_belt"},
+        {"additional_inventory_weight", "rak_ms_stat_carry", "rak_ms_unit_kg"},
+        {"max_uses", "rak_ms_stat_uses"}, {"boost_time", "rak_ms_stat_duration", "rak_ms_unit_sec"}
+    }) do numeric(unpack(entry)) end
+    for _, entry in ipairs({{"ammo_class", "rak_ms_stat_ammo"}, {"scopes", "rak_ms_stat_scopes", "scope_status"},
+        {"scope_name", "rak_ms_stat_scopes", "scope_status"}, {"silencer_name", "rak_ms_stat_silencer", "silencer_status"},
+        {"grenade_launcher_name", "rak_ms_stat_launcher", "grenade_launcher_status"}}) do
+        local names, unique = {}, {}
+        local disabled = entry[3] and tonumber(ini:r_string_ex(section, entry[3])) == 0
+        for _, sec in ipairs(S.split(not disabled and ini:r_string_ex(section, entry[1]) or nil)) do
+            if #names >= 32 then break end
+            if S.item_exists(sec) then
+                local name = item_name(sec)
+                if not unique[name] then names[#names + 1] = name; unique[name] = true end
+            end
+        end
+        if #names > 0 then line(entry[2], table.concat(names, ", ")) end
+    end
+    return lines
+end
+
+local function commander(id)
+    local actor = db and db.actor
+    local obj = level and level.object_by_id(id)
+    if not actor or not obj or not S.eligible(obj) or not R.is_commander(obj) then return nil end
+    -- The dialog may outlive the conversation; require the commander to remain nearby.
+    if actor:position():distance_to_sqr(obj:position()) > 100 then return nil end
+    return obj
+end
+
+local function icon_data(section)
+    if not S.item_exists(section) then return nil end
+    local ini = system_ini()
+    local x = tonumber(ini:r_string_ex(section, "inv_grid_x"))
+    local y = tonumber(ini:r_string_ex(section, "inv_grid_y"))
+    local w = tonumber(ini:r_string_ex(section, "inv_grid_width"))
+    local h = tonumber(ini:r_string_ex(section, "inv_grid_height"))
+    if not x or not y or not w or not h or x < 0 or y < 0 or w <= 0 or h <= 0
+        or x ~= x or y ~= y or w ~= w or h ~= h or x > 65536 or y > 65536 or w > 256 or h > 256 then return nil end
+    local texture = ini:r_string_ex(section, "icons_texture") or [[ui\ui_icon_equipment]]
+    -- A missing addon atlas must not turn a harmless preview into a renderer fatal.
+    local fs = getFS and getFS()
+    if not fs or not fs:exist("$game_textures$", texture .. ".dds") then return nil end
+    return {texture = texture, x = x * 50, y = y * 50, w = w * 50, h = h * 50}
+end
+
+local function draw_icon(widget, section, x, y, width, height)
+    widget:Show(false)
+    local data = icon_data(section)
+    if not data then return false end
+    local ratio = utils_xml.screen_ratio()
+    local scale = math.min(width / (data.w * ratio), height / data.h)
+    local w, h = data.w * ratio * scale, data.h * scale
+    widget:InitTexture(data.texture)
+    widget:SetTextureRect(Frect():set(data.x, data.y, data.x + data.w, data.y + data.h))
+    widget:SetStretchTexture(true)
+    widget:SetWndRect(Frect():set(x + (width - w) / 2, y + (height - h) / 2,
+        x + (width + w) / 2, y + (height + h) / 2))
+    widget:Show(true)
+    return true
+end
+
+class "UIRakSupply" (CUIScriptWnd)
+
+function UIRakSupply:__init() super()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    self:SetAutoDelete(true)
+    self.xml = CScriptXmlInit()
+    local xml = self.xml
+    xml:ParseFile("ui_rak_monolith_supply.xml")
+    xml:InitStatic("backdrop", self):Enable(false)
+    self.panel = xml:InitFrame("panel", self)
+    -- Native nine-slice frames keep their borders intact on widescreen displays.
+    for _, path in ipairs({"fill", "header_line"}) do
+        xml:InitStatic("panel:" .. path, self.panel):Enable(false)
+    end
+    for _, name in ipairs({"catalog", "details"}) do
+        xml:InitFrame("panel:" .. name .. "_frame", self.panel):Enable(false)
+        xml:InitStatic("panel:" .. name .. "_fill", self.panel):Enable(false)
+    end
+    for _, path in ipairs({"preview_line", "footer_line"}) do
+        xml:InitStatic("panel:" .. path, self.panel):Enable(false)
+    end
+    self.title = xml:InitTextWnd("panel:title", self.panel)
+    self.hint = xml:InitTextWnd("panel:hint", self.panel)
+    self.status = xml:InitTextWnd("panel:status", self.panel)
+    self.availability = xml:InitTextWnd("panel:availability", self.panel)
+    self.name = xml:InitTextWnd("panel:name", self.panel)
+    self.preview = xml:InitStatic("panel:preview", self.panel)
+    self.preview:Enable(false)
+    self.no_icon = xml:InitTextWnd("panel:no_icon", self.panel)
+    self.scroll = xml:InitScrollView("panel:description", self.panel)
+    self.page_text = xml:InitTextWnd("panel:page", self.panel)
+    self.selection_text = xml:InitTextWnd("panel:selection_count", self.panel)
+    xml:InitTextWnd("panel:search_label", self.panel):Enable(false)
+    self.search = xml:InitEditBox("panel:search", self.panel)
+    self:Register(self.search, "search")
+    self:AddCallback("search", ui_events.EDIT_TEXT_COMMIT, self.Search, self)
+    self.clear_search = self:Button("panel:clear_search", self.panel, "clear_search", function(w)
+        w.search:SetText(""); w:Search()
+    end)
+    self.take = self:Button("panel:take", self.panel, "take", self.Take)
+    self:Button("panel:cancel", self.panel, "cancel", self.Close)
+    self.prev = self:Button("panel:previous", self.panel, "previous", function(w) w:Page(-1) end)
+    self.next = self:Button("panel:next", self.panel, "next", function(w) w:Page(1) end)
+    self.tabs, self.cards, self.category_tabs = {}, {}, {}
+    self.category_scroll = xml:InitScrollView("panel:categories", self.panel)
+    for i, name in ipairs(S.pending_categories()) do
+        local category = name
+        if category ~= "launchers" then
+        local tab = self:Button("category_tab", nil, "category_" .. category, function(w) w:SetCategory(category) end)
+        tab:TextControl():SetText(tr("rak_ms_" .. category))
+        self.category_scroll:AddWindow(tab, true)
+        self.category_tabs[category] = tab
+        end
+    end
+    for i, name in ipairs(classes) do
+        local class = name
+        local tab = self:Button("tab", self.panel, "class_" .. i, function(w) w:SetClass(class) end)
+        tab:SetWndPos(vector2():set(190 + ((i - 1) % 3) * 126, 73 + math.floor((i - 1) / 3) * 21))
+        local label = (class == "assault" or class == "sniper") and "ui_class_" .. class or class
+        tab:TextControl():SetText(tr("rak_ms_" .. label))
+        self.tabs[i] = tab
+    end
+    for i = 1, PAGE_SIZE do
+        local index = i
+        local button = self:Button("card", self.panel, "item_" .. i, function(w) w:Select(index) end)
+        button:SetWndPos(vector2():set(190 + ((i - 1) % 2) * 184, 158 + math.floor((i - 1) / 2) * 132))
+        local pic = xml:InitStatic("card:icon", button)
+        local text = xml:InitTextWnd("card:name", button)
+        local quantity = xml:InitTextWnd("card:quantity", button)
+        local highlight = xml:InitStatic("card:selected", button)
+        pic:Enable(false); text:Enable(false); highlight:Enable(false); quantity:Enable(false)
+        self.cards[i] = {button = button, icon = pic, name = text, highlight = highlight, quantity = quantity}
+    end
+    -- CUIWindow starts visible; ShowDialog only attaches a hidden window to the HUD.
+    self:Show(false)
+end
+
+function UIRakSupply:__finalize() end
+
+function UIRakSupply:Button(path, parent, id, fn)
+    local button = self.xml:Init3tButton(path, parent)
+    self:Register(button, id)
+    self:AddCallback(id, ui_events.BUTTON_CLICKED, fn, self)
+    return button
+end
+
+function UIRakSupply:Setup(id, category)
+    self.commander_id = id
+    self.open_rank = S.rank()
+    self.submitting = false
+    self:SetCategory(category or S.pending_categories()[1])
+end
+
+function UIRakSupply:SetCategory(category)
+    if self.submitting or (category ~= "launchers" and not self.category_tabs[category]) then return end
+    self.category = category
+    self.search:SetText("")
+    self.query, self.search_input = "", ""
+    self.search:Enable(true)
+    self.confirmed, self.submitting = false, false
+    self.selection, self.selection_order = {}, {}
+    self.limit = S.selection_limit(category)
+    self.title:SetText(tr("rak_ms_" .. category) .. "  /  " .. tr("st_rank_" .. (self.open_rank or "novice")))
+    self.hint:SetText(tr("rak_ms_ui_hint"))
+    self.status:SetText("")
+    local weapon_menu = category == "weapon" or category == "launchers"
+    for name, tab in pairs(self.category_tabs) do tab:Enable(name ~= (weapon_menu and "weapon" or category)) end
+    for i, tab in ipairs(self.tabs) do
+        tab:Show(weapon_menu)
+        tab:Enable(weapon_menu and #class_choices(classes[i]) > 0)
+    end
+    local first
+    if category == "launchers" then first = "launchers"
+    elseif category == "weapon" then
+        for _, class in ipairs(classes) do
+            if #class_choices(class) > 0 then first = class; break end
+        end
+    end
+    self:SetClass(first)
+end
+
+function UIRakSupply:SetClass(class)
+    if self.confirmed then return end
+    if self.category == "weapon" or self.category == "launchers" then
+        local target = class == "launchers" and "launchers" or "weapon"
+        if target ~= self.category then self.selection, self.selection_order = {}, {} end
+        self.category = target
+        self.limit = S.selection_limit(target)
+        self.title:SetText(tr("rak_ms_" .. target) .. "  /  " .. tr("st_rank_" .. (self.open_rank or "novice")))
+    end
+    self.class, self.page, self.selected = class ~= "launchers" and class or nil, 1, nil
+    class = self.class
+    self:BuildCatalog()
+    for i, tab in ipairs(self.tabs) do
+        local selected_class = self.category == "launchers" and "launchers" or class
+        tab:Enable(not self.confirmed and classes[i] ~= selected_class and #class_choices(classes[i]) > 0)
+    end
+    self:FilterCatalog()
+end
+
+function UIRakSupply:BuildCatalog()
+    self.catalog, self.item_classes = {}, {}
+    local seen = {}
+    local function add(class)
+        for _, section in ipairs(S.choices(self.category, class, self.open_rank)) do
+            if not seen[section] then
+                seen[section] = true
+                self.item_classes[section] = class
+                self.catalog[#self.catalog + 1] = {section = section,
+                    name = item_name(section), search = search_text(item_name(section) .. " " .. section), class = class}
+            end
+        end
+    end
+    add(self.class)
+    if self.category == "weapon" then
+        for _, class in ipairs(classes) do if class ~= "launchers" then add(class) end end
+    end
+    table.sort(self.catalog, function(a, b) return a.name == b.name and a.section < b.section or a.name < b.name end)
+end
+
+function UIRakSupply:FilterCatalog()
+    self.items = {}
+    local tokens = {}
+    for word in self.query:gmatch("%S+") do tokens[#tokens + 1] = word end
+    for _, item in ipairs(self.catalog) do
+        local matches = self.query ~= "" or item.class == self.class
+        for _, word in ipairs(tokens) do
+            if not item.search:find(word, 1, true) then matches = false; break end
+        end
+        if matches then self.items[#self.items + 1] = item.section end
+    end
+    self.page, self.selected = 1, nil
+    self.status:SetText("")
+    self:Refresh()
+end
+
+function UIRakSupply:Search()
+    if self.confirmed or self.submitting then return end
+    self.search_input = self.search:GetText() or ""
+    local query = search_text(self.search_input)
+    if query == self.query then return end
+    self.query = query
+    self:FilterCatalog()
+end
+
+function UIRakSupply:Update()
+    CUIScriptWnd.Update(self)
+    if self:IsShown() and self.search:GetText() ~= self.search_input then self:Search() end
+end
+
+function UIRakSupply:Refresh()
+    self.availability:SetText(S.category_status(self.category))
+    local count = #self.items
+    local pages = math.max(1, math.ceil(count / PAGE_SIZE))
+    self.page = math.max(1, math.min(self.page, pages))
+    self.page_text:SetText(string.format(tr("rak_ms_ui_page"), self.page, pages, count))
+    self.selection_text:SetText(string.format(tr("rak_ms_ui_selection_count"), #self.selection_order, self.limit))
+    self.prev:Enable(not self.confirmed and self.page > 1)
+    self.next:Enable(not self.confirmed and self.page < pages)
+    self.clear_search:Enable(not self.confirmed and self.query ~= "")
+    for i, card in ipairs(self.cards) do
+        local section = self.items[(self.page - 1) * PAGE_SIZE + i]
+        card.section = section
+        card.button:Show(section ~= nil)
+        card.button:Enable(section ~= nil and not self.confirmed)
+        card.highlight:Show(section ~= nil and self.selection[section] ~= nil)
+        if section then
+            card.name:SetText(item_name(section))
+            card.quantity:SetText(self:Quantity(section, self.item_classes[section]))
+            draw_icon(card.icon, section, 8, 8, 160, 58)
+        end
+    end
+    self:Details()
+end
+
+function UIRakSupply:Quantity(section, class)
+    local amount = S.choice_amount(self.category, section, class, self.open_rank) or 0
+    return string.format(tr(self.category == "ammo" and "rak_ms_ui_rounds" or "rak_ms_ui_units"), amount)
+end
+
+function UIRakSupply:Details()
+    self.scroll:Clear()
+    local section = self.selected
+    self.take:Enable(#self.selection_order > 0 and not self.confirmed and S.available(self.category))
+    self.preview:Show(false)
+    self.no_icon:Show(false)
+    self.name:SetText(section and item_name(section) or tr("rak_ms_ui_choose"))
+    if not section then
+        if #self.items == 0 then self.status:SetText(tr(self.query ~= "" and "rak_ms_ui_no_matches" or "rak_ms_empty_pool")) end
+        return
+    end
+    self.no_icon:Show(not draw_icon(self.preview, section, 602, 158, 302, 154))
+    local description = system_ini():r_string_ex(section, "description")
+    local function add_text(content)
+        local text = self.xml:InitTextWnd("description_text", nil)
+        text:SetText(content:gsub("\r\n", "\n"):gsub("\n", "\\n"))
+        text:AdjustHeightToText()
+        self.scroll:AddWindow(text, true)
+    end
+    add_text(self:Quantity(section, self.item_classes[section]))
+    local stats = item_stats(section)
+    if #stats > 0 then add_text(tr("rak_ms_ui_stats")) end
+    local ui = rawget(_G, "utils_ui")
+    for _, entry in ipairs(stats) do
+        local rendered = false
+        if entry.stat and ui and type(ui.get_stats_xml) == "function" then
+            -- The pack's own icon/caption/bar widgets, just as in its item details sheet.
+            local holder = self.xml:InitStatic("stat_container", nil)
+            self.scroll:AddWindow(holder, true)
+            local ok, row = pcall(ui.get_stats_xml, holder, nil, section, entry.stat.data, entry.stat.key)
+            if ok and row then
+                holder:SetAutoDelete(true)
+                holder:Enable(false)
+                rendered = true
+            else
+                self.scroll:RemoveWindow(holder)
+            end
+        end
+        if not rendered then add_text(entry.text) end
+    end
+    add_text(description and tr(description) or tr("rak_ms_ui_no_description"))
+    self.scroll:ScrollToBegin()
+end
+
+function UIRakSupply:Select(index)
+    if self.confirmed or self.submitting then return end
+    local card = self.cards[index]
+    if not card or not card.section then return end
+    self.selected = card.section
+    self.status:SetText("")
+    if self.selection[card.section] then
+        self.selection[card.section] = nil
+        for i, section in ipairs(self.selection_order) do
+            if section == card.section then table.remove(self.selection_order, i); break end
+        end
+    else
+        if self.limit == 1 then self.selection, self.selection_order = {}, {} end
+        if #self.selection_order < self.limit then
+            self.selection[card.section] = {section = card.section, class = self.item_classes[card.section]}
+            self.selection_order[#self.selection_order + 1] = card.section
+        else
+            self.status:SetText(string.format(tr("rak_ms_ui_selection_full"), self.limit))
+        end
+    end
+    self:Refresh()
+end
+
+function UIRakSupply:Page(delta)
+    if self.confirmed then return end
+    self.page = self.page + delta
+    self:Refresh()
+end
+
+function UIRakSupply:Take()
+    if self.confirmed or self.submitting or #self.selection_order == 0 then return end
+    local obj = commander(self.commander_id)
+    if not obj or S.rank() ~= self.open_rank then
+        self.take:Enable(false)
+        self.status:SetText(tr("rak_ms_ui_expired"))
+        return
+    end
+    self.submitting = true
+    local selected = {}
+    for _, section in ipairs(self.selection_order) do selected[#selected + 1] = self.selection[section] end
+    local ok = S.request(obj, self.category, selected)
+    self.submitting = false
+    self.confirmed = ok
+    self:Refresh()
+    if ok then
+        self.search:Enable(false)
+        for _, tab in ipairs(self.tabs) do tab:Enable(false) end
+    end
+    self.status:SetText(S.result_text())
+end
+
+function UIRakSupply:Close()
+    if self:IsShown() then self:HideDialog() end
+    Unregister_UI("UIRakSupply")
+    self.commander_id, self.selected = nil, nil
+    self.selection, self.selection_order = {}, {}
+end
+
+function UIRakSupply:OnKeyboard(dik, action)
+    if action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+        self:Close()
+        return true
+    end
+    return CUIScriptWnd.OnKeyboard(self, dik, action)
+end
+
+local function show_queued()
+    local request = queued
+    queued = nil
+    if not request or not commander(request.id) then return true end
+    -- Native talk hides itself on its next update after stop_talk().
+    if not GUI then GUI = UIRakSupply() end
+    GUI:Setup(request.id, request.category)
+    GUI:ShowDialog(true)
+    Register_UI("UIRakSupply", "rak_monolith_supply_ui")
+    return true
+end
+
+function open(obj, category)
+    local actor = db and db.actor
+    if not actor or not obj or (category and S.selection_limit(category) == 0) or not commander(obj:id()) then return false end
+    if queued or (GUI and GUI:IsShown()) then return false end
+    queued = {id = obj:id(), category = category}
+    actor:stop_talk()
+    obj:stop_talk()
+    CreateTimeEvent("rak_monolith_supply_ui", "open", 0.1, show_queued)
+    return true
+end
+
+local function reset()
+    queued = nil
+    RemoveTimeEvent("rak_monolith_supply_ui", "open")
+    if GUI then GUI:Close() end
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_game_load", reset)
+    RegisterScriptCallback("actor_on_before_death", reset)
+end

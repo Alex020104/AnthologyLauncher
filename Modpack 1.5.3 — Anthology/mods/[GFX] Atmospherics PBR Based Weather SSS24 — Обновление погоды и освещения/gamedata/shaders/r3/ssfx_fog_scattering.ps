@@ -1,0 +1,148 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 23
+ * @ Description: Simple and fast Fog Scattering
+ * @ Modified time: 2025-05-11 21:28:20
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+#include "screenspace_fog.h"
+
+static const float2 dband_dir_Offsets[4] =
+{
+	float2( 1, 1),	// XOX
+	float2(-1,-1),	// O0O
+	float2(-1, 1),	// XOX
+	float2( 1,-1)	
+};
+
+float4 ssfx_scattering_setup;
+Texture2D<float4> s_pip_main_effects;
+
+void dband_process_fog(inout float3 color, float2 tc, float noise, float2 dir, float loop_step)
+{
+	// Some vars
+	float3 sampled_pixel;
+	float3 diff;
+	float3 avg = 0, max_diff = 0;
+
+	float pixel_factor = loop_step / 2;
+
+	// Radius for the sample
+	float2 radius = noise * (48 * pixel_factor * pixel_factor) * ssfx_pixel_size * (dlss_params.x > 0.5f ? clamp(dlss_params.z / 1080.0f, 0.5f, 0.85f) : 1.0f);
+
+	// Sample 4 points arround the original pixel
+	[unroll (4)]
+	for (int taps = 0; taps < 4; taps++)
+	{
+		// Sample pixel
+		sampled_pixel = s_blur_2.SampleLevel(smp_linear, tc + radius * (dir * dband_dir_Offsets[taps]), 0).rgb;
+		
+		// Add to the average
+		avg += sampled_pixel;
+
+		// Difference between original pixel and sampled pixel
+		diff = abs(color - sampled_pixel);
+
+		// From the 4 samples save the biggest difference
+		max_diff = max(max_diff, diff);
+	}
+	 
+	// Normalize average
+	avg /= 4.0f;
+
+	// Difference between original pixel and average
+	diff = abs(color - avg);
+
+	// Calc how much the pixel difference is close to our threshold.
+	float3 threshold = saturate((1.0 - diff  / 0.039215f) * 3.0f) * saturate((1.0 - max_diff  / 0.039215f) * 3.0f);
+
+	// We use the original pixel or average?
+	color = lerp(color, avg, threshold);
+}
+
+float3 ssfx_debanding_fog(float3 color, float2 tc)
+{
+	// Noise
+	float db_noise = SSFX_permute(SSFX_permute(SSFX_permute(tc.x) + tc.y) + noise(tc));
+
+	// Get random direction [ -1 ~ 1 ]
+	float2 dir = float2(cos(db_noise), sin(db_noise));
+
+	[unroll (2)]
+	for (int loop_cnt = 1; loop_cnt <= 2; loop_cnt++)
+	{
+		// More variaton for each iteration
+		db_noise = SSFX_permute(db_noise);
+
+		// Process image
+		dband_process_fog(color, tc, db_noise * 0.0033f, dir, loop_cnt);
+	}
+
+	// Return result
+	return color;
+}
+
+
+float4 main(p_screen I) : SV_Target
+{
+	// Sample buffers
+#ifndef USE_MSAA
+	float4 Pos = s_position.Sample( smp_nofilter, I.tc0 );
+#else
+	float4 Pos = s_position.Load( int3( I.hpos.xy, 0 ), 0 );
+#endif
+
+	float3 P = float3( Pos.z * ( I.hpos.xy * pos_decompression_params.zw - pos_decompression_params.xy ), Pos.z );
+
+	// Calc fog ( Vanilla + Height fog )
+	float fogresult = SSFX_CALC_FOG(P);
+	fogresult *= fogresult;
+
+	float3 img = s_image.Sample(smp_nofilter, I.tc0);
+    float3 contrast = fwidth(img);
+    float protect = dlss_params.x > 0.5f ? smoothstep(0.006f, 0.070f, max(contrast.r, max(contrast.g,contrast.b))) : 0.0f;
+
+	float img_sum = dot(abs(img), 1.0f);
+	[branch] if (fogresult * img_sum * img_sum < 0.09f && ssfx_scattering_setup.x <= 1.0f)
+		return float4(img, 1);
+
+	// Scene & Blurred Scene
+	float3 blur = ssfx_debanding_fog(s_blur_2.SampleLevel(smp_linear, I.tc0, 0).rgb, I.tc0);
+
+	[branch]
+	if (any(blur > img + 2.0f / 255.0f))
+	{
+		float  rot    = 6.2831853f * frac(52.9829189f * frac(dot(floor(I.hpos.xy), float2(0.06711056f, 0.00583715f))));
+		float3 near_l = 0.0f;
+		for (int k = 0; k < 8; k++)
+		{
+			float  a  = rot + k * 2.39996323f;
+			float2 px = I.hpos.xy + float2(cos(a), sin(a)) * (48.0f * (dlss_params.x > 0.5f ? clamp(dlss_params.z / 1080.0f, 0.5f, 0.85f) : 1.0f) * sqrt((k + 0.5f) / 8.0f));
+			px = clamp(px, 0.5f, screen_res.xy - 0.5f);
+            float2 q  = px * screen_res.zw;
+#ifndef USE_MSAA
+			float  qz = s_position.SampleLevel(smp_nofilter, q, 0).z;
+#else
+			float  qz = s_position.Load(int3(clamp(px, 0.0f, screen_res.xy - 1.0f), 0), 0).z;
+#endif
+			float3 Pq = float3(qz * (px * pos_decompression_params.zw - pos_decompression_params.xy), qz);
+			float  fq = (qz <= SKY_EPS) ? 1.0f : SSFX_CALC_FOG(Pq);
+			near_l   += s_image.SampleLevel(smp_nofilter, q, 0).rgb * (1.0f - fq);
+		}
+		blur = max(blur - near_l / 8.0f, 0.0f);
+	}
+
+	// Use color difference to adjust the blur weight. ( To avoid light leaking to fog )
+	float Delta = dot(blur, img);
+	fogresult *= Delta * Delta;
+
+	// Mix Scene with Blur
+	float3 fog_scattering = lerp(img, max(img, blur), smoothstep(0.1f, 1.0f - (ssfx_scattering_setup.x * 0.8), fogresult));
+
+	float keep = 0.87f * protect;
+    if (dlss_params.x > 0.5f)
+        keep = max(keep,s_pip_main_effects.Load(int3(I.hpos.xy,0)).a);
+    return float4(lerp(fog_scattering, img, keep), 1);
+}

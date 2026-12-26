@@ -1,0 +1,37 @@
+// Keep the vendor inputs from the installed renderer, including forward FX.
+#define UPSCALE_PREPARE_DEPTH
+#define main anthology_world_inputs
+#include "anthology_upscale_prepare.ps"
+#undef main
+
+uniform float4 heatvision_params1;
+
+// The full-screen thermal pass reserves alpha 0.25 for hot pixels and
+// 0.5 for secondary heat. Ordinary opaque pixels and out-of-bounds loads
+// (1 and 0 respectively) carry no signal.
+float heat_response(float a)
+{
+    return (a > 0.125 && a < 0.625) ? (a < 0.375 ? 1.0 : 0.65) : 0.0;
+}
+
+UpscaleInputs main(float4 position : SV_Position)
+{
+    UpscaleInputs result = anthology_world_inputs(position);
+    [branch] if (heatvision_params1.x > 0.5)
+    {
+        int3 p = int3(position.xy, 0);
+        float heat = heat_response(s_image.Load(p).a);
+        // Include the first cold texel at a silhouette. This covers the
+        // disocclusion side, where reusing the old hot color leaves a trail.
+        float edge = max(
+            max(heat_response(s_image.Load(p, int2(-1, 0)).a),
+                heat_response(s_image.Load(p, int2( 1, 0)).a)),
+            max(heat_response(s_image.Load(p, int2(0, -1)).a),
+                heat_response(s_image.Load(p, int2(0,  1)).a)));
+        float weight = max(heat, edge * 0.85);
+        float bias = anthology_upscale_linear.x > 0.5 ? weight * 0.9 : step(0.5, weight);
+        result.reactive = max(result.reactive, bias);
+    }
+    return result;
+}
+

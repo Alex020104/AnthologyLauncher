@@ -1,0 +1,356 @@
+-- stalker_camp_builder_needs.script
+-- Living needs (docs/design/living_needs.md, phases 1-2): settlers need food and water, a camp that
+-- cannot feed them loses morale, and variety in the pantry earns a little back.
+-- Behind the MCM master toggle needs_enabled (default ON; a saved MCM value wins): while it is off, process_settler_eating
+-- keeps its old one-ration-a-day behaviour and none of this runs.
+--
+-- The rules are pure functions (needs_class_of, needs_rounds_due, needs_tier, needs_round) that never
+-- touch the engine, so tools/tests/test_needs.lua can run them under a plain Lua 5.1. Only
+-- needs_process and the helpers after it read camp storage and the clock.
+
+local sb = stalker_camp_builder
+local mmin = math.min
+local mmax = math.max
+local mfloor = math.floor
+
+-- what a settler's food is, by class; one ration is one item. Eating from three classes in three days
+-- is a varied diet. The classes are the design doc's staple / protein / comfort.
+local FOOD_CLASS = {
+    bread = "staple", breadold = "staple", conserva = "staple", tushonka = "staple", mre = "staple",
+    ration_ru = "staple", ration_ukr = "staple", beans = "staple", chili = "staple", corn = "staple",
+    tomato = "staple", salmon = "staple", protein = "staple",
+    kolbasa = "protein", sausage = "protein",
+    chocolate = "comfort", chocolate_p = "comfort", raisins = "comfort", nuts = "comfort", mint = "comfort",
+    vodka = "comfort", vodka2 = "comfort", vodka_quality = "comfort", beer = "comfort", energy_drink = "comfort",
+}
+-- cooked meat (meat_*, which the cook makes from raw mutant_part_* meat) counts as protein below
+local WATER_SECTIONS = {
+    water_drink = true, mineral_water = true, flask = true, tea = true, drink_crow = true,
+}
+
+local CLASS_ORDER = { "staple", "protein", "comfort" }
+local CLASS_PRIORITY = { protein = 1, staple = 2, comfort = 3 }
+local RAW_CLASS = "raw"
+
+local VARIETY_WINDOW = 3          -- rounds a class still counts towards variety
+local PENALTY_PER_UNSERVED = 5    -- happiness lost per settler left without food or water, cap below
+local PENALTY_UNSERVED_CAP = 20
+local PENALTY_STARVING = 25       -- flat, from the second short round in a row
+local PENALTY_CAP = 35            -- the most the needs can take off the happiness score
+local VARIETY_BONUS = 5           -- three classes in three rounds
+local DEFAULT_INTERVAL = 86400
+
+-- the class a section's food belongs to, "water" for a drink, or nil when settlers do not eat it
+function sb.needs_class_of(sec)
+    if type(sec) ~= "string" then return nil end
+    if WATER_SECTIONS[sec] then return "water" end
+    local c = FOOD_CLASS[sec]
+    if c then return c end
+    if string.sub(sec, 1, 5) == "meat_" then return "protein" end
+    return nil
+end
+
+-- how many rounds are due after elapsed seconds; a sleep never costs more than catchup_cap rounds,
+-- which is also what the old code did (one round, then the timer restarts)
+function sb.needs_rounds_due(elapsed, interval, catchup_cap)
+    if not (elapsed and interval and interval > 0) or elapsed < interval then return 0 end
+    return mmin(mmax(1, catchup_cap or 1), mfloor(elapsed / interval))
+end
+
+-- the tier of one round: 0 fed, 2 short (somebody went without), 3 starving (short twice in a row)
+function sb.needs_tier(unserved, short_rounds)
+    if (unserved or 0) <= 0 then return 0 end
+    if (short_rounds or 0) >= 2 then return 3 end
+    return 2
+end
+
+-- the happiness change for a round: negative when short, a small bonus for a varied diet
+function sb.needs_penalty(tier, unserved, variety, variety_bonus_on)
+    if tier >= 2 then
+        local p = mmin(PENALTY_UNSERVED_CAP, (unserved or 0) * PENALTY_PER_UNSERVED)
+        if tier >= 3 then p = p + PENALTY_STARVING end
+        return -mmin(PENALTY_CAP, p)
+    end
+    if variety_bonus_on and (variety or 0) >= 3 then return VARIETY_BONUS end
+    return 0
+end
+
+-- one needs round for n settlers. st is the camp's record (round, short_rounds, last, carry), changed in
+-- place. io.eat(order) eats one food item from the first class in order that has stock and returns the
+-- class eaten (or nil), io.drink() drinks one and returns true when it could. opts: mult (consumption
+-- multiplier), water_free (a pump supplies the water), grace (no penalty, no shortage counted),
+-- variety_bonus. Returns a result table; nothing here reads the engine.
+function sb.needs_round(st, n, opts, io)
+    st.round = (st.round or 0) + 1
+    st.last = st.last or {}
+    local mult = opts.mult or 1
+    local want = (n or 0) * mult + (st.carry or 0)
+    local units = mfloor(want + 1e-9)
+    st.carry = want - units
+
+    -- variety: the least recently eaten class goes first, raw meat last; ties prefer protein, then staple, then comfort (vodka)
+    local order = {}
+    for _, c in ipairs(CLASS_ORDER) do order[#order + 1] = c end
+    table.sort(order, function(a, b)
+        local la, lb = st.last[a] or -100, st.last[b] or -100
+        if la ~= lb then return la < lb end
+        return (CLASS_PRIORITY[a] or 9) < (CLASS_PRIORITY[b] or 9)
+    end)
+    order[#order + 1] = RAW_CLASS
+
+    local fed, no_food, no_water = 0, 0, 0
+    for _ = 1, units do
+        local c = io.eat(order)
+        if c then
+            fed = fed + 1
+            st.last[c] = st.round
+        else
+            no_food = no_food + 1
+        end
+        if not opts.water_free then
+            if not io.drink() then no_water = no_water + 1 end
+        end
+    end
+
+    local variety = 0
+    for _, c in ipairs(CLASS_ORDER) do
+        if st.last[c] and st.round - st.last[c] < VARIETY_WINDOW then variety = variety + 1 end
+    end
+
+    -- a settler lacking both food and water counts once: the camp's worse shortage decides
+    local unserved = mmin(n or 0, mmax(no_food, no_water))
+    local res = { fed = fed, no_food = no_food, no_water = no_water, unserved = unserved, variety = variety }
+    if opts.grace then
+        -- and no shortage counted: needs_mark_settlers marks as many settlers hungry as are unserved
+        res.tier, res.penalty, res.unserved = 0, 0, 0
+        return res
+    end
+    if unserved > 0 then
+        st.short_rounds = (st.short_rounds or 0) + 1
+    else
+        st.short_rounds = 0
+    end
+    res.tier = sb.needs_tier(unserved, st.short_rounds)
+    res.penalty = sb.needs_penalty(res.tier, unserved, variety, opts.variety_bonus)
+    return res
+end
+
+-- ---------------------------------------------------------------------------------------------------
+-- engine side
+
+function sb.needs_enabled_now()
+    return sb.cfg and sb.cfg.needs_enabled == true
+end
+
+local function needs_interval()
+    local v = sb.cfg and sb.cfg.food_consumption_interval
+    if type(v) ~= "number" or v <= 0 then return DEFAULT_INTERVAL * (sb.game_timer_scale and sb.game_timer_scale() or 1) end
+    return v
+end
+
+local function camp_has_pump(camp)
+    for _, stype in pairs(camp.structures or {}) do
+        if stype == "water_pump" then return true end
+    end
+    return false
+end
+
+-- the happiness change the camp's last round earned, 0 once it has lapsed or when needs are off
+function sb.needs_happiness_delta(camp)
+    if not (camp and sb.needs_enabled_now()) then return 0 end
+    local n = camp.needs
+    if not (n and n.penalty and n.until_sec) then return 0 end
+    if sb.game_sec() >= n.until_sec then return 0 end
+    return n.penalty
+end
+
+-- the settlers' daily round for one camp; called in place of the old one-ration loop
+function sb.needs_process(hub_id, camp)
+    if not (camp and camp.survivors) then return end
+    if sb.sync_timer_scale then sb.sync_timer_scale(camp) end
+    local now = sb.game_sec()
+    local interval = needs_interval()
+    local st = camp.needs
+    if type(st) ~= "table" then
+        -- first round for this camp (or the toggle was just turned on): the clock starts now and the
+        -- grace period keeps the first days free of penalties
+        local grace_days = sb.cfg.needs_grace_days or 3
+        st = { last_round_sec = now, grace_until = now + grace_days * 86400 * (sb.game_timer_scale and sb.game_timer_scale() or 1), round = 0, short_rounds = 0 }
+        camp.needs = st
+        return
+    end
+    if st.last_round_sec and st.last_round_sec > now then st.last_round_sec = now end
+    local due = sb.needs_rounds_due(now - (st.last_round_sec or now), interval, sb.cfg.needs_catchup_cap or 1)
+    if due <= 0 then return end
+    st.last_round_sec = now
+
+    local n = 0
+    for _ in pairs(camp.survivors) do n = n + 1 end
+    if n == 0 then return end
+
+    local empty_class = {}
+    local empty_water = false
+    local function eat(order)
+        for _, c in ipairs(order) do
+            if not empty_class[c] then
+                local got = sb.find_and_consume_item(hub_id, camp, function(sec) return sb.needs_class_of(sec) == c end, nil)
+                if got then return c end
+                empty_class[c] = true
+            end
+        end
+        return nil
+    end
+    local function drink()
+        if empty_water then return false end
+        local got = sb.find_and_consume_item(hub_id, camp, function(sec) return sb.needs_class_of(sec) == "water" end, nil)
+        if got then return true end
+        empty_water = true
+        return false
+    end
+
+    local opts = {
+        mult = sb.cfg.needs_consumption_mult or 1.0,
+        water_free = false,
+        grace = now < (st.grace_until or 0),
+        variety_bonus = sb.cfg.needs_variety_bonus ~= false,
+    }
+    local res
+    for _ = 1, due do
+        res = sb.needs_round(st, n, opts, { eat = eat, drink = drink })
+    end
+    if not res then return end
+
+    st.penalty = res.penalty
+    st.until_sec = now + interval
+    st.tier = res.tier
+    st.variety = res.variety
+    camp._stats_cache = nil
+    sb.needs_mark_settlers(camp, res, now, interval)
+    -- the old hunger penalty must not stack on top of this one
+    camp.hungry_until, camp.hungry_count = nil, nil
+
+    -- a camp sliding towards the leaving line hears about it, at most once in two game days
+    if res.penalty < 0 and (camp.happiness or 100) < 30 and sb.cfg.needs_desertion ~= false
+            and now - (st.warned_sec or -1e9) >= 172800 and db.actor and sb.camp_send_tip then
+        st.warned_sec = now
+        sb.camp_send_tip(db.actor, string.format(game.translate_string("st_homestead_needs_leaving"), camp.name or "Settlement"),
+            nil, "red_danger", 10000, hub_id, "general", true)
+    end
+
+    if res.tier >= 2 and db.actor and sb.camp_send_tip then
+        local id = res.tier >= 3 and "st_homestead_needs_starving" or "st_homestead_needs_short"
+        sb.camp_send_tip(db.actor, string.format(game.translate_string(id), camp.name or "Settlement", res.unserved),
+            nil, "general_stalker", 9000, hub_id, "work", true)
+    end
+end
+
+-- ---------------------------------------------------------------------------------------------------
+-- consequences (phase 4) and the PDA line (phase 3)
+
+-- jobs a hungry settler still does: they produce food, or fetch it
+local HUNGRY_EXEMPT_JOB = { farmer = true, hunter = true, cook = true, scavenge = true, scavenger = true }
+local GUARD_MULT = 0.6
+
+local function flag_on(until_sec)
+    return until_sec ~= nil and sb.game_sec() < until_sec
+end
+
+-- the camp's needs record while its last round still counts, else nil
+local function live_needs(camp)
+    local n = camp and camp.needs
+    if n and n.until_sec and sb.game_sec() < n.until_sec then return n end
+    return nil
+end
+
+function sb.needs_job_refused(survivor)
+    if not (survivor and sb.needs_enabled_now()) then return false end
+    if sb.cfg.needs_job_refusal == false then return false end
+    if HUNGRY_EXEMPT_JOB[survivor.job or ""] then return false end
+    return flag_on(survivor.needs_hungry_until)
+end
+
+-- a starving camp pays no cut to its settlers
+function sb.needs_starving(survivor)
+    return survivor ~= nil and sb.needs_enabled_now() and flag_on(survivor.needs_starving_until)
+end
+
+-- what the PDA roster shows for one settler: nil when living needs are off
+function sb.needs_survivor_state(survivor)
+    if not (survivor and sb.needs_enabled_now()) then return nil end
+    if flag_on(survivor.needs_starving_until) then return "starving" end
+    if flag_on(survivor.needs_hungry_until) then return "hungry" end
+    return "fed"
+end
+
+-- starving guards count for less in the camp's defense (the raid chance reads it)
+function sb.needs_guard_mult(camp)
+    if not sb.needs_enabled_now() or sb.cfg.needs_guard_penalty == false then return 1 end
+    local n = live_needs(camp)
+    if n and (n.tier or 0) >= 3 then return GUARD_MULT end
+    return 1
+end
+
+-- the MCM switch that stops a food or water shortage from driving settlers away
+function sb.needs_blocks_desertion(camp)
+    if not sb.needs_enabled_now() or sb.cfg.needs_desertion ~= false then return false end
+    return sb.needs_happiness_delta(camp) < 0
+end
+
+-- who went without, who the starving camp stops paying, and the warning before settlers leave
+function sb.needs_mark_settlers(camp, res, now, interval)
+    local ids = {}
+    for npc_id in pairs(camp.survivors or {}) do ids[#ids + 1] = npc_id end
+    table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
+    local left = res.unserved or 0
+    for _, npc_id in ipairs(ids) do
+        local s = camp.survivors[npc_id]
+        s.needs_hungry_until = nil
+        s.needs_starving_until = nil
+        if res.tier >= 3 then s.needs_starving_until = now + interval end
+        if left > 0 and not HUNGRY_EXEMPT_JOB[s.job or ""] and s.job ~= "idle" and s.job ~= "guard" and s.job ~= "companion" then
+            s.needs_hungry_until = now + interval
+            left = left - 1
+        end
+    end
+end
+
+-- "Needs: Fed, Variety 2/3" for the PDA, or nil when needs are off or not started
+function sb.needs_summary_text(camp)
+    if not sb.needs_enabled_now() then return nil end
+    local n = camp and camp.needs
+    if not (n and n.tier) then return nil end
+    local tier_id = "st_homestead_needs_tier_" .. tostring(n.tier)
+    return string.format(game.translate_string("st_homestead_needs_line"), game.translate_string(tier_id), n.variety or 0)
+end
+
+-- the PDA's Needs row: text and colour role (good / warn / danger / dim). Never nil: "off" and
+-- "starting" say so, so the row is not mistaken for a missing feature.
+function sb.needs_status_text(camp)
+    if not sb.needs_enabled_now() then
+        return game.translate_string("st_pda_ov_needs_off"), "dim"
+    end
+    local n = camp and camp.needs
+    if not (n and n.tier) then
+        return game.translate_string("st_pda_ov_needs_wait"), "dim"
+    end
+    local tier = n.tier
+    local txt = string.format(game.translate_string("st_pda_ov_needs_val"),
+        game.translate_string("st_homestead_needs_tier_" .. tostring(tier)), n.variety or 0)
+    if tier >= 2 then
+        local hungry = 0
+        for _, s in pairs(camp.survivors or {}) do
+            if flag_on(s.needs_hungry_until) or flag_on(s.needs_starving_until) then hungry = hungry + 1 end
+        end
+        if hungry > 0 then
+            txt = string.format(game.translate_string("st_pda_ov_needs_hungry"),
+                game.translate_string("st_homestead_needs_tier_" .. tostring(tier)), hungry)
+        end
+    end
+    return txt, (tier >= 3 and "danger") or (tier >= 2 and "warn") or "good"
+end
+
+-- true while a shortage has pulled the camp's morale into the range where settlers leave
+function sb.needs_leaving_warning(camp)
+    if not sb.needs_enabled_now() or sb.cfg.needs_desertion == false then return false end
+    return (camp.happiness or 100) < 30 and sb.needs_happiness_delta(camp) < 0
+end

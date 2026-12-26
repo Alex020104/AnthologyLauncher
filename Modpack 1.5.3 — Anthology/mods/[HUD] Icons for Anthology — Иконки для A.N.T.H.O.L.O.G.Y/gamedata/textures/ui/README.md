@@ -1,11 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 3 · 5.49 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;backpacks.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHUD%5D%20Icons%20for%20Anthology%20%E2%80%94%20%D0%98%D0%BA%D0%BE%D0%BD%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20A.N.T.H.O.L.O.G.Y/gamedata/textures/ui/ui_backpacks.dds) | 524.4 КБ | `ec68a8d71d39` |
-| [ui&#95;stalker2&#95;ammo.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHUD%5D%20Icons%20for%20Anthology%20%E2%80%94%20%D0%98%D0%BA%D0%BE%D0%BD%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20A.N.T.H.O.L.O.G.Y/gamedata/textures/ui/ui_stalker2_ammo.dds) | 2.87 МБ | `8300de822699` |
-| [ui&#95;stalker2&#95;mutantparts.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHUD%5D%20Icons%20for%20Anthology%20%E2%80%94%20%D0%98%D0%BA%D0%BE%D0%BD%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20A.N.T.H.O.L.O.G.Y/gamedata/textures/ui/ui_stalker2_mutantparts.dds) | 2.10 МБ | `6f1583358f8e` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_stalker2_ammo.dds</code> | 2871424 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>8300de8226990dcea6ad4e2d62bc733e30c56b55aed49bcf03e828c163435e20</code> |
+| <code>ui_stalker2_mutantparts.dds</code> | 2097280 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>6f1583358f8ec09a7f53906b3ed6bd8fa4f7095c7c1174932e28cd3c03d2176e</code> |

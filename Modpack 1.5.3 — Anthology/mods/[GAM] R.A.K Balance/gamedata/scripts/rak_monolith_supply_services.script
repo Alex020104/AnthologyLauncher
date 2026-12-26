@@ -1,0 +1,280 @@
+-- Free faction services; installation kits belong to the actor, tools to the mechanic.
+local S = rak_monolith_supply
+local R = rak_monolith_supply_roles
+local patched = false
+local upgrades_ready = false
+local installation
+local ui_patched = false
+local original_upgrades
+
+local function speaker(a, b)
+    if a and b then return dialogs.who_is_npc(a, b) end
+end
+
+function free_medic(obj)
+    return S.option("free_medic_services", true) and S.eligible(obj) and R.has_role(obj, "medic") or false
+end
+
+function free_engineer(obj)
+    if not upgrades_ready or not S.option("free_engineer_upgrades", true) or not S.eligible(obj) then return false end
+    local ui = rawget(_G, "ui_inventory")
+    local gui = ui and ui.GUI
+    local partner = gui and gui.mode == "repair" and gui.IsShown and gui:IsShown()
+        and gui.GetPartner and gui:GetPartner()
+    local active_service = obj and partner and obj:id() == partner:id()
+    active_service = active_service or (installation and installation.npc == obj)
+    return active_service or R.has_role(obj, "mechanic") or false
+end
+
+function can_heal(a, b)
+    return free_medic(speaker(a, b))
+end
+
+function can_upgrade(a, b)
+    return free_engineer(speaker(a, b))
+end
+
+function heal(a, b)
+    local actor = db and db.actor
+    if not actor or not can_heal(a, b) then return end
+    -- Same setters as dialogs.medic_magic_potion / medic_rad_potion.
+    actor.health = 1
+    actor.power = 1
+    actor.bleeding = 1
+    actor.radiation = 0
+end
+
+function open_upgrade(a, b)
+    if can_upgrade(a, b) then dialogs.npc_is_tech(a, b) end
+end
+
+local function current_engineer()
+    if installation then return installation.npc end
+    -- The talk event can be cleared after opening Sota's upgrade window.
+    -- Use that window's actual partner instead of the previous conversation.
+    local ui = rawget(_G, "ui_inventory")
+    local gui = ui and ui.GUI
+    if gui and gui.IsShown and gui:IsShown() then
+        if gui.mode == "repair" and gui.GetPartner then return gui:GetPartner() end
+        return nil
+    end
+    return get_speaker and get_speaker()
+end
+
+local function free_upgrade()
+    return free_engineer(current_engineer())
+end
+
+function required_upgrade_kit(section)
+    if type(section) ~= "string" then return nil end
+    local override = S.value("upgrade_kits", section, nil)
+    if override then return S.item_exists(override) and override or nil end
+    local node, count = section:gsub("^up_sect_", "up_")
+    if count ~= 1 or not S.item_exists(node) then return nil end
+    -- Match the workshop's first property and a/b, c/d, e/f kit tiers.
+    local tiers = {a = 1, b = 1, c = 2, d = 2, e = 3, f = 3}
+    local tier = tiers[node:sub(9, 9)]
+    local prop = S.split(system_ini():r_string_ex(node, "property"))[1]
+    local utils = rawget(_G, "utils_item")
+    if not tier or not prop or not utils or type(utils.get_upgrade_prop_tool) ~= "function" then return nil end
+    local template = utils.get_upgrade_prop_tool(prop)
+    if type(template) ~= "string" then return nil end
+    local kit = template:gsub("%^d", tostring(tier))
+    return S.item_exists(kit) and kit or nil
+end
+
+local function upgrade_kit(section)
+    local kit = required_upgrade_kit(section)
+    local actor = db and db.actor
+    local obj = kit and actor and actor.object and actor:object(kit)
+    local utils = rawget(_G, "utils_item")
+    if not obj or not utils or type(utils.get_item_remaining_uses) ~= "function" then return nil, kit end
+    local uses = tonumber(utils.get_item_remaining_uses(obj))
+    if not uses or uses <= 0 or uses ~= uses then return nil, kit end
+    if S.option("consume_upgrade_kits", true) and type(utils.discharge) ~= "function" then return nil, kit end
+    return obj, kit
+end
+
+local function kit_precondition(section)
+    if not S.option("require_upgrade_kits", true) then return 0 end
+    return upgrade_kit(section) and 0 or 2
+end
+
+local function kit_hint(section)
+    if not S.option("require_upgrade_kits", true) then return "" end
+    local obj, kit = upgrade_kit(section)
+    if obj then return "" end
+    if not kit then return game.translate_string("rak_ms_upgrade_kit_unknown") end
+    local name = system_ini():r_string_ex(kit, "inv_name") or kit
+    return string.format(game.translate_string("rak_ms_upgrade_kit_required"), game.translate_string(name))
+end
+
+local function patch_upgrades()
+    if patched then return end
+    local u = inventory_upgrades
+    local required = {"get_upgrade_cost", "get_price_percent", "mech_discount", "can_upgrade_item",
+        "get_global_precondition_functor", "precondition_functor_a", "prereq_functor_a", "effect_functor_a",
+        "can_repair_item", "can_afford_repair_item", "question_repair_item", "effect_repair_item"}
+    for _, name in ipairs(required) do
+        if not u or type(u[name]) ~= "function" then
+            S.report("Free engineer unavailable: missing inventory_upgrades." .. name)
+            return
+        end
+    end
+    if not game_difficulties or type(game_difficulties.get_eco_factor) ~= "function" then
+        S.report("Free engineer unavailable: missing upgrade economy factor")
+        return
+    end
+    local original = {}
+    for _, name in ipairs(required) do original[name] = u[name] end
+    original_upgrades = original
+
+    u.get_upgrade_cost = function(...)
+        if free_upgrade() then return " " .. game.translate_string("st_upgr_cost") .. ": 0" end
+        return original.get_upgrade_cost(...)
+    end
+    u.get_price_percent = function(...)
+        if free_upgrade() then return 0 end
+        return original.get_price_percent(...)
+    end
+    u.can_upgrade_item = function(...)
+        if free_upgrade() then return true end
+        return original.can_upgrade_item(...)
+    end
+    u.get_global_precondition_functor = function(obj, section, ...)
+        if free_engineer(obj) then return kit_precondition(section) end
+        return original.get_global_precondition_functor(obj, section, ...)
+    end
+    u.precondition_functor_a = function(param, section, ...)
+        if u.force_upgrade then return original.precondition_functor_a(param, section, ...) end
+        if free_upgrade() then return kit_precondition(section) end
+        return original.precondition_functor_a(param, section, ...)
+    end
+    u.prereq_functor_a = function(param, section, ...)
+        if free_upgrade() then return kit_hint(section) end
+        return original.prereq_functor_a(param, section, ...)
+    end
+    u.effect_functor_a = function(param, section, loading, ...)
+        if loading ~= 0 or u.force_upgrade or not free_upgrade() then
+            return original.effect_functor_a(param, section, loading, ...)
+        end
+        -- Keep the native cache/menu effects; zero the price only for this call.
+        local price = original.get_price_percent()
+        local factor = tonumber(game_difficulties.get_eco_factor("upgrade")) or 1
+        if factor <= 0 or factor ~= factor or factor == math.huge then
+            S.report("Free upgrade aborted: invalid economy factor")
+            return
+        end
+        if S.option("require_upgrade_kits", true) then
+            local kit = upgrade_kit(section)
+            if not kit then S.report("Upgrade refused: missing installation kit for " .. tostring(section)); return end
+            -- Engine invokes effects only after installation; loading bypasses this branch.
+            if not installation and S.option("consume_upgrade_kits", true) then utils_item.discharge(kit, 1) end
+        end
+        original.mech_discount(0)
+        local ok, result = pcall(original.effect_functor_a, param, section, loading, ...)
+        original.mech_discount(price / factor)
+        if not ok then error(result, 0) end
+        return result
+    end
+    -- Repair pricing (including inventory_upgrades_mp) reads the economy factor.
+    local function free_repair_call(fn, ...)
+        local get_factor = game_difficulties.get_eco_factor
+        game_difficulties.get_eco_factor = function(kind, ...)
+            if kind == "repair" then return 0 end
+            return get_factor(kind, ...)
+        end
+        local ok, result = pcall(fn, ...)
+        game_difficulties.get_eco_factor = get_factor
+        if not ok then error(result, 0) end
+        return result
+    end
+    u.can_repair_item = function(...)
+        if not free_upgrade() and rak_monolith_supply_dialogs.money_blocked(current_engineer()) then return false end
+        return original.can_repair_item(...)
+    end
+    u.can_afford_repair_item = function(...)
+        if free_upgrade() then return free_repair_call(original.can_afford_repair_item, ...) end
+        return original.can_afford_repair_item(...)
+    end
+    u.question_repair_item = function(...)
+        if free_upgrade() then return free_repair_call(original.question_repair_item, ...) end
+        return original.question_repair_item(...)
+    end
+    u.effect_repair_item = function(...)
+        if free_upgrade() then return free_repair_call(original.effect_repair_item, ...) end
+        if rak_monolith_supply_dialogs.money_blocked(current_engineer()) then return end
+        return original.effect_repair_item(...)
+    end
+    -- Pack addons add parts costs after the base repair formula and cache WPO prices.
+    for _, entry in ipairs({{"inventory_upgrades_mp", "how_much_repair"},
+        {"zzzz_arti_jamming_repairs", "get_service_cost"}}) do
+        local addon = rawget(_G, entry[1])
+        local name = entry[2]
+        local cost = addon and addon[name]
+        if type(cost) == "function" then
+            addon[name] = function(...)
+                if free_upgrade() then return 0 end
+                return cost(...)
+            end
+        end
+    end
+    patched, upgrades_ready = true, true
+end
+
+local function patch_confirmation()
+    if ui_patched or not original_upgrades then return end
+    local ui = rawget(_G, "ui_inventory")
+    local class = ui and ui.UIInventory
+    local confirm = class and class.RMode_UpgradeYes
+    if type(confirm) ~= "function" then return end
+    class.RMode_UpgradeYes = function(self, ...)
+        local npc = self.GetPartner and self:GetPartner()
+        if self.mode ~= "repair" or not S.option("free_engineer_upgrades", true) or not S.eligible(npc) then
+            return confirm(self, ...)
+        end
+        if installation then return end
+        local row = self.upgr_tree and self.upgr_tree[self.upgr_last_row]
+        local info = row and row[self.upgr_last_col]
+        local item = self.upgr and self.upgr.id and level and level.object_by_id(self.upgr.id)
+        if not info or not info.section or not info.stats or not item or not item.has_upgrade then return end
+        if item:has_upgrade(info.section) then return end
+        local kit
+        if S.option("require_upgrade_kits", true) then
+            kit = upgrade_kit(info.stats)
+            if not kit then
+                if self.RMode_EvaluateUpgrAll then self:RMode_EvaluateUpgrAll() end
+                return
+            end
+        end
+        local original = original_upgrades
+        local price = original.get_price_percent()
+        local factor = tonumber(game_difficulties.get_eco_factor("upgrade")) or 1
+        if factor <= 0 or factor ~= factor or factor == math.huge then return end
+        installation = {npc = npc}
+        -- Enclose native installation as well as its cached Lua effects in zero pricing.
+        original.mech_discount(0)
+        local ok, result = pcall(confirm, self, ...)
+        original.mech_discount(price / factor)
+        installation = nil
+        -- The engine may reject installation: consume only on an actual state change.
+        if item:has_upgrade(info.section) then
+            if kit and S.option("consume_upgrade_kits", true) then utils_item.discharge(kit, 1) end
+            if self.RMode_EvaluateUpgrAll then self:RMode_EvaluateUpgrAll() end
+        end
+        if not ok then error(result, 0) end
+        return result
+    end
+    ui_patched = true
+end
+
+function on_game_start()
+    -- ALife caches upgrade functors during load, before actor_on_first_update.
+    -- Bind wrappers now; all actor/NPC checks remain deferred until invocation.
+    patch_upgrades()
+    patch_confirmation()
+    RegisterScriptCallback("actor_on_first_update", function()
+        patch_upgrades()
+        patch_confirmation()
+    end)
+end

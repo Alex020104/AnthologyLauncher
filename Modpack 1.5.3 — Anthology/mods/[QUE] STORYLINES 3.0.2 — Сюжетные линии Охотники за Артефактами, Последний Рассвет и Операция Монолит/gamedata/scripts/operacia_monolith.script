@@ -1,0 +1,1223 @@
+-- STORYLINES 3.0.2 runtime adapted for Anthology 2.1.
+-- Old level/game vertex constants were intentionally removed: Anthology changes
+-- graph vertices on several merged locations. All physical spawns now resolve a
+-- live smart terrain and use its current position and vertices.
+
+local next_update = 0
+local scientists_ready = false
+local comet_artifact_checked = false
+local pirogov_gas_artifact_checked = false
+local chernov_quest1_artifacts_checked = {}
+local chernov_generator_artifact_checked = false
+local chernov_quest5_objects_checked = {}
+local chernov_quest6_objects_checked = {}
+local juk_quest1_artifacts_checked = {}
+local juk_quest2_artifacts_checked = {}
+local juk_quest3_artifacts_checked = {}
+local vorobushkin_quest1_objects_checked = {}
+local vorobushkin_quest2_objects_checked = {}
+local skabinsky_quest1_artifact_checked = false
+
+local INVALID_VERTEX_ID = 4294967295
+local COMET_ARTIFACT_SECTION = "af_ah_o1"
+local COMET_LEVEL = "l04_darkvalley"
+local COMET_OLD_POSITION = vector():set(-6.3827834129333, 10.674922943115, -179.35498046875)
+local COMET_POSITION = vector():set(-13.375115394592, 0.54424200057983, -84.697731018066)
+local PIROGOV_GAS_ARTIFACT_SECTION = "af_ah_h1"
+local PIROGOV_GAS_LEVEL = "l02_garbage"
+local PIROGOV_GAS_POSITION = vector():set(106.09580993652, 2.1096873283386, -137.30087280273)
+local CHERNOV_QUEST1_LEVEL = "l07_military"
+local CHERNOV_QUEST1_ARTIFACTS = {
+	{
+		section = "af_ah_h1",
+		marker = "mil_smart_terrain_4_7_anomaly_spot",
+		position = vector():set(104.25748443604, -7.7414011955261, 167.05085754395),
+		label = "Acid Swamp",
+	},
+	{
+		section = "af_ah_g1",
+		marker = "mil_smart_terrain_7_4_anomaly_spot",
+		position = vector():set(-157.77574157715, -0.27874371409416, 10.363350868225),
+		label = "Carousel",
+	},
+	{
+		section = "af_ah_o1",
+		marker = "mil_2c_01_hw_anomaly_spot",
+		position = vector():set(-247.53811645508, -17.218084335327, 225.62403869629),
+		label = "Steam Bath",
+	},
+}
+local CHERNOV_GENERATOR_ARTIFACT_SECTION = "af_ah_s1"
+local CHERNOV_GENERATOR_LEVEL = "l10_limansk"
+local CHERNOV_GENERATOR_MARKER = "lim_2c_02_ib_anomaly_spot"
+local CHERNOV_GENERATOR_POSITION = vector():set(71.559020996094, 11.673633575439, 256.08560180664)
+local CHERNOV_QUEST5_LEVEL = "l10_radar"
+local CHERNOV_QUEST5_OBJECTS = {
+	{
+		section = "chernov_pda_item",
+		anchor = "rad2_prip_teleport",
+		position = vector():set(662.60522460938, -43.904781341553, 171.93785095215),
+		label = "X-19 PDA",
+	},
+	{
+		section = "af_ah_r1",
+		anchor = "rad_snork1",
+		position = vector():set(470.09167480469, -47.758029937744, -265.94635009766),
+		label = "Dead Forest R1",
+	},
+	{
+		section = "af_ah_r2",
+		anchor = "rad_pseudodogs",
+		position = vector():set(356.06051635742, -39.192668914795, -197.50382995605),
+		label = "Dead Forest R2",
+	},
+	{
+		section = "af_ah_r3",
+		anchor = "rad_zombied2",
+		position = vector():set(551.74591064453, -48.829395294189, -88.514717102051),
+		label = "Dead Forest R3",
+	},
+}
+local CHERNOV_QUEST6_LEVEL = "l09_deadcity"
+local CHERNOV_QUEST6_OBJECTS = {
+	{
+		section = "af_ah_o1",
+		anchor = "cit_killers_vs_bandits",
+		position = vector():set(-45.11893081665, 7.4694237709045, -70.011573791504),
+		label = "City Committee sample",
+	},
+	{
+		section = "af_ah_g1",
+		anchor = "cit_bandits",
+		position = vector():set(32.702224731445, 4.1053261756897, -90.688064575195),
+		label = "House of Culture sample",
+	},
+}
+local JUK_QUEST1_LEVEL = "jupiter"
+local JUK_QUEST1_ARTIFACTS = {
+	{
+		section = "af_ah_g1",
+		anchor = "jup_b209_spot",
+		position = vector():set(226.7353515625, 12.497895240784, -126.44523620605),
+		label = "Jupiter Bitumen sample",
+	},
+	{
+		section = "af_ah_h1",
+		anchor = "jup_b201_spot",
+		position = vector():set(240.87431335449, 16.29806137085, -306.95077514648),
+		label = "Jupiter Ash Heap sample",
+	},
+	{
+		section = "af_ah_h2",
+		anchor = "jup_b206_spot",
+		position = vector():set(82.844253540039, 7.2727770805359, 19.8655128479),
+		label = "Jupiter Concrete Bath sample",
+	},
+}
+local JUK_QUEST2_LEVEL = "jupiter"
+local JUK_QUEST2_ARTIFACTS = {
+	{
+		section = "af_ah_e1",
+		anchor = "jup_b1",
+		position = vector():set(-374.17404174805, 5.0997858047485, 385.88662719727),
+		label = "Jupiter Oakpine sample",
+	},
+	{
+		section = "af_ah_e2",
+		anchor = "jup_sim_1",
+		position = vector():set(-184.40615844727, 5.8987579345703, -66.753799438477),
+		label = "Jupiter Plavni sample",
+	},
+	{
+		section = "af_ah_g2",
+		anchor = "jup_b205_spot",
+		position = vector():set(-409.46270751953, 3.3450148105621, 9.6419630050659),
+		label = "Jupiter Parking sample",
+	},
+}
+-- This quest deliberately spans both Pripyat maps in Anthology.
+-- The Vine and School markers are in the eastern outskirts (CoP Pripyat).
+local JUK_QUEST3_OUTSKIRTS_LEVEL = "pripyat"
+local JUK_QUEST3_OUTSKIRTS_ARTIFACTS = {
+	{
+		section = "af_ah_h1",
+		anchor = "pri_anomal_loza_spot",
+		path = "pri_b302_af_way_2",
+		path_point = 0,
+		position = vector():set(127.31298065186, 0.63815897703171, 219.34826660156),
+		legacy_position = vector():set(136.44596862793, 30.190256118774, 239.75834655762),
+		label = "Pripyat Vine sample",
+	},
+	{
+		section = "af_ah_g1",
+		anchor = "pri_b301_spot",
+		position = vector():set(73.222862243652, 10.05225276947, 123.31704711914),
+		label = "Pripyat School sample",
+	},
+}
+
+-- The Avangard stadium and Energetik markers are in the SoC city centre.
+local JUK_QUEST3_CENTRE_LEVEL = "l11_pripyat"
+local JUK_QUEST3_CENTRE_ARTIFACTS = {
+	{
+		section = "af_ah_g2",
+		anchor = "pri_2c_04_o_anomaly_spot",
+		position = vector():set(-39.609481811523, 2.2897946834564, 349.08999633789),
+		label = "Pripyat Avangard sample",
+	},
+	{
+		section = "af_ah_e1",
+		anchor = "pri_2c_01_pp_anomaly_spot",
+		path = "pri_2c_01_pp_af_way",
+		path_point = 3,
+		position = vector():set(80.966972351074, -2.2208399772644, 78.533042907715),
+		legacy_position = vector():set(46.502857208252, -1.7335567474365, -17.505851745605),
+		label = "Pripyat Energetik sample",
+	},
+}
+
+local VOROBUSHKIN_LEVEL = "zaton"
+local VOROBUSHKIN_QUEST1_OBJECTS = {
+	{
+		section = "vorobushkin_pda_item",
+		anchor = "zat_b38u",
+		path = "zat_b38_lair_sneak_walk",
+		path_point = 10,
+		position = vector():set(-445.20568847656, 5.0004239082336, 61.005271911621),
+		legacy_position = vector():set(-445.25088500977, 6.1879630088806, 46.998878479004),
+		label = "Krug memory module",
+	},
+	{
+		section = "af_ah_h1",
+		anchor = "zat_b101_spot",
+		path = "zat_b101_af_way",
+		path_point = 1,
+		position = vector():set(-396.87939453125, -5.132917881012, 190.50941467285),
+		legacy_position = vector():set(-399.41204833984, -6.0142226219177, 183.90542602539),
+		label = "Swamp sample",
+	},
+	{
+		section = "af_ah_h2",
+		anchor = "zat_b39_spot",
+		path = "zat_b39_af_way_2",
+		path_point = 2,
+		position = vector():set(-314.95938110352, 13.884546279907, -160.25462341309),
+		legacy_position = vector():set(-316.50579833984, 32.358577728271, -159.77275085449),
+		label = "Oakpine sample",
+	},
+}
+local VOROBUSHKIN_QUEST2_OBJECTS = {
+	{
+		section = "af_ah_o1",
+		anchor = "zat_b53_spot",
+		path = "zat_b53_af_way",
+		path_point = 3,
+		position = vector():set(393.7900390625, -4.66499376297, 434.76068115234),
+		legacy_position = vector():set(389.83050537109, 0.49227422475815, 438.83108520508),
+		label = "Boiler sample",
+	},
+	{
+		section = "af_ah_g1",
+		anchor = "zat_b55_spot",
+		path = "zat_b55_af_way",
+		path_point = 0,
+		position = vector():set(-66.971229553223, 0.77413600683212, -167.54734802246),
+		legacy_position = vector():set(-125.387840271, -7.0910167694092, -225.74705505371),
+		label = "Claw sample",
+	},
+	{
+		section = "af_ah_g2",
+		anchor = "zat_b12_spot",
+		position = vector():set(433.74664306641, 34.359256744385, -191.26034545898),
+		label = "Preobrazhensky Bridge sample",
+	},
+}
+
+-- Anthology's integrated tm_ah.ltx dropped the explicit patrol point ":2"
+-- from Skabinsky's final artifact spawn. Loose SCRPTART instances fall through
+-- the Anomalous Canyon even on ray-confirmed CFORM, so keep the unique quest
+-- artifact in the story corpse that this same task creates.
+local SKABINSKY_LEVEL = "l13_generators"
+local SKABINSKY_QUEST1_ARTIFACTS = {
+	{
+		section = "af_ah_f1",
+		corpse = "ah_yan_markov",
+		label = "Anomalous Canyon final artifact",
+	},
+}
+
+-- Anthology bundles the Artifact Hunters NPC/squad definitions and exclusive
+-- jobs, but comments their starting squads out of simulation_*.ltx. Keep the
+-- original life cycle while also repairing saves created before this adapter.
+local scientist_spawns = {
+	{ squad = "ah_sarik_squad", npc = "ah_sarik", smart = "esc_smart_terrain_2_12", finished = "ahi_meet_actor" },
+	{ squad = "ah_bol_kovalev_squad", npc = "ah_bol_kovalev", smart = "mar_smart_terrain_8_11", finished = "ahi_kovalev_2_quest_end", dead = "ah_kovalev_dead" },
+	{ squad = "ah_yan_markov_squad", npc = "ah_yan_markov", smart = "yan_smart_terrain_6_4", finished = "ahi_markov_3_quest_end", dead = "ah_markov_dead" },
+	{ squad = "ah_dark_pirogov_squad", npc = "ah_dark_pirogov", smart = "val_smart_terrain_4_0", finished = "ahi_pirogov_3_quest_end", dead = "ah_pirogov_dead" },
+	{ squad = "ah_mil_chernov_squad", npc = "ah_mil_chernov", smart = "mil_smart_terrain_2_4", finished = "ahi_chernov_6_quest_end", dead = "ah_chernov_dead" },
+	{ squad = "ah_up_juk_squad", npc = "ah_up_juk", smart = "jup_a6", finished = "ahi_juk_3_quest_end", dead = "ah_juk_dead" },
+	{ squad = "ah_zat_vorobushkin_squad", npc = "ah_zat_vorobushkin", smart = "zat_stalker_base_smart", finished = "ahi_vorobushkin_2_quest_end", dead = "ah_vorobushkin_dead" },
+}
+
+local function actor()
+	return db and db.actor
+end
+
+local function has_item(section)
+	local a = actor()
+	return a and a:object(section) ~= nil
+end
+
+local function give_info(info)
+	local a = actor()
+	if a and not has_alife_info(info) then
+		a:give_info_portion(info)
+	end
+end
+
+local function give_task(task_id)
+	if not (task_manager and task_manager.task_ini and task_manager.task_ini:section_exist(task_id)) then
+		printf("STORYLINES Anthology: skipped unavailable task [%s]", tostring(task_id))
+		return false
+	end
+	local manager = task_manager.get_task_manager()
+	if manager then
+		manager:give_task(task_id)
+		return true
+	end
+	return false
+end
+
+local function get_smart(smart_name)
+	local board = SIMBOARD or (sim_board and sim_board.get_sim_board and sim_board.get_sim_board())
+	return board and board.smarts_by_names and board.smarts_by_names[smart_name]
+end
+
+local function spawn_at_smart(section, smart_name, dead)
+	if not (ini_sys and ini_sys:section_exist(section)) then
+		printf("STORYLINES Anthology: missing spawn section [%s]", tostring(section))
+		return nil
+	end
+	local smart = get_smart(smart_name)
+	if not smart then
+		printf("STORYLINES Anthology: missing smart terrain [%s] for [%s]", tostring(smart_name), tostring(section))
+		return nil
+	end
+	local obj = alife_create(section, smart.position, smart.m_level_vertex_id, smart.m_game_vertex_id)
+	if obj and dead then
+		obj:kill()
+	end
+	return obj
+end
+
+local function ensure_main_scientists()
+	local board = SIMBOARD or (sim_board and sim_board.get_sim_board and sim_board.get_sim_board())
+	if not (board and board.smarts_by_names and ini_sys) then
+		return false
+	end
+
+	local ready = true
+	for _,entry in ipairs(scientist_spawns) do
+		local retired = has_alife_info(entry.finished) or (entry.dead and has_alife_info(entry.dead))
+		local exists = get_story_se_object(entry.squad) or get_story_se_object(entry.npc)
+		if not (retired or exists) then
+			local smart = board.smarts_by_names[entry.smart]
+			if (smart and ini_sys:section_exist(entry.squad)) then
+				local squad = board:create_squad(smart,entry.squad)
+				if not squad then
+					ready = false
+				end
+			else
+				printf("STORYLINES Anthology: cannot restore scientist squad [%s] at [%s]", entry.squad, entry.smart)
+				ready = false
+			end
+		end
+	end
+	return ready
+end
+
+local function distance_sqr(a, b)
+	local x = a.x - b.x
+	local y = a.y - b.y
+	local z = a.z - b.z
+	return x * x + y * y + z * z
+end
+
+-- Pirogov's first quest was authored against Anomaly's Dark Valley.  Anthology
+-- restores another version of the level, so saves made with the old addon keep
+-- the quest artefact outside the Comet tunnel.  Repair both new and already
+-- started quests without touching af_ah_o1 instances used by other scientists.
+local function ensure_pirogov_comet_artifact()
+	if comet_artifact_checked then return end
+	if not has_alife_info("ahi_pirogov_1_quest_start") then return end
+	if has_alife_info("ahi_pirogov_1_quest_end") or has_item(COMET_ARTIFACT_SECTION) then
+		comet_artifact_checked = true
+		return
+	end
+	if level.name() ~= COMET_LEVEL then return end
+
+	local sim = alife()
+	local a = actor()
+	if not (sim and a) then return end
+
+	local level_vertex_id = level.vertex_id(COMET_POSITION)
+	if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID then
+		printf("STORYLINES Anthology: Comet position has no valid level vertex")
+		return
+	end
+
+	local marker = get_story_se_object("val_smart_terrain_8_6_anomaly_spot")
+	local game_vertex_id = marker and marker.m_game_vertex_id or a:game_vertex_id()
+	local old_artifact = nil
+	local artifact_at_comet = nil
+
+	local function inspect_artefact(se_obj)
+		if se_obj and se_obj:section_name() == COMET_ARTIFACT_SECTION and se_obj.position then
+			if distance_sqr(se_obj.position, COMET_POSITION) < 100 then
+				artifact_at_comet = se_obj
+			elseif distance_sqr(se_obj.position, COMET_OLD_POSITION) < 25 then
+				old_artifact = se_obj
+			end
+		end
+		return false
+	end
+
+	-- Artifact Hunters samples use class SCRPTART, not clsid.artefact.
+	sim:iterate_objects(inspect_artefact)
+
+	if artifact_at_comet then
+		comet_artifact_checked = true
+		return
+	end
+
+	if old_artifact then
+		local ok = pcall(function()
+			sim:teleport_object(old_artifact.id, game_vertex_id, level_vertex_id, COMET_POSITION)
+		end)
+		if ok then
+			printf("STORYLINES Anthology: moved Pirogov quest artefact [%s] into Comet", tostring(old_artifact.id))
+			comet_artifact_checked = true
+			return
+		end
+	end
+
+	local spawned = sim:create(COMET_ARTIFACT_SECTION, COMET_POSITION, level_vertex_id, game_vertex_id)
+	if spawned then
+		printf("STORYLINES Anthology: restored missing Pirogov quest artefact [%s] in Comet", tostring(spawned.id))
+		comet_artifact_checked = true
+	end
+end
+
+-- Pirogov's third quest is given in Dark Valley, while this sample belongs to
+-- Garbage. ah_dialogs therefore cannot resolve a live Garbage level vertex at
+-- spawn time and falls back to the vertex from the original Anomaly map. The
+-- server object remains in the save but never switches online, so no detector
+-- can reveal it. Rebind that exact quest object to Anthology's live vertices
+-- when Garbage is loaded; this also repairs quests that were already started.
+local function ensure_pirogov_gas_artifact()
+	if pirogov_gas_artifact_checked then return end
+	if not has_alife_info("ahi_pirogov_3_quest_start") then return end
+	if has_alife_info("ahi_pirogov_3_quest_end") or has_item(PIROGOV_GAS_ARTIFACT_SECTION) then
+		pirogov_gas_artifact_checked = true
+		return
+	end
+	if level.name() ~= PIROGOV_GAS_LEVEL then return end
+
+	local sim = alife()
+	local a = actor()
+	if not (sim and a) then return end
+
+	-- The physical sample point is intentionally inside the anomaly and is not
+	-- covered by Garbage's AI mesh. Use the anomaly marker/smart as the online
+	-- anchor instead of requiring the artefact position itself to have a node.
+	local marker = get_story_se_object("gar_smart_terrain_5_6_anomaly_spot")
+	local smart = get_smart("gar_smart_terrain_5_6")
+	local anchor = marker or smart
+	local level_vertex_id = anchor and anchor.m_level_vertex_id or level.vertex_id(PIROGOV_GAS_POSITION)
+	if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID then
+		printf("STORYLINES Anthology: Pirogov Gas anomaly has no valid anchor vertex")
+		return
+	end
+
+	local game_vertex_id = anchor and anchor.m_game_vertex_id or a:game_vertex_id()
+	local quest_artifact = nil
+
+	local function inspect_artefact(se_obj)
+		if se_obj and se_obj:section_name() == PIROGOV_GAS_ARTIFACT_SECTION and se_obj.position
+		and distance_sqr(se_obj.position, PIROGOV_GAS_POSITION) < 100 then
+			quest_artifact = se_obj
+		end
+		return false
+	end
+
+	-- Artifact Hunters samples use class SCRPTART, not clsid.artefact.
+	sim:iterate_objects(inspect_artefact)
+
+	if quest_artifact then
+		local ok = pcall(function()
+			sim:teleport_object(quest_artifact.id, game_vertex_id, level_vertex_id, PIROGOV_GAS_POSITION)
+		end)
+		if ok then
+			printf("STORYLINES Anthology: rebound Pirogov Gas sample [%s] to live Garbage vertices", tostring(quest_artifact.id))
+			pirogov_gas_artifact_checked = true
+			return
+		end
+	end
+
+	local spawned = sim:create(PIROGOV_GAS_ARTIFACT_SECTION, PIROGOV_GAS_POSITION, level_vertex_id, game_vertex_id)
+	if spawned then
+		printf("STORYLINES Anthology: restored missing Pirogov Gas sample [%s]", tostring(spawned.id))
+		pirogov_gas_artifact_checked = true
+	end
+end
+
+-- Chernov creates all three samples from Army Warehouses with the original
+-- Anomaly game vertex. In Anthology that vertex belongs to another graph area,
+-- so the saved server objects never switch online. Bind every sample to the
+-- current anomaly marker while keeping its authored physical position.
+local function ensure_chernov_quest1_artifacts()
+	if not has_alife_info("ahi_chernov_1_quest_start") then return end
+	if has_alife_info("ahi_chernov_1_quest_end") then return end
+	if level.name() ~= CHERNOV_QUEST1_LEVEL then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	for _,entry in ipairs(CHERNOV_QUEST1_ARTIFACTS) do
+		if not chernov_quest1_artifacts_checked[entry.section] then
+			if has_item(entry.section) then
+				chernov_quest1_artifacts_checked[entry.section] = true
+			else
+				local anchor = get_story_se_object(entry.marker)
+				local level_vertex_id = anchor and anchor.m_level_vertex_id
+				local game_vertex_id = anchor and anchor.m_game_vertex_id
+
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+					printf("STORYLINES Anthology: Chernov %s sample has no valid anomaly anchor", entry.label)
+				else
+					local quest_artifact = nil
+					local function inspect_artefact(se_obj)
+						if se_obj and se_obj:section_name() == entry.section and se_obj.position
+						and distance_sqr(se_obj.position, entry.position) < 100 then
+							quest_artifact = se_obj
+						end
+						return false
+					end
+
+					-- Artifact Hunters samples use class SCRPTART, which is not
+					-- returned by clsid.artefact in this build.
+					sim:iterate_objects(inspect_artefact)
+
+					if quest_artifact then
+						local ok = pcall(function()
+							sim:teleport_object(quest_artifact.id, game_vertex_id, level_vertex_id, entry.position)
+						end)
+						if ok then
+							printf("STORYLINES Anthology: rebound Chernov %s sample [%s] to live Military vertices", entry.label, tostring(quest_artifact.id))
+							chernov_quest1_artifacts_checked[entry.section] = true
+						end
+					else
+						local spawned = sim:create(entry.section, entry.position, level_vertex_id, game_vertex_id)
+						if spawned then
+							printf("STORYLINES Anthology: restored missing Chernov %s sample [%s]", entry.label, tostring(spawned.id))
+							chernov_quest1_artifacts_checked[entry.section] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Chernov gives this quest on Army Warehouses but the artificial artefact is
+-- in Limansk. Its original Limansk vertex is no longer valid in Anthology, so
+-- repair the saved object against the live Generator anomaly marker.
+local function ensure_chernov_generator_artifact()
+	if chernov_generator_artifact_checked then return end
+	if not has_alife_info("ahi_chernov_4_quest_start") then return end
+	if has_alife_info("ahi_chernov_4_quest_end") or has_item(CHERNOV_GENERATOR_ARTIFACT_SECTION) then
+		chernov_generator_artifact_checked = true
+		return
+	end
+	if level.name() ~= CHERNOV_GENERATOR_LEVEL then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	local anchor = get_story_se_object(CHERNOV_GENERATOR_MARKER)
+	local level_vertex_id = anchor and anchor.m_level_vertex_id
+	local game_vertex_id = anchor and anchor.m_game_vertex_id
+	if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+		printf("STORYLINES Anthology: Chernov Generator sample has no valid anomaly anchor")
+		return
+	end
+
+	local quest_artifact = nil
+	local function inspect_artefact(se_obj)
+		if se_obj and se_obj:section_name() == CHERNOV_GENERATOR_ARTIFACT_SECTION and se_obj.position
+		and distance_sqr(se_obj.position, CHERNOV_GENERATOR_POSITION) < 100 then
+			quest_artifact = se_obj
+		end
+		return false
+	end
+
+	-- Artifact Hunters samples use class SCRPTART rather than clsid.artefact.
+	sim:iterate_objects(inspect_artefact)
+
+	if quest_artifact then
+		local ok = pcall(function()
+			sim:teleport_object(quest_artifact.id, game_vertex_id, level_vertex_id, CHERNOV_GENERATOR_POSITION)
+		end)
+		if ok then
+			printf("STORYLINES Anthology: rebound Chernov Generator sample [%s] to live Limansk vertices", tostring(quest_artifact.id))
+			chernov_generator_artifact_checked = true
+			return
+		end
+	end
+
+	local spawned = sim:create(CHERNOV_GENERATOR_ARTIFACT_SECTION, CHERNOV_GENERATOR_POSITION, level_vertex_id, game_vertex_id)
+	if spawned then
+		printf("STORYLINES Anthology: restored missing Chernov Generator sample [%s]", tostring(spawned.id))
+		chernov_generator_artifact_checked = true
+	end
+end
+
+-- Quest 5 is accepted on Army Warehouses, but all four objects belong to
+-- Radar. The original add-on creates them immediately with graph vertices from
+-- another version of the level. They remain in the save as offline server
+-- objects even when the actor stands directly on their coordinates. Rebind old
+-- saves and create future objects only after Radar and its live smarts exist.
+local function ensure_chernov_quest5_objects()
+	if not has_alife_info("ahi_chernov_5_quest_start") then return end
+	if has_alife_info("ahi_chernov_5_quest_end") then return end
+	if level.name() ~= CHERNOV_QUEST5_LEVEL then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	for _,entry in ipairs(CHERNOV_QUEST5_OBJECTS) do
+		if not chernov_quest5_objects_checked[entry.section] then
+			if has_item(entry.section) then
+				chernov_quest5_objects_checked[entry.section] = true
+			else
+				local anchor = get_story_se_object(entry.anchor) or get_smart(entry.anchor)
+				local level_vertex_id = anchor and anchor.m_level_vertex_id
+				local game_vertex_id = anchor and anchor.m_game_vertex_id
+
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+					printf("STORYLINES Anthology: Chernov %s has no valid Radar anchor [%s]", entry.label, entry.anchor)
+				else
+					local quest_object = nil
+					local function inspect_object(se_obj)
+						if not quest_object and se_obj and se_obj:section_name() == entry.section then
+							quest_object = se_obj
+						end
+						return false
+					end
+					sim:iterate_objects(inspect_object)
+
+					if quest_object then
+						local ok = pcall(function()
+							sim:teleport_object(quest_object.id, game_vertex_id, level_vertex_id, entry.position)
+						end)
+						if ok then
+							printf("STORYLINES Anthology: rebound Chernov %s [%s] to live Radar vertices", entry.label, tostring(quest_object.id))
+							chernov_quest5_objects_checked[entry.section] = true
+						end
+					else
+						local spawned = sim:create(entry.section, entry.position, level_vertex_id, game_vertex_id)
+						if spawned then
+							printf("STORYLINES Anthology: restored missing Chernov %s [%s]", entry.label, tostring(spawned.id))
+							chernov_quest5_objects_checked[entry.section] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Anthology's bundled task tried to use two waypoint paths from a different
+-- Dead City build. Both calls fail before an object is created. Place the
+-- samples inside the actual City Committee and House of Culture used by the
+-- loaded l09_deadcity, and repair already-started saves without touching the
+-- same artefact sections left by earlier researchers' quests.
+local function ensure_chernov_quest6_objects()
+	if not has_alife_info("ahi_chernov_6_quest_start") then return end
+	if has_alife_info("ahi_chernov_6_quest_end") then return end
+	if level.name() ~= CHERNOV_QUEST6_LEVEL then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	for _,entry in ipairs(CHERNOV_QUEST6_OBJECTS) do
+		if not chernov_quest6_objects_checked[entry.section] then
+			if has_item(entry.section) then
+				chernov_quest6_objects_checked[entry.section] = true
+			else
+				local anchor = get_smart(entry.anchor) or get_story_se_object(entry.anchor)
+				local level_vertex_id = level.vertex_id(entry.position)
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID then
+					level_vertex_id = anchor and anchor.m_level_vertex_id
+				end
+				local game_vertex_id = anchor and anchor.m_game_vertex_id
+
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+					printf("STORYLINES Anthology: Chernov %s has no valid Dead City anchor [%s]", entry.label, entry.anchor)
+				else
+					local quest_object = nil
+					local function inspect_object(se_obj)
+						if se_obj and se_obj:section_name() == entry.section and se_obj.position
+						and distance_sqr(se_obj.position, entry.position) < 100 then
+							quest_object = se_obj
+						end
+						return false
+					end
+					sim:iterate_objects(inspect_object)
+
+					if quest_object then
+						local ok = pcall(function()
+							sim:teleport_object(quest_object.id, game_vertex_id, level_vertex_id, entry.position)
+						end)
+						if ok then
+							printf("STORYLINES Anthology: rebound Chernov %s [%s] to live Dead City vertices", entry.label, tostring(quest_object.id))
+							chernov_quest6_objects_checked[entry.section] = true
+						end
+					else
+						local spawned = sim:create(entry.section, entry.position, level_vertex_id, game_vertex_id)
+						if spawned then
+							printf("STORYLINES Anthology: restored missing Chernov %s [%s]", entry.label, tostring(spawned.id))
+							chernov_quest6_objects_checked[entry.section] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Professor Juk creates his samples while the actor is speaking to him. The
+-- original hard-coded vertices belong to another Jupiter/Pripyat graph. Some
+-- original world positions also no longer match Anthology's anomaly routes.
+-- Resolve both the position and level vertex on the loaded level; keep the old
+-- positions solely for save migration. Position filtering is required because
+-- these artefact sections are intentionally reused by several scientists.
+local function resolve_quest_object_position(entry)
+	if entry.path and patrol then
+		local ok, path_position = pcall(function()
+			if level.patrol_path_exists and not level.patrol_path_exists(entry.path) then
+				return nil
+			end
+			return patrol(entry.path):point(entry.path_point or 0)
+		end)
+		if ok and path_position then
+			return path_position
+		end
+	end
+	return entry.position
+end
+
+local function ensure_juk_quest_artifacts(start_info, end_info, level_name, entries, checked, quest_label)
+	if not has_alife_info(start_info) then return end
+	if has_alife_info(end_info) then return end
+	if level.name() ~= level_name then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	for _,entry in ipairs(entries) do
+		if not checked[entry.section] then
+			if has_item(entry.section) then
+				checked[entry.section] = true
+			else
+				local anchor = get_story_se_object(entry.anchor) or get_smart(entry.anchor)
+				local target_position = resolve_quest_object_position(entry)
+				local level_vertex_id = nil
+				local vertex_ok, live_level_vertex_id = pcall(function()
+					return level.vertex_id(target_position)
+				end)
+				if vertex_ok and live_level_vertex_id and live_level_vertex_id ~= INVALID_VERTEX_ID then
+					level_vertex_id = live_level_vertex_id
+				else
+					level_vertex_id = anchor and anchor.m_level_vertex_id
+				end
+				local game_vertex_id = anchor and anchor.m_game_vertex_id
+
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+					printf("STORYLINES Anthology: %s %s has no valid anchor [%s]", quest_label, entry.label, entry.anchor)
+				else
+					local quest_artifact = nil
+					local function inspect_artefact(se_obj)
+						if se_obj and se_obj:section_name() == entry.section and se_obj.position then
+							local at_target = distance_sqr(se_obj.position, target_position) < 100
+							local at_legacy = entry.legacy_position and distance_sqr(se_obj.position, entry.legacy_position) < 100
+							if at_target or at_legacy then
+								quest_artifact = se_obj
+							end
+						end
+						return false
+					end
+					-- Artifact Hunters samples use class SCRPTART, which is not
+					-- returned by clsid.artefact in this build.
+					sim:iterate_objects(inspect_artefact)
+
+					if quest_artifact then
+						local ok = pcall(function()
+							sim:teleport_object(quest_artifact.id, game_vertex_id, level_vertex_id, target_position)
+						end)
+						if ok then
+							printf("STORYLINES Anthology: rebound %s %s [%s] to live vertices", quest_label, entry.label, tostring(quest_artifact.id))
+							checked[entry.section] = true
+						end
+					else
+						local spawned = sim:create(entry.section, target_position, level_vertex_id, game_vertex_id)
+						if spawned then
+							printf("STORYLINES Anthology: restored missing %s %s [%s]", quest_label, entry.label, tostring(spawned.id))
+							checked[entry.section] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function ensure_juk_artifacts()
+	ensure_juk_quest_artifacts("ahi_juk_1_quest_start", "ahi_juk_1_quest_end", JUK_QUEST1_LEVEL, JUK_QUEST1_ARTIFACTS, juk_quest1_artifacts_checked, "Juk quest 1")
+	ensure_juk_quest_artifacts("ahi_juk_2_quest_start", "ahi_juk_2_quest_end", JUK_QUEST2_LEVEL, JUK_QUEST2_ARTIFACTS, juk_quest2_artifacts_checked, "Juk quest 2")
+	ensure_juk_quest_artifacts("ahi_juk_3_quest_start", "ahi_juk_3_quest_end", JUK_QUEST3_OUTSKIRTS_LEVEL, JUK_QUEST3_OUTSKIRTS_ARTIFACTS, juk_quest3_artifacts_checked, "Juk quest 3 outskirts")
+	ensure_juk_quest_artifacts("ahi_juk_3_quest_start", "ahi_juk_3_quest_end", JUK_QUEST3_CENTRE_LEVEL, JUK_QUEST3_CENTRE_ARTIFACTS, juk_quest3_artifacts_checked, "Juk quest 3 centre")
+end
+
+local function ensure_skabinsky_artifact()
+	if skabinsky_quest1_artifact_checked then return end
+	if not has_alife_info("ahi_skabinsky_1_quest_start") then return end
+	if has_alife_info("ahi_skabinsky_1_quest_end") then return end
+	if level.name() ~= SKABINSKY_LEVEL then return end
+
+	local entry = SKABINSKY_QUEST1_ARTIFACTS[1]
+	local sim = alife()
+	local a = actor()
+	if not sim or not a then return end
+
+	local corpse = get_story_se_object(entry.corpse)
+	if not corpse or corpse:section_name() ~= entry.corpse then
+		corpse = nil
+		local function inspect_corpse(se_obj)
+			if se_obj and se_obj:section_name() == entry.corpse and tonumber(se_obj.parent_id) == 65535 then
+				corpse = se_obj
+			end
+			return false
+		end
+		sim:iterate_objects(inspect_corpse)
+	end
+	if not corpse then
+		printf("STORYLINES Anthology: cannot place %s because story corpse [%s] is missing; retrying", entry.label, entry.corpse)
+		return
+	end
+
+	-- af_ah_f1 is unique to this quest. Collect every instance so saves affected
+	-- by the original point-0 spawn and the previous failed repairs are cleaned.
+	local candidates = {}
+	local function inspect_artefact(se_obj)
+		if se_obj and se_obj:section_name() == entry.section then
+			candidates[#candidates + 1] = se_obj
+		end
+		return false
+	end
+	-- af_ah_f1 is SCRPTART rather than clsid.artefact in Anthology.
+	sim:iterate_objects(inspect_artefact)
+
+	local quest_artifact = nil
+	for _,candidate in ipairs(candidates) do
+		if tonumber(candidate.parent_id) == a:id() then
+			quest_artifact = candidate
+			break
+		elseif tonumber(candidate.parent_id) == corpse.id then
+			quest_artifact = candidate
+		end
+	end
+
+	if not quest_artifact then
+		quest_artifact = sim:create(entry.section, corpse.position, corpse.m_level_vertex_id, corpse.m_game_vertex_id, corpse.id)
+		if not quest_artifact then return end
+		printf("STORYLINES Anthology: placed Skabinsky quest 1 final artifact [%s] in story corpse [%s]", tostring(quest_artifact.id), tostring(corpse.id))
+	end
+
+	-- Remove every old loose/buried copy, but preserve the one already collected
+	-- by the actor or stored in the quest corpse.
+	for _,candidate in ipairs(candidates) do
+		if candidate.id ~= quest_artifact.id then
+			local stale_id = candidate.id
+			local released = pcall(function()
+				if type(alife_release) == "function" then
+					alife_release(candidate)
+				else
+					sim:release(candidate, true)
+				end
+			end)
+			if released then
+				printf("STORYLINES Anthology: removed stale Skabinsky final artifact [%s]", tostring(stale_id))
+			end
+		end
+	end
+
+	skabinsky_quest1_artifact_checked = true
+end
+
+-- Vorobushkin's original Zaton spawns use one obsolete game vertex for all
+-- six objects. Rebind existing saves and place new objects on Anthology's live
+-- patrol/anomaly routes. The memory module is an attachable quest item, so this
+-- deliberately iterates all ALife objects instead of the artefact class only.
+local function ensure_vorobushkin_quest_objects(start_info, end_info, entries, checked, quest_label)
+	if not has_alife_info(start_info) then return end
+	if has_alife_info(end_info) then return end
+	if level.name() ~= VOROBUSHKIN_LEVEL then return end
+
+	local sim = alife()
+	if not sim then return end
+
+	for _,entry in ipairs(entries) do
+		if not checked[entry.section] then
+			if has_item(entry.section) then
+				checked[entry.section] = true
+			else
+				local anchor = get_story_se_object(entry.anchor) or get_smart(entry.anchor)
+				local target_position = resolve_quest_object_position(entry)
+				local level_vertex_id = nil
+				local vertex_ok, live_level_vertex_id = pcall(function()
+					return level.vertex_id(target_position)
+				end)
+				if vertex_ok and live_level_vertex_id and live_level_vertex_id ~= INVALID_VERTEX_ID then
+					level_vertex_id = live_level_vertex_id
+				else
+					level_vertex_id = anchor and anchor.m_level_vertex_id
+				end
+				local game_vertex_id = anchor and anchor.m_game_vertex_id
+
+				if not level_vertex_id or level_vertex_id == INVALID_VERTEX_ID or not game_vertex_id then
+					printf("STORYLINES Anthology: %s %s has no valid anchor [%s]", quest_label, entry.label, entry.anchor)
+				else
+					local quest_object = nil
+					local function inspect_object(se_obj)
+						if not quest_object and se_obj and se_obj:section_name() == entry.section and se_obj.position then
+							local at_target = distance_sqr(se_obj.position, target_position) < 100
+							local at_legacy = entry.legacy_position and distance_sqr(se_obj.position, entry.legacy_position) < 100
+							if at_target or at_legacy then
+								quest_object = se_obj
+							end
+						end
+						return false
+					end
+					sim:iterate_objects(inspect_object)
+
+					if quest_object then
+						local ok = pcall(function()
+							sim:teleport_object(quest_object.id, game_vertex_id, level_vertex_id, target_position)
+						end)
+						if ok then
+							printf("STORYLINES Anthology: rebound %s %s [%s] to live Zaton vertices", quest_label, entry.label, tostring(quest_object.id))
+							checked[entry.section] = true
+						end
+					else
+						local spawned = sim:create(entry.section, target_position, level_vertex_id, game_vertex_id)
+						if spawned then
+							printf("STORYLINES Anthology: restored missing %s %s [%s]", quest_label, entry.label, tostring(spawned.id))
+							checked[entry.section] = true
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function ensure_vorobushkin_objects()
+	ensure_vorobushkin_quest_objects("ahi_vorobushkin_1_quest_start", "ahi_vorobushkin_1_quest_end", VOROBUSHKIN_QUEST1_OBJECTS, vorobushkin_quest1_objects_checked, "Vorobushkin quest 1")
+	ensure_vorobushkin_quest_objects("ahi_vorobushkin_2_quest_start", "ahi_vorobushkin_2_quest_end", VOROBUSHKIN_QUEST2_OBJECTS, vorobushkin_quest2_objects_checked, "Vorobushkin quest 2")
+end
+
+local function translated(id)
+	return game and game.translate_string and game.translate_string(id) or id
+end
+
+local function send_tip(id, tip_type)
+	local a = actor()
+	if a and news_manager and news_manager.send_tip then
+		news_manager.send_tip(a, translated(id), tip_type or 1, nil, 30000)
+	end
+end
+
+function actor_on_update()
+	local a = actor()
+	if not a then return end
+	local now = time_global()
+	if now < next_update then return end
+	next_update = now + 1000
+
+	if not scientists_ready then
+		scientists_ready = ensure_main_scientists()
+	end
+
+	ensure_pirogov_comet_artifact()
+	ensure_pirogov_gas_artifact()
+	ensure_chernov_quest1_artifacts()
+	ensure_chernov_generator_artifact()
+	ensure_chernov_quest5_objects()
+	ensure_chernov_quest6_objects()
+	ensure_juk_artifacts()
+	ensure_vorobushkin_objects()
+	ensure_skabinsky_artifact()
+
+	-- Last Dawn: item-driven steps.
+	if has_item("cs_informer_pda") and not has_alife_info("cs_task2_start") and has_alife_info("cs_task1_start") then
+		give_info("cs_task2_start")
+		give_task("cs_story_task2")
+	end
+
+	if has_item("cs_deshefrator") and not has_alife_info("cs_task8_storytask_start") then
+		give_task("cs_task8_storytask")
+		send_tip("cs_task8_storytask_descr", 1)
+		give_info("cs_task8_storytask_start")
+	end
+
+	-- Operation Monolith progression.
+	if has_alife_info("kuznecov_task_4_zavercheno") and has_alife_info("document_x10_kuznecov") and not has_alife_info("come_to_aes_vidan") then
+		give_task("come_to_aes")
+		send_tip("come_to_aes_descr", 4)
+		give_info("come_to_aes_vidan")
+	end
+
+	if has_alife_info("monolith_defense_squad_1_death") and has_alife_info("monolith_defense_squad_2_death") and has_alife_info("monolith_defense_squad_3_death") and not has_alife_info("road_clear") then
+		give_info("road_clear")
+		give_task("assault_gen")
+		send_tip("assault_gen_descr", 4)
+	end
+
+	if has_alife_info("monolith_defense_squad_gen_death") and not has_alife_info("zadacha_vipolnena") then
+		give_info("zadacha_vipolnena")
+		send_tip("assault_gen_1_name", 4)
+	end
+
+	local hours = level.get_time_hours()
+	if hours >= 21 and hours < 23 and not has_alife_info("cs_task1_start") and has_alife_info("cs_story_task0_done") then
+		give_info("cs_task1_start")
+		give_task("cs_story_task1")
+		spawn_at_smart("cs_informer", "mar_smart_terrain_10_10", true)
+		send_tip("cs_story_task1_descr", 4)
+	end
+
+	if hours >= 12 and hours < 22 and not has_alife_info("holod_soobshil") and has_alife_info("cs_story_task2_done") then
+		give_info("holod_soobshil")
+		give_task("cs_story_task3_start")
+		send_tip("cs_story_task3_start_descr", 1)
+	end
+
+	if hours >= 5 and hours < 12 and not has_alife_info("cs1_fail") and has_alife_info("cs_task1_start") and not has_item("cs_informer_pda") then
+		give_info("cs1_fail")
+	end
+end
+
+function attack_aes1(first_speaker, second_speaker)
+	give_task("army_assault_1")
+	send_tip("army_assault_1_descr", 4)
+end
+
+function attack_aes2(first_speaker, second_speaker)
+	give_task("army_assault_2")
+end
+
+function attack_aes3(first_speaker, second_speaker)
+	give_task("army_assault_3")
+end
+
+function cs_story_task0(first_speaker, second_speaker)
+	spawn_at_smart("cs_anom_pribor", "mar_smart_terrain_3_3", false)
+	give_task("cs_story_task0")
+end
+
+function have_cs_pda(first_speaker, second_speaker)
+	return has_item("cs_informer_pda")
+end
+
+function have_cs_pribor(first_speaker, second_speaker)
+	return has_item("cs_anom_pribor")
+end
+
+function cs_story_task0_end(first_speaker, second_speaker)
+	dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "cs_anom_pribor")
+end
+
+function cs_story_task2_end(first_speaker, second_speaker)
+	dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "cs_informer_pda")
+end
+
+function cs_task3_start(first_speaker, second_speaker)
+	give_task("cs_task3_storytask")
+end
+
+function cs_task0_ambush_renegade(first_speaker, second_speaker)
+	give_task("cs_task0_ambush_renegade_story")
+end
+
+function cs_task0_ambush_renegade_2(first_speaker, second_speaker)
+	give_task("cs_task0_ambush_renegade_story2")
+end
+
+function cs_task0_ambush_renegade_3(first_speaker, second_speaker)
+	give_task("cs_task0_ambush_renegade_story3")
+end
+
+function cs_task4_start(first_speaker, second_speaker)
+	give_task("cs_task4_storytask")
+end
+
+function cs_task5_start(first_speaker, second_speaker)
+	give_task("cs_task5_storytask")
+end
+
+function cs_task6_storytask(first_speaker, second_speaker)
+	give_task("cs_task6_storytask")
+end
+
+function cs_task7_storytask(first_speaker, second_speaker)
+	give_task("cs_task7_storytask")
+end
+
+function cs_task8_deshifrator_have(first_speaker, second_speaker)
+	return has_item("cs_deshefrator")
+end
+
+function cs_task8_deshifrator(first_speaker, second_speaker)
+	dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "cs_deshefrator")
+end
+
+function cs_end_story(first_speaker, second_speaker)
+	give_task("cs_task9_storytask")
+	give_task("cs_task10_storytask")
+end
+
+function cs_task11_storytask(first_speaker, second_speaker)
+	give_task("cs_task11_storytask")
+end
+
+function give_money_20000(first_speaker, second_speaker)
+	dialogs.relocate_money_from_actor(first_speaker, second_speaker, 20000)
+end
+
+function have_money_20000(first_speaker, second_speaker)
+	local a = actor()
+	return a and a:money() >= 20000
+end
+
+function give_money_10000(first_speaker, second_speaker)
+	dialogs.relocate_money_from_actor(first_speaker, second_speaker, 10000)
+end
+
+function have_money_10000(first_speaker, second_speaker)
+	local a = actor()
+	return a and a:money() >= 10000
+end
+
+function give_money_5000(first_speaker, second_speaker)
+	dialogs.relocate_money_from_actor(first_speaker, second_speaker, 5000)
+end
+
+function have_money_5000(first_speaker, second_speaker)
+	local a = actor()
+	return a and a:money() >= 5000
+end
+
+function proverka_ranga(obj)
+	local rank = obj and ranks.get_obj_rank_name(obj)
+	return rank == "experienced" or rank == "professional" or rank == "veteran" or rank == "expert" or rank == "master" or rank == "legend"
+end
+
+function proverka_ranga1(obj)
+	local rank = obj and ranks.get_obj_rank_name(obj)
+	return rank == "novice" or rank == "trainee"
+end
+
+-- Compatibility entry points retained for dormant legacy dialogs. They no
+-- longer use unsafe hard-coded vertices and gracefully skip removed tasks.
+function maks_quest_1_start(first_speaker, second_speaker) give_task("maks_quest_1") end
+function cherep_quest_1_start(first_speaker, second_speaker) give_task("cherep_quest_1") end
+function seriy_quest_1_start(first_speaker, second_speaker) give_task("seriy_quest_1") end
+function jurov_quest_1_start(first_speaker, second_speaker) give_task("jurov_quest_1") end
+function bandit_task1(first_speaker, second_speaker) give_task("bandit_task1") end
+function boroda_task1(first_speaker, second_speaker) give_task("boroda_task1") end
+function dolg_story_task_1(first_speaker, second_speaker) give_task("dolg_story_task_1") end
+function dolg_story_task_2(first_speaker, second_speaker) give_task("dolg_story_task_2") end
+function dolg_story_task_2_dop(first_speaker, second_speaker) give_task("dolg_story_task_2_dop") end
+function dolg_story_task_3(first_speaker, second_speaker) give_task("dolg_story_task_3") end
+function dolg_story_task_4(first_speaker, second_speaker) give_task("dolg_story_task_4") end
+function dolg_story_task_5(first_speaker, second_speaker) give_task("dolg_story_task_5") end
+
+function barmen_task1(first_speaker, second_speaker)
+	if give_task("barmen_task1") then
+		spawn_at_smart("bar_case", "yan_smart_terrain_3_4", false)
+	end
+end
+
+function ohotnik_task1(first_speaker, second_speaker)
+	if give_task("ohotnik_task1") then
+		spawn_at_smart("wpn_bm16_ohotnik", "ros_smart_stalker_killers1", false)
+	end
+end
+
+function have_ohotnik_task1(first_speaker, second_speaker) return has_item("wpn_bm16_ohotnik") end
+function relocate_ohotnik_task1(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "wpn_bm16_ohotnik") end
+function have_bar_case(first_speaker, second_speaker) return has_item("bar_case") end
+function relocate_bar_case(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "bar_case") end
+function have_art_juravl(first_speaker, second_speaker) return has_item("af_night_star_lead_box_bandit_task_1") end
+function relocate_art_juravl(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "af_night_star_lead_box_bandit_task_1") end
+function give_art_juravl(first_speaker, second_speaker)
+	if ini_sys:section_exist("af_night_star_lead_box_bandit_task_1") then
+		dialogs.relocate_item_section_to_actor(first_speaker, second_speaker, "af_night_star_lead_box_bandit_task_1")
+	end
+end
+
+function dolg_story_task_1_dop(first_speaker, second_speaker) give_task("dolg_story_task_1_dop") end
+function dolg_story_task_1_dop_reward(first_speaker, second_speaker)
+	if ini_sys:section_exist("wpn_toz34_m3") then
+		dialogs.relocate_item_section_to_actor(first_speaker, second_speaker, "wpn_toz34_m3", 1)
+	end
+end
+function recolate_dolg_task1_pda1(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "pda_flibuster") end
+function recolate_dolg_task1_pda(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "pda_freon") end
+function dolg_task1_pda1(first_speaker, second_speaker) return has_item("pda_flibuster") end
+function dolg_task1_pda(first_speaker, second_speaker) return has_item("pda_freon") end
+function dolg_task4_pdapr(first_speaker, second_speaker) return has_item("pda_pinya") end
+function dolg_story_task_4_pda(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "pda_pinya") end
+function dolg_story_task_4_pda1(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "pda_pinya") end
+
+function give_task_esc_military_docs_poisk(first_speaker, second_speaker)
+	if give_task("esc_military_docs_task") then
+		spawn_at_smart("military_escape_docs", "esc_smart_terrain_3_16", false)
+	end
+end
+
+function check_esc_military_docs_in_actor(first_speaker, second_speaker) return has_item("military_escape_docs") end
+function relocate_esc_military_docs_to_wolf(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "military_escape_docs") end
+
+function actor_on_game_load()
+	scientists_ready = false
+	comet_artifact_checked = false
+	pirogov_gas_artifact_checked = false
+	chernov_quest1_artifacts_checked = {}
+	chernov_generator_artifact_checked = false
+	chernov_quest5_objects_checked = {}
+	chernov_quest6_objects_checked = {}
+	juk_quest1_artifacts_checked = {}
+	juk_quest2_artifacts_checked = {}
+	juk_quest3_artifacts_checked = {}
+	vorobushkin_quest1_objects_checked = {}
+	vorobushkin_quest2_objects_checked = {}
+	skabinsky_quest1_artifact_checked = false
+	next_update = 0
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("on_game_load", actor_on_game_load)
+end

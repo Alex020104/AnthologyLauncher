@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # medik
 
-**2.2.8** · Файлов с подпапками — 1 · 4.19 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [sys&#95;hard&#95;track.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/ui/medik/sys_hard_track.dds) | 4.19 МБ | `f2ae9d5b8e85` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>sys_hard_track.dds</code> | 4194432 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>f2ae9d5b8e855b11a5b635344bb4d73ebe2e3e9858305fc71b2da89431f45129</code> |

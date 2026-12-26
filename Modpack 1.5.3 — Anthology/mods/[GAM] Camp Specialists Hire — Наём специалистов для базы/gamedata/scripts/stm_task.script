@@ -1,0 +1,962 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:	
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+local HI = has_alife_info
+local GI = give_info
+local DI = disable_info
+function NI(str)
+	return not (has_alife_info(str))
+end
+
+local CLR_D = "%c[250,255,232,208]"
+local CLR_R = "%c[d_red]"
+local CLR_G = "%c[d_green]"
+local CLR_Y = "%c[pda_yellow]"
+
+local STATUS_FAIL = "fail"
+
+local DBG_INFO = false
+local DBG_TIME = false
+local DBG_AUTO = false
+
+local M = {}
+
+--[[----------------------------------------------------------------------------------------------------
+	Utilities
+------------------------------------------------------------------------------------------------------]]
+function tsk_ini()
+	return task_manager.task_ini
+end
+
+function get_date_time_fail(src,k)
+	if not (src and k) then
+		return
+	end
+	local dst = game.CTime(src)
+	if (k.d and k.d ~= 0) then
+		local inc = game.CTime()
+		inc:set(1,1,1 + math.abs(k.d),0,0,0,0)
+		if (k.d > 0) then
+			dst:add(inc)
+		else
+			dst:sub(inc)
+		end
+	end
+	local t = utils_data.CTime_to_table(dst)
+	if (k.h) then
+		t.h = math.min(math.floor(math.abs(k.h)),23)
+	end
+	if (k.m) then
+		t.m = math.min(math.floor(math.abs(k.m)),59)
+	end
+	t.s = 0
+	t.ms = 0
+	return utils_data.CTime_from_table(t)
+end
+
+function squad_refresh(sec)
+	if not (sec and ini_sys:section_exist(sec)) then
+		return
+	end
+	local sqd = get_story_se_object(sec)
+	if not (sqd) then
+		local str = ini_sys:r_string_ex(sec,"target_smart","nil")
+		local smt = SIMBOARD:get_smart_by_name(str)
+		if not (smt) then
+			STM_MGR:DEBUG("[%s] has no target_smart:%s",sec,str)
+			return
+		end
+		SIMBOARD:create_squad(smt,sec)
+		STM_MGR:DEBUG("squad_refresh() [%s] create squad",sec)
+		return
+	end
+	
+	if (ini_sys:line_exist(sec,"npc_random")) then
+		sqd:create_npc()
+		STM_MGR:DEBUG("squad_refresh() [%s] npc_count:%s",sec,sqd:npc_count())
+		return
+	end
+	
+	local smt = sqd.smart_id and db.smart_terrain_by_id[sqd.smart_id]
+	local str = ini_sys:r_string_ex(sec,"npc")
+	local lst = str and str_explode(str,",")
+	if (smt and lst) then
+		local dst = {}
+		for _,v in ipairs(lst) do
+			dst[v] = (dst[v] or 0) + 1
+		end
+		local cur = {}
+		for k in sqd:squad_members() do
+			local npc = k.id and alife_object(k.id)
+			if (npc) then
+				cur[npc:section_name()] = (cur[npc:section_name()] or 0) + 1
+			end
+		end
+		for idx,num in pairs(cur) do
+			if (dst[idx]) then
+				dst[idx] = dst[idx] - num
+				STM_MGR:DEBUG("squad_refresh() [%s] - %s",idx,num)
+			end
+		end
+		for idx,num in pairs(dst) do
+			if (get_story_se_object(idx) == nil) then
+				for cnt=1,num do
+					local id = sqd:add_squad_member(idx,smt.position,smt.m_level_vertex_id,smt.m_game_vertex_id)
+					local se = alife_object(id)
+					smt:register_npc(se)
+					SIMBOARD:setup_squad_and_group(se)
+					STM_MGR:DEBUG("squad_refresh() add_squad_member[%s]",idx)
+				end
+			end
+		end
+		sqd:refresh()
+	end
+	STM_MGR:DEBUG("squad_refresh() [%s] npc_count:%s",sec,sqd:npc_count())
+end
+
+function parse_time_give(str)
+	if (str) then
+		local tmp = str_explode(str,",")
+		local res = {}
+		do
+			local v = tmp[1] and str_explode(tmp[1],":")
+			res[1] = v and tonumber(v[1]) or 0
+			res[2] = v and tonumber(v[2]) or 0
+		end
+		do
+			local v = tmp[2] and str_explode(tmp[2],":")
+			res[3] = v and tonumber(v[1]) or 0
+			res[4] = v and tonumber(v[2]) or 0
+		end
+		return res
+	end
+end
+
+function parse_items(str)
+	if (str) then
+		local res = {}
+		for _,s in ipairs(str_explode(str,",")) do
+			local v = str_explode(s,":")
+			local sec = v and tostring(v[1])
+			local num = v and tonumber(v[2]) or 1
+			if (sec and ini_sys:section_exist(sec)) then
+				res[#res+1] = {sec = sec,num = num}
+			end
+		end
+		if (#res > 0) then
+			return res
+		end
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Task Request
+------------------------------------------------------------------------------------------------------]]
+function stm_task_request_config(tsk,task_id)
+	if (tsk.st == nil) then
+		tsk.st = {}
+		tsk.st.task_giver = tsk_ini():r_string_ex(task_id,"task_giver")
+		tsk.st.community = tsk_ini():r_string_ex(task_id,"community")
+		tsk.st.goodwill_1 = tonumber(tsk_ini():r_string_ex(task_id,"goodwill_1")) or 0
+		tsk.st.goodwill_2 = tonumber(tsk_ini():r_string_ex(task_id,"goodwill_2")) or 0
+	end
+end
+
+function task_status_functor.stm_task_request_status(tsk,task_id)
+	stm_task_request_config(tsk,task_id)
+	
+	local se = get_story_se_object(tsk.st.task_giver)
+	if not (se and se:alive()) then
+		return STATUS_FAIL
+	end
+	
+	local num = string.find(character_community(db.actor),tsk.st.community) and tsk.st.goodwill_1 or tsk.st.goodwill_2
+	if (relation_registry.community_goodwill(tsk.st.community,AC_ID) < num) then
+		tsk.stage = 0
+	else
+		tsk.stage = 1
+	end
+end
+
+function task_functor.stm_task_request_target(task_id,field,p,tsk)
+	stm_task_request_config(tsk,task_id)
+	
+	if (field == "title") then
+		return GT(strformat("%s_%s",task_id,field))
+	end
+	
+	if (field == "descr") then
+		local se = get_story_se_object(tsk.st.task_giver)
+		if (se) then
+			local str = GT(strformat("%s_%s_%s",task_id,field,(tsk.stage == 0) and 0 or 1))
+			local num = string.find(character_community(db.actor),tsk.st.community) and tsk.st.goodwill_1 or tsk.st.goodwill_2
+			local clr = (tsk.stage == 0) and CLR_R or CLR_G
+			return strformat(str,se:character_name(),clr,num)
+		end
+	end
+	
+	if (tsk.stage == 1) then
+		local se = get_story_se_object(tsk.st.task_giver)
+		return se and se.id
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Task Defend
+------------------------------------------------------------------------------------------------------]]
+STM_DEFEND_LIST = {
+	"dog",
+	"pse",
+	"cat",
+	"bor",
+	"fsh",
+	"snk",
+	"kro",
+	"chi",
+	"gig",
+}
+
+STM_DEFEND_NAME = {
+	["dog"] = "encyclopedia_mutants_blind_dog",
+	["pse"] = "encyclopedia_mutants_pseudodog",
+	["cat"] = "encyclopedia_mutants_cat",
+	["bor"] = "encyclopedia_mutants_boar",
+	["fsh"] = "encyclopedia_mutants_flesh",
+	["snk"] = "encyclopedia_mutants_snork",
+	["kro"] = "encyclopedia_mutants_bloodsucker",
+	["chi"] = "encyclopedia_mutants_chimera",
+	["gig"] = "encyclopedia_mutants_pseudogiant",
+}
+
+STM_DEFEND_DATA = {
+	["dog"] = {
+		squad = "squad_stm_defend_dog",
+		money = 300,
+	},
+	["pse"] = {
+		squad = "squad_stm_defend_pse",
+		money = 300,
+	},
+	["cat"] = {
+		squad = "squad_stm_defend_cat",
+		money = 300,
+	},
+	["bor"] = {
+		squad = "squad_stm_defend_bor",
+		money = 500,
+	},
+	["fsh"] = {
+		squad = "squad_stm_defend_fsh",
+		money = 500,
+	},
+	["snk"] = {
+		squad = "squad_stm_defend_snk",
+		money = 1000,
+	},
+	["kro"] = {
+		squad = "squad_stm_defend_kro",
+		money = 2000,
+	},
+	["chi"] = {
+		squad = "squad_stm_defend_chi",
+		money = 4000,
+	},
+	["gig"] = {
+		squad = "squad_stm_defend_gig",
+		money = 8000,
+	},
+}
+
+STM_DEFEND_CLSID_TO_SEC = {
+	[clsid.dog_s]			= "dog",
+	[clsid.pseudodog_s]		= "pse",
+	[clsid.cat_s]			= "cat",
+	[clsid.boar_s] 			= "bor",
+	[clsid.flesh_s]			= "fsh",
+	[clsid.snork_s]			= "snk",
+	[clsid.bloodsucker_s] 	= "kro",
+	[clsid.chimera_s]		= "chi",
+	[clsid.gigant_s]		= "gig",
+}
+
+DISABLED_LOGIC_JOBS = {
+	["logic@mil_smart_terrain_7_8_patrol_1_walk"] = true,
+	["logic@mil_smart_terrain_7_8_patrol_3_walk"] = true,
+}
+
+function stm_task_defend_valid(a,b,p)
+	local task_id = tostring(p[1])
+	
+	-- Actor has enough goodwill.
+	if (tsk_ini():line_exist(task_id,"community")) then
+		local tmp = str_explode(tsk_ini():r_string_ex(task_id,"community"),":")
+		local com = tmp and tmp[1]
+		local num = tmp and tonumber(tmp[2])
+		if not (com and num and relation_registry.community_goodwill(com,AC_ID) >= num) then
+			STM_MGR:DEBUG("com:%s num:%s sum:%s",com,num,relation_registry.community_goodwill(com,AC_ID))
+			return false
+		end
+	end
+	
+	local v = parse_time_give(tsk_ini():r_string_ex(task_id,"time_give"))
+	-- From time to time hour:minute,hour:minute. Can pass midnight.
+	local a = v[1] * 60 + v[2]
+	local b = v[3] * 60 + v[4]
+	local c = level.get_time_hours() * 60 + level.get_time_minutes()
+	-- Task is available to be taken.
+	if (a < b) then
+		if not (c >= a and c <= b) then
+			return false
+		end
+	else
+		if not (c >= a or c <= b) then
+			return false
+		end
+	end
+	return true
+end
+
+function stm_task_defend_setup(a,b,p)
+	-- Print task message when asking for task.
+	local function postpone_time_event(task_id)
+		local txt = ""
+		do
+			local v = parse_time_give(tsk_ini():r_string_ex(task_id,"time_give"))
+			if (v) then
+				local fm = game.CTime()
+				fm:setHMS(v[1],v[2],0)
+				local to = game.CTime()
+				to:setHMS(v[3],v[4],0)
+				txt = txt .. strformat(GT("stm_task_defend_time_give"),CLR_Y,fm:timeToString(game.CTime.TimeToMinutes),to:timeToString(game.CTime.TimeToMinutes))
+			end
+		end
+		do
+			local tmp = parse_items(tsk_ini():r_string_ex(task_id,"give_items"))
+			if (tmp) then
+				txt = txt .. strformat([[\n%s%s]],CLR_D,GT("stm_task_defend_supply"))
+				for _,k in ipairs(tmp) do
+					txt = txt .. strformat([[\n%s- %s x%s]],CLR_G,ui_item.get_sec_short_name(k.sec),k.num)
+				end
+			end
+		end
+		db.actor:give_talk_message2(GT(task_id .. "_title"),txt,STM_MGR:TaskIcon(task_id),"iconed_answer_item")
+		return true
+	end
+	CreateTimeEvent(0,"stm_task_defend_setup",0,postpone_time_event,tostring(p[1]))
+end
+
+function stm_task_defend_init(a,b,p)
+	local task_id = tostring(p[1])
+	M[task_id] = {}
+	M[task_id].time_task_start = utils_data.CTime_to_table(game.get_game_time())
+	
+	-- Refresh allied squad.
+	squad_refresh(tsk_ini():r_string_ex(task_id,"ally_squad"))
+	local str = tsk_ini():r_string_ex(task_id,"give_items")
+	local tmp = str and str_explode(str,",")
+	if (tmp) then
+		for _,s in ipairs(tmp) do
+			local v = str_explode(s,":")
+			STM_MGR:give_item(tostring(v[1]),tonumber(v[2]))
+		end
+	end
+end
+
+function stm_task_defend_done(a,b,p)
+	local task_id = tostring(p[1])
+	
+	local mul_mo = game_difficulties.get_eco_factor("rewards") or 1
+	local mul_gw = game_difficulties.get_eco_factor("goodwill") or 1
+	mul_mo = 1
+	mul_gw = 1
+	local npc = get_story_se_object(tsk_ini():r_string_ex(task_id,"task_giver"))
+	local com = npc and get_object_community(npc)
+	do
+		local money = tonumber(tsk_ini():r_string_ex(task_id,"done_money"))
+		if (money) then
+			STM_MGR:give_money(math.floor(money * mul_mo))
+		end
+		local goodw = tonumber(tsk_ini():r_string_ex(task_id,"done_goodw"))
+		if (goodw and com) then
+			local num = math.floor(goodw * mul_gw)
+			xr_effects.inc_faction_goodwill_to_actor(db.actor,nil,{com,num,true})
+		end
+	end
+	
+	local txt = nil
+	local var = M[task_id]
+	if (var and var.kills) then
+		-- Reward money based on kills.
+		local kills = 0
+		local money = 0
+		local money_name = GT("stm_task_defend_money")
+		for _,sec in ipairs(STM_DEFEND_LIST) do
+			if (var.kills[sec]) then
+				kills = kills + var.kills[sec]
+				money = money + (STM_DEFEND_DATA[sec].money * var.kills[sec])
+				
+				if (txt == nil) then
+					txt = GT("stm_task_defend_bonus")
+				end
+				txt = txt .. strformat([[\n%s]],CLR_Y)
+				txt = txt .. strformat([[- %s %s %s x%s]],GT(STM_DEFEND_NAME[sec]),STM_DEFEND_DATA[sec].money,money_name,var.kills[sec])
+			end
+		end
+		if (money > 0) then
+			STM_MGR:give_money(math.floor(money * mul_mo))
+		end
+		if (kills > 0) and (com) then
+			local num = math.min(math.floor(kills * mul_gw * 2),100)
+			xr_effects.inc_faction_goodwill_to_actor(db.actor,nil,{com,num,true})
+		end
+		if (txt) then
+			txt = txt .. strformat([[\n%s]],CLR_D)
+			txt = txt .. strformat(GT("stm_task_defend_total"),CLR_Y,kills,CLR_D,CLR_Y,money,money_name,CLR_D)
+		end
+	end
+	
+	if (txt) then
+		db.actor:give_talk_message2(GT(task_id .. "_title"),txt,STM_MGR:TaskIcon(task_id),"iconed_answer_item")
+	end
+	
+	stm_task_defend_clean(task_id)
+end
+
+function stm_task_defend_fail(a,b,p)
+	local task_id = tostring(p[1])
+	
+	local mul_gw = game_difficulties.get_eco_factor("goodwill") or 1
+	local npc = get_story_se_object(tsk_ini():r_string_ex(task_id,"task_giver"))
+	local com = npc and get_object_community(npc)
+	local goodw = tonumber(tsk_ini():r_string_ex(task_id,"fail_goodw"))
+	if (goodw and com) then
+		local num = math.floor(goodw * mul_gw)
+		xr_effects.inc_faction_goodwill_to_actor(db.actor,nil,{com,num,true})
+	end
+	
+	stm_task_defend_clean(task_id)
+end
+
+function stm_task_defend_clean(task_id)
+	local var = M[task_id]
+	if (var and var.squad) then
+		for oid,sec in pairs(var.squad) do
+			local sqd = alife_object(oid)
+			if (sqd and sqd:name() == sec) then
+				sqd.scripted_target = nil
+			end
+		end
+	end
+	M[task_id] = nil
+	if (HI(task_id)) then
+		DI(task_id)
+	end
+end
+
+function stm_task_defend_config(tsk,task_id)
+	if (tsk.st == nil) then
+		tsk.st = {}
+		-- Task giver.
+		tsk.st.task_giver = tsk_ini():r_string_ex(task_id,"task_giver")
+		-- The emplacement actor use. Man this for 5 seconds to start the fight.
+		tsk.st.defend_stm = tsk_ini():r_string_ex(task_id,"defend_stm")
+		-- The defending location.
+		tsk.st.defend_lvl = STM_MGR:read_lvl(tsk_ini():r_string_ex(task_id,"defend_lvl"))
+		tsk.st.defend_pos = STM_MGR:read_vec(tsk_ini():r_string_ex(task_id,"defend_pos"))
+		tsk.st.defend_vid = (tsk.st.defend_lvl == level.name()) and tsk.st.defend_pos and level.vertex_id(tsk.st.defend_pos)
+		-- Delay before starting the next wave.
+		tsk.st.wave_delay = tonumber(tsk_ini():r_string_ex(task_id,"wave_delay")) or 0
+		tsk.st.wave_delay = tsk.st.wave_delay * 1000
+		
+		if (DBG_TIME) then
+			tsk.st.wave_delay = DBG_TIME
+		end
+		
+		if (tsk_ini():line_exist(task_id,"time_fail")) then
+			-- A:B:C: Task will fail at B hour(s) C minute(s) after A day(s) since accepted.
+			-- The day the task was accepted is day zero.
+			local str = tsk_ini():r_string_ex(task_id,"time_fail")
+			local tmp = str and str_explode(str,":")
+			local d = tmp and tonumber(tmp[1])
+			local h = tmp and tonumber(tmp[2])
+			local m = tmp and tonumber(tmp[3])
+			local s = tmp and tonumber(tmp[4])
+			if (d and h and m and s) then
+				tsk.st.time_fail = {d = d,h = h,m = m,s = s}
+			end
+		end
+		
+		if (DBG_INFO) then
+			STM_MGR:DEBUG("task_giver:%s",tsk.st.task_giver)
+			STM_MGR:DEBUG("defend_stm:%s",tsk.st.defend_stm)
+			STM_MGR:DEBUG("defend_lvl:%s",tsk.st.defend_lvl)
+			STM_MGR:DEBUG("defend_pos:%s",tsk.st.defend_pos)
+			STM_MGR:DEBUG("defend_vid:%s",tsk.st.defend_vid)
+			STM_MGR:DEBUG("wave_delay:%s",tsk.st.wave_delay)
+		end
+		
+		tsk.st.attack_wave = {}
+		for idx=1,100 do
+			local str = tsk_ini():r_string_ex(task_id,"attack_wave@" .. idx)
+			str = str and str_explode(str,"|")
+			if (str) then
+				local tmp = {}
+				tmp.delay = tonumber(str[1]) or 0
+				tmp.delay = tmp.delay * 1000
+				tmp.smart = str[2] and str_explode(tostring(str[2]),",")[1]
+				tmp.rally = STM_MGR:read_pos(str[2])
+				tmp.spawn = str[3] and str_explode(tostring(str[3]),",")
+				
+				if (DBG_TIME) then
+					tmp.delay = DBG_TIME
+				end
+				
+				tsk.st.attack_wave[idx] = tmp
+			else
+				break
+			end
+		end
+	end
+end
+
+function task_status_functor.stm_task_defend_status(tsk,task_id)
+	stm_task_defend_config(tsk,task_id)
+	
+	local task_giver = get_story_se_object(tsk.st.task_giver)
+	if not (task_giver and task_giver:alive()) then
+		return STATUS_FAIL
+	end
+	
+	local var = M[task_id]
+	if not (var) then
+		return STATUS_FAIL
+	end
+	
+	tsk.time_tick = tsk.time_last and (time_global() - tsk.time_last) or 0
+	tsk.time_last = time_global()
+	
+	-- Take control of the MG.
+	if (tsk.stage == 0) then
+		if (tsk.st.time_fail) then
+			local tmp = var.time_task_start and utils_data.CTime_from_table(var.time_task_start)
+			if (tmp and (get_date_time_fail(tmp,tsk.st.time_fail) < game.get_game_time())) then
+				STM_MGR:speech(task_giver,task_id .. "_time_",true)
+				return STATUS_FAIL
+			end
+		end
+		local obj = db.actor:get_attached_vehicle()
+		local stm = get_story_object(tsk.st.defend_stm)
+		if (obj and stm and (obj:id() == stm:id())) then
+			var.timer = var.timer and (var.timer + tsk.time_tick) or 0
+			if (var.timer > 5000) then
+				var.timer = nil
+				tsk.stage = 1
+			end
+			if (DBG_TIME and var.timer > DBG_TIME) then
+				var.timer = nil
+				tsk.stage = 1
+			end
+		else
+			if (var.timer) then
+				var.timer = nil
+			end
+		end
+	end
+	
+	-- Defend.
+	if (tsk.stage == 1) then
+		if not (tsk.st.defend_lvl == level.name()) then
+			STM_MGR:speech(task_giver,task_id .. "_flee_",true)
+			return STATUS_FAIL
+		end
+		local stm = get_story_object(tsk.st.defend_stm)
+		if (stm and (db.actor:position():distance_to_sqr(stm:position()) > math.pow(40,2))) then
+			var.flee_timer = var.flee_timer and (var.flee_timer + tsk.time_tick) or 0
+			if (var.flee_timer > 10000) then
+				STM_MGR:speech(task_giver,task_id .. "_flee_",true)
+				return STATUS_FAIL
+			end
+		else
+			if (var.flee_timer) then
+				var.flee_timer = nil
+			end
+		end
+		
+		if (var.spawn) then
+			if (tsk.dont_send_update_news ~= true) then
+				tsk.dont_send_update_news = true
+			end
+		else
+			if (tsk.dont_send_update_news == true) then
+				tsk.dont_send_update_news = false
+			end
+		end
+		
+		if (var.index == nil) then
+			var.index = 1
+		end
+		
+		if (var.index <= #tsk.st.attack_wave) then
+			local atk = tsk.st.attack_wave[var.index]
+			-- Delay before starting a wave.
+			if (var.wave_start ~= true) then
+				var.wave_timer = var.wave_timer and (var.wave_timer + tsk.time_tick) or 0
+				if (var.wave_timer > tsk.st.wave_delay) then
+					var.wave_timer = nil
+					var.wave_start = true
+					STM_MGR:DEBUG("Wave %s create",var.index)
+				end
+			end
+			-- Wave start.
+			if (var.wave_start) then
+				-- Pick an enemy.
+				if (var.spawn == nil) then
+					var.spawn = {}
+					if (atk.spawn and #atk.spawn > 0) then
+						local tmp = str_explode(atk.spawn[math.random(#atk.spawn)],":")
+						-- Spawn smart.
+						var.spawn.smt = atk.smart
+						-- Rally point.
+						var.spawn.vid = atk.rally and level.vertex_id(atk.rally)
+						-- Squad section.
+						var.spawn.sec = tostring(tmp[1])
+						-- Number of squad.
+						var.spawn.num = math.max(tonumber(tmp[2]) or 1,1)
+						-- Spawn more squads if the amount of current enemies is lesser than this.
+						var.spawn.min = tonumber(tmp[3]) or 100
+						var.squad = {}
+					end
+				end
+				-- Spawn enemy squads.
+				if (var.spawn and var.squad) then
+					local cnt = update_squad_and_count(var.squad,task_id)
+					if (var.spawn.smt and var.spawn.sec and var.spawn.num and var.spawn.min) then
+						while (var.spawn.num > 0) and (cnt < var.spawn.min) do
+							local tmp = STM_DEFEND_DATA[var.spawn.sec]
+							local sec = tmp and tmp.squad or var.spawn.sec
+							local smt = SIMBOARD:get_smart_by_name(var.spawn.smt)
+							if (sec and ini_sys:section_exist(sec) and smt) then
+								local sqd = SIMBOARD:create_squad(smt,sec)
+								sqd.scripted_target = smt:name()
+								var.squad[sqd.id] = sqd:name()
+								var.spawn.num = var.spawn.num - 1
+								cnt = update_squad_and_count(var.squad,task_id)
+								if (var.spawn.vid) then
+									se_save_var(sqd.id,sqd:name(),"stm_task_defend_rally",true)
+								end
+							else
+								STM_MGR:DEBUG("Wrong parameters: sec:%s smt:%s",var.spawn.sec,var.spawn.smt)
+								return STATUS_FAIL
+							end
+						end
+					end
+				end
+				-- Update squads targeting.
+				if (var.squad) then
+					update_squad_targeting(var.squad,tsk,var)
+				end
+				-- Delay before the attack.
+				if (var.start ~= true) then
+					var.timer = var.timer and (var.timer + tsk.time_tick) or 0
+					if (var.timer > atk.delay) then
+						var.timer = nil
+						var.start = true
+						STM_MGR:DEBUG("Wave %s attack",var.index)
+					end
+				end
+				-- Mutants attack. Check if all enemy squads are dead and move to the next wave.
+				if (var.start == true) then
+					if (var.squad == nil or update_squad_all_wiped(var.squad)) then
+						var.wave_start = nil
+						var.wave_timer = nil
+						var.spawn = nil
+						var.squad = nil
+						var.start = nil
+						var.timer = nil
+						var.index = var.index + 1
+					end
+				end
+			end
+		end
+		
+		if (DBG_AUTO and tonumber(DBG_AUTO)) then
+			if (var.squad) then
+				for oid,sec in pairs(var.squad) do
+					local sqd = alife_object(oid)
+					for k in sqd:squad_members() do
+						local npc = STM_MGR:object_by_id(k.id)
+						local tmp = npc and level.vertex_position(tsk.st.defend_vid):distance_to_sqr(npc:position())
+						if (npc and npc:alive() and tmp < math.pow(20,2)) then
+							local h = hit()
+							h.type		= hit.fire_wound
+							h.power		= tonumber(DBG_AUTO)
+							h.impulse	= 0
+							h.direction	= vector():set(VEC_Y)
+							h.draftsman	= db.actor
+							h:bone("bip01_spine")
+							npc:hit(h)
+						end
+					end
+				end
+			end
+		end
+		
+		if (var.index > #tsk.st.attack_wave) then
+			STM_MGR:speech(task_giver,task_id .. "_last_",true)
+			tsk.stage = 2
+		end
+	end
+	
+	if (tsk.stage ~= 1) then
+		if (var.flee_timer) then
+			var.flee_timer = nil
+		end
+		if (tsk.dont_send_update_news == true) then
+			tsk.dont_send_update_news = false
+		end
+	end
+	
+	-- Allow actor using the MG.
+	if (tsk.stage <= 1) then
+		if (NI(task_id)) then
+			GI(task_id)
+		end
+	else
+		if (HI(task_id)) then
+			if not (tsk.st.defend_lvl == level.name()) then
+				if (db.actor:position():distance_to_sqr(smt.position) > math.pow(50,2)) then
+					DI(task_id)
+				end
+			end
+		end
+	end
+end
+
+function task_functor.stm_task_defend_target(task_id,field,p,tsk)
+	stm_task_defend_config(tsk,task_id)
+	
+	if (field == "title") then
+		return GT(strformat("%s_%s",task_id,field))
+	end
+	
+	if (field == "descr") then
+		if (tsk.stage == 0) then
+			local txt = ""
+			if (tsk.st.time_fail) then
+				local var = M[task_id]
+				local tmp = var and var.time_task_start and utils_data.CTime_from_table(var.time_task_start)
+				tmp = tmp and get_date_time_fail(tmp,tsk.st.time_fail)
+				local str_time = tmp and tmp:timeToString(game.CTime.TimeToMinutes)
+				local str_date = tmp and tmp:dateToString(game.CTime.DateToDay)
+				if (str_time and str_date) then
+					txt = strformat(GT("stm_task_defend_time_fail"),CLR_Y,str_time,str_date)
+				end
+			end
+			return GT(strformat("%s_%s_%s",task_id,field,tsk.stage)) .. txt
+		end
+		local money_name = GT("stm_task_defend_money")
+		local txt = ""
+		local var = M[task_id]
+		if (var and var.kills) then
+			for _,sec in ipairs(STM_DEFEND_LIST) do
+				if (var.kills[sec]) then
+					txt = txt .. strformat([[\n%s]],CLR_Y)
+					txt = txt .. strformat([[- %s %s %s x%s]],GT(STM_DEFEND_NAME[sec]),STM_DEFEND_DATA[sec].money,money_name,var.kills[sec])
+				end
+			end
+		end
+		return GT(strformat("%s_%s_%s",task_id,field,tsk.stage)) .. txt
+	end
+	
+	if (tsk.stage == 0) then
+		local se = get_story_se_object(tsk.st.defend_stm)
+		return se and se.id
+	end
+	
+	if (tsk.stage == 1) then
+		local se = get_story_se_object(tsk.st.defend_stm)
+		return se and se.id
+	end
+	
+	if (tsk.stage == 2) then
+		local se = get_story_se_object(tsk.st.task_giver)
+		return se and se.id
+	end
+end
+
+function update_squad_and_count(squads,task_id)
+	-- Assign task_id to squads. Count remaining members. Remove killed squads.
+	local cnt = 0
+	for oid,sec in pairs(squads) do
+		local sqd = alife_object(oid)
+		if (sqd and sqd:name() == sec) then
+			cnt = cnt + sqd:npc_count()
+			if (sqd.stm_task_defend_tsk ~= task_id) then
+				sqd.stm_task_defend_tsk = task_id
+			end
+		else
+			squads[oid] = nil
+		end
+	end
+	return cnt
+end
+
+function update_squad_targeting(squads,tsk,var)
+	-- Stay at the rally point before attacking and march toward defend_vid when attacking.
+	-- Must reach the rally point once before starting to attack.
+	local home_vid = var.spawn.vid or var.spawn.smt and SIMBOARD:get_smart_by_name(var.spawn.smt).m_level_vertex_id
+	local raid_vid = tsk.st.defend_vid
+	
+	for oid,sec in pairs(var.squad) do
+		local sqd = alife_object(oid)
+		if (sqd) then
+			local rally = false
+			if (home_vid and se_load_var(sqd.id,sqd:name(),"stm_task_defend_rally")) then
+				rally = true
+				local who = STM_MGR:object_by_id(sqd:commander_id())
+				if (who and who:alive()) then
+					if (level.vertex_position(home_vid):distance_to_sqr(who:position()) < math.pow(15,2)) then
+						se_save_var(sqd.id,sqd:name(),"stm_task_defend_rally",nil)
+						rally = false
+					end
+				end
+			end
+			
+			for k in sqd:squad_members() do
+				local npc = STM_MGR:object_by_id(k.id)
+				if (npc and npc:alive()) then
+					if (rally) then
+						if (home_vid) then
+							npc:set_home(home_vid,5,15,true,10)
+						end
+					elseif (var.start ~= true) then
+						if (home_vid) then
+							npc:set_home(home_vid,5,15,false,10)
+						end
+					else
+						if (raid_vid) then
+							npc:set_home(raid_vid,20,60,true,30)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+function update_squad_all_wiped(squads)
+	-- Return true if all squads were killed.
+	for oid,sec in pairs(squads) do
+		return false
+	end
+	return true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Logic
+------------------------------------------------------------------------------------------------------]]
+function stm_task_defend_check_squad_name(act,npc,p)
+	local sqd = get_object_squad(npc)
+	if (sqd and string.find(sqd:name(),"squad_stm_defend")) then
+		return true
+	end
+	return false
+end
+
+function stm_task_defend_attack(act,npc,p)
+	-- Switch to aggressive when being attacked first.
+	local sqd = get_object_squad(npc)
+	local var = sqd and sqd.stm_task_defend_tsk and M[sqd.stm_task_defend_tsk]
+	if (var and var.start ~= true and STM_MGR:GetTaskStage(sqd.stm_task_defend_tsk) == 1) then
+		var.start = true
+		var.timer = nil
+	end
+end
+
+function stm_task_defend_ignore(ene,npc,p)
+	-- Just stay at the spawning smart. Don't attack.
+	local sqd = get_object_squad(npc)
+	local var = sqd and sqd.stm_task_defend_tsk and M[sqd.stm_task_defend_tsk]
+	if (var and (var.start ~= true or se_load_var(sqd.id,sqd:name(),"stm_task_defend_rally"))) then
+		if (ene:position():distance_to_sqr(npc:position()) > math.pow(20,2)) then
+			return true
+		end
+	end
+	if (DBG_AUTO) then
+		return true
+	end
+	return false
+end
+
+function stm_task_defend_monster_move(npc,sqd,tgt)
+	return move.run_fwd
+end
+
+function monster_on_death_callback(npc,who)
+	-- Kill recording.
+	if (who and who:id() == AC_ID) then
+		for task_id,var in pairs(M) do
+			if (STM_MGR:GetTaskStage(task_id) == 1) then
+				local sec = STM_DEFEND_CLSID_TO_SEC[npc:clsid()]
+				if (sec) then
+					if (var.kills == nil) then
+						var.kills = {}
+					end
+					var.kills[sec] = (var.kills[sec] or 0) + 1
+				end
+			end
+		end
+	end
+end
+
+function skip_surge(flags)
+	-- No surge when a task is active.
+	for task_id,var in pairs(M) do
+		if (STM_MGR:GetTaskStage(task_id) ~= 2) then
+			STM_MGR:DEBUG("[%s] skip_surge",task_id)
+			flags.allow = false
+			break
+		end
+	end
+end
+
+function actor_on_first_update()
+	-- Remove disabled and duplicated jobs in mil_smart_terrain_7_8.
+	local dub = {}
+	local smt = SIMBOARD:get_smart_by_name("mil_smart_terrain_7_8")
+	if (smt.stalker_jobs) then
+		for idx = #smt.stalker_jobs,1,-1 do
+			local sec = smt.stalker_jobs[idx].section
+			if (sec) then
+				if (DISABLED_LOGIC_JOBS[sec] or dub[sec]) then
+					table.remove(smt.stalker_jobs,idx)
+				end
+				dub[sec] = true
+			end
+		end
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Callbacks
+------------------------------------------------------------------------------------------------------]]
+function save_state(m_data)
+	m_data.GT_EMPLACEMENT_TASKS = M
+end
+
+function load_state(m_data)
+	M = m_data.GT_EMPLACEMENT_TASKS or {}
+end
+
+function on_game_start()
+	RegisterScriptCallback("save_state",save_state)
+	RegisterScriptCallback("load_state",load_state)
+    RegisterScriptCallback("monster_on_death_callback",monster_on_death_callback)
+    RegisterScriptCallback("on_before_surge",skip_surge)
+	RegisterScriptCallback("on_before_psi_storm",skip_surge)
+	RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+end

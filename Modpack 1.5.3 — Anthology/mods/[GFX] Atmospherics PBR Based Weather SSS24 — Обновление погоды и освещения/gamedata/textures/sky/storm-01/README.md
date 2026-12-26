@@ -1,17 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # storm-01
 
-**2.2.8** · Файлов с подпапками — 9 · 31.46 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [08-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/08-00%23small.dds) | 2.10 МБ | `45e4ce6c23b1` |
-| [08-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/08-00.dds) | 8.39 МБ | `ec819a8496f6` |
-| [08-00.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/08-00.thm) | 138 Б | `bb06ac12d68a` |
-| [09-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/09-00%23small.dds) | 2.10 МБ | `f5a68ec8a640` |
-| [09-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/09-00.dds) | 8.39 МБ | `715a7ece449c` |
-| [09-00.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/09-00.thm) | 138 Б | `eca4805053dd` |
-| [11-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/11-00%23small.dds) | 2.10 МБ | `96ee06a20556` |
-| [11-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/11-00.dds) | 8.39 МБ | `07e69593b86b` |
-| [11-00.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/storm-01/11-00.thm) | 138 Б | `eca4805053dd` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>08-00#small.dds</code> | 2097152 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>45e4ce6c23b14b8724346a6d0f6801e134c6bc3422d1c3fbf8697fafccbaf0ac</code> |
+| <code>08-00.dds</code> | 8388916 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>ec819a8496f6656ba1aae41ab186f6f476bdaca98742870d2791a81e9bed41fe</code> |
+| <code>09-00#small.dds</code> | 2097152 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>f5a68ec8a640f228faa91ddc9c5624afe76a188f0fef37c65c1feb0e35a95f99</code> |
+| <code>09-00.dds</code> | 8388916 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>715a7ece449cb81de904ba6c56226fde3b55e520deec0bbefab8071c59146458</code> |
+| <code>11-00#small.dds</code> | 2097152 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>96ee06a205564c8882a4d25c26ea6cbd782473f1e9ab51d77de6265e07131afa</code> |
+| <code>11-00.dds</code> | 8388916 | <code>mo2-mods-031-2ff54701008afaab.zip</code> | <code>07e69593b86b425b582e902b29460a9b7c6b4bb0a674f85ab895734fa76e7674</code> |

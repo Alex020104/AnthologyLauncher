@@ -1,0 +1,133 @@
+-- Localized saved names and the explicit Artifact Hunters refusal branch.
+-- No NPC recreation, global faction reset, or world-object scan is needed.
+local names = {
+    kvartet = "st_kvartet",
+    vasil_nevezuchi = "st_vasil_nevezuchi",
+    ah_sarik = "sarik_name",
+    ah_bol_kovalev = "kovalev_name",
+    ah_yan_markov = "markov_name",
+    ah_dark_pirogov = "pirogov_name",
+    ah_mil_chernov = "chernov_name",
+    ah_up_juk = "juk_name",
+    ah_zat_vorobushkin = "vorobushkin_name",
+    ah_aes_skabinsky = "skabinsky_name",
+    ah_aes_skabinsky_final = "skabinsky_name",
+    dragun = "storylines_scar_name",
+    cs_informer = "storylines_cs_informer_name",
+    brodyaga = "storylines_brodyaga_name",
+    gamajun = "storylines_gamayun_name",
+    monolith_pri_b36_smart_terrain_defense = "storylines_cheburator_name",
+}
+local named = {}
+local name_order = {}
+for section in pairs(names) do name_order[#name_order + 1] = section end
+local name_cursor = 1
+local next_update = 0
+local hostile_squad_id = nil
+local REFUSAL = "storylines_ah_refused_artifact"
+local FINAL_SQUAD = "ah_aes_skabinsky_final_squad"
+local HUNT_TASK = "storylines_ah_eliminate_scientists"
+local HUNT_STARTED = "storylines_ah_scientists_hunt_started"
+local HUNT_DONE = "storylines_ah_scientists_eliminated"
+local hunt_config_warning = false
+
+local function repair_name(se, npc)
+    if not se then return end
+    local section = se:section_name()
+    local key = names[section]
+    if not key then return end
+    local translated = game.translate_string(key)
+    if translated and translated ~= key and translated ~= "" then
+        -- Engine setter updates both the saved name and the online owner.
+        if se:character_name() ~= translated then se:set_character_name(translated) end
+        named[section] = se.id
+    end
+    if section == "brodyaga" and npc then
+        npc:set_character_icon("ui_inGame2_Brodyaga_monolit")
+    end
+end
+
+local function refused()
+    return db and db.actor and has_alife_info(REFUSAL) and not has_alife_info("ahi_skabinsky_1_quest_end")
+end
+
+local function set_finale_hostile()
+    if not db or not db.actor or not refused() then return end
+    local squad = get_story_se_object(FINAL_SQUAD)
+    -- The alternative failed-campaign NPC shares this story ID, not this section.
+    if not squad or squad:section_name() ~= FINAL_SQUAD then return end
+    if hostile_squad_id == squad.id and squad.relationship == "enemy" then return end
+    squad.relationship = "enemy"
+    squad:set_squad_relation("enemy")
+    hostile_squad_id = squad.id
+    printf("STORYLINES Anthology: explicit artefact refusal made final scientist squad [%s] hostile", tostring(squad.id))
+end
+
+local function ensure_finale_hunt()
+    if not refused() or has_alife_info(HUNT_DONE) then return end
+    if not (task_manager and task_manager.task_ini and task_manager.get_task_manager) then return end
+    local manager = task_manager.get_task_manager()
+    if not (manager and manager.task_info) then return end
+    if manager.task_info[HUNT_TASK] then return end
+    -- on_init persists this flag. Do not duplicate a started/closed task when
+    -- loading, nor reissue a task explicitly cancelled through another addon.
+    if has_alife_info(HUNT_STARTED) then return end
+    local squad = get_story_se_object(FINAL_SQUAD)
+    if squad and squad:section_name() ~= FINAL_SQUAD then return end
+    -- A missing/offline story object is NOT proof that its members died.
+    -- The native squad on_death info is issued after its last member is gone.
+    if not squad and not has_alife_info("ah_skabinsky_final_dead") then return end
+    if not task_manager.task_ini:section_exist(HUNT_TASK) then
+        if not hunt_config_warning then
+            hunt_config_warning = true
+            printf("STORYLINES Anthology: missing final scientist hunt task config")
+        end
+        return
+    end
+    manager:give_task(HUNT_TASK)
+    printf("STORYLINES Anthology: started final scientist elimination objective")
+end
+
+function npc_on_net_spawn(npc, se)
+    if not (npc and se) then return end
+    repair_name(se, npc)
+    local actor = db and db.actor
+    if not actor or not refused() then return end
+    local squad = get_story_se_object(FINAL_SQUAD)
+    if squad and squad:section_name() == FINAL_SQUAD and se.group_id == squad.id then
+        -- This callback runs after squad/job setup, including saved neutral jobs.
+        game_relations.set_npcs_relation(npc, actor, "enemy")
+    end
+end
+
+function actor_on_update()
+    if not db or not db.actor or not level then return end
+    local now = time_global()
+    if now < next_update then return end
+    next_update = now + 1000
+    set_finale_hostile()
+    ensure_finale_hunt()
+    -- Four fixed story-ID lookups per tick; late spawns also use the callback.
+    for _ = 1, 4 do
+        local section = name_order[name_cursor]
+        name_cursor = name_cursor % #name_order + 1
+        if not named[section] then
+            local se = get_story_se_object(section)
+            if se then repair_name(se, level.object_by_id(se.id)) end
+        end
+    end
+end
+
+function actor_on_game_load()
+    named = {}
+    name_cursor = 1
+    next_update = 0
+    hostile_squad_id = nil
+    hunt_config_warning = false
+end
+
+function on_game_start()
+    RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    RegisterScriptCallback("on_game_load", actor_on_game_load)
+end

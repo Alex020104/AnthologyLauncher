@@ -1,0 +1,409 @@
+-- Audited addon state only. Native IDs, callbacks and absolute clocks are not portable.
+local MAX_AGE=315360000
+local STATE_VERSION=1
+local WG={
+    western_goods_tasks_act_1={
+        TASK_1_CACHE={progress_timer="clock",stage_0_dialog_sent="boolean",stage_1_dialog_sent="boolean",stage_1_npcs_spawned="boolean"},
+        TASK_2_CACHE={available_time="clock"},TASK_3_CACHE={available_time="clock"}},
+    western_goods_tasks_act_2={TASK_1_CACHE={main_item="section",secondary_items="sections"},TASK_2_CACHE={available_time="clock"}},
+    western_goods_tasks_act_3={TASK_2_CACHE={interrogation_points="number",danylo_message_sent="boolean"},
+        TASK_3_CACHE={danylo_message_sent="boolean",supervisor_spawned="boolean"}},
+}
+local WG_ACTIONS={act_1_task_1_init=true,act_2_task_1_init=true,act_3_task_1_init=true,
+    act_3_task_2_init=true,act_3_task_3_init=true,act_3_task_4_init=true}
+local WG_ITEMS={act_1_task_1_init="wg_act_1_task_1_quest_item",act_2_task_1_init="af_fuzz_kolobok",
+    act_3_task_2_init="wg_deployment_notice_quest_item"}
+local PASSIVE_NUMBERS={"completed_tasks","lazy_days","employment_stage","accumulated_salary","progress","progress_combo"}
+local PASSIVE_BOOLEANS={"is_employed","is_unorg","is_accumulated","request_timeout","is_paid","is_daily_completed"}
+local PASSIVE_LISTS={npcs_killed="string",monsters_killed="number",arti_found="number",
+    accumulated_packs="section",promotion_prizes="section"}
+
+local function module_if_present(name)
+    if not getFS():exist("$game_scripts$",name..".script") then return nil end
+    local module=_G[name]
+    return type(module)=="table" and module or nil
+end
+
+function age(value)
+    if not value then return nil end
+    local ok,seconds=pcall(function() return game.get_game_time():diffSec(value) end)
+    if ok and acp_codec.finite(seconds) and math.abs(seconds)<=MAX_AGE then return seconds end
+end
+
+function from_age(seconds)
+    if not acp_codec.finite(seconds) or math.abs(seconds)>MAX_AGE then return nil end
+    local duration=game.CTime()
+    local absolute=math.abs(seconds)
+    duration:setHMSms(math.floor(absolute/3600),math.floor(absolute/60)%60,math.floor(absolute)%60,
+        math.floor((absolute%1)*1000))
+    local now=game.get_game_time()
+    if seconds>=0 then now:sub(duration) else now:add(duration) end
+    return now
+end
+
+local function valid(value,kind)
+    if kind=="number" then return acp_codec.finite(value) and math.abs(value)<=1e12 end
+    if kind=="section" then return type(value)=="string" and acp_world.item_section(value) end
+    return type(value)==kind and (kind~="string" or #value<=256)
+end
+
+local function list(values,kind,report,label)
+    local out={}
+    if type(values)~="table" then return out end
+    for i,value in ipairs(values) do
+        if i>4096 then report("addon_list_limit",label); break end
+        if valid(value,kind) then out[#out+1]=value else report("missing_addon_value",label) end
+    end
+    return out
+end
+
+local function silent() end
+
+function retired_story_action(id,action,args)
+    -- Crossfire's initial clearing is obsolete after Strelok has left. His
+    -- absent squad is intentional; the return-to-Hernandez stage needs no escort.
+    if id=="lttz_hb_task_4_1_crossfire" and action=="clear_smart_terrain" and args=="pri_b35_mercs" then
+        local actor,sim=acp_world.context()
+        return actor and sim and sim:has_info(actor:id(),"hb_escorted_strelok")==true
+            and sim:has_info(actor:id(),"hb_strelok_leaving")==true or false
+    end
+    -- Markov's corpse is scenery from the artifact search, not a hand-in target.
+    -- Older profiles legitimately have no corpse payload after looting it.
+    if id~="ah_skabinsky_quest1" or action~="spawn_corpse"
+        or args~="ah_yan_markov:gen_smart_terrain_urod_af_way_4" then return false end
+    local actor,sim=acp_world.context()
+    return actor and sim and sim:has_info(actor:id(),"ah_artefact_founded")==true or false
+end
+
+function capture_western()
+    local out={}
+    for name,caches in pairs(WG) do
+        local mod=module_if_present(name)
+        if mod then
+            out[name]={}
+            for cache,schema in pairs(caches) do
+                local src,dst=mod[cache] or {},{}
+                for key,kind in pairs(schema) do
+                    local value=src[key]
+                    if kind=="clock" and acp_codec.finite(value) then dst[key]=math.max(0,value-time_global())
+                    elseif kind=="sections" and type(value)=="table" then dst[key]=list(value,"section",silent,key)
+                    elseif valid(value,kind) then dst[key]=value end
+                end
+                out[name][cache]=dst
+            end
+        end
+    end
+    return out
+end
+
+function restore_western(data,report)
+    for name,caches in pairs(data or {}) do
+        local mod=WG[name] and module_if_present(name)
+        if mod then
+            for cache,schema in pairs(WG[name]) do
+                local src=caches[cache]
+                if type(src)=="table" then
+                    mod[cache]=mod[cache] or {}
+                    for key,kind in pairs(schema) do
+                        local value=src[key]
+                        if kind=="clock" and acp_codec.finite(value) and value>=0 and value<=MAX_AGE*1000 then
+                            mod[cache][key]=time_global()+value
+                        elseif kind=="sections" and type(value)=="table" then mod[cache][key]=list(value,"section",report,key)
+                        elseif valid(value,kind) then mod[cache][key]=value
+                        elseif value~=nil then report("missing_addon_value",name..":"..key) end
+                    end
+                end
+            end
+        else report("missing_adapter",name) end
+    end
+end
+
+function western_action(action,context)
+    if not WG_ACTIONS[action] then return false end
+    local run=acp_profile and acp_profile.current_state().import
+    if run and run.world_item_failures and run.world_item_failures[WG_ITEMS[action]] then return false end
+    local act=action:match("^act_(%d)_")
+    local name="western_goods_tasks_act_"..act
+    local data=context and context.compat and context.compat.western
+    if not module_if_present(name) or type(data)~="table" or type(data[name])~="table" then return false end
+    if action=="act_2_task_1_init" then
+        local cache=data[name].TASK_1_CACHE
+        if type(cache)~="table" or not valid(cache.main_item,"section") then return false end
+    end
+    return true
+end
+
+function capture_passive()
+    local actor,sim=acp_world.context()
+    if not actor then return nil end
+    local mod=module_if_present("passive_income")
+    if not mod or type(mod.save_state)~="function" then return nil end
+    local saved,out={},{}
+    mod.save_state(saved)
+    for sid,entry in pairs(saved.passinc_cache_tbl or {}) do
+        local se=entry.employer_id and sim:object(entry.employer_id)
+        local actual=se and story_objects.story_id_by_object_id[se.id]
+        if type(sid)=="string" and se and actual then
+            local row={employer={sid=actual,section=se:section_name()},employer_community=entry.employer_community,
+                payday_offset=math.max(0,math.min(1,(entry.next_payday or level.get_time_days())-level.get_time_days()))}
+            for _,key in ipairs(PASSIVE_NUMBERS) do if valid(entry[key],"number") then row[key]=entry[key] end end
+            for _,key in ipairs(PASSIVE_BOOLEANS) do if type(entry[key])=="boolean" then row[key]=entry[key] end end
+            for key,kind in pairs(PASSIVE_LISTS) do row[key]=list(entry[key],kind,silent,key) end
+            if entry.bonus_package==false or valid(entry.bonus_package,"section") then row.bonus_package=entry.bonus_package end
+            out[sid]=row
+        end
+    end
+    return out
+end
+
+function restore_passive(data,report)
+    local mod=module_if_present("passive_income")
+    if not mod or type(mod.load_state)~="function" then report("missing_adapter","passive_income"); return end
+    local actor,sim=acp_world.context()
+    if not actor then report("world_unavailable","passive_income"); return end
+    local result={}
+    local artifact_ids={}
+    acp_world.objects(function(se)
+        if se.parent_id==actor:id() and IsArtefact(nil,se:clsid()) then artifact_ids[#artifact_ids+1]=se.id end
+    end)
+    for sid,row in pairs(data or {}) do
+        local ref=row.employer
+        local id=type(ref)=="table" and story_objects.object_id_by_story_id[ref.sid]
+        local se=id and sim:object(id)
+        if se and se:section_name()==ref.section and acp_world.method(se,"alive")==true
+            and acp_character.communities()[row.employer_community] then
+            local entry={employer_id=id,employer_name=acp_world.method(se,"character_name") or ref.sid,
+                employer_community=row.employer_community,arti_ids_found={}}
+            for _,key in ipairs(PASSIVE_NUMBERS) do entry[key]=valid(row[key],"number") and math.max(0,row[key]) or 0 end
+            entry.employment_stage=math.max(1,math.min(8,math.floor(entry.employment_stage)))
+            entry.progress_combo=math.max(1,math.min(2,entry.progress_combo))
+            for _,key in ipairs(PASSIVE_BOOLEANS) do entry[key]=row[key]==true end
+            for key,kind in pairs(PASSIVE_LISTS) do entry[key]=list(row[key],kind,report,sid..":"..key) end
+            entry.bonus_package=valid(row.bonus_package,"section") and row.bonus_package or false
+            entry.next_payday=level.get_time_days()+(acp_codec.finite(row.payday_offset) and math.max(0,math.min(1,row.payday_offset)) or 1)
+            -- Imported artefacts are already accounted for; never pay for their acquisition twice.
+            entry.arti_ids_found=acp_codec.copy(artifact_ids)
+            result[sid]=entry
+        else report("missing_employer",sid) end
+    end
+    local current={}; mod.save_state(current)
+    current.passinc_cache_tbl=result
+    mod.load_state(current)
+end
+
+local VARS={
+    drx_sl_current_task_number="number",drx_sl_total_task_number="number",drx_sl_hostage_giver_needed="boolean",
+    drx_sl_current_honcho="string",drx_sl_start_task="task",drx_sl_current_task="task",drx_sl_endgame_task="task",
+}
+local NUMERIC_STORY_VARS={sad_b2_util_money={"dialogs_sad.script","dialogs_attribute.script","xr_effects_sad.script"}}
+local REDEMPTION_CLOCKS={"redemption_3_start_time","redemption_4_start_time","redemption_4_aggro_time","redemption_5_start_time"}
+local SGM_NUMBERS={actor_web_money=true,bankir_capital_cash=true,bankir_deposit_cash=true,
+    bankir_deposit_percent=true,shustriy_available_tasks=true,alfa_pda_collected=true}
+
+function capture_redemption()
+    local mod=module_if_present("dialogs_redemption_storyline")
+    if not mod or type(mod.save_state)~="function" then return nil end
+    local current={}; mod.save_state(current)
+    local out={version=1,clocks={},items=current.redemption_end_items_found}
+    for _,key in ipairs(REDEMPTION_CLOCKS) do
+        if type(current[key])=="table" then out.clocks[key]=age(utils_data.CTime_from_table(current[key])) end
+    end
+    return out
+end
+
+function restore_redemption(data,report)
+    if not data then return end
+    local mod=module_if_present("dialogs_redemption_storyline")
+    if not mod or type(mod.save_state)~="function" or type(mod.load_state)~="function" then report("missing_adapter","redemption"); return end
+    if type(data)~="table" or data.version~=1 or type(data.clocks)~="table" or not acp_codec.finite(data.items)
+        or data.items<0 or data.items>8 or data.items~=math.floor(data.items) then report("invalid_addon_state","redemption"); return end
+    local current={}; mod.save_state(current)
+    for _,key in ipairs(REDEMPTION_CLOCKS) do
+        local elapsed=data.clocks[key]
+        local value=elapsed~=nil and from_age(elapsed) or nil
+        if elapsed~=nil and not value then report("invalid_story_clock",key); return end
+        current[key]=value and utils_data.CTime_to_table(value) or nil
+    end
+    current.redemption_end_items_found=data.items
+    mod.load_state(current)
+end
+
+function capture_sgm()
+    local mod=module_if_present("sgm_functions")
+    if not mod or type(mod.read_variable)~="function" then return nil end
+    local out={version=1,numbers={}}
+    for key in pairs(SGM_NUMBERS) do
+        local value=mod.read_variable(key)
+        if valid(value,"number") and value>=0 then out.numbers[key]=value end
+    end
+    local allow=mod.read_variable("bankir_deposit_allow")
+    if allow=="true" or allow=="false" then out.allow=allow end
+    local due=mod.read_variable("bankir_deposit_passed_time")
+    if acp_codec.finite(due) then out.due_days=math.max(0,math.min(36500,due-level.get_time_days())) end
+    return out
+end
+
+function restore_sgm(data,report)
+    if not data then return end
+    local mod=module_if_present("sgm_functions")
+    if not mod or type(mod.write_variable)~="function" then report("missing_adapter","sgm_values"); return end
+    if type(data)~="table" or data.version~=1 or type(data.numbers)~="table" then report("invalid_addon_state","sgm_values"); return end
+    for key,value in pairs(data.numbers) do
+        if SGM_NUMBERS[key] and valid(value,"number") and value>=0 then mod.write_variable(key,value) end
+    end
+    if data.allow=="true" or data.allow=="false" then mod.write_variable("bankir_deposit_allow",data.allow) end
+    if acp_codec.finite(data.due_days) and data.due_days>=0 and data.due_days<=36500 then
+        mod.write_variable("bankir_deposit_passed_time",level.get_time_days()+data.due_days)
+    end
+end
+
+local function numeric_owner(key)
+    for _,file in ipairs(NUMERIC_STORY_VARS[key] or {}) do
+        if getFS():exist("$game_scripts$",file) then return true end
+    end
+    return false
+end
+
+function capture_progress()
+    local actor,sim=acp_world.context()
+    if not actor then return nil end
+    local out={version=STATE_VERSION,vars={},numeric_story={},timers={},npc_counts={},western=capture_western(),passive=capture_passive(),
+        redemption=capture_redemption(),sgm=capture_sgm(),unsupported_state={}}
+    local anomaly=load_var(actor,"quest_anomaly")
+    if acp_codec.finite(anomaly) and anomaly>0 then out.unsupported_state[#out.unsupported_state+1]="topi:quest_anomaly" end
+    local flags=module_if_present("sgm_flags")
+    if flags then
+        for _,key in ipairs({"table_mod_callbacks","table_mod_timers","table_mod_schemes","table_mod_teleports","table_mod_mineraps"}) do
+            if type(flags[key])=="table" and next(flags[key]) then out.unsupported_state[#out.unsupported_state+1]="sgm:"..key end
+        end
+    end
+    for key in pairs(NUMERIC_STORY_VARS) do
+        local value=load_var(actor,key)
+        if numeric_owner(key) and valid(value,"number") then out.numeric_story[key]=value end
+    end
+    for key,kind in pairs(VARS) do
+        local value=load_var(actor,key)
+        if valid(value,kind=="task" and "string" or kind) then out.vars[key]=value end
+    end
+    for key in pairs(acp_story_catalog.timers or {}) do
+        local value=type(load_ctime)=="function" and age(load_ctime(actor,key))
+        if value then out.timers[key]=value end
+    end
+    for sid,id in pairs(story_objects.object_id_by_story_id) do
+        local count=load_var(actor,"drx_sl_task_giver_"..id)
+        if acp_codec.finite(count) then
+            local se=sim:object(id)
+            if se then out.npc_counts[sid]={section=se:section_name(),count=count} end
+        end
+    end
+    local storage=alife_storage_manager and alife_storage_manager.get_state()
+    if storage and utils_data and utils_data.CTime_from_table then
+        out.lttz={}
+        for _,key in ipairs({"lttz_hb_last_stash_time","lttz_hb_leave_time"}) do
+            if type(storage[key])=="table" then
+                out.lttz[key]=acp_world.try("read LTTZ timer",function() return age(utils_data.CTime_from_table(storage[key])) end)
+            end
+        end
+        if acp_codec.finite(storage.lttz_hb_next_stash_time) then out.lttz.lttz_hb_next_stash_time=storage.lttz_hb_next_stash_time end
+    end
+    local tm=task_manager.get_task_manager()
+    out.unsupported_tasks={}
+    for id,runtime in pairs(tm.task_info or {}) do
+        if runtime.type=="igi" then out.unsupported_tasks[#out.unsupported_tasks+1]=id end
+    end
+    return out
+end
+
+function restore_progress(data,report)
+    local actor,sim=acp_world.context()
+    if not actor then report("world_unavailable","story_progress"); return end
+    if type(data)~="table" or data.version~=STATE_VERSION then report("unsupported_progress_version","story_progress"); return end
+    for key,value in pairs(data.numeric_story or {}) do
+        if numeric_owner(key) and valid(value,"number") then save_var(actor,key,value)
+        else report("missing_story_value",key) end
+    end
+    for key,value in pairs(data.vars or {}) do
+        local kind=VARS[key]
+        if kind=="task" then
+            if type(value)=="string" and task_manager.task_ini:section_exist(value) then save_var(actor,key,value)
+            else report("missing_progress_task",key) end
+        elseif kind and valid(value,kind) then save_var(actor,key,value) end
+    end
+    for key,value in pairs(data.timers or {}) do
+        local present=false
+        for _,file in ipairs((acp_story_catalog.timers or {})[key] or {}) do
+            if getFS():exist("$game_scripts$",file) then present=true; break end
+        end
+        local clock=present and from_age(value)
+        if clock then save_ctime(actor,key,clock) else report("missing_story_timer",key) end
+    end
+    for sid,row in pairs(data.npc_counts or {}) do
+        local id=story_objects.object_id_by_story_id[sid]
+        local se=id and sim:object(id)
+        if se and se:section_name()==row.section and acp_codec.finite(row.count) then save_var(actor,"drx_sl_task_giver_"..id,row.count)
+        else report("missing_progress_npc",sid) end
+    end
+    if data.lttz then
+        local storage=alife_storage_manager and alife_storage_manager.get_state()
+        if storage and getFS():exist("$game_scripts$","dialogs_lostzone.script") then
+            for _,key in ipairs({"lttz_hb_last_stash_time","lttz_hb_leave_time"}) do
+                local clock=from_age(data.lttz[key])
+                if clock then storage[key]=utils_data.CTime_to_table(clock) end
+            end
+            local next_stash=data.lttz.lttz_hb_next_stash_time
+            if acp_codec.finite(next_stash) and next_stash>=0 and next_stash<=10000 then storage.lttz_hb_next_stash_time=next_stash end
+        else report("missing_adapter","lttz_timers") end
+    end
+    restore_western(data.western,report)
+    restore_redemption(data.redemption,report)
+    restore_sgm(data.sgm,report)
+    if data.passive then restore_passive(data.passive,report) end
+    for _,id in ipairs(data.unsupported_tasks or {}) do report("unsupported_igi_task",id) end
+    for i,label in ipairs(data.unsupported_state or {}) do
+        if i>64 then break end
+        report("unsupported_story_state",tostring(label))
+    end
+end
+
+function task_context(id)
+    if id and id:match("^western_goods_") then return {western=capture_western()} end
+    if id and id:match("^passinc_task_") then return {passive=true} end
+    return {}
+end
+
+function passive_task(id)
+    local mod=module_if_present("passive_income")
+    if not mod then return false end
+    local data={}; mod.save_state(data)
+    return (data.passinc_cache_tbl or {})[id:match("^passinc_task_(.+)$")]~=nil
+end
+
+function restore_task_clock(record,current)
+    local clocks=record.clocks or {}
+    for _,key in ipairs({"inited_time","timeout"}) do
+        local value=from_age(clocks[key])
+        if value then current[key]=value end
+    end
+end
+
+local guarded={}
+function guard_callbacks()
+    if type(UnregisterScriptCallback)~="function" then return end
+    local names={passive_income={actor_on_update="actor_on_update",actor_on_item_take="actor_on_item_take",squad_on_npc_death="squad_on_npc_death"},
+        western_goods_persistent_timed_events={ProcessPersistentEventQueue="actor_on_update"},
+        dialogs_redemption_storyline={redemption_3_health_update="actor_on_update"}}
+    for owner,callbacks in pairs(names) do
+        local mod=module_if_present(owner)
+        if mod then
+            for key,event in pairs(callbacks) do
+                local fn=mod[key]
+                if type(fn)=="function" and not guarded[fn] then
+                    local wrapper=function(...) if not acp_profile.busy() then return fn(...) end end
+                    UnregisterScriptCallback(event,fn)
+                    RegisterScriptCallback(event,wrapper)
+                    guarded[fn]=wrapper
+                end
+            end
+        end
+    end
+end

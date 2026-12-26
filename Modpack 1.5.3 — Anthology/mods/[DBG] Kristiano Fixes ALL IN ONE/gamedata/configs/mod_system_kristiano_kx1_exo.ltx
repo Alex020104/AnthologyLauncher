@@ -1,0 +1,66 @@
+; Kristiano KX-1: Nosorog+ bones/visor scheme, XOS upgrade tree, free sprint,
+; shock tuned for 55% UI (electra_zone_max_power=4.0), Exo System backpack frame.
+
+[kristiano_kx1_exo_outfit]:exobackpack_exo_outfit
+inv_name                      = st_kristiano_kx1_exo_name
+inv_name_short                = st_kristiano_kx1_exo_name
+description                   = st_kristiano_kx1_exo_descr
+; Neutral exo look (S2 loner/neutral atlas), not Monolith Diamond paint
+icons_texture                 = ui\ui_icon_kristiano_kx1
+inv_grid_width                = 2
+inv_grid_height               = 3
+inv_grid_x                    = 0
+inv_grid_y                    = 0
+; B4: never sold by traders (also absent from trade lists); player cannot sell either
+can_trade                     = false
+community                     =
+use1_functor                  = kristiano_kx1_exo.menu_no_patch
+use1_action_functor           = kristiano_kx1_exo.action_no_patch
+cost                          = 500000
+inv_weight                    = 26.0
+additional_inventory_weight   = 200
+additional_inventory_weight2  = 200
+power_loss                    = 0.03
+sprint_allowed                = true
+helmet_avaliable              = false
+; 7 base arty slots (sync with af_aam count in kristiano_kx1_exo.script craft)
+artefact_count                = 7
+hit_fraction_actor            = 0.2
+bones_koeff_protection        = actor_armor_kristiano_kx1
+burn_protection               = 0.15
+shock_protection              = 2.2
+radiation_protection          = 0.041
+chemical_burn_protection      = 0.0625
+telepatic_protection          = 0.1
+strike_protection             = 0.63
+explosion_protection          = 0.95
+wound_protection              = 0.99
+fire_wound_protection         = 1.05
+health_restore_speed          = 0.0002
+bleeding_restore_speed        = 0.00035
+immunities_sect               = kristiano_kx1_exo_outfit_immunities
+bonus_mutant_part_chance      = 80
+; TEST A3: Mags Redux reads these from section (not from upgrades). Base exo 2/5/5 -> +1L/+2M/+2S
+mag_limit_large               = 3
+mag_limit_medium              = 7
+mag_limit_small               = 7
+disassemble_parts             = prt_o_fabrics_4,		prt_o_retardant_3,		prt_o_ballistic_5,		prt_o_ballistic_14,		prt_o_support_1,	helm_spartan
+; 5th slot: carry +10 (sprint already free). Legacy up_gr_fifthab_exo_1 kept in files for old saves.
+upgrades                      = up_gr_firstab_exolight_1, up_gr_seconab_exolight_1, up_gr_thirdab_exolight_1, up_gr_fourtab_exolight_1, up_gr_fifthab_kx1_carry
+installed_upgrades            =
+upgrade_scheme                = up_scheme_exo_1
+
+; Durability vs condition damage: lower = tougher.
+; Inherited exobackpack values (strike 0.2 / wound 0.3) were paper vs mutants;
+; must beat merc Nosorog (strike 0.0015 / wound 0.01 / explosion 0.04).
+[kristiano_kx1_exo_outfit_immunities]
+burn_immunity                            = 0.012
+chemical_burn_immunity                   = 0.004
+explosion_immunity                       = 0.025
+fire_wound_immunity                      = 0.003
+radiation_immunity                       = 0.0
+shock_immunity                           = 0.006
+strike_immunity                          = 0.001
+telepatic_immunity                       = 0.0
+wound_immunity                           = 0.006
+wound_2_immunity                         = 0.008

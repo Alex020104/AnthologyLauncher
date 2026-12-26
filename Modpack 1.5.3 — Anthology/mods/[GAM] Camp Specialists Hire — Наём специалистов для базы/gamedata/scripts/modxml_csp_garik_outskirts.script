@@ -1,0 +1,39 @@
+-- Adds the phrase "To the Pripyat Outskirts" to Garik's travel dialogue (travel_guid_jup,
+-- dialogs_jupiter.xml). Phrase id 8 is new, so Fair Fast Travel's own replacements of
+-- phrases 2-6 do not touch it, whatever the mod order. The functions used by the phrase
+-- (game_guide_travel.*_out_entrance) are defined by csp_fft_anthology_fix.script, and the
+-- phrase is only added when Fair Fast Travel's guide module is installed.
+local function fft_present()
+    local ok, res = pcall(function() return getFS():exist("$game_scripts$", "game_guide_travel.script") end)
+    return ok and res ~= nil and res ~= false
+end
+
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        if xml_file_name ~= [[gameplay\dialogs_jupiter.xml]] then return end
+        if not fft_present() then return end
+        pcall(function()
+            local ph1 = xml_obj:query("dialog [id=travel_guid_jup] phrase_list phrase [id=1]")
+            local list = xml_obj:query("dialog [id=travel_guid_jup] phrase_list")
+            if not (ph1 and ph1[1] and list and list[1]) then return end
+            if xml_obj:query("dialog [id=travel_guid_jup] phrase_list phrase [id=8]")[1] then return end
+            -- keep the "goodbye" line (next 7) last: remove it and append 8, 7
+            local nexts = xml_obj:query("dialog [id=travel_guid_jup] phrase_list phrase [id=1] next")
+            local has7 = false
+            for _, n in pairs(nexts or {}) do
+                if tostring(xml_obj:getText(n)) == "7" then
+                    xml_obj:removeElement(n)
+                    has7 = true
+                end
+            end
+            xml_obj:insertFromXMLString(has7 and "<next>8</next><next>7</next>" or "<next>8</next>", ph1[1], #ph1[1].kids)
+            xml_obj:insertFromXMLString([[
+                <phrase id="8">
+                    <script_text>game_guide_travel.menutext_out_entrance</script_text>
+                    <precondition>game_guide_travel.allowed_out_entrance</precondition>
+                    <action>game_guide_travel.travel_to_out_entrance</action>
+                </phrase>
+            ]], list[1], #list[1].kids)
+        end)
+    end)
+end

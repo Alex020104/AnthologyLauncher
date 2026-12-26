@@ -1,0 +1,16 @@
+--[[
+  GENESIS Cold System Overhaul - main menu loader for the item stats
+
+  MCM loads every *_mcm script at the main menu, before a game starts. The
+  character creation (loadout) screen shows item tooltips from there, so the
+  cold / fever lines and rows are installed here too. Cold System itself is
+  not loaded early: values come from its lists until the game starts.
+  No MCM page of its own.
+]]
+
+if zzz_cold_system_item_stats and zzz_cold_system_item_stats.install_menu then
+	local ok, err = pcall(zzz_cold_system_item_stats.install_menu)
+	if not ok then
+		printf("![GENESIS Cold System Overhaul] main menu item stats hook failed: " .. tostring(err))
+	end
+end

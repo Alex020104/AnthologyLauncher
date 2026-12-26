@@ -1,0 +1,116 @@
+-- If you don't use MCM, change your defaults from here.
+local defaults = {
+	["hud_type"] = "eft_st2",
+	["alt_mode_health"] = true,
+	["position_x"] = 5,
+	["position_y"] = 50,
+	["vanilla_bars"] = false,
+	["hud_scale"] = 35,
+	["hud_anchor"] = "bottom_left",
+	["wearable_style"] = true,
+	["medik_style"] = true,
+
+	["custom_colors"] = false,
+	["clr_main_r"] = 255,
+	["clr_main_g"] = 255,
+	["clr_main_b"] = 255,
+	["clr_timed_r"] = 255,
+	["clr_timed_g"] = 255,
+	["clr_timed_b"] = 255,
+
+	["regen"] = 60,
+	["damage_scale"] = 1,
+	["enable_display"] = true,
+	["numeric_at"] = 12,
+	["numeric_always"] = false,
+
+	["arm_opt"] = true,
+	["arm_pen_min_hp"] = 100,
+	["arm_anm_pwr"] = 1,
+
+	["leg_opt"] = true,
+	["leg_pen_min_hp"] = 100,
+	["leg_anm_pwr"] = 1.0,
+	["leg_dmg_min_hp"] = 60,
+	["new_voice_sounds"] = true,
+
+	["torso_opt"] = true,
+
+	["head_opt"] = true,
+	["head_pen_min_hp"] = 2,
+	["head_anm_pwr"] = 0.5,
+}
+
+function get_config(key)
+    local reader = ui_mcm and ((key=="alt_mode_health" and ui_mcm.get_optional) or ui_mcm.get)
+    local value = reader and reader("body_health_system/"..key)
+    if value == nil then return defaults[key] end
+    return value
+end
+
+function on_mcm_load()
+	local op = { id= "body_health_system",sh=true ,gr={
+			{ id= "title",type= "slide",link= "ui_options_slider_player",text="ui_mcm_body_health_system_title",size= {512,50},spacing= 20 },
+
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_hud" 			,align= "c"	,clr= {255,190,190,190}	},
+            {id = "hud_type", type = "list", val = 0, def = "eft_st2", content = {
+                {"hard", "sys_bhs_hard"}, {"eft", "sys_bhs_eft"}, {"eft_gamma", "sys_bhs_eft_gamma"},
+                {"eft_st2", "sys_bhs_eft_st2"}, {"default", "sys_bhs_redux"}, {"anomaly", "sys_bhs_anomaly"}, {"aura", "sys_bhs_aura"}
+            }},
+            {id = "hud_scale", type = "track", val = 2, min = 25, max = 200, step = 5, def = 35},
+            {id = "hud_anchor", type = "list", val = 0, def = "bottom_left", content = {
+                {"free", "sys_bhs_free"}, {"top_left", "sys_bhs_top_left"}, {"top_right", "sys_bhs_top_right"},
+                {"bottom_left", "sys_bhs_bottom_left"}, {"bottom_right", "sys_bhs_bottom_right"}, {"center", "sys_bhs_center"}
+            }},
+            {id = "wearable_style", type = "check", val = 1, def = true},
+            {id = "medik_style", type = "check", val = 1, def = true},
+
+            {id = "position_x", type = "input", val = 2, min=0, max=1024, def = 5},
+            {id = "position_y", type = "input", val = 2, min=0, max=768, def = 50},
+			{id = "vanilla_bars", type = "check", val = 1, def = false},
+
+			{id="divider", type="line" },
+			{id = "custom_colors", type = "check", val = 1, def = false},
+			{id = "clr_main_r", type = "input", val = 2, min=0, max=255, def = 255},
+			{id = "clr_main_g", type = "input", val = 2, min=0, max=255, def = 255},
+			{id = "clr_main_b", type = "input", val = 2, min=0, max=255, def = 255},
+			{id = "clr_timed_r", type = "input", val = 2, min=0, max=255, def = 255},
+			{id = "clr_timed_g", type = "input", val = 2, min=0, max=255, def = 255},
+			{id = "clr_timed_b", type = "input", val = 2, min=0, max=255, def = 255},
+
+			{id="divider", type="line" },
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_general" 			,align= "c"	,clr= {255,190,190,190}	},
+			{id = "regen", type = "track", val = 2, min=0, max=1000, step=5, def = 60},
+			{id = "damage_scale", type = "track", val = 2, min=0.1, max=3, step=0.1, def = 1},
+			{id = "enable_display", type = "check", val = 1, def = true},
+			{id = "numeric_at", type = "track", val = 2, min=1, max=30, step=1, def = 12},
+			{id = "numeric_always", type = "check", val = 1, def = false},
+
+			{id="divider", type="line" },
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_arms" 			,align= "c"	,clr= {255,190,190,190}	},
+			{id = "arm_opt", type = "check", val = 1, def = true},
+			{id = "arm_pen_min_hp", type = "track", val = 2, min=2,max=100,step=2, def = 100},
+			{id = "arm_anm_pwr", type = "track", val = 2, min=0.1,max=2,step=0.1, def = 1},
+
+			{id="divider", type="line" },
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_legs" 			,align= "c"	,clr= {255,190,190,190}	},
+			{id = "leg_opt", type = "check", val = 1, def = true},
+			{id = "leg_pen_min_hp", type = "track", val = 2, min=2,max=100,step=2, def = 100},
+			{id = "leg_anm_pwr", type = "track", val = 2, min=0.1,max=2,step=0.1, def = 1},
+			{id = "leg_dmg_min_hp", type = "track", val = 2, min=2,max=100,step=2, def = 60},
+			{id = "new_voice_sounds", type = "check", val = 1, def = true},
+
+			{id="divider", type="line" },
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_torso" 			,align= "c"	,clr= {255,190,190,190}	},
+			{id = "torso_opt", type = "check", val = 1, def = true},
+
+			{id="divider", type="line" },
+			{ id= "title"				   ,type= "desc"	 ,text= "ui_mcm_body_health_system_header_head" 			,align= "c"	,clr= {255,190,190,190}	},
+			{id = "head_opt", type = "check", val = 1, def = true},
+			{id = "head_pen_min_hp", type = "track", val = 2, min=1,max=10,step=1, def = 2},
+			{id = "head_anm_pwr", type = "track", val = 2, min=0.1,max=2,step=0.1, def = 0.5},
+		}
+	}
+
+	return op
+end

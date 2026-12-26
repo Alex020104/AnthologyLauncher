@@ -1,0 +1,100 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:	
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+function SF(act,npc,a,b,c,p)
+	local txt = GT(p[1])
+	for idx,str in ipairs(p) do
+		if (idx > 1) then
+			txt = strformat(txt,str)
+		end
+	end
+	return txt
+end
+
+function give_task(act,npc,a,b,c,p)
+	local task_id = p[1]
+	if (task_manager.get_task_manager().task_info[task_id] == nil) then
+		task_manager.get_task_manager():give_task(task_id)
+	end
+end
+
+function act_community(act,npc,a,b,c,p)
+	return string.find(character_community(db.actor),p[1]) and true or false
+end
+
+function community_goodwill(act,npc,a,b,c,p)
+	return relation_registry.community_goodwill(p[1],AC_ID) >= tonumber(p[2])
+end
+
+local trade_prs = nil
+
+function trade_init(act,npc,a,b,c,p)
+	trade_prs = {}
+	trade_prs.item = tostring(p[1])
+	trade_prs.cost = tonumber(p[2])
+end
+
+function trade_cond(act,npc,a,b,c,p)
+	return trade_prs and STM_MGR:have_money(trade_prs.cost)
+end
+
+function trade_done(act,npc,a,b,c,p)
+	if (trade_prs) then
+		STM_MGR:lost_money(trade_prs.cost)
+		STM_MGR:give_item(trade_prs.item,1)
+	end
+	trade_prs = nil
+end
+
+function stm_trade_1(act,npc,a,b,c,p)
+	return strformat(GT("stm_trade_1"),trade_prs and trade_prs.cost or 0)
+end
+
+function stm_trade_2(act,npc,a,b,c,p)
+	return strformat(GT("stm_trade_2"),trade_prs and trade_prs.cost or 0)
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Dialogs
+------------------------------------------------------------------------------------------------------]]
+local STM_DIALOGS = {
+	["bar_dolg_leader"] = {
+		"stm_task_dolg_init",
+		"stm_task_dolg_request",
+		"stm_trade_dolg",
+	},
+	["agr_smart_terrain_1_6_near_2_military_colonel_kovalski"] = {
+		"stm_task_army_init",
+		"stm_task_army_request",
+		"stm_trade_army",
+	},
+	["cit_killers_merc_trader_stalker"] = {
+		"stm_task_merc_init",
+		"stm_task_merc_request",
+		"stm_trade_merc",
+	},
+	["lider_monolith_haron"] = {
+		"stm_task_mono_init",
+		"stm_task_mono_request",
+		"stm_trade_mono",
+	},
+}
+
+function on_specific_character_dialog_list(character_id,dialogs)
+	if (STM_DIALOGS[character_id]) then
+		for idx,sec in ipairs(STM_DIALOGS[character_id]) do
+			if not (dialogs:add(sec)) then
+				STM_MGR:DEBUG("Failed to add dialog [%s]:%s",character_id,sec)
+			end
+		end
+	end
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_specific_character_dialog_list",on_specific_character_dialog_list)
+end

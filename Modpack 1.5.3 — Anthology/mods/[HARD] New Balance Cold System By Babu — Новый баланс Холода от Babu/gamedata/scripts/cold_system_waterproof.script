@@ -1,0 +1,171 @@
+--[[
+  GENESIS Cold System Overhaul - Waterproof suits
+
+  Rain soaks your clothes (see cold_system.calc_wet) unless the suit is
+  waterproof. Waterproof suits get no more than Damp from rain (v1.65) and let in only a
+  quarter of the water when wading.
+
+  Waterproof: every Exoseva, every SSP-99 type suit and every SEVA suit.
+  v1.48 adds: CS-4a Pathfinder, PS5-9Md Universal Scientific Suit,
+  PS5-9Md Light Pathfinder, Hybrid Armored Suit, Mercenary Pathfinder,
+  Monolith Scientific Suit, Watchman of Freedom, "Wastelander" Stalker Suit
+  (matched by section and by English name, so variants are covered too).
+  Any outfit section can override it with a `waterproof = true` or
+  `waterproof = false` line (DLTX).
+
+  The outfit tooltip gets a "Waterproof?:" line under "Sprinting?:" in its
+  PROPERTIES list: "Yes" in green or "No" in red. Headgear gets none.
+
+  Author: GENESIS
+]]
+
+local OUTFIT_SLOT = 7
+WADING_FACTOR = 0.25   -- share of wading wetness a waterproof suit lets in
+
+local cache = {}
+
+-- v1.48 additions (section -> true). Kept apart from the original rules so the
+-- Cold Resistance module can leave these suits' insulation exactly as it was:
+-- making them waterproof must not cost them the -10% waterproof penalty.
+ADDED_SECTIONS = {
+	cs_scientific_outfit_good = true,       -- CS-4a Pathfinder
+	dolg_scientific_outfit = true,          -- PS5-9Md Universal Scientific Suit
+	dolg_scientific_wood_outfit = true,     -- PS5-9Md Light Pathfinder
+	hybrid_outfit = true,                   -- Hybrid Armored Suit
+	merc_combat_scientific_outfit = true,   -- Mercenary Pathfinder
+	monolith_scientific_outfit = true,      -- Monolith Scientific Suit
+	svoboda_scientific_outfit = true,       -- Watchman of Freedom
+	wastelander_outfit = true,              -- "Wastelander" Stalker Suit
+}
+ADDED_NAMES = {
+	"cs-4a pathfinder", "ps5-9md universal scientific suit", "ps5-9md light pathfinder",
+	"hybrid armored suit", "hybrid armoured suit", "mercenary pathfinder",
+	"monolith scientific suit", "watchman of freedom", "wastelander stalker suit",
+}
+
+-- true when the suit is waterproof only because of the v1.48 list
+function is_added(sec)
+	if not sec then return false end
+	if ADDED_SECTIONS[sec] then return true end
+	local name = display_name(sec)
+	for i = 1, #ADDED_NAMES do
+		if name == ADDED_NAMES[i] then return true end
+	end
+	return false
+end
+
+-- the original (v1.47) rule, without config overrides or the v1.48 list
+function is_legacy_waterproof(sec)
+	if not sec then return false end
+	local name = display_name(sec)
+	return sec:find("exoseva", 1, true) ~= nil
+		or name:find("exoseva", 1, true) ~= nil
+		or name:find("%f[%a]seva%f[%A]") ~= nil          -- SEVA suits
+		or name:find("ssp%-?%s?99") ~= nil                -- SSP-99 type suits
+		or sec:find("^ecolog_outfit") ~= nil
+		or sec == "scientific_outfit"
+end
+
+function display_name(sec)
+	local ok, key = pcall(function() return ini_sys:r_string_ex(sec, "inv_name") end)
+	if not (ok and key) then return "" end
+	local ok2, txt = pcall(game.translate_string, key)
+	txt = (ok2 and txt or key):lower()
+	txt = txt:gsub("[\"'\171\187]", ""):gsub("armour", "armor"):gsub("%s+", " ")
+	txt = txt:gsub("^%s+", ""):gsub("%s+$", "")
+	return txt
+end
+
+local function is_outfit_sec(sec)
+	if IsItem and IsItem("outfit", sec) then return true end
+	local kind = ini_sys:r_string_ex(sec, "kind")
+	return kind and kind:find("^o_") and true or false
+end
+
+function is_waterproof(sec)
+	if not sec then return false end
+	local v = cache[sec]
+	if v ~= nil then return v end
+	local ok, has = pcall(function() return ini_sys:line_exist(sec, "waterproof") end)
+	if ok and has then
+		v = ini_sys:r_bool_ex(sec, "waterproof", false) == true
+	else
+		v = is_legacy_waterproof(sec) or is_added(sec)
+	end
+	cache[sec] = v
+	return v
+end
+
+function worn_waterproof()
+	local outfit = db.actor and db.actor:item_in_slot(OUTFIT_SLOT)
+	return outfit and is_waterproof(outfit:section()) or false
+end
+
+---------------------------------------------------------------------------
+-- Tooltip tag (v1.67)
+-- Waterproof suits get a blue "Waterproof" tag; others get nothing (no more
+-- "Waterproof?: Yes / No"). The tag system itself lives in GENESIS UI Overhaul
+-- (v1.7+), which also turns GAMMA's "Sprinting?:" into "No Sprinting":
+-- this script only registers the Waterproof tag with it. Without the UI
+-- Overhaul the tag is added here, right after "Headgear:".
+---------------------------------------------------------------------------
+local BULLET = "\149"
+TAG_MARK = "%c[253,1,2,3]"            -- same marker GENESIS UI Overhaul uses
+local BLUE = "%c[255,110,180,255]"    -- protection traits
+
+local function ui_tags()
+	local ok, m = pcall(function() return zzzz_genesis_ui_overhaul end)
+	return ok and type(m) == "table" and type(m.register_tags) == "function" and m or nil
+end
+
+local function provider(sec)
+	if sec and is_outfit_sec(sec) and is_waterproof(sec) then
+		return { { kind = "protection", text = game.translate_string("st_genesis_tag_waterproof") } }
+	end
+end
+
+function register_with_ui()
+	local m = ui_tags()
+	if m then m.register_tags("cold_waterproof", provider); return true end
+	return false
+end
+
+-- fallback when GENESIS UI Overhaul v1.7+ is not installed
+function add_line(str, sec)
+	if type(str) ~= "string" or not sec or not is_outfit_sec(sec) then return str end
+	if ui_tags() then return str end
+	if str:find(TAG_MARK, 1, true) or not is_waterproof(sec) then return str end
+	local ins = TAG_MARK .. BLUE .. "  " .. BULLET .. " " .. game.translate_string("st_genesis_tag_waterproof") .. " \\n"
+	local key = game.translate_string("st_itm_desc_outfit_heardgear")
+	if key and key ~= "st_itm_desc_outfit_heardgear" and key ~= "" then
+		local _, b = str:find(key, 1, true)
+		if b then
+			local _, e = str:find(" \\n", b + 1, true)
+			if e then return str:sub(1, e) .. ins .. str:sub(e + 1) end
+		end
+	end
+	return str .. ins
+end
+
+function install_tooltip()
+	if not (ui_item and ui_item.build_desc_footer and utils_xml) then return end
+	if ui_item.build_desc_footer == _G.cs_waterproof_footer_wrapper then return end
+	local base = ui_item.build_desc_footer
+	local wrapper = function(obj, sec, str)
+		local out = base(obj, sec, str)
+		local s = sec or (obj and obj:section())
+		local ok, r = pcall(add_line, out, s)
+		return ok and r or out
+	end
+	_G.cs_waterproof_footer_wrapper = wrapper
+	ui_item.build_desc_footer = wrapper
+end
+
+local _installed = false
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	pcall(install_tooltip)
+	pcall(register_with_ui)
+	RegisterScriptCallback("actor_on_first_update", function() pcall(install_tooltip); pcall(register_with_ui) end)
+end

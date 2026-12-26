@@ -1,0 +1,174 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:	
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+_G.AddScriptCallback("projector_on_net")
+
+db.projectors = {}
+function add_projector(obj)
+	db.projectors[obj:id()] = obj
+end
+function del_projector(obj)
+	db.projectors[obj:id()] = nil
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Callbacks
+------------------------------------------------------------------------------------------------------]]
+function net_spawn_after(obj)
+	local mgr = obj:binded_object()
+	return mgr and mgr:net_spawn_after()
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Binder
+------------------------------------------------------------------------------------------------------]]
+function init(obj)
+	obj:bind_object(CProjectorBinder(obj))
+end
+
+class "CProjectorBinder" (object_binder)
+function CProjectorBinder:__init(obj) super(obj)
+	db.storage[obj:id()] = {}
+	self.loaded = false
+	self.oid = self.object:id()
+	self.mgr = self.object:get_projector()
+end
+
+function CProjectorBinder:reload(section)
+	object_binder.reload(self,section)
+end
+
+function CProjectorBinder:reinit()
+	object_binder.reinit(self)
+	db.storage[self.oid] = db.storage[self.oid] or {}
+	self.st = db.storage[self.oid]
+	
+	local sec = self.object:section()
+	
+	self.active_conlist = ini_sys:r_string_to_condlist(sec,"active")
+	self.switch_conlist = ini_sys:r_string_to_condlist(sec,"switch")
+	
+	do
+		local str = SYS_GetParam(0,sec,"look_pos")
+		local tmp = str and str_explode(str,",")
+		if (tmp and #tmp == 3) then
+			local x = tonumber(tmp[1]) or 0
+			local y = tonumber(tmp[2]) or 0
+			local z = tonumber(tmp[3]) or 0
+			self.look_pos = vector():set(x,y,z)
+		else
+			self.look_pos = nil
+		end
+	end
+	do
+		local str = SYS_GetParam(0,sec,"look_ang")
+		local tmp = str and str_explode(str,",")
+		if (tmp and #tmp == 2) then
+			local h = tonumber(tmp[1]) or 0
+			local p = tonumber(tmp[2]) or 0
+			self.look_ang = vector():set(math.rad(h),math.rad(p),0)
+		else
+			self.look_ang = nil
+		end
+	end
+	
+	self.fastcall_timer = nil
+	self.object:set_fastcall(self.update,self)
+end
+
+function CProjectorBinder:net_spawn_after()
+	
+end
+
+function CProjectorBinder:update(delta)
+	object_binder.update(self,delta)
+	if (self.fastcall_timer and (self.fastcall_timer > time_global())) then
+		return
+	end
+	self.fastcall_timer = time_global() + 100
+	
+	self:Main()
+end
+
+function CProjectorBinder:Main()
+	if (self.active_conlist) then
+		self:Active(xr_logic.pick_section_from_condlist(self,self.object,self.active_conlist) == "true")
+	end
+	
+	if (self.switch_conlist) then
+		self:Switch(xr_logic.pick_section_from_condlist(self,self.object,self.switch_conlist) == "true")
+	end
+	
+	if (self.look_pos or self.look_ang) then
+		self:Turn(self.look_pos,self.look_ang)
+	end
+end
+
+function CProjectorBinder:Active(val)
+	if (val) then
+		self.mgr:Action(CProjector.eActive,1,nil)
+	else
+		self.mgr:Action(CProjector.eActive,0,nil)
+	end
+end
+
+function CProjectorBinder:Switch(val)
+	if (val) then
+		self.mgr:Action(CProjector.eSwitch,1,nil)
+	else
+		self.mgr:Action(CProjector.eSwitch,0,nil)
+	end
+end
+
+function CProjectorBinder:Turn(pos,ang)
+	if (pos and pos.x and pos.y and pos.z) then
+		self.mgr:SetParam(CProjector.eDesiredPos,pos,nil)
+	elseif (ang and ang.x and ang.y) then
+		self.mgr:SetParam(CProjector.eDesiredAng,ang,nil)
+	else
+		self.mgr:SetParam(CProjector.eDesiredAng,vector():set(0,0,0),nil)
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------------]]
+function CProjectorBinder:net_spawn(se_abstract)
+	if not (object_binder.net_spawn(self,se_abstract)) then
+		return false
+	end
+	db.add_obj(self.object)
+	add_projector(self.object)
+	SendScriptCallback("projector_on_net",self.object,true)
+	return true
+end
+
+function CProjectorBinder:net_destroy()
+	SendScriptCallback("projector_on_net",self.object,false)
+	db.del_obj(self.object)
+	del_projector(self.object)
+	object_binder.net_destroy(self)
+end
+
+function CProjectorBinder:net_save_relevant()
+	return true
+end
+
+function CProjectorBinder:save(packet)
+	object_binder.save(self,packet)
+	set_save_marker(packet,"save",false,"physics_binder")
+	xr_logic.save_obj(self.object,packet)
+	set_save_marker(packet,"save",true,"physics_binder")
+end
+
+function CProjectorBinder:load(reader)
+	self.loaded = true
+	object_binder.load(self,reader)
+	set_save_marker(reader,"load",false,"physics_binder")
+	xr_logic.load_obj(self.object,reader)
+	set_save_marker(reader,"load",true,"physics_binder")
+end

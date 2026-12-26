@@ -1,28 +1,16 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # gasmasks
 
-**2.2.8** · Файлов с подпапками — 20 · 41.95 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [mask&#95;nm&#95;1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_1.dds) | 4.19 МБ | `041b78464619` |
-| [mask&#95;nm&#95;1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_1.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;10.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_10.dds) | 4.19 МБ | `35e0b0686796` |
-| [mask&#95;nm&#95;10.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_10.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_2.dds) | 4.19 МБ | `472c939c18cb` |
-| [mask&#95;nm&#95;2.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_2.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_3.dds) | 4.19 МБ | `68e0add6a557` |
-| [mask&#95;nm&#95;3.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_3.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_4.dds) | 4.19 МБ | `479a042c53cf` |
-| [mask&#95;nm&#95;4.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_4.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_5.dds) | 4.19 МБ | `4d988d437c96` |
-| [mask&#95;nm&#95;5.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_5.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;6.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_6.dds) | 4.19 МБ | `c8bff85a7101` |
-| [mask&#95;nm&#95;6.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_6.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;7.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_7.dds) | 4.19 МБ | `01af44bc0bb2` |
-| [mask&#95;nm&#95;7.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_7.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;8.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_8.dds) | 4.19 МБ | `fde69176e489` |
-| [mask&#95;nm&#95;8.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_8.thm) | 139 Б | `11ccfcddbe27` |
-| [mask&#95;nm&#95;9.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_9.dds) | 4.19 МБ | `db0bcc6318f9` |
-| [mask&#95;nm&#95;9.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BIMM%5D%20Mask%20Inertia%20%E2%80%94%20%D0%98%D0%BD%D0%B5%D1%80%D1%86%D0%B8%D1%8F%20%D0%BC%D0%B0%D1%81%D0%BA%D0%B8/gamedata/textures/shaders/gasmasks/mask_nm_9.thm) | 139 Б | `11ccfcddbe27` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>mask_nm_1.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>041b784646194498464adf60088b905460ec9b2eaafc567e5aa2f417d0f80e2e</code> |
+| <code>mask_nm_10.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>35e0b0686796f39a7ff0087e8dbdc8179248c2d5616e86c7bebddebdc1e98bfd</code> |
+| <code>mask_nm_2.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>472c939c18cb293336f2839708584343fa26abef9b562017ab99744c0afcb3bd</code> |
+| <code>mask_nm_3.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>68e0add6a557a25a62d42e2d136ca34b381fea297a9e1d7239b53c6ea126d903</code> |
+| <code>mask_nm_4.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>479a042c53cf60175cd5b9c30f592d9c0b4f86efbf345da06476599e92d45656</code> |
+| <code>mask_nm_5.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>4d988d437c967cbd3196dcca4df7c5a14a2ce6d1119cbf9fa88b2497a5d3b88e</code> |
+| <code>mask_nm_6.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>c8bff85a710107b130422989a1d3731ca219a655f6e2956e12641e777d358ac2</code> |
+| <code>mask_nm_7.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>01af44bc0bb20a28b7579c1a43658a63386805a8c670bcef1261e8dbe52bc924</code> |
+| <code>mask_nm_8.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>fde69176e48993656a4538e971b5feaae28e12806c9c565c1beb475b9447dc86</code> |
+| <code>mask_nm_9.dds</code> | 4194432 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>db0bcc6318f9498f0864560014b88972af8ea8309cbbd88812186dbff4c2cada</code> |

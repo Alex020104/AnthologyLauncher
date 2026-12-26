@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # shaders
 
-**2.2.8** · Файлов с подпапками — 1 · 1.05 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [lut&#95;atlas.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/shaders/lut_atlas.dds) | 1.05 МБ | `6623789033b5` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>lut_atlas.dds</code> | 1048704 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>6623789033b5d385b3f1690fc46db952ecf38fb5629c08db931b402d1eff8b2f</code> |

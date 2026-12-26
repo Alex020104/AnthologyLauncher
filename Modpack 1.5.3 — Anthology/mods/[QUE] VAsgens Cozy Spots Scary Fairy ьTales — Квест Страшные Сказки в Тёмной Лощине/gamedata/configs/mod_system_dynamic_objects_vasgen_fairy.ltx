@@ -1,0 +1,232 @@
+
+;*******************************************************************************
+;*** Scary Fairy Tales — Vasgen's Cozy Spots *********************************
+;*** Тёмная Лощина (k01_darkscape) ******************************************
+;*******************************************************************************
+
+; Изба + бабочки — единый скелетный OGF.
+; O_PHYS_S + startup_animation проигрывает скелетный мотив 'idle'.
+; fixed_bones=root — объект закреплён, не падает физикой.
+; Изба большая, об неё не «дребезжат» — физику оставляем.
+[fairy_coldspot]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = vasgen\coldspot.ogf
+fixed_bones         = root
+startup_animation   = idle
+
+;*******************************************************************************
+;*** LEGACY-секции (были O_PHYS_S/O_DSTR_S). НЕ УДАЛЯТЬ: нужны, чтобы
+;*** загружались старые сейвы, где эти объекты уже существуют.
+;*** Спавнер (vasgen_fairy_spawn) удаляет их из мира при первом апдейте.
+;*******************************************************************************
+
+[fairy_guitar]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = dynamics\devices\dev_guitar\dev_guitar.ogf
+fixed_bones         = link,korpus,griph
+
+[fairy_bred]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = dynamics\devices\dev_bred\dev_bred.ogf
+fixed_bones         = wpn_body
+
+[fairy_radio]:physic_destroyable_object
+$spawn              = "dynamic_objects\el_tehnika\priemnik_gorizont"
+visual              = dynamics\el_tehnika\priemnik_gorizont.ogf
+fixed_bones         = link,ruchka
+
+[fairy_psi_lamp]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = dynamics\light\light_altar.ogf
+fixed_bones         = link,bone_light,bone_omni,joint1,joint2,joint3,joint4,joint5
+
+[fairy_mush]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = vasgen\mush.ogf
+fixed_bones         = m0_root
+startup_animation   = idle
+
+[fairy_yaga]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = O_PHYS_S
+remove_time         = 0
+visual              = vasgen\yaga.ogf
+fixed_bones         = root
+startup_animation   = idle
+
+;*******************************************************************************
+;*** АКТУАЛЬНЫЕ пропы: класс SO_HLAMP (ванильная лампа) = скелетный визуал
+;*** БЕЗ физики: нет коллизии, нет дребезга, сдвинуть невозможно.
+;*** Движковый свет лампы гасится скриптом (get_hanging_lamp():turn_off()).
+;*******************************************************************************
+
+; Гитара у костра
+[fairy_guitar2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = dynamics\devices\dev_guitar\dev_guitar.ogf
+
+; Хлеб
+[fairy_bred2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = dynamics\devices\dev_bred\dev_bred.ogf
+
+; LEGACY: радио-декорация SO_HLAMP (без use — DotMarks точку не вешал).
+; Секцию НЕ УДАЛЯТЬ — чтение старых сейвов; спавнер удаляет из мира.
+[fairy_radio2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = dynamics\el_tehnika\priemnik_gorizont.ogf
+
+; Радио-приёмник — интерактивный, как bar_radio_item у бара: движковый
+; «use» (рука + подсказка), DotMarks сам вешает точку, текст подменяет
+; dotmarks-колбэк в vasgen_fairy_radio
+[fairy_radio3]:physic_destroyable_object
+$spawn              = "dynamic_objects\el_tehnika\priemnik_gorizont"
+visual              = dynamics\el_tehnika\priemnik_gorizont.ogf
+; ТОЛЬКО link (как bar_radio_item): фиксация двух костей, связанных
+; джоинтом (link+ruchka), заставляла физшелл бороться с самим собой —
+; вибрация, «левитация» от касаний и битый use
+fixed_bones         = link
+custom_data         = scripts\vasgen\fairy_radio_logic.ltx
+
+; Пси-излучатель (light_altar, лежит на боку у ямы)
+[fairy_psi_lamp2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = dynamics\light\light_altar.ogf
+
+; Светящиеся грибы с анимацией покачивания (6 штук вокруг избы).
+; Мотив 'idle' вшит в OGF; шейдер поверхности models\selflightl.
+[fairy_mush2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = vasgen\mush.ogf
+startup_animation   = idle
+
+; Невидимый маркер точки интереса на карте (Аномалия Баба Яга).
+; На него скрипт вешает постоянную метку карты при первом посещении.
+[fairy_poi_marker]:space_restrictor
+
+; LEGACY: зоны-обереги старых версий. Больше НЕ спавнятся: динамически
+; созданный space_restrictor не резолвится движковым менеджером
+; рестрикций, и add_restrictions на него ломал AI всей карты (NPC
+; бросали джобы, спам "not accessible"/"patrol point -1"). Секцию НЕ
+; УДАЛЯТЬ — нужна для чтения сейвов, где зоны уже существуют (сами
+; объекты инертны и никому не мешают). Актуальный оберег — скриптовый
+; разворот сквадов в vasgen_fairy_ai_ward.
+[fairy_no_ai_zone]:space_restrictor
+
+; Рой светлячков — анимированный OGF, класс SO_HLAMP (без физики,
+; мотив 'idle' из OGF, не сдвигается). Свет лампы гасится скриптом.
+[fairy_fireflies]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = vasgen\firefly.ogf
+startup_animation   = idle
+
+; Пучок травы, растущий из трупа сталкера (наклонён). Детейл-система
+; наклоны не умеет — это спавн-объект, как гриб из трупа. Без мотивов.
+[fairy_corpse_grass]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = vasgen\trava_corpse.ogf
+
+; Костёр у избы: зона-костёр (модель fireplace_2 запечена в уровень).
+; НЕ зажигается сам — игрок разжигает спичками (bind_campfire), как в баре.
+[fairy_campfire]:campfire
+idle_light_anim           = koster_01
+idle_light_volumetric     = true
+
+; LEGACY: красная подсветка гриба зонами-кострами. Заменена на script_light
+; (зоны тушились спичками и мигали). Секцию НЕ УДАЛЯТЬ — нужна для
+; загрузки старых сейвов; спавнер удаляет такие объекты из мира.
+[fairy_mush_light]:campfire
+disable_time              = -1
+effective_radius          = 0.01
+blowout_light             = off
+min_start_power           = 0
+max_start_power           = 0
+ignore_nonalive           = true
+ignore_small              = true
+ignore_artefacts          = true
+idle_light_range          = 0.8
+idle_light_anim           = alarm_r
+idle_light_height         = 0.30
+idle_particles            = bar_cozy\null
+idle_small_particles      = bar_cozy\null
+idle_big_particles        = bar_cozy\null
+idle_particles_dont_stop  = false
+blowout_particles         = bar_cozy\null
+enabling_particles        = bar_cozy\null
+disabled_particles        = bar_cozy\null
+idle_sound                = ambient\bar_null
+disabled_sound            = ambient\bar_null
+blowout_sound             = ambient\bar_null
+hit_sound                 = ambient\bar_null
+entrance_sound            = ambient\bar_null
+
+; Мощное пси-поле у пси-излучателя. Наследник самого сильного ванильного
+; (zone_field_psychic_strong, max_start_power 1.24 — сильнее в игре нет),
+; усилен вдвое. Поверх работает скриптовый добивальщик в vasgen_fairy_spawn
+; (телепатик-хиты по дистанции) — без пси-защиты к центру не подойти.
+; Своя секция (не ванильная), чтобы миграция спавнера не трогала чужие поля.
+[fairy_psi_field]:zone_field_psychic_strong
+; урон целиком скриптовый (vasgen_fairy_spawn.psi_field_update):
+; движковые телепатик-хиты зоны давали экранное искажение — глушим
+max_start_power     = 0
+; глушим экранное пси-марево (psi.ppe), чтобы не палить аномалию:
+; секция-пустышка с нулевым радиусом действия эффектора
+postprocess         = fairy_pp_none
+
+; Постпроцесс-пустышка: ppe валидный, но диапазон срабатывания —
+; микроскопическое кольцо (0.1..0.2% радиуса зоны = пара сантиметров).
+; НЕ ставить 0/0: движок делит на (max-min) и эффект включается всегда.
+[fairy_pp_none]
+pp_eff_name         = psi.ppe
+pp_eff_cyclic       = 1
+pp_eff_overlap      = true
+radius_min          = 0.001
+radius_max          = 0.002
+
+; Баба Яга — скример. Спавнится скриптом vasgen_fairy_yaga на 3 секунды,
+; всегда развёрнута корпусом к игроку (yaw выставляется при спавне).
+; SO_HLAMP: без физики (не дребезжит при контакте), мотив 'idle' из OGF.
+[fairy_yaga2]
+GroupControlSection = spawn_group
+$spawn              = "physics\object"
+class               = SO_HLAMP
+remove_time         = 0
+visual              = vasgen\yaga.ogf
+startup_animation   = idle

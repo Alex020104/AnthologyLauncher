@@ -1,9 +1,0 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
-# eng
-
-**2.2.8** · Файлов с подпапками — 1 · 15.2 КБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;st&#95;pda&#95;hacking.xml](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20PDA%20Hacking%20%E2%80%94%20%D0%92%D0%B7%D0%BB%D0%BE%D0%BC%20%D0%9F%D0%94%D0%90/gamedata/configs/text/eng/ui_st_pda_hacking.xml) | 15.2 КБ | `b29d7fa40c88` |

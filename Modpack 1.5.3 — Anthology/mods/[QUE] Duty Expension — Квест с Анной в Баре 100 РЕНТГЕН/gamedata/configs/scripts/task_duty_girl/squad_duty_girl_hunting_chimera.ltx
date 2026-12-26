@@ -1,0 +1,30 @@
+[section@squad]
+; The smart owns the ALife squad. task_duty_girl places its member on Anthology
+; Garbage vertex 5386 (-260.4, 0.414, 23.1), 9.62 m deeper from quicksave_2.
+; Stay in the encounter area; native combat AI takes over after the actor's hit.
+target@base = self
+
+[section@logic]
+logic@general
+
+[logic@base]
+; task_duty_girl checks the sleeping monster's position on an accessible vertex.
+; Do not feed this monster an ALife smart vertex through the legacy path effect.
+
+[logic@general]:logic@base
+active = mob_home@sleep
+
+;==================================================
+[mob_home@sleep]
+target				= %=duty_girl_hunting_chimera_sleep%
+before_hit			= task_duty_girl@hunting_chimera_hit
+combat_ignore_cond	= {-duty_girl_hunting_chimera_fight} true, false
+enemy_ignore_cond	= {-duty_girl_hunting_chimera_fight} true, false
+
+; Compatibility with a save made while the previous adapter had already
+; switched this monster into mob_home@fight. New encounters remain in the
+; conditional section above; clearing an early fight returns an old save there.
+[mob_home@fight]:mob_home@sleep
+combat_ignore_cond = false
+enemy_ignore_cond = false
+on_info = {-duty_girl_hunting_chimera_fight} mob_home@sleep

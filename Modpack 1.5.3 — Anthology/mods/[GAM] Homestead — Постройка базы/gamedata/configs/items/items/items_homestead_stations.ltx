@@ -1,0 +1,216 @@
+;--------------------------------------------------------------------------------------------------
+; HomesteadHF: work stations for the jobs that had none (cook, medic, guard, scavenger)
+; Like the other HomesteadHF stations: a solid physic_object with 300 kg of settlement storage in a
+; hidden station_stash (homestead_station_storage.script); homestead_storage_buckets says what the
+; sorter sends that storage.
+; The Field Kitchen has its own model (meshes\dynamics\HomesteadHF). STAND-IN VISUALS AND ICONS for
+; the rest: their meshes (with their fixed_bones) and icons come from the required Hideout Furniture
+; packs until each station's own model is made and approved.
+;--------------------------------------------------------------------------------------------------
+
+;--------------------------
+;--- Field Kitchen (Полевая кухня): the Cook's station; a real stove for the cook job
+;--- (the section name holds "stove", which is what the cook job checks for)
+;--------------------------
+
+[homestead_field_kitchen]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\field_kitchen.ogf
+description                             = st_homestead_field_kitchen_descr
+inv_name                                = st_homestead_field_kitchen
+inv_name_short                          = st_homestead_field_kitchen
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 3
+inv_grid_y                              = 15
+inv_grid_width                          = 3
+inv_grid_height                         = 3
+cost                                    = 9000
+inv_weight                              = 30.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_field_kitchen_stove
+
+[placeable_field_kitchen_stove]:physic_object
+visual                                  = dynamics\HomesteadHF\field_kitchen.ogf
+inv_weight                              = 70.0
+placeable_type                          = prop
+base_rotation                           = 0
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+; its 300 kg stash: which camp storage the sorter treats it as
+homestead_storage_buckets               = pantry
+item_section                            = homestead_field_kitchen
+
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds (chimney, prep shelf and fuel can included), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.881000, 0.621000, 1.950000
+bounding_box_origin                     = 0.064500, 1.075000, -0.000500
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Field Infirmary (Полевой лазарет): the Medic's station
+;--------------------------
+
+[homestead_field_infirmary]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\field_infirmary.ogf
+description                             = st_homestead_field_infirmary_descr
+inv_name                                = st_homestead_field_infirmary
+inv_name_short                          = st_homestead_field_infirmary
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 6
+inv_grid_y                              = 17
+inv_grid_width                          = 4
+inv_grid_height                         = 3
+cost                                    = 12000
+inv_weight                              = 28.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_field_infirmary
+
+[placeable_field_infirmary]:physic_object
+visual                                  = dynamics\HomesteadHF\field_infirmary.ogf
+inv_weight                              = 65.0
+placeable_type                          = prop
+base_rotation                           = 0
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+homestead_storage_buckets               = medic
+item_section                            = homestead_field_infirmary
+
+; width, depth, height / origin x, y (up), z: measured from mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 2.010000, 0.940000, 1.570000
+bounding_box_origin                     = 0.075000, 0.885000, 0.000000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Guard Post (Пост охраны): the Guards' station
+;--------------------------
+
+[homestead_guard_post]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\guard_post.ogf
+description                             = st_homestead_guard_post_descr
+inv_name                                = st_homestead_guard_post
+inv_name_short                          = st_homestead_guard_post
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 0
+inv_grid_y                              = 18
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 8000
+inv_weight                              = 26.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_guard_post
+
+[placeable_guard_post]:physic_object
+visual                                  = dynamics\HomesteadHF\guard_post.ogf
+inv_weight                              = 60.0
+placeable_type                          = prop
+base_rotation                           = 0
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+homestead_storage_buckets               = weapon
+item_section                            = homestead_guard_post
+
+; width, depth, height / origin x, y (up), z: measured from mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.840000, 0.990000, 1.210000
+bounding_box_origin                     = 0.000000, 0.706000, -0.007000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Salvage Table (Стол утилизации): the Scavengers' station
+;--------------------------
+
+[homestead_salvage_table]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\salvage_table.ogf
+description                             = st_homestead_salvage_table_descr
+inv_name                                = st_homestead_salvage_table
+inv_name_short                          = st_homestead_salvage_table
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 3
+inv_grid_y                              = 18
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 7000
+inv_weight                              = 30.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_salvage_table
+
+[placeable_salvage_table]:physic_object
+visual                                  = dynamics\HomesteadHF\salvage_table.ogf
+inv_weight                              = 65.0
+placeable_type                          = prop
+base_rotation                           = 0
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+homestead_storage_buckets               = tech, crafter
+item_section                            = homestead_salvage_table
+
+; width, depth, height / origin x, y (up), z: measured from mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.541000, 0.846000, 1.608000
+bounding_box_origin                     = 0.000000, 0.904000, -0.048000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Chemist Station: the Chemist's station
+;--------------------------
+
+[homestead_chemist_station]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\chemist_station.ogf
+description                             = st_homestead_chemist_station_descr
+inv_name                                = st_homestead_chemist_station
+inv_name_short                          = st_homestead_chemist_station
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 7
+inv_grid_y                              = 15
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 8500
+inv_weight                              = 32.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = prop
+placeable_section                       = placeable_chemist_station
+
+[placeable_chemist_station]:physic_object
+visual                                  = dynamics\HomesteadHF\chemist_station.ogf
+inv_weight                              = 85.0
+placeable_type                          = prop
+base_rotation                           = 0
+script_binding                          = homestead_station_storage.init
+ui_on_simple_interaction                = homestead_station_storage.use_station
+homestead_storage_buckets               = crafter, stove, medic
+item_section                            = homestead_chemist_station
+
+; width, depth, height / origin x, y (up), z: measured from mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.640000, 0.846000, 1.580000
+bounding_box_origin                     = 0.000000, 0.890000, -0.020000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000

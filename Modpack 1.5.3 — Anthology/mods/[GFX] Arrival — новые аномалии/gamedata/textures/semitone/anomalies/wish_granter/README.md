@@ -1,23 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wish_granter
 
-# wish&#95;granter
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 15 · 19.01 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [around.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/around.dds) | 5.59 МБ | `0f1b395503f6` |
-| [bitsleaves01anim&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/bitsleaves01anim_d.dds) | 349.7 КБ | `69c41f40b74a` |
-| [bushtrimmings&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/bushtrimmings_d.dds) | 22.0 КБ | `a5b4ff5f8fd3` |
-| [cumulus&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/cumulus_02.dds) | 1.40 МБ | `18306458279c` |
-| [distort&#95;anomaly&#95;01.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/distort_anomaly_01.dds) | 1.40 МБ | `5f80c50173d7` |
-| [dust&#95;loop&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/dust_loop_02.dds) | 1.05 МБ | `e9149bdeed43` |
-| [electricblast3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/electricblast3.dds) | 5.59 МБ | `44db32133a49` |
-| [flash&#95;particle.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/flash_particle.dds) | 87.5 КБ | `ef698d52d98c` |
-| [genericpuff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/genericpuff.dds) | 262.3 КБ | `c964f2670114` |
-| [pfx&#95;anomaly&#95;8.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/pfx_anomaly_8.dds) | 349.7 КБ | `697a1ef66dd2` |
-| [pfx&#95;anomaly&#95;8.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/pfx_anomaly_8.thm) | 138 Б | `1811671497ba` |
-| [pfx&#95;gradient.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/pfx_gradient.dds) | 22.0 КБ | `0a3135c64035` |
-| [pfx&#95;gradient.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/pfx_gradient.thm) | 138 Б | `4be852846eb4` |
-| [smoke&#95;burst&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/smoke_burst_02.dds) | 2.80 МБ | `c718d0f97c62` |
-| [water&#95;river&#95;a.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/wish_granter/water_river_a.dds) | 87.6 КБ | `2cfb896d2528` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>around.dds</code> | 5592656 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>0f1b395503f6795cc6416eb603e1925fea8fefcf7366ae122b0b427873483017</code> |
+| <code>cumulus_02.dds</code> | 1398352 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>18306458279c1e6e63f41d43c0aec563fdb6d6593abf3cd801a15a40ec3f2bd3</code> |
+| <code>distort_anomaly_01.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569</code> |
+| <code>dust_loop_02.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>e9149bdeed4395c05d4a07bfb8af7adedcaae45f2772507606ccbd202bb2b3e4</code> |
+| <code>electricblast3.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>44db32133a49387e2a3c2df0b451a031088662eafd7444d6031f86345be4b613</code> |
+| <code>smoke_burst_02.dds</code> | 2796368 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>c718d0f97c627b935b0eea3aae5bf6d0bad947c150e77a2356b76abb92c2e34a</code> |

@@ -1,0 +1,14 @@
+{
+  "reviewed": true,
+  "findings": [
+    "The first patch only recognized act completion and the final task of each act. Two read-only original save samples contain completed first-delivery flags and a tier-1 Hades profile. The exact v1 logic still selects supplies_1 for those samples; v2 selects supplies_2 with the actual installed xr_logic parser and native trade_manager.",
+    "Each chapter now unlocks its associated tier after any actually finished task in that chapter: 2/3/4. Higher chapters have priority. Active, ready and failed flags do not qualify. Existing full-act completion flags and end-task compatibility remain valid. No quests, rewards or info portions are replayed/altered.",
+    "World work is enabled only by actor_on_first_update and disabled on load/unload. That first-update callback resolves the one known story ID. The native NPC callback rejects all other sections and checks Hades at most once/second. There are no world scans or new actor_on_update callbacks.",
+    "The observer calls the existing WG updater directly, so ordinary trading and a replaced global manager update cannot bypass migration. The original currency/autoinject branches are preserved. If the trade profile/config is not ready, no stock or revision is changed and a later NPC tick retries.",
+    "Replenishment replaces inventory through the native routine, so the observer defers while the inventory UI is shown. It never invalidates an open cart. Existing dialogue refresh remains available before opening trade. Tests verify no timer/stock mutation for an open cart.",
+    "Revision 2 is a single scalar in the native serialized trade profile. It is written only after the intended stock was applied to the same profile. Repeated updates/dialogues and save/load do not restock again. Per-NPC throttling/diagnostic fields are transient scalar values only.",
+    "Diagnostic messages identify registration, applied refresh and status changes only; stable ticks do not log. The dominating actor/profile/INI guards cover static distant-line nil-safety warnings. All other static UI/currency warnings are inherited unchanged routines.",
+    "Only two existing WG resources change. Prices, item quantities/chances, optional RAK payloads, XML/localization, source encodings/newlines, engine files and user saves are preserved. The active MO2 profile is resolved from ModOrganizer.ini for deployment, not inferred from the older common helper.",
+    "Lua syntax and native-source integration tests pass. They include two original saved profiles, all nine completed-task flags, save/load, ordinary daily stock, no currency dialog, an overwritten global update, delayed profile initialization, open-cart safety and actor unload. Game was not launched; current user reproduction save was unavailable."
+  ]
+}

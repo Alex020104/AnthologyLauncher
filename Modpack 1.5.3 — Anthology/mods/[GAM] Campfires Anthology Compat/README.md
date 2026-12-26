@@ -1,16 +1,35 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# [FIX] Campfires Anthology Compat
 
-# &#91;GAM&#93; Campfires Anthology Compat
+Anomaly 1.5.3 / Anthology 2.1 / Modded Exes MT.
 
-**2.2.8** · Файлов с подпапками — 24 · 10.24 МБ
+Совместимый пак **Campfires Placeable** для Anthology: те же костры, без полной подмены `configs\models\dynamic_objects.ltx`.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [gamedata](./gamedata/) | 20 | 10.23 МБ |
+## Установка
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [BUILD&#95;INFO.txt](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Campfires%20Anthology%20Compat/BUILD_INFO.txt) | 198 Б | `6a7740972b48` |
-| [CHANGELOG.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Campfires%20Anthology%20Compat/CHANGELOG.md) | 4.3 КБ | `bf0d4e705a9a` |
-| [meta.ini](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Campfires%20Anthology%20Compat/meta.ini) | 619 Б | `1e02c561c38e` |
-| [README.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Campfires%20Anthology%20Compat/README.md) | 2.3 КБ | `6af2b62ba172` |
+1. **Выключить** оригинал `[GAM] Campfires_placeable_ANTHOLOGY_CreditsBVCX` (и любую старую копию Compat с `1_campfires_*.ltx` / полным `dynamic_objects.ltx`).
+2. Поставить этот мод отдельно — **не** входит в `[DBG] Kristiano Fixes ALL IN ONE`.
+3. В MO2: после Anthology и после `[GAM] The Anomalous Stash`, до `[QUE]`.
+4. Новая игра не обязательна.
+
+## Что внутри
+
+| Файл | Назначение |
+| --- | --- |
+| `mod_system_campfires_anthology_compat.ltx` | DLTX: `@[ph_campfiremod]` (создать, если нет) |
+| `items_campfire.ltx`, скрипты, меш, текстуры, звук, PPE, строки | механика костров как у апстрима |
+
+## Чего нет намеренно
+
+- Полной `dynamic_objects.ltx` (она вырезала `okr_a5_ph_pda` и соседние секции Anthology).
+- Замены `trader_autoinject.script` — сток костров уже через monkey-patch в `campfire_placeable.script`; подмена ломала `trader_on_restock` (barter / exo_loot). При активном Campfires-оригинале с вырезанным callback по-прежнему нужен `fix_trader_restock_callback` / BHS; этот пак ванильный `trader_autoinject` не трогает.
+
+## Проверка
+
+1. Старт / загрузка сейва без FATAL по `dynamic_objects`.
+2. Рубка дров топором → предмет костра → установка на ровной поверхности.
+3. Переход «Кордон»: PDA/ящики Okrest (`okr_a5_ph_*`) на месте, без `Cannot find item with section okr_a5_ph_pda`.
+4. В логе нет duplicate section на `ph_campfiremod`.
+
+## Кредиты
+
+Механика и ассеты — community-мод Campfires Placeable (ANTHOLOGY / CreditsBVCX). Совместимость с Anthology DLTX — этот пак.

@@ -1,0 +1,220 @@
+-- NPC Classes & Talents. Standalone Anomaly 1.5.3 / Modded Exes.
+local ready, installed
+local cache = {}
+local min, max, floor = math.min, math.max, math.floor
+
+local function entry_for(id, se)
+    if not ready or type(id) ~= "number" or id <= 0 or id == 65535 then return end
+    local entry = cache[id]
+    if entry and not se then return entry end
+    se = se or alife_object(id)
+    if not se then return end
+    local cls = se:clsid()
+    if not (IsStalker(nil, cls) or IsTrader(nil, cls)) then return end
+    local state = alife_storage_manager.get_se_obj_state(se, true)
+    if not state then return end
+    if not entry or entry.stats ~= state or entry.saved ~= state.ct_npc_profile
+        or entry.saved.owner ~= se:name() then
+        entry = {stats=state, id=id}
+        ct_npc_talents.attach(entry, se)
+        cache[id] = entry
+    end
+    return entry
+end
+
+function profile(id)
+    local e = entry_for(id)
+    if e then ct_npc_talents.refresh(e) end
+    return e
+end
+
+local function on_hit(npc, h, bone, flags)
+    if ready and npc then
+        ct_npc_talents.process(npc, entry_for(npc:id()), h, bone, flags, entry_for)
+    end
+end
+
+local function hit_other(target, h, bone, flags)
+    if ready then ct_npc_talents.process(target, nil, h, bone, flags, entry_for) end
+end
+
+local function hit_actor(h, bone, flags)
+    if not db or not db.actor then return end
+    hit_other(db.actor, h, bone, flags)
+end
+
+local function movement(npc)
+    if not ready or not npc then return end
+    local e = entry_for(npc:id())
+    if e and e.ct then ct_npc_talents.travel(e, npc, time_global()) end
+end
+
+local function item_cost(kind, item, trade, cost, ret)
+    local pct = trade and trade.ct_npc_pct
+    if not pct or pct <= 0 or not ret then return end
+    pct = ct_npc_compat.trade_percent(trade, pct)
+    if pct <= 0 then return end
+    local base = tonumber(ret.new_cost or cost)
+    if not base or base <= 0 then return end
+    if trade.mode == 1 then
+        ret.new_cost = max(1, floor(base * (1 - pct / 100) + 1e-7))
+    elseif trade.mode == 2 then
+        ret.new_cost = max(1, floor(base * (1 + pct / 100) + 1e-7))
+    end
+end
+
+-- The same profiles feed price previews, transferred stacks and payment.
+local function trade_bonus(e, mode)
+    if not e then return 0 end
+    return mode == 1 and e.ct.buy or e.ct.sell
+end
+
+local function set_prices(ui, e)
+    for _, container in pairs(ui.CC or {}) do
+        local trade = container.trade_profile
+        if trade then trade.ct_npc_pct = trade_bonus(e, trade.mode) end
+    end
+end
+
+local function wrap_deal(ui, method)
+    local original = ui[method]
+    if not original then return end
+    ui[method] = function(self, ...)
+        local id = self.npc_id
+        local before = db.actor and db.actor:money()
+        local result = original(self, ...)
+        if before and db.actor and before ~= db.actor:money() and self.npc_id == id then
+            local e = entry_for(id)
+            if e then
+                e.saved.deals = min(100000, (tonumber(e.saved.deals) or 0) + 1)
+                ct_npc_talents.refresh(e)
+                set_prices(self, e)
+                ct_npc_portraits.update_trade_tip(self, e)
+            end
+        end
+        return result
+    end
+end
+
+local function install_trade(ui)
+    local original = ui and ui.TMode_InitProfile
+    if not original then return end
+    ui.TMode_InitProfile = function(self, npc, ...)
+        local result = original(self, npc, ...)
+        local e = npc and profile(npc:id())
+        set_prices(self, e)
+        return result
+    end
+    wrap_deal(ui, "TMode_Buy")
+    wrap_deal(ui, "TMode_Sell")
+end
+
+local function install_ai_sales(manager, method)
+    local original = manager and manager[method]
+    if not original then return end
+    manager[method] = function(npc, ...)
+        local pct = npc and trade_bonus(profile(npc:id()), 2) or 0
+        if pct == 0 then return original(npc, ...) end
+        pct = ct_npc_compat.sale_percent(npc:id(), pct)
+        local before = npc:money()
+        local result = original(npc, ...)
+        -- Stock replenishment and upgrades have already been paid for.
+        local earned = npc:money() - before
+        local extra = floor(earned * pct / 100)
+        if extra > 0 then npc:give_money(extra) end
+        return result
+    end
+end
+
+local function install_weight(module)
+    local original = module and module.is_overweight
+    if not original then return end
+    module.is_overweight = function(npc, id, added)
+        local npc_id = npc and npc:id() or id
+        local e = entry_for(npc_id)
+        local extra = e and e.ct.weight or 0
+        if extra <= 0 then return original(npc, id, added) end
+        -- The companion branch weighs assigned gear, the looting branch all gear.
+        local over, weight, limit = original(npc, id)
+        if type(weight) ~= "number" or type(limit) ~= "number" then
+            if added then return original(npc, id, added) end
+            return over, weight, limit
+        end
+        limit = limit + extra
+        if added then return weight + added > limit end
+        return weight > limit, weight, limit
+    end
+end
+
+local function install_offline(sim)
+    local original = sim and sim.calculate_npc_power
+    if not original then return end
+    sim.calculate_npc_power = function(se, ...)
+        local power = original(se, ...)
+        if not ready or not se or not IsStalker(nil, se:clsid()) or power <= 0 then
+            return power
+        end
+        local e = entry_for(se.id, se)
+        -- Offline combat models squad strength, not individual projectiles.
+        if not e then return power end
+        ct_npc_talents.refresh(e)
+        local pct = (e.ct.offensive.level + e.ct.defensive.level - 2)*0.4
+        return power * (1 + ct_npc_compat.power_percent(se.id, pct)/100)
+    end
+end
+
+local function first_update()
+    cache, ready = {}, true
+    if not installed then
+        installed = true
+        install_trade(ui_inventory and ui_inventory.UIInventory)
+        install_ai_sales(axr_trade_manager, "npc_trade_buy_sell")
+        install_ai_sales(axr_trade_manager, "npc_tech_upgrade_sell")
+        install_weight(utils_item)
+        install_weight(axr_companions)
+        install_offline(sim_offline_combat)
+        ct_npc_portraits.install(profile)
+    end
+    printf("[CT NPC] Standalone progress ready, 6 classes, 4 trees, cap 16")
+end
+
+local function register(se, kind)
+    if ready and se and (kind == "se_stalker" or kind == "se_trader") then
+        cache[se.id] = nil
+        entry_for(se.id, se)
+    end
+end
+
+local function unregister(se)
+    if se and se.id then cache[se.id] = nil end
+end
+
+local function spawn(npc, se)
+    if ready and se then entry_for(se.id, se) end
+end
+
+local function reset()
+    ready, cache = false, {}
+    if installed then ct_npc_portraits.reset() end
+end
+
+function on_game_start()
+    if not ct_npc_talents.start() or not ct_npc_compat.connect() then return end
+    RegisterScriptCallback("load_state", reset)
+    RegisterScriptCallback("actor_on_net_destroy", reset)
+    RegisterScriptCallback("actor_on_first_update", first_update)
+    RegisterScriptCallback("server_entity_on_register", register)
+    RegisterScriptCallback("server_entity_on_unregister", unregister)
+    RegisterScriptCallback("npc_on_net_spawn", spawn)
+    RegisterScriptCallback("npc_on_net_destroy", function(npc)
+        if npc then cache[npc:id()] = nil end
+    end)
+    RegisterScriptCallback("npc_on_update", movement)
+    RegisterScriptCallback("npc_on_before_hit", on_hit)
+    RegisterScriptCallback("monster_on_before_hit", hit_other)
+    RegisterScriptCallback("actor_on_before_hit", hit_actor)
+    RegisterScriptCallback("on_get_item_cost", item_cost)
+    RegisterScriptCallback("actor_on_update", function()
+        if ready then ct_npc_portraits.update_hint() end
+    end)
+end

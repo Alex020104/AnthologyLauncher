@@ -1,10 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # shared
 
-**2.2.8** · Файлов с подпапками — 2 · 2.45 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [text.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/shared/text.dds) | 2.45 МБ | `fbc128cb834f` |
-| [text.ini](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/ui/faces/shared/text.ini) | 4.8 КБ | `cd964dbf22f7` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>text.dds</code> | 2446796 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>fbc128cb834fc8c589775b27d0bb7efe8e2617864a4cdf75b713f6084a79bdca</code> |

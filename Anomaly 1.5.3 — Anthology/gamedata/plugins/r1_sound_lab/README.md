@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# r1_sound_lab
 
-# r1&#95;sound&#95;lab
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 1.26 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [r1&#95;sound&#95;occlusion.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Anomaly%201.5.3%20%E2%80%94%20Anthology/gamedata/plugins/r1_sound_lab/r1_sound_occlusion.dll) | 1.26 МБ | `399b307314c6` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>r1_sound_occlusion.dll</code> | 1256448 | <code>game-db-024-c97620ffde3347a2.zip</code> | <code>399b307314c6d4270f9e5af81129f8e12aee34444cab1a0cddd8a5d470ed7492</code> |

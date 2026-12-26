@@ -1,0 +1,140 @@
+#include "common.h"
+#include "infrared.h"
+#include "thermal_coordinates.h"
+#include "dlss_contract.h"
+
+Texture2D s_scope;
+uniform float4 m_hud_params;
+uniform float4 shader_param_6; // x: enabled, y: NV generation, z: 1 color thermal / 2 monochrome thermal
+float4 eye_direction_lerp;
+float4 eye_position_lerp;
+float4 fakescope_params1; // power, inner blur, outer blur, brightness
+float4 fakescope_params2; // chroma abber, fog attack(aim), fog attack(move), fog max travel
+float4 fakescope_params3; // radius, relative fog radius, fog sharpness, scope sway amount
+
+float getparallax(float d)
+{
+	return clamp(1 - pow(1 / fakescope_params3.x * fakescope_params3.y * d, fakescope_params3.z), 0, 1);
+}
+
+
+
+float2 clampMagnitude(float2 v, float l)
+{
+	float len = length(v);
+	return len > 0.00001f ? v / len * min(len, l) : 0.0f;
+}
+
+float2 scope_aspect_correction(float2 tc)
+{
+	tc.x = (tc.x - 0.5f) * (screen_res.x / screen_res.y) + 0.5f;
+	return tc;
+}
+
+float3 apply_scope_nightvision(float3 image, float2 tc)
+{
+	float generation = shader_param_6.y;
+	float3 color = generation > 1.5f ? float3(0.12f, 1.0f, 0.32f) : float3(0.08f, 1.0f, 0.12f);
+	float gain = generation > 1.5f ? 2.35f : 1.85f;
+	float luminance = dot(image, LUMINANCE_VECTOR);
+	float noise = frac(sin(dot(tc, float2(12.9898f, 78.233f)) + timers.x * 17.0f) * 43758.5453f);
+	return color * (luminance * gain + noise * 0.025f);
+}
+
+float3 apply_scope_thermal(float2 tc, float monochrome)
+{
+    float2 thermal_size = thermal_position_size();
+    tc = clamp(dlss_raster_uv(tc), 0.5 / thermal_size, 1.0 - 0.5 / thermal_size);
+    float2 hpos = tc * thermal_size;
+	gbuffer_data gbd = gbuffer_load_data(tc, hpos, 0);
+	float3 thermal = infrared(gbd, hpos, tc);
+	if (monochrome > 0.5f)
+	{
+		float grey = dot(thermal, LUMINANCE_VECTOR);
+		thermal = grey.xxx;
+	}
+	return saturate(thermal);
+}
+
+float4 main(p_screen I,  float4 pos2d : SV_POSITION) : SV_Target
+{
+	if(m_hud_params.x > 0 && fakescope_params3.x > 0)
+	{
+		float3 image;
+		float2 corrected_texturecoords = scope_aspect_correction(I.tc0);
+		
+		// get velocity
+		float2 eye_velocity = clampMagnitude((mul(m_VP, eye_direction_lerp) * fakescope_params2.y) + (mul(m_VP, eye_position_lerp) * fakescope_params2.z), fakescope_params2.w);
+		
+		// parallax
+		float2 parallax_offset = float2(0.5f + eye_velocity.x, 0.5f - eye_velocity.y);
+		float distToParallax = distance(corrected_texturecoords, parallax_offset);
+		
+		// scope offset
+		float2 scope_center = float2(0.5f, 0.5f);
+		float distToCenter = distance(corrected_texturecoords, scope_center);
+		float2 scope_tc = saturate(I.tc0 * float2(1, 0.5625f));
+		float4 scope = s_scope.Sample(smp_nofilter, scope_tc);
+
+		// Prefer the DDS aperture so the procedural radius cannot leave a grey
+		// ring. Some legacy reticles have no usable alpha opening, so detect that
+		// case and retain the radial fallback instead of turning the scope black.
+		float2 scope_texel = float2(1.0f / screen_res.x, 0.5625f / screen_res.y) * 2.0f;
+		float aperture_alpha = scope.a;
+		aperture_alpha = min(aperture_alpha, s_scope.Sample(smp_nofilter, saturate(scope_tc + float2( scope_texel.x, 0.0f))).a);
+		aperture_alpha = min(aperture_alpha, s_scope.Sample(smp_nofilter, saturate(scope_tc + float2(-scope_texel.x, 0.0f))).a);
+		aperture_alpha = min(aperture_alpha, s_scope.Sample(smp_nofilter, saturate(scope_tc + float2(0.0f,  scope_texel.y))).a);
+		aperture_alpha = min(aperture_alpha, s_scope.Sample(smp_nofilter, saturate(scope_tc + float2(0.0f, -scope_texel.y))).a);
+
+		float2 aperture_probe = float2(0.5f, 0.28125f);
+		float center_alpha = s_scope.Sample(smp_nofilter, aperture_probe + float2( 0.06f,  0.0f)).a;
+		center_alpha = min(center_alpha, s_scope.Sample(smp_nofilter, aperture_probe + float2(-0.06f,  0.0f)).a);
+		center_alpha = min(center_alpha, s_scope.Sample(smp_nofilter, aperture_probe + float2( 0.0f,  0.04f)).a);
+		center_alpha = min(center_alpha, s_scope.Sample(smp_nofilter, aperture_probe + float2( 0.0f, -0.04f)).a);
+		float texture_has_aperture = 1.0f - step(0.5f, center_alpha);
+		float texture_inside = 1.0f - step(0.5f, aperture_alpha);
+		float radial_inside = step(distToCenter, fakescope_params3.x * 0.985f);
+		float lens_inside = lerp(radial_inside, texture_inside, texture_has_aperture);
+		
+		if(lens_inside > 0.5f && m_hud_params.x >= 1.0)
+		{
+			// Keep the zoom around the screen centre. The previous -0.5 offset
+			// sampled outside the scene and produced bright circular artefacts.
+			float2 scene_tc = saturate((I.tc0 - 0.5f) * fakescope_params1.x + 0.5f);
+			float3 half_res_blur = s_blur_2.Sample(smp_base, scene_tc).rgb;
+			
+			float2 chroma = float2(fakescope_params2.x * distToCenter, 0.0f);
+			image.r = s_image.Sample(smp_base, saturate(scene_tc - chroma)).r;
+			image.b = s_image.Sample(smp_base, saturate(scene_tc + chroma)).b;
+			image.g = s_image.Sample(smp_base, scene_tc).g;
+
+			image = lerp(image, half_res_blur, fakescope_params1.y);
+			
+			image.rgb *= getparallax(distToParallax);
+			if (shader_param_6.x > 0.5f)
+			{
+				if (shader_param_6.z > 0.5f)
+					image = apply_scope_thermal(scene_tc, step(1.5f, shader_param_6.z));
+				else
+					image = apply_scope_nightvision(image, scene_tc);
+			}
+		}
+		else
+		{	
+			image = s_image.Sample(smp_base, I.tc0).xyz;
+			float3 half_res_blur = s_blur_2.Sample(smp_base, I.tc0).rgb;
+			image = lerp(image, half_res_blur, m_hud_params.x * fakescope_params1.z) * (1 - (m_hud_params.x * (1 - fakescope_params1.w)));
+		}
+		
+		if(m_hud_params.x >= 1.0)
+		{
+			image = lerp(image, scope, scope.a);
+		}
+		
+		return float4(image, 1.0);
+	}
+	else
+	{
+		return float4(s_image.Sample(smp_base, I.tc0).xyz, 1.0);
+	}
+} 

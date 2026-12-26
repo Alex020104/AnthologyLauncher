@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wpn_usp45
 
-# wpn&#95;usp45
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 8.39 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wpn&#95;mk23.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/pistols/wpn_usp45/wpn_mk23.dds) | 2.80 МБ | `84b5dca201c2` |
-| [wpn&#95;mk23.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/pistols/wpn_usp45/wpn_mk23.thm) | 173 Б | `1d66dabce260` |
-| [wpn&#95;mk23&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/pistols/wpn_usp45/wpn_mk23_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [wpn&#95;mk23&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/pistols/wpn_usp45/wpn_mk23_bump.dds) | 5.59 МБ | `08018d69006b` |
-| [wpn&#95;mk23&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%5B3%5D%5BMAG%5D%5BR.A.K%20Weapon%20Pack%20Adaptation%20Global%20A.N.T.H.O.L.O.G.Y%20Mags%20Redux%28OBT%29%5D/gamedata/textures/wpn/pistols/wpn_usp45/wpn_mk23_bump.thm) | 138 Б | `32ab39a24d02` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wpn_mk23.dds</code> | 2796344 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>84b5dca201c2a81c5bf6c7fe8e4147c4c4c1d42f32311628275cef52ea65dd81</code> |
+| <code>wpn_mk23_bump.dds</code> | 5592560 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>08018d69006b93ef24bdc658408470bccdc5b72854e0896fbbdec2fa94257965</code> |

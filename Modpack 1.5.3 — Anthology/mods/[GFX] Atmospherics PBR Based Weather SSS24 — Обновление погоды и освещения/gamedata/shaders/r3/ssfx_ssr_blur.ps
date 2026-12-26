@@ -1,0 +1,70 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: SSR - Blur Phase
+ * @ Modified time: 2024-06-04 09:43
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+float4 ant25_position(float2 uv)
+{
+#ifdef USE_MSAA
+    uint w, h, count;
+    s_position.GetDimensions(w, h, count);
+    int2 px = clamp(int2(uv * float2(w, h)), 0, int2(w, h) - 1);
+    return s_position.Load(px, 0);
+#else
+    return s_position.Sample(smp_nofilter, uv);
+#endif
+}
+
+
+uniform float4 blur_params; // x: | y: | z: Buffer width | w: Buffer Height
+uniform float4 ssr_setup;   // x: SSR Resolution | y: Blur Intensity
+
+Texture2D ssr_image;
+Texture2D s_gloss_data;
+
+float4 main(p_screen I) : SV_Target
+{
+    float2 full_tc   = I.tc0 * ssr_setup.x;
+    float4 Pos       = ant25_position(full_tc);
+
+    if (Pos.z <= SKY_EPS)
+        return 0;
+
+    float4 base_image = ssr_image.SampleLevel(smp_nofilter, I.tc0, 0);
+
+    float blur_factor = saturate(ssr_setup.y);
+    if (blur_factor <= 0.01f)
+        return base_image;
+
+    float2 buffer_pixel_size = (1.0f / blur_params.zw) * lerp(0.5f, 2.0f, blur_factor);
+
+    float4 blur = base_image;
+    float  wsum = 1.0f;
+
+    float2 offset = 1.0f;
+    float  r      = 0.9f;
+    float  inv_dz = rcp(max(0.05f * Pos.z, 0.02f));
+
+    [unroll]
+    for (int i = 0; i < 12; i++)
+    {
+        r += 1.0f / r;
+        offset = mul(offset, pp_rotation_matrix);
+
+        float2 tap_uv = I.tc0 + (offset * (r - 1.0f) * buffer_pixel_size);
+        float4 test   = ssr_image.SampleLevel(smp_nofilter, tap_uv, 0);
+
+        float tap_z = ant25_position(tap_uv * ssr_setup.x).z;
+        float w     = exp2(-abs(tap_z - Pos.z) * inv_dz);
+
+        blur += test * w;
+        wsum += w;
+    }
+    blur /= max(wsum, 1e-4f);
+
+    return lerp(base_image, blur, blur_factor);
+}

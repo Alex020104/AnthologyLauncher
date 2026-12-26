@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # Backup
 
-**2.2.8** · Файлов с подпапками — 1 · 1.05 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;icon&#95;cmskit.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20CMS%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BF%D1%82%D0%B5%D1%87%D0%BA%D0%B8%20%D0%B4%D0%BB%D1%8F%20BHS/gamedata/textures/ui_eft/Backup/ui_icon_cmskit.dds) | 1.05 МБ | `48cfd6dbcbdc` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_icon_cmskit.dds</code> | 1048704 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>48cfd6dbcbdcc1218f5d5135f7bf228b5d3206f3d404fee7b4942e4abc470022</code> |

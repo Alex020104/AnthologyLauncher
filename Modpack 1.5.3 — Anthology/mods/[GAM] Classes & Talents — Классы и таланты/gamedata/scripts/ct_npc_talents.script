@@ -1,0 +1,459 @@
+-- Standalone [GAM] Classes & Talents for NPCs. Definitions are read-only.
+-- Never use the actor's current ranks, timers, class or active skill functions.
+local classes = {"sniper", "trooper", "jugger", "monster_hunter", "merc", "assassin"}
+local trees = {"offensive", "defensive", "endurance", "speech"}
+local floor, min, max = math.floor, math.min, math.max
+local plans, thresholds, source
+local CAP = 16
+
+-- Highest priority first. A locked node waits until all its requirements
+-- are satisfied. Each attack tree has two routes through the original tree.
+local attack = {
+    sniper = {
+        "carnage soft_spot sharpshooter steady experienced_sniper sniper_rifles assault_rifles_novice pistols",
+        "carnage nocturnal ambush convenience experienced_sniper sniper_rifles pistols assault_rifles_novice"
+    },
+    trooper = {
+        "veteran_rifleman reckless duelist experienced_rifleman assault_rifles submachine_guns shotguns_novice",
+        "reckless veteran_rifleman focus experienced_rifleman assault_rifles shotguns_novice submachine_guns"
+    },
+    jugger = {
+        "execution merciless heavy_guns_expert bounty_hunter machine_guns shotguns hunter",
+        "frightening fury heavy_guns_expert hunter shotguns machine_guns bounty_hunter"
+    },
+    monster_hunter = {
+        "ranger master_hunter beast_rivalry beast_anatomy expert_hunter trophies dog_hunter boar_hunter zombie_hunter",
+        "ranger master_hunter humanoid_rivalry humanoid_anatomy expert_hunter trophies zombie_hunter boar_hunter dog_hunter"
+    },
+    merc = {
+        "assault_rifles_expert light_guns_expert aim_torso arrogance head_hunter firearm_enthusiast combat_engineer",
+        "sniper_rifles_expert light_guns_expert aim_limbs arrogance head_hunter firearm_enthusiast combat_engineer"
+    },
+    assassin = {
+        "vile surprise_attack tactical backstab spot_weakness smg_novice handgun_novice knifeman",
+        "pragmatic saboteur undercover backstab spot_weakness handgun_novice smg_novice knifeman"
+    }
+}
+local defense = {
+    sniper = "technician nature_resistance aluminum_plates plastic_pads rad_resistant adaptive iron_stomach mild",
+    trooper = "last_stand enduring cautious armorer ceramic_plates isolated chem_resistant fireproof",
+    jugger = "robust bulky turmoil sturdy heavy_armor_expert steel_plates steel_pads sanity",
+    monster_hunter = "custom_fit beast_demeanor soft_armor stable_mind melee_defense clarity shoulder_pads careful",
+    merc = "reposition loose_fit disguise_master confusion grenadier mercenary_vest insensitive chem_reliant",
+    assassin = "elusive incognito vague covert subtle lurking quiet ordinary sneaky"
+}
+local endurance = "iron_spine belt_braces organizer hoarder swifty prudent hiker ease"
+local speech = "rally encouragement persuasion gregarious observant supplier preparation"
+
+local function allowed(def, ranks, spent)
+    if def.hinder and ranks[def.hinder] then return false end
+    for key, required in pairs(def.req) do
+        if (key == "all" and spent or ranks[key] or 0) < required then return false end
+    end
+    return true
+end
+
+-- Cache immutable builds by class, route and level. The save only needs
+-- the chosen class, route and XP. Opening a portrait never rolls a new talent.
+local function compile(defs, priority, weapons)
+    local order, ranks, learned, result = {}, {}, {}, {}
+    for key in priority:gmatch("%S+") do
+        local d = defs[key]
+        assert(d and type(d.max) == "number" and type(d.req) == "table", key)
+        if weapons then assert(type(d.wpns) == "table", key .. ".wpns") end
+        if key == "sturdy" or key == "reposition" then assert(type(d.duration) == "number", key) end
+        if key == "cautious" or key == "robust" then assert(type(d.cooldown) == "number", key) end
+        if key == "turmoil" then assert(type(d.radius) == "number", key) end
+        order[#order+1] = key
+    end
+    for lvl = 1, CAP do
+        local chosen
+        for _, name in ipairs(order) do
+            local d = defs[name]
+            if (ranks[name] or 0) < d.max and allowed(d, ranks, lvl-1) then
+                chosen = name
+                break
+            end
+        end
+        assert(chosen, "incomplete route at " .. lvl .. " for " .. order[1])
+        if not ranks[chosen] then learned[#learned+1] = chosen end
+        ranks[chosen] = (ranks[chosen] or 0) + 1
+        local build = {level=lvl, last=chosen, nodes={}, ranks={}}
+        for _, name in ipairs(learned) do
+            local node = {name=name, rank=ranks[name], def=defs[name]}
+            build.nodes[#build.nodes+1] = node
+            build.ranks[name] = node.rank
+        end
+        result[lvl] = build
+    end
+    return result
+end
+
+local function prepare(defs, costs)
+    local t, result = {0}, {}
+    for i = 2, CAP do
+        assert(type(costs[i]) == "number" and costs[i] > 0, "missing XP threshold")
+        t[i] = t[i-1] + costs[i]
+    end
+    for _, key in ipairs(classes) do
+        local guard = compile(defs.defensive[key], defense[key])
+        local carry = compile(defs.endurance[key], endurance)
+        local deals = compile(defs.speech[key], speech)
+        result[key] = {}
+        for i = 1, 2 do
+            result[key][i] = {
+                offensive=compile(defs.offensive[key], attack[key][i], true),
+                defensive=guard, endurance=carry, speech=deals
+            }
+        end
+    end
+    return result, t
+end
+
+function start()
+    plans, thresholds, source = nil, nil, nil
+    -- axr_main discovers all modules before the startup callbacks run.
+    local ct, xp = rawget(_G, "talents_functions"), rawget(_G, "talents_leveling")
+    if not (ct and xp) then
+        printf("[CT NPC] Classes & Talents not loaded, NPC classes disabled")
+        return false
+    end
+    local ok, builds, costs = pcall(prepare, ct.talents_table, xp.typ_levels)
+    if not ok then
+        printf("! [CT NPC] Classes & Talents definitions incompatible, NPC classes disabled: %s", tostring(builds))
+        return false
+    end
+    plans, thresholds, source = builds, costs, ct
+    return true
+end
+
+local function count(n)
+    return max(0, floor(tonumber(n) or 0))
+end
+
+local function select_level(c, tree, total)
+    local lvl = 1
+    while lvl < CAP and total >= thresholds[lvl+1] do lvl = lvl + 1 end
+    c[tree] = c.plan[tree][lvl]
+    c.xp[tree] = lvl == CAP and 0 or total - thresholds[lvl]
+end
+
+local function value(build, name, key)
+    local rank = build.ranks[name]
+    if not rank then return 0 end
+    for _, node in ipairs(build.nodes) do
+        if node.name == name then
+            local list = node.def[key]
+            return list and list[rank] or 0
+        end
+    end
+    return 0
+end
+
+local function economy(c)
+    local carry, deals = c.endurance, c.speech
+    -- AI has no player stamina bar or editable belt. Give these talents a
+    -- bounded carrying allowance without changing any item in the world.
+    c.weight = value(carry,"hiker","weight") / 20 + value(carry,"prudent","weight") / 20
+        + value(carry,"hoarder","weight") + value(carry,"belt_braces","weight") / 20
+        + (value(carry,"ease","speed") + value(carry,"swifty","speed")) / 4
+        + (carry.ranks.organizer or 0) + value(carry,"iron_spine","weight") * 10
+    c.buy = -(value(deals,"preparation","buy") + value(deals,"observant","buy")
+        + value(deals,"gregarious","buy"))
+    c.sell = value(deals,"supplier","sell") + value(deals,"persuasion","sell")
+    c.encourage = value(deals,"encouragement","damage")
+    c.rally = value(deals,"rally","crit")
+end
+
+function refresh(e)
+    local c = e.ct
+    if not c then return end
+    local s, stats = c.saved, e.stats
+    local people, beasts = count(stats.killed_stalkers), count(stats.killed_monsters)
+    local trades = count(stats.items_sold) * 60 + count(e.saved.deals) * 180
+    if not c.dirty and c.people == people and c.beasts == beasts and c.trades == trades then return end
+    c.people, c.beasts, c.trades, c.dirty = people, beasts, trades, false
+    c.summary = nil
+    local start = e.saved.start
+    select_level(c, "offensive", thresholds[start] + s.attack + people*300 + beasts*180)
+    select_level(c, "defensive", thresholds[1 + floor((start-1)*0.75)] + s.guard)
+    local carry, deals = c.endurance, c.speech
+    select_level(c, "endurance", thresholds[1 + floor((start-1)*0.5)] + s.travel)
+    select_level(c, "speech", trades)
+    if carry ~= c.endurance or deals ~= c.speech then economy(c) end
+end
+
+local starts = {
+    novice = {1,1}, trainee = {1,2}, experienced = {2,3}, professional = {3,4},
+    veteran = {4,5}, expert = {5,6}, master = {6,8}, legend = {8,10}
+}
+
+local function valid(s, owner)
+    return type(s) == "table" and s.owner == owner and plans[s.class]
+        and (s.route == 1 or s.route == 2)
+end
+
+function attach(e, se)
+    local owner, id = se:name(), se.id
+    local s = e.stats.ct_npc_profile
+    if not s then s = ct_npc_compat.import(e.stats, owner) end
+    if not valid(s, owner) then
+        local seed = id * 109 + 73
+        for i = #owner, 1, -1 do seed = (seed * 257 + owner:byte(i)) % 2147483647 end
+        seed = (seed * 48271) % 2147483647
+        s = {owner=owner, class=classes[seed % #classes + 1], route=1 + floor(seed/11) % 2}
+    end
+    if count(s.start) < 1 or count(s.start) > 10 then
+        local rank = se.rank and ranks.get_se_obj_rank_name(se) or "novice"
+        local band = starts[rank] or starts.novice
+        s.start = band[1] + (id*31 + #owner) % (band[2]-band[1]+1)
+    end
+    s.start, s.deals = count(s.start), min(100000, count(s.deals))
+    for _, key in ipairs({"attack","guard","travel"}) do s[key] = min(thresholds[CAP], count(s[key])) end
+    e.stats.ct_npc_profile, e.saved = s, s
+    e.ct = {saved=s, class=s.class, plan=plans[s.class][s.route], xp={}}
+    refresh(e)
+end
+
+local function gain(c, key, amount)
+    local s = c.saved
+    s[key] = min(thresholds[CAP], s[key] + amount)
+    c.dirty = true
+end
+
+function travel(e, npc, now)
+    local c = e.ct
+    if not c or c.endurance.level == CAP then return end
+    if c.tick and now >= c.tick and now - c.tick < 2500 then return end
+    if not npc:alive() then return end
+    local p, prev = npc:position(), c.tick
+    local x, y, z = p.x, p.y, p.z
+    if prev and now > prev and now-prev <= 8000 then
+        local d = math.sqrt((x-c.x)^2 + (y-c.y)^2 + (z-c.z)^2)
+        if d >= 1 and d <= min(60, (now-prev)*0.012) then
+            local kg = npc:get_total_weight() or 0
+            gain(c, "travel", floor(d * (2 + min(1, max(0, kg)/30))))
+            refresh(e)
+        end
+    end
+    c.tick, c.x, c.y, c.z = now, x, y, z
+end
+
+local kinds = {}
+local function weapon_kind(shooter, h)
+    if h.type == hit.explosion then return "w_explosive" end
+    local id = h.weapon_id
+    local w = id and id > 0 and id < 65535 and level and level.object_by_id(id)
+    if not w and h.type == hit.fire_wound then w = shooter:active_item() end
+    if not w then return end
+    local sec = w:section()
+    if not kinds[sec] then
+        kinds[sec] = source.is_mg_type and source.is_mg_type(sec) and "w_machine_gun"
+            or ini_sys:r_string_ex(sec, "kind")
+    end
+    local kind = kinds[sec]
+    if kind and kind:sub(1,2) == "w_" then return kind end
+end
+
+local function supports(weapons, kind)
+    for i = 1, #weapons do
+        if weapons[i] == kind or weapons[i] == "all" then return true end
+    end
+    return false
+end
+
+local function behind(shooter, target)
+    local a, b, d = shooter:position(), target:position(), target:direction()
+    return (a.x-b.x)*d.x + (a.z-b.z)*d.z < 0
+end
+
+local torso = {bip01_l_clavicle=true, bip01_r_clavicle=true, bip01_spine2=true,
+    bip01_spine1=true, bip01_spine=true, bip01_pelvis=true}
+local mutant = {
+    dog_hunter={dog=true, pseudodog=true, cat=true},
+    boar_hunter={boar=true, flesh=true, SM_LURKER=true},
+    zombie_hunter={zombie=true, fracture=true, snork=true},
+    expert_hunter={bloodsucker=true, burer=true, SM_PSYSUCKER=true,
+        SM_POLTER_G=true, SM_PYRO_G=true, SM_PSEUDO_G=true},
+    master_hunter={chimera=true, controller=true, giant=true}
+}
+local rank_num = {novice=1, trainee=2, experienced=3, professional=4,
+    veteran=5, expert=6, master=7, legend=8}
+
+-- Only evaluate a conditional talent for a compatible weapon. The original
+-- player functions read db.actor even when their first argument is an NPC.
+local function factor(key, c, shooter, target, bone, beast, family, species, now)
+    if mutant[key] then return mutant[key][species] and 1 or 0 end
+    if key == "hunter" then return beast and 1 or 0 end
+    if key == "bounty_hunter" then return beast and 0 or 1 end
+    if key == "trophies" then return beast and min(10, c.beasts) or 0 end
+    if key == "beast_anatomy" or key == "beast_rivalry" then return family == "beast" and 1 or 0 end
+    if key == "humanoid_anatomy" or key == "humanoid_rivalry" then return family == "hum" and 1 or 0 end
+    if key == "ranger" then return beast and 1 or 0 end
+    if key == "head_hunter" then return beast and 0 or min(10, c.people) end
+    if key == "arrogance" then
+        if beast then return 0 end
+        local a, b = ranks.get_obj_rank_name(shooter), ranks.get_obj_rank_name(target)
+        return max(0, (rank_num[a] or 1) - (rank_num[b] or 1))
+    end
+    if key == "aim_torso" or key == "aim_limbs" then
+        if beast or not bone or bone < 0 or bone == 65535 then return 0 end
+        local name = target:bone_name(bone)
+        if not name then return 0 end
+        return (key == "aim_torso") == (torso[name] == true) and 1 or 0
+    end
+    if key == "vile" or key == "soft_spot" or key == "backstab"
+        or key == "undercover" or key == "surprise_attack" or key == "ambush" then
+        return behind(shooter, target) and 1 or 0
+    end
+    if key == "spot_weakness" then return c.last_target == target:id() and now - c.last_shot < 3000 and 1 or 0 end
+    if key == "nocturnal" then
+        local hour = level and level.get_time_hours() or 12
+        return (hour < 6 or hour >= 18) and 1 or 0
+    end
+    if key == "steady" or key == "convenience" or key == "sharpshooter"
+        or key == "frightening" or key == "saboteur" or key == "duelist" or key == "tactical" then
+        local dist = shooter:position():distance_to(target:position())
+        if key == "sharpshooter" then return min(200, dist) end
+        if key == "steady" then return dist >= 40 and 1 or 0 end
+        if key == "convenience" then return dist >= 60 and 1 or 0 end
+        if key == "frightening" then return dist <= 75 and 1 or 0 end
+        if key == "saboteur" then return max(0, 1-dist/150) end
+        return dist <= 30 and 1 or 0
+    end
+    if key == "focus" then return max(0, shooter.health)*100 end
+    if key == "reckless" then return max(0, 1-shooter.health)*100 end
+    if key == "fury" then return c.last_hit and now-c.last_hit < 20000 and 1 or 0 end
+    if key == "merciless" then return target.health < shooter.health and 1 or 0 end
+    if key == "execution" then return target.health < 0.4 and 1 or 0 end
+    return 1
+end
+
+local function classify(obj)
+    if not source.check_mutant_type then return end
+    return source.check_mutant_type(obj, true), source.check_mutant_type(obj)
+end
+
+local function damage(c, shooter, target, h, bone, now)
+    local kind = weapon_kind(shooter, h)
+    if not kind then return 1 end
+    local beast = IsMonster(target)
+    local family, species
+    if c.class == "monster_hunter" and beast then family, species = classify(target) end
+    local dmg, crit, extra = c.encourage, c.rally, 0
+    for _, node in ipairs(c.offensive.nodes) do
+        local d, r = node.def, node.rank
+        if supports(d.wpns, kind) then
+            local f = factor(node.name, c, shooter, target, bone, beast, family, species, now)
+            if d.damage then dmg = dmg + d.damage[r]*f end
+            if d.crit then crit = crit + d.crit[r]*f end
+            if d.crit_damage then extra = extra + d.crit_damage[r]*f end
+        end
+    end
+    c.last_shot, c.last_target = now, target:id()
+    local mult = 1 + min(35, dmg) / 100
+    if crit > 0 and math.random()*100 < min(25, crit) then
+        mult = mult * (1.5 + min(50, extra)/100)
+    end
+    return min(2, mult)
+end
+
+local function damage_type(t)
+    if t == hit.fire_wound then return "bal" end
+    if t == hit.explosion then return "expl" end
+    if t == hit.wound then return "rup" end
+    if t == hit.strike then return "strike" end
+    if t == hit.burn then return "burn" end
+    if t == hit.chemical_burn then return "chem" end
+    if t == hit.shock then return "shock" end
+    if t == hit.radiation then return "radi" end
+    if t == hit.telepatic then return "psi" end
+end
+
+local function protection(c, npc, enemy, kind, now)
+    local pct = 0
+    local physical = kind == "bal" or kind == "expl" or kind == "rup" or kind == "strike"
+    local opening = not c.last_hit or now-c.last_hit >= 5000
+    local beast = enemy and IsMonster(enemy)
+    for _, node in ipairs(c.defensive.nodes) do
+        local k, d, r = node.name, node.def, node.rank
+        local v = d[kind] and d[kind][r] or 0
+        if k == "last_stand" and npc.health >= 0.35 then v = 0
+        elseif k == "mild" and kind == "strike" then v = 10
+        elseif k == "melee_defense" and not beast then v = 0
+        elseif k == "beast_demeanor" and (not beast or classify(enemy) ~= "beast") then v = 0
+        elseif k == "sturdy" and (not c.last_hit or now-c.last_hit > d.duration*1000) then v = 0
+        elseif k == "turmoil" and (not enemy or npc:position():distance_to(enemy:position()) > d.radius) then v = 0
+        elseif k == "cautious" and v > 0 and now >= (c.caution or 0) then
+            v, c.caution = v*2, now+d.cooldown*1000
+        elseif k == "robust" and v > 0 then
+            if now < (c.robust or 0) then v = 0 else c.robust = now+d.cooldown*1000 end
+        elseif k == "grenadier" and kind ~= "expl" then v = 0
+        elseif k == "confusion" and (beast or not opening) then v = 0
+        elseif k == "reposition" and (not c.last_shot or now-c.last_shot > d.duration*1000) then v = 0
+        elseif (k == "covert" or k == "incognito") and not opening then v = 0 end
+        -- Stealth and disguise soften the opening hit, without changing
+        -- relations, AI perception or the actor's disguise state.
+        if opening and physical then
+            if d.stealth then v = v + d.stealth[r]/2 end
+            if d.disguise then v = v + d.disguise[r]/5 end
+        end
+        pct = pct + v
+    end
+    c.last_hit = now
+    return 1 - min(40, pct)/100
+end
+
+-- Called once for the target type. Attack and defence use the pre-hit build,
+-- then earn experience. Do not feed damage back into the engine recursively.
+function process(target, victim, h, bone, flags, lookup)
+    if not plans or not target or not h or not h.power or h.power <= 0 or h.power > 99
+        or (flags and flags.ret_value == false) or not target:alive() then return end
+    local kind = damage_type(h.type)
+    if not kind then return end
+    local shooter, now, raw = h.draftsman, time_global(), h.power
+    if shooter and shooter:id() ~= 0 and shooter:id() ~= target:id() and IsStalker(shooter)
+        and shooter:alive() and (kind == "bal" or kind == "expl" or kind == "rup" or kind == "strike") then
+        local a = lookup(shooter:id())
+        if a and a.ct then
+            h.power = raw * damage(a.ct, shooter, target, h, bone, now)
+            if a.ct.offensive.level < CAP then
+                gain(a.ct, "attack", min(200, 20 + floor(raw*180)))
+                refresh(a)
+            end
+        end
+    end
+    if victim and victim.ct then
+        local c = victim.ct
+        h.power = h.power * protection(c, target, shooter, kind, now)
+        if c.defensive.level < CAP then
+            gain(c, "guard", min(600, floor(raw*650 + 0.5)))
+            refresh(victim)
+        end
+    end
+end
+
+function description(c, full)
+    if not full and c.summary then return c.summary end
+    local tr = game.translate_string
+    local lines = {"%c[255,245,206,142]" .. tr("pick_class_" .. c.class .. "_title") .. "%c[default]"}
+    for _, tree in ipairs(trees) do
+        local b = c[tree]
+        local text = tr("tree_" .. tree) .. " " .. b.level .. "/" .. CAP
+        if b.level < CAP then
+            text = text .. "  %c[255,162,183,142]" .. c.xp[tree] .. "/" ..
+                (thresholds[b.level+1] - thresholds[b.level]) .. "%c[default]"
+        end
+        lines[#lines+1] = text
+        local talents = {}
+        for _, node in ipairs(b.nodes) do
+            if full or node.name == b.last then
+                talents[#talents+1] = tr(node.name .. "_name") .. " " .. node.rank .. "/" .. node.def.max
+            end
+        end
+        lines[#lines+1] = "%c[255,184,184,184]  " .. table.concat(talents, ", ") .. "%c[default]"
+    end
+    local text = table.concat(lines, [[ \n ]])
+    if not full then c.summary = text end
+    return text
+end

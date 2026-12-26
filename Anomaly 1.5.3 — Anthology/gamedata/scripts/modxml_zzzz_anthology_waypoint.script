@@ -1,0 +1,28 @@
+-- Native object waypoints also run in single-player, where the co-op XML archive is absent.
+local targets={
+    [ [[ui\map_spots.xml]] ]=true,
+    [ [[ui\map_spots_16.xml]] ]=true,
+    [ [[ui\map_spots_21.xml]] ]=true,
+}
+local definition=[==[
+<xrr_waypoint_location hint="disable_hint">
+		<level_map spot="xrr_waypoint_level_spot" pointer="quest_pointer" />
+		<mini_map spot="xrr_waypoint_mini_spot" pointer="quest_pointer" />
+	</xrr_waypoint_location>
+	
+<xrr_waypoint_level_spot width="29" height="29" stretch="1" alignment="c" location_level="0" light_anim="ui_slow_blinking_alpha" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
+		<texture>ui_pda2_stask_last_02</texture>
+	</xrr_waypoint_level_spot>
+	
+<xrr_waypoint_mini_spot width="20" height="20" stretch="1" alignment="c" location_level="0" light_anim="ui_slow_blinking_alpha" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
+		<texture>ui_mmap_stask_last_02</texture>
+	</xrr_waypoint_mini_spot>
+
+]==]
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(name, xml)
+        if targets[name] and #xml:query("xrr_waypoint_location")==0 then
+            xml:insertFromXMLString(definition)
+        end
+    end)
+end

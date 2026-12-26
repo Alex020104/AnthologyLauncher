@@ -1,0 +1,74 @@
+local gt=game.translate_string
+
+function build(ui)
+    local xml=ui.exchange_xml
+    local parent=ui.pda_t[9].mid_cont
+    xml:InitTextWnd("title",parent);xml:InitTextWnd("hint",parent)
+    xml:InitStatic("details",parent)
+    ui.fx_selected=xml:InitTextWnd("selected",parent)
+    ui.fx_rate=xml:InitTextWnd("rate",parent)
+    ui.fx_quantity_label=xml:InitTextWnd("quantity_label",parent)
+    ui.fx_quantity=xml:InitEditBox("quantity",parent)
+    ui.fx_quantity:SetText("100")
+    ui.fx_total=xml:InitTextWnd("total",parent)
+    ui.fx_buy=xml:Init3tButton("buy",parent)
+    ui.fx_status=xml:InitTextWnd("status",parent)
+    ui:Register(ui.fx_buy,"pda_fx_buy")
+    ui:AddCallback("pda_fx_buy",ui_events.BUTTON_CLICKED,buy,ui)
+    ui.fx_cards={}
+    for i,note in ipairs(pda_inter_exchange.options()) do
+        local card={section=note.section}
+        ui.fx_cards[i]=card
+        card.cont=xml:InitStatic("card",parent)
+        card.cont:SetWndPos(vector2():set((i-1)*180,78))
+        card.name=xml:InitTextWnd("card:name",card.cont)
+        card.name:SetText(note.currency)
+        card.icon=xml:InitStatic("card:icon",card.cont)
+        if ini_sys:section_exist(note.section) then utils_xml.set_icon(note.section,nil,card.icon,card.icon) end
+        card.price=xml:InitTextWnd("card:price",card.cont)
+        card.btn=xml:Init3tButton("card:select",card.cont)
+        card.mark=xml:InitStatic("card:mark",card.cont)
+        local id="pda_fx_select_"..i
+        ui:Register(card.btn,id)
+        ui:AddCallback(id,ui_events.BUTTON_CLICKED,function(owner)
+            owner.fx_section=card.section;owner.fx_status:SetText("");refresh(owner)
+        end,ui)
+    end
+    ui.fx_section=pda_inter_exchange.options()[1].section
+end
+
+function refresh(ui)
+    local actor=db and db.actor
+    local money=actor and actor:money() or 0
+    local raw=ui.fx_quantity:GetText()
+    ui.fx_last_input=raw;ui.fx_last_money=money
+    ui.fx_quantity_label:SetText(string.format(gt("pda_fx_quantity"),pda_inter_exchange.limit()))
+    for _,card in ipairs(ui.fx_cards) do
+        local plan=pda_inter_exchange.quote(card.section,1)
+        card.price:SetText(plan and string.format("%.2f RU",plan.rate) or gt("pda_fx_unavailable"))
+        card.btn:Enable(plan~=nil);card.mark:Show(card.section==ui.fx_section)
+    end
+    local unit=pda_inter_exchange.quote(ui.fx_section,1)
+    ui.fx_selected:SetText(unit and unit.currency or "")
+    ui.fx_rate:SetText(unit and string.format(gt("pda_fx_rate"),unit.base_rate,unit.rate) or "")
+    local plan,reason=pda_inter_exchange.quote(ui.fx_section,raw)
+    ui.fx_total:SetText(plan and string.format(gt("pda_fx_total"),plan.amount,plan.currency,plan.total) or gt(reason))
+    ui.fx_buy:Enable(actor~=nil and plan~=nil and money>=plan.total)
+    if plan and money<plan.total then ui.fx_status:SetText(gt("pda_market_no_money")) end
+end
+
+function buy(ui)
+    local ok,result=pda_inter_exchange.buy(ui.fx_section,ui.fx_quantity:GetText())
+    refresh(ui);ui:UpdMoneyText()
+    ui.fx_status:SetText(ok and string.format(gt("pda_fx_received"),result.amount,result.currency) or gt(result))
+end
+
+function update(ui)
+    if ui.cur_tree~=9 or not ui.fx_quantity then return end
+    if time_global()<(ui.fx_next_update or 0) then return end
+    ui.fx_next_update=time_global()+200
+    local money=db and db.actor and db.actor:money() or 0
+    if ui.fx_last_input~=ui.fx_quantity:GetText() or ui.fx_last_money~=money then
+        ui.fx_status:SetText("");refresh(ui)
+    end
+end

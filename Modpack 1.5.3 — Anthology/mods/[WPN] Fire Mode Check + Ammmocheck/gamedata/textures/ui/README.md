@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 1 · 2.10 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [indicators.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BWPN%5D%20Fire%20Mode%20Check%20%2B%20Ammmocheck/gamedata/textures/ui/indicators.dds) | 2.10 МБ | `b8bae2c51b9b` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>indicators.dds</code> | 2097280 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>b8bae2c51b9b7be5b7401f10c9be5157286147303af0919963c0903a40e4082d</code> |

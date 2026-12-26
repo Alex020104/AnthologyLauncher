@@ -1,0 +1,32 @@
+-- Fixed gadget shop prices (user-tuned 2026-10-02).
+
+local FIXED = {
+    trading_computer   = 60000,  -- notebook OK
+    artifact_harvester = 60000,
+    alarm_system       = 15000,
+    alarm_system_pda   = 30000,
+    pistol_turret      = 75000,
+
+    -- other placeables ~5k
+    pegboard           = 5000,
+    pegboard_pistol    = 5000,
+    headgear_display   = 5000,
+    turret_table       = 5000,
+}
+
+function csp_gadget_on_get_item_cost(kind, obj, profile, calculated_cost, ret)
+    pcall(function()
+        if not obj or not ret then return end
+        local sec = obj:section()
+        local price = sec and FIXED[sec]
+        if not price then return end
+        ret.new_cost = price
+    end)
+end
+
+function on_game_start()
+    pcall(RegisterScriptCallback, "on_get_item_cost", csp_gadget_on_get_item_cost)
+    if log then
+        pcall(log, "[camp_specialists] gadget prices user-tuned")
+    end
+end

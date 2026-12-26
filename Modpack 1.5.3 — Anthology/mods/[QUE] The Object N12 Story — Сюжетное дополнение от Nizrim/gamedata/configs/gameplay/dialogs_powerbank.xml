@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+
+<!-- POWERBANK DIALOGS WITH FULL VOICEOVER -->
+
+<game_dialogs>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 1А: Сидорович — Первичный стартовый диалог                       -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sidor_start_dialog">
+        <priority>-10</priority>
+        <has_info>pb_sms_sent</has_info>
+        <dont_has_info>pb_sidor_refused</dont_has_info>
+        <dont_has_info>pb_quest_start</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sid_start_0</text>
+                <action>powerbank_quest.say_sid_start_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sid_start_1</text>
+                <action>powerbank_quest.say_sid_start_1</action>
+                <next>2</next>
+                <next>3</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sid_start_2</text>
+                <action>powerbank_quest.say_sid_start_2</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sid_start_3</text>
+                <action>powerbank_quest.say_sid_start_3</action>
+                <next>5</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sid_start_4</text>
+                <give_info>pb_quest_start</give_info>
+                <action>powerbank_quest.say_sid_start_4</action>
+                <action>powerbank_quest.on_accept_start_quest</action>
+            </phrase>
+            <phrase id="5">
+                <text>pb_sid_start_5</text>
+                <give_info>pb_sidor_refused</give_info>
+                <action>powerbank_quest.say_sid_start_5</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 1Б: Сидорович — Возвращение после отказа                         -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sidor_return_dialog">
+        <priority>-10</priority>
+        <has_info>pb_sidor_refused</has_info>
+        <dont_has_info>pb_quest_start</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sid_return_0</text>
+                <action>powerbank_quest.say_sid_return_0</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sid_start_4</text>
+                <give_info>pb_quest_start</give_info>
+                <action>powerbank_quest.say_sid_start_4</action>
+                <action>powerbank_quest.on_accept_start_quest</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 3: Сидорович — Передача добытого военного кофра                  -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sidor_deliver_case_dialog">
+        <priority>-10</priority>
+        <has_info>pb_case_found</has_info>
+        <dont_has_info>pb_case_delivered</dont_has_info>
+        <precondition>powerbank_quest.has_military_case</precondition>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sid_deliver_0</text>
+                <action>powerbank_quest.say_sid_deliver_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sid_deliver_1</text>
+                <give_info>pb_case_delivered</give_info>
+                <action>powerbank_quest.say_sid_deliver_1</action>
+                <action>powerbank_quest.on_deliver_military_case</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 5 и 6: Сидорович — Осмотр зарядника и главная развилка           -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sidor_branch_dialog">
+        <priority>-10</priority>
+        <has_info>pb_case_opened</has_info>
+        <dont_has_info>pb_branch_sidor</dont_has_info>
+        <dont_has_info>pb_branch_science</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sid_inspect_0</text>
+                <action>powerbank_quest.say_sid_inspect_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sid_inspect_1</text>
+                <action>powerbank_quest.say_sid_inspect_1</action>
+                <next>2</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sid_inspect_2</text>
+                <action>powerbank_quest.say_sid_inspect_2</action>
+                <next>3</next>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sid_inspect_3</text>
+                <action>powerbank_quest.say_sid_inspect_3</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sid_inspect_4</text>
+                <action>powerbank_quest.say_sid_inspect_4</action>
+                <next>5</next>
+            </phrase>
+            <phrase id="5">
+                <text>pb_sid_options_5</text>
+                <action>powerbank_quest.say_sid_options_5</action>
+                <next>6</next>
+                <next>7</next>
+            </phrase>
+            <phrase id="6">
+                <text>pb_sid_branch_a_6</text>
+                <give_info>pb_branch_sidor</give_info>
+                <action>powerbank_quest.say_sid_branch_a_6</action>
+                <action>powerbank_quest.on_choose_sidor_branch</action>
+            </phrase>
+            <phrase id="7">
+                <text>pb_sid_branch_b_7</text>
+                <give_info>pb_branch_science</give_info>
+                <action>powerbank_quest.say_sid_branch_b_7</action>
+                <action>powerbank_quest.on_choose_science_branch</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 8А: Сидорович — Выкуп разблокированного блока 10k (Ветка А)      -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sidor_buy_charger_dialog">
+        <priority>-10</priority>
+        <has_info>pb_courier_returned</has_info>
+        <dont_has_info>pb_quest_complete</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sid_buy_0</text>
+                <action>powerbank_quest.say_sid_buy_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sid_buy_1</text>
+                <action>powerbank_quest.say_sid_buy_1</action>
+                <next>2</next>
+                <next>3</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sid_buy_yes_2</text>
+                <precondition>powerbank_quest.has_30k_money</precondition>
+                <give_info>pb_quest_complete</give_info>
+                <action>powerbank_quest.say_sid_buy_yes_2</action>
+                <action>powerbank_quest.on_buy_charger_from_sidor</action>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sid_buy_no_3</text>
+                <precondition>powerbank_quest.no_30k_money</precondition>
+                <action>powerbank_quest.say_sid_buy_no_3</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sid_buy_no_4</text>
+                <action>powerbank_quest.say_sid_buy_no_4</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 7Б-1: Сахаров — Первичная разблокировка 10 000 mAh (Ветка Б)     -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sakh_unlock_10k_dialog">
+        <priority>-10</priority>
+        <has_info>pb_branch_science</has_info>
+        <dont_has_info>pb_sci_no_money</dont_has_info>
+        <dont_has_info>pb_10k_done</dont_has_info>
+        <precondition>powerbank_quest.has_locked_10k</precondition>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sakh_10k_0</text>
+                <action>powerbank_quest.say_sakh_10k_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sakh_10k_1</text>
+                <action>powerbank_quest.say_sakh_10k_1</action>
+                <next>2</next>
+                <next>3</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sakh_10k_pay_2</text>
+                <precondition>powerbank_quest.has_10k_money</precondition>
+                <action>powerbank_quest.say_sakh_10k_pay_2</action>
+                <next>5</next>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sakh_10k_nomoney_3</text>
+                <precondition>powerbank_quest.no_10k_money</precondition>
+                <action>powerbank_quest.say_sakh_10k_nomoney_3</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sakh_10k_nomoney_4</text>
+                <give_info>pb_sci_no_money</give_info>
+                <action>powerbank_quest.say_sakh_10k_nomoney_4</action>
+            </phrase>
+            <phrase id="5">
+                <text>pb_sakh_10k_unlock_5</text>
+                <give_info>pb_10k_done</give_info>
+                <action>powerbank_quest.say_sakh_10k_unlock_5</action>
+                <action>powerbank_quest.on_sakh_unlock_10k</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 7Б-2: Сахаров — Возврат с деньгами для разблокировки 10 000 mAh  -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sakh_unlock_10k_return_dialog">
+        <priority>-10</priority>
+        <has_info>pb_sci_no_money</has_info>
+        <dont_has_info>pb_10k_done</dont_has_info>
+        <precondition>powerbank_quest.can_pay_sakh_10k</precondition>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sakh_10k_return_0</text>
+                <action>powerbank_quest.say_sakh_10k_return_0</action>
+                <next>5</next>
+            </phrase>
+            <phrase id="5">
+                <text>pb_sakh_10k_unlock_5</text>
+                <give_info>pb_10k_done</give_info>
+                <action>powerbank_quest.say_sakh_10k_unlock_5</action>
+                <action>powerbank_quest.on_sakh_unlock_10k</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 9Б и 10Б: Сахаров — Увеличение до 25k и предложение апгрейда 50k -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sakh_upgrade_25k_dialog">
+        <priority>-10</priority>
+        <has_info>pb_sakh_25k_ready</has_info>
+        <dont_has_info>pb_25k_done</dont_has_info>
+        <dont_has_info>pb_50k_refused</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sakh_25k_0</text>
+                <action>powerbank_quest.say_sakh_25k_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sakh_25k_offer_1</text>
+                <action>powerbank_quest.say_sakh_25k_offer_1</action>
+                <next>2</next>
+                <next>3</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sakh_25k_pay_2</text>
+                <precondition>powerbank_quest.can_upgrade_to_25k</precondition>
+                <action>powerbank_quest.say_sakh_25k_pay_2</action>
+                <next>5</next>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sakh_25k_nomoney_3</text>
+                <precondition>powerbank_quest.cannot_upgrade_to_25k</precondition>
+                <action>powerbank_quest.say_sakh_25k_nomoney_3</action>
+                <next>4</next>
+            </phrase>
+            <phrase id="4">
+                <text>pb_sakh_25k_nomoney_4</text>
+                <action>powerbank_quest.say_sakh_25k_nomoney_4</action>
+            </phrase>
+            <phrase id="5">
+                <text>pb_sakh_25k_done_5</text>
+                <give_info>pb_25k_done</give_info>
+                <action>powerbank_quest.say_sakh_25k_done_5</action>
+                <action>powerbank_quest.on_sakh_craft_25k</action>
+                <next>6</next>
+            </phrase>
+            <phrase id="6">
+                <text>pb_sakh_50k_ask_6</text>
+                <action>powerbank_quest.say_sakh_50k_ask_6</action>
+                <next>7</next>
+            </phrase>
+            <phrase id="7">
+                <text>pb_sakh_50k_pitch_7</text>
+                <action>powerbank_quest.say_sakh_50k_pitch_7</action>
+                <next>8</next>
+            </phrase>
+            <phrase id="8">
+                <text>pb_sakh_50k_req_8</text>
+                <action>powerbank_quest.say_sakh_50k_req_8</action>
+                <next>9</next>
+            </phrase>
+            <phrase id="9">
+                <text>pb_sakh_50k_terms_9</text>
+                <action>powerbank_quest.say_sakh_50k_terms_9</action>
+                <next>10</next>
+                <next>11</next>
+            </phrase>
+            <phrase id="10">
+                <text>pb_sakh_50k_accept_10</text>
+                <action>powerbank_quest.say_sakh_50k_accept_10</action>
+                <next>13</next>
+            </phrase>
+            <phrase id="11">
+                <text>pb_sakh_50k_refuse_11</text>
+                <action>powerbank_quest.say_sakh_50k_refuse_11</action>
+                <next>12</next>
+            </phrase>
+            <phrase id="12">
+                <text>pb_sakh_50k_refuse_12</text>
+                <give_info>pb_50k_refused</give_info>
+                <action>powerbank_quest.say_sakh_50k_refuse_12</action>
+            </phrase>
+            <phrase id="13">
+                <text>pb_sakh_50k_start_13</text>
+                <give_info>pb_50k_quest_start</give_info>
+                <action>powerbank_quest.say_sakh_50k_start_13</action>
+                <action>powerbank_quest.on_start_50k_quest</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 10Б-2: Сахаров — Возвращение после отказа от поиска артефактов   -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sakh_50k_return_dialog">
+        <priority>-10</priority>
+        <has_info>pb_50k_refused</has_info>
+        <dont_has_info>pb_50k_quest_start</dont_has_info>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sakh_50k_accept_10</text>
+                <action>powerbank_quest.say_sakh_50k_accept_10</action>
+                <next>13</next>
+            </phrase>
+            <phrase id="13">
+                <text>pb_sakh_50k_start_13</text>
+                <give_info>pb_50k_quest_start</give_info>
+                <action>powerbank_quest.say_sakh_50k_start_13</action>
+                <action>powerbank_quest.on_start_50k_quest</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+    <!-- ===================================================================== -->
+    <!-- УЗЕЛ 11Б: Сахаров — Финальная сдача и сборка 50 000 mAh               -->
+    <!-- ===================================================================== -->
+    <dialog id="pb_sakh_50k_deliver_dialog">
+        <priority>-10</priority>
+        <has_info>pb_50k_quest_start</has_info>
+        <dont_has_info>pb_quest_complete</dont_has_info>
+        <precondition>powerbank_quest.can_complete_50k_quest</precondition>
+        <phrase_list>
+            <phrase id="0">
+                <text>pb_sakh_50k_deliver_0</text>
+                <action>powerbank_quest.say_sakh_50k_deliver_0</action>
+                <next>1</next>
+            </phrase>
+            <phrase id="1">
+                <text>pb_sakh_50k_craft_1</text>
+                <give_info>pb_quest_complete</give_info>
+                <action>powerbank_quest.say_sakh_50k_craft_1</action>
+                <action>powerbank_quest.on_complete_50k_quest</action>
+                <next>2</next>
+            </phrase>
+            <phrase id="2">
+                <text>pb_sakh_50k_thanks_2</text>
+                <action>powerbank_quest.say_sakh_50k_thanks_2</action>
+                <next>3</next>
+            </phrase>
+            <phrase id="3">
+                <text>pb_sakh_50k_bye_3</text>
+                <action>powerbank_quest.say_sakh_50k_bye_3</action>
+            </phrase>
+        </phrase_list>
+    </dialog>
+
+</game_dialogs>

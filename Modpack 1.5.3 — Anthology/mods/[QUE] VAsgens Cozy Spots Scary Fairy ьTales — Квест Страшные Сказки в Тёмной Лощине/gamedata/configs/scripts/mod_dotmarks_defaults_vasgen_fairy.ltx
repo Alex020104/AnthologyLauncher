@@ -1,0 +1,24 @@
+; Interaction Dot Marks (DotMarks) — совместимость для Scary Fairy Tales
+; ====================================================================
+
+; Точка костра: как у ванильных костров — БЕЗ поправки (adjust 0),
+; сама зона fairy_campfire поднята до y=0.35 в спавнере (ванильные
+; костровые зоны тоже стоят над кострищем, потому у них точка «над»).
+
+; Радио: БЕЗ регистрации в section_lookup DotMarks вообще не считает
+; объект интерактивным (нет точки и подсказки) — ровно как у бара
+; (bar_radio_item = Quest в mod_dotmarks_defaults_vasgen.ltx).
+; Текст точки подменяет dotmarks_on_setup_pri_interact (vasgen_fairy_radio).
+![section_lookup]
+fairy_radio3          = Quest
+
+![pos_adj_by_section]
+; Поднять точку вертикально (метры) — как у барного радио
+fairy_radio3          = 0.15
+
+![names_by_section]
+fairy_radio3          = st_fairy_radio_name
+
+![blacklisted_sections]
+; Красная подсветка грибов — чисто декоративный свет, точка не нужна
+fairy_mush_light

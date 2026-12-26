@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # isg
 
-**2.2.8** · Файлов с подпапками — 5 · 3.50 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [aptechka&#95;isg&#95;diffuse.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/isg/aptechka_isg_diffuse.dds) | 699.2 КБ | `b56d038b521f` |
-| [aptechka&#95;isg&#95;diffuse.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/isg/aptechka_isg_diffuse.thm) | 276 Б | `33ea2a65416d` |
-| [aptechka&#95;isg&#95;diffusebump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/isg/aptechka_isg_diffusebump%23.dds) | 1.40 МБ | `35725f19df10` |
-| [aptechka&#95;isg&#95;diffusebump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/isg/aptechka_isg_diffusebump.dds) | 1.40 МБ | `16609b44c858` |
-| [aptechka&#95;isg&#95;diffusebump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20New%20Factions%20Medkits%20%E2%80%94%20%D0%9D%D0%BE%D0%B2%D0%B0%D1%8F%20%D1%84%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B0/gamedata/textures/usable_items/aptechki/isg/aptechka_isg_diffusebump.thm) | 139 Б | `5931703b59c6` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>aptechka_isg_diffusebump#.dds</code> | 1398256 | <code>mo2-mods-051-6c1eb73fbe8fcceb.zip</code> | <code>35725f19df100dcc6318c1d8a13735c91ce7a5302613d1ce7d4dd74b133f5f70</code> |
+| <code>aptechka_isg_diffusebump.dds</code> | 1398256 | <code>mo2-mods-051-6c1eb73fbe8fcceb.zip</code> | <code>16609b44c85844d98e37527dc2257df8a69ad07024b34bca1345fa6a7c59a44f</code> |

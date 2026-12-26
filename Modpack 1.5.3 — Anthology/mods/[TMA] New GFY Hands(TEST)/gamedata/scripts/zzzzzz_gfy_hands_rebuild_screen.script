@@ -1,0 +1,20 @@
+-- Optional extension of the existing GFY/MHP Wearable bridge.
+local installed = false
+
+local function install()
+    if installed then return end
+    local target = rawget(_G, "wd_gfy_exo_profiles")
+    if type(target) ~= "table" or type(target.get) ~= "function" then return end
+    local previous = target.get
+    target.get = function(stem, visual)
+        local profile = gfy_hands_rebuild_profiles.get(stem, visual)
+        if profile then return profile end
+        return previous(stem, visual)
+    end
+    installed = true
+end
+
+function on_game_start()
+    install()
+    RegisterScriptCallback("actor_on_first_update", install)
+end

@@ -1,0 +1,24 @@
+function on_xml_read()
+	RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+		if xml_file_name == [[ui\ui_hud.xml]] then
+			local ratio = utils_xml.screen_ratio()
+
+			local res = xml_obj:query("indicators")
+			if res[1] then
+				xml_obj:setElementAttr(res[1], {x=136*ratio, y=734, height=40})
+			end
+			-- The installed Sota archive shrinks these cells to 30; SYS expects 40.
+			for _, selector in ipairs({"indicators > static", "indicators > flashing"}) do
+				local nodes = xml_obj:query(selector)
+				if nodes[1] then
+					xml_obj:setElementAttr(nodes[1], {width=40, height=40})
+				end
+			end
+
+			res = xml_obj:query("belt")
+			if res[1] then
+				xml_obj:setElementAttr(res[1], {x=1024-156*ratio, y=742})
+			end
+		end
+	end)
+end

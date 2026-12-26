@@ -1,0 +1,1011 @@
+-- ======================================================================
+-- Vasgen's Cozy Spots: Scary Fairy Tales
+-- Квест «Чертовщина в Лощине», часть 1: Сидорович -> Дровосек -> Янтарь.
+--
+--  * Таск: configs\misc\task\mod_task_manager_vasgen_fairy.ltx
+--    (перебор «Найдётся ли работа?» у Сидоровича).
+--  * Диалоги Дровосека: инжект modxml_vasgen_fairy (DXML), их
+--    precondition/action-функции живут здесь.
+--  * Трупы сталкеров у костра + ПДА: спавнятся при первом входе на
+--    Тёмную Лощину после взятия квеста (спавнить на чужом уровне из
+--    Кордона нельзя — нет валидных lvid; игрок разницы не увидит).
+--  * Метки: target_functor 'vasgen_fairy_target' (инжект в task_functor).
+--
+-- Инфопоршни: fairy_q_taken / fairy_q_talked / fairy_q_coords /
+--             fairy_q_reported / fairy_q_corpses_done (+ существующий
+--             fairy_yaga_poi_discovered из vasgen_fairy_spawn).
+-- ======================================================================
+
+local LEVEL     = "k01_darkscape"
+local PDA_SEC   = "fairy_stalker_pda"
+local NOTE_SEC  = "fairy_lesnik_note"
+local TASK_ID   = "esc_m_trader_task_vasgen_fairy"
+
+-- Акт 2 (Янтарь)
+local DEC_SEC        = "fairy_stalker_pda_dec"   -- ПДА после Сапсана
+local SCANNER_SEC    = "fairy_scanner_device"    -- сканер в инвентаре
+local PH_SCANNER_SEC = "fairy_ph_scanner"        -- установленный сканер
+local MONO_PDA_SEC   = "fairy_monolith_pda"
+local MONO_SQUAD_SEC = "fairy_monolith_squad"
+-- точка установки сканера: СТРОГО у квестовой метки (центр спота).
+-- Радиус 2 м: игрок гарантированно стоит в центре кольца засады и
+-- спавна отряда не видит (просьба юзера)
+local SPOT_POS   = vector():set(-69.92, 0.00, -283.14)
+local SPOT_R     = 2.0
+
+-- фиксированные точки окружения (координаты юзера из LE): кольцо вокруг
+-- центра спота, каждый боец смотрит на игрока в момент спавна
+local MONO_POINTS = {
+    vector():set(-63.54, 0.00, -295.02),
+    vector():set(-57.75, 0.00, -288.90),
+    vector():set(-56.77, 0.00, -269.90),
+    vector():set(-62.69, 0.00, -269.51),
+    vector():set(-71.55, 0.00, -274.33),
+}
+-- заслон Монолита: вокруг костра, предпочтительно в 10-11 м по лучу
+-- «центр аномалии -> костёр» (за ближайшими кустами). Точную точку
+-- подбирает pick_mono_pos: подальше от аномалий, иначе отряд сгорает
+-- при спавне (случилось: 5 «suicided» в жарке — трупов не осталось)
+local CAMP_POS   = vector():set(-58.68, 0.02, -276.21)
+local MONO_DIST  = 15.0   -- было 11: разброс бойцов цеплял след дерева
+local MONO_DIR0  = math.atan2(0.525, 0.851)   -- азимут юзерского направления
+
+-- Трупы «пропавшего отряда» вокруг костра (-58.68, 0.02, -276.21).
+-- ПДА кладём в первый. Секции — обычные одиночки: опытный отряд.
+local CORPSES = {
+    { sec = "sim_default_stalker_2", pos = vector():set(-57.55, 0.10, -274.85), pda = true },
+    { sec = "sim_default_stalker_1", pos = vector():set(-60.35, 0.10, -275.40) },
+    { sec = "sim_default_stalker_2", pos = vector():set(-59.05, 0.10, -278.15) },
+}
+
+local function has(info) return db.actor and db.actor:has_info(info) end
+local function has_pda() return db.actor and db.actor:object(PDA_SEC) ~= nil end
+
+-- Direct Sidorovich offer: independent of the capped generic job dialog.
+-- Keep the same task ID and on_init so PDA, dialogue and existing saves agree.
+function dlg_pre_sidor_start(fs, ss)
+    if not (db and db.actor) or has("fairy_q_taken")
+       or has("fairy_q_reported") or has("fairy_q_done") then
+        return false
+    end
+    if not (task_manager and task_manager.task_ini
+       and task_manager.task_ini:section_exist(TASK_ID)) then
+        return false
+    end
+    local tm = task_manager.get_task_manager()
+    return tm ~= nil and tm.task_info ~= nil and tm.task_info[TASK_ID] == nil
+end
+
+function dlg_sidor_start(fs, ss)
+    -- Recheck on acceptance: the same task may already have been taken in PDA.
+    if not fs or not ss or not dlg_pre_sidor_start(fs, ss) then return end
+    local npc = dialogs.who_is_npc(fs, ss)
+    if not npc then return end
+    task_manager.get_task_manager():give_task(TASK_ID, npc:id())
+end
+
+-- ОПТИМИЗАЦИЯ (2026-07-30). Проход по всем 65534 серверным id — это 65 тысяч
+-- движковых вызовов. Такие поиски дёргает таск-функтор метки задания, а его
+-- менеджер заданий опрашивает регулярно, поэтому все id кешируются:
+-- повторный поиск идёт только если объект из кеша пропал.
+local sec_id_cache = {}          -- [секция] = id
+
+local function find_id_by_section(sec)
+    local sim = alife()
+    if not sim then return nil end
+    local cached = sec_id_cache[sec]
+    if cached then
+        local se = sim:object(cached)
+        if se and se:section_name() == sec then return cached end
+        sec_id_cache[sec] = nil
+    end
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and se:section_name() == sec then
+            sec_id_cache[sec] = i
+            return i
+        end
+    end
+    return nil
+end
+
+-- (объявлен до первого использования — dlg_reveal_name зовёт его из диалога)
+local function poi_marker_id()
+    return find_id_by_section("fairy_poi_marker")
+end
+
+-- ----------------------------------------------------------------------
+-- Пре-кондишены диалогов Дровосека (вызываются из dialogs XML)
+-- ----------------------------------------------------------------------
+
+-- Знакомство: игрок ещё НЕ был у избы
+function dlg_pre_meet_blind(fs, ss)
+    return has("fairy_q_taken") and not has("fairy_q_talked")
+       and not has("fairy_yaga_poi_discovered")
+end
+
+-- Знакомство: был у избы, но ПДА не нашёл
+function dlg_pre_meet_seen(fs, ss)
+    return has("fairy_q_taken") and not has("fairy_q_talked")
+       and has("fairy_yaga_poi_discovered") and not has_pda()
+end
+
+-- Знакомство: был у избы и ПДА уже в кармане
+function dlg_pre_meet_pda(fs, ss)
+    return has("fairy_q_taken") and not has("fairy_q_talked")
+       and has("fairy_yaga_poi_discovered") and has_pda()
+end
+
+-- Повторный визит за координатами (после «я пас»)
+function dlg_pre_coords(fs, ss)
+    return has("fairy_q_talked") and not has("fairy_q_coords")
+       and not has("fairy_q_reported")
+       and not (has("fairy_yaga_poi_discovered") and has_pda())
+end
+
+-- Отчёт: говорил, посетил, ПДА на руках
+function dlg_pre_report(fs, ss)
+    return has("fairy_q_talked") and not has("fairy_q_reported")
+       and has("fairy_yaga_poi_discovered") and has_pda()
+end
+
+-- ----------------------------------------------------------------------
+-- Действия диалогов
+-- ----------------------------------------------------------------------
+
+-- Координаты спота: инфопоршень + БЕЗЫМЯННАЯ метка на карте (POI-маркер
+-- уже стоит в мире — vasgen_fairy_spawn держит его постоянно).
+-- Название «Аномалия Баба Яга» игрок не видел — не раскрываем: подпись
+-- нейтральная, на именную её заменит poi_update при первом посещении.
+function dlg_give_coords(fs, ss)
+    if not has("fairy_q_coords") then
+        db.actor:give_info_portion("fairy_q_coords")
+    end
+    local sim = alife()
+    if not sim then return end
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and se:section_name() == "fairy_poi_marker" then
+            local ok, n = pcall(level.map_has_object_spot, i, "primary_object")
+            if not ok or n == 0 then
+                local hint = game.translate_string("st_flq_spot_unknown")
+                pcall(level.map_add_object_spot_ser, i, "primary_object", hint)
+            end
+            break
+        end
+    end
+end
+
+local function give_note()
+    if db.actor:object(NOTE_SEC) then return end
+    local sim = alife()
+    if sim then
+        sim:create(NOTE_SEC, db.actor:position(),
+                   db.actor:level_vertex_id(), db.actor:game_vertex_id(), AC_ID)
+        pcall(function() news_manager.relocate_item(db.actor, "in", NOTE_SEC) end)
+    end
+end
+
+-- Финал C-ветки (пришёл сразу с ПДА): всё разом
+function dlg_meet_pda_done(fs, ss)
+    dlg_give_coords(fs, ss)
+    give_note()
+    db.actor:give_info_portion("fairy_q_reported")
+end
+
+-- Финал отчётного диалога
+function dlg_report_done(fs, ss)
+    give_note()
+    db.actor:give_info_portion("fairy_q_reported")
+end
+
+-- ======================================================================
+-- АКТ 2: Янтарь (Сахаров -> Сапсан -> Сахаров -> сканер -> Монолит)
+-- ======================================================================
+
+local function has_item(sec) return db.actor and db.actor:object(sec) ~= nil end
+
+local function give_actor_item(sec)
+    if has_item(sec) then return end
+    local sim = alife()
+    if sim then
+        sim:create(sec, db.actor:position(),
+                   db.actor:level_vertex_id(), db.actor:game_vertex_id(), AC_ID)
+        pcall(function() news_manager.relocate_item(db.actor, "in", sec) end)
+    end
+end
+
+local function take_actor_item(sec)
+    local obj = db.actor and db.actor:object(sec)
+    if obj then
+        pcall(function() news_manager.relocate_item(db.actor, "out", sec) end)
+        alife_release_id(obj:id())
+    end
+end
+
+-- ---------------- пре-кондишены диалогов Янтаря ----------------
+
+-- Сахаров, знакомство: отчёт Дровосеку сдан, у Сахарова ещё не были
+function dlg_pre_sak1(fs, ss)
+    return has("fairy_q_reported") and not has("fairy_q2_sakharov")
+end
+
+-- Сапсан: Сахаров отправил, ПДА ещё не взломан
+function dlg_pre_sapsan(fs, ss)
+    return has("fairy_q2_sakharov") and not has("fairy_q2_decoded")
+       and has_item(PDA_SEC)
+end
+
+-- Сахаров, теория: ПДА взломан. Наличие итема НЕ требуем: он изымается
+-- на первой фразе, и если диалог прервали — иначе игрок застрял бы
+function dlg_pre_sak2(fs, ss)
+    return has("fairy_q2_decoded") and not has("fairy_q2_agreed")
+       and not has("fairy_q2_declined")
+end
+
+-- Сахаров, передумал после отказа
+function dlg_pre_sak3(fs, ss)
+    return has("fairy_q2_declined") and not has("fairy_q2_agreed")
+end
+
+-- ---------------- действия диалогов Янтаря ----------------
+
+function dlg_sak1_note(fs, ss)   take_actor_item(NOTE_SEC) end
+
+function dlg_sapsan_swap(fs, ss)
+    take_actor_item(PDA_SEC)
+    give_actor_item(DEC_SEC)
+end
+
+function dlg_sak2_pda(fs, ss)    take_actor_item(DEC_SEC) end
+
+function dlg_give_scanner(fs, ss) give_actor_item(SCANNER_SEC) end
+
+-- Финал теории Сахарова: теперь у аномалии есть имя. Перевешиваем метку
+-- на именную «Аномалия Баба Яга», играем баннер обнаружения с настоящим
+-- названием и открываем статью энциклопедии (до этого всё было
+-- нейтральным «местом» — игрок имени не знал).
+function dlg_reveal_name(fs, ss)
+    if has("fairy_poi_named") then return end
+    db.actor:give_info_portion("fairy_poi_named")
+    local id = poi_marker_id()
+    local hint = game.translate_string("st_fairy_yaga_poi")
+    if id then
+        pcall(function() level.map_remove_object_spot(id, "primary_object") end)
+        pcall(function() level.map_add_object_spot_ser(id, "primary_object", hint) end)
+    end
+    if has("fairy_yaga_poi_discovered") then
+        pcall(function()
+            actor_menu.set_fade_msg(hint, 5, nil, [[device\pda\spot_discovered]])
+        end)
+        CreateTimeEvent("vasgen_fairy", "poi_article_reveal", 6, function()
+            pcall(function()
+                ui_pda_encyclopedia_tab.unlock_article("encyclopedia_locations_yaga_anomaly")
+            end)
+            return true
+        end)
+    end
+end
+
+-- ---------------- финал у Сидоровича ----------------
+
+-- Разобрался с «Грехом», ПДА на руках
+function dlg_pre_sidor_pda(fs, ss)
+    return has("fairy_q2_scanner_placed") and not has("fairy_q_done")
+       and has_item(MONO_PDA_SEC)
+end
+
+-- Сбежал (или не залутал зацепку)
+function dlg_pre_sidor_nopda(fs, ss)
+    return has("fairy_q2_scanner_placed") and not has("fairy_q_done")
+       and not has_item(MONO_PDA_SEC)
+end
+
+function dlg_sidor_take_pda(fs, ss)
+    take_actor_item(MONO_PDA_SEC)
+end
+
+-- Финальная фраза Сидоровича: завершение задачи (награду 10000 выдаёт
+-- on_complete таска через reward_money — с штатной плашкой)
+function dlg_sidor_done(fs, ss)
+    db.actor:give_info_portion("fairy_q_done")
+end
+
+-- Благодарность Дровосека: доступна после финала, задание не выдаётся
+function dlg_pre_thanks(fs, ss)
+    return has("fairy_q_done") and not has("fairy_q_thanks")
+end
+
+function dlg_thanks_done(fs, ss)
+    db.actor:give_info_portion("fairy_q_thanks")
+    db.actor:give_money(5000)
+    pcall(function() news_manager.relocate_money(db.actor, "in", 5000) end)
+end
+
+-- ---------------- установка сканера ----------------
+
+-- Пункт «Установить» в инвентаре: только у аномалии (иначе пункта нет)
+function menu_place_scanner(obj)
+    if level.name() ~= LEVEL then return nil end
+    if not db.actor then return nil end
+    if db.actor:position():distance_to(SPOT_POS) > SPOT_R then return nil end
+    return game.translate_string("st_item_place")
+end
+
+-- Точка непригодна, если попала в вырезанную клетку АИ-сетки
+-- (vasgen_fairy_ai_cells — автогенерация patch_ai_ban): NPC, рождённый
+-- в запретной ноде, выходит из неё «сквозь» объект — выглядит как призрак
+local function pos_banned(p)
+    local ok, res = pcall(function()
+        return vasgen_fairy_ai_cells and vasgen_fairy_ai_cells.is_banned(p)
+    end)
+    return ok and res or false
+end
+
+-- Ближайшая дистанция до онлайновой аномалии (клиентские зоны уровня)
+local function nearest_anomaly_dist(p)
+    local best = math.huge
+    for _, binder in pairs(db.anomaly_by_name or {}) do
+        local obj = binder and binder.object
+        if obj then
+            local d = obj:position():distance_to(p)
+            if d < best then best = d end
+        end
+    end
+    return best
+end
+
+-- Точки спавна заслона: КОЛЬЦО вокруг ИГРОКА (просьба юзера: марш из
+-- леса не работал — застревали в ёлках/аномалиях и в упор не
+-- замечали игрока). Радиус ~9 м: в упор перцепция срабатывает сама.
+-- Каждая точка проверяется: есть АИ-сетка, не запретная нода, не
+-- аномалия. Высоту НЕ снапим на вертекс (сетка от старого рельефа) —
+-- берём высоту игрока + полметра.
+local function pick_mono_ring(want)
+    local actor = db.actor
+    local base = actor and actor:position() or CAMP_POS
+    local ay = base.y
+    local out = {}
+    local a0 = math.random() * math.pi * 2
+    for k = 0, 11 do
+        local a = a0 + k * math.rad(30)
+        for _, r in ipairs({ 9.0, 12.0 }) do
+            local p = vector():set(base.x + math.cos(a) * r, ay + 0.5,
+                                   base.z + math.sin(a) * r)
+            local lvid = level.vertex_id(p)
+            if lvid and lvid < 4294967295 and not pos_banned(p) then
+                local vp = level.vertex_position(lvid)
+                local horiz = math.sqrt((vp.x - p.x) ^ 2 + (vp.z - p.z) ^ 2)
+                if horiz < 3.0 and nearest_anomaly_dist(p) > 6.0 then
+                    table.insert(out, { p = p, lvid = lvid })
+                    break
+                end
+            end
+        end
+        if #out >= want then break end
+    end
+    return out
+end
+
+-- (совместимость: одиночная точка — первая из кольца)
+local function pick_mono_pos()
+    local ring = pick_mono_ring(1)
+    if #ring > 0 then return ring[1].p, ring[1].lvid end
+    local actor = db.actor
+    local base = actor and actor:position() or CAMP_POS
+    local p = vector():set(base.x + 9, base.y + 0.5, base.z)
+    return p, level.vertex_id(p)
+end
+
+-- Заслон Монолита: сквад 5 новичков, спавн СТРОГО штатным каналом
+-- sim_board:create_squad на реальном смарте (ds2_st_dogs в 56 м; он
+-- выключен из симуляции, но объект существует) + scripted_target="actor" —
+-- бегут на игрока через лес. История трёх провалов:
+--  v1: alife():create сквада без create_npc — пустой, распущен;
+--  v2: ручной create_npc без регистрации в SIMBOARD — сборка съела;
+--  v3: одиночки без сквада — некий аудитор алайфа убивал их по одному
+--      в секунду (hp=1.00 до конца, kill без хита + мгновенный release).
+-- tasks_fate из этой же сборки спавнит сквады именно через
+-- sim_board:create_squad — и они живут. Повторяем канал 1-в-1.
+local function spawn_monolith()
+    if has("fairy_q2_monolith") then return end
+    local sim = alife()
+    if not sim then return end
+    -- Заслон: 5 x fairy_mono_a — наша секция, честный community=monolith,
+    -- монолитовские визуал и голос. Одиночками (канал проверен).
+    -- ЗАЩИТА ОТ ПАЛАЧА: grok_no_north_faction_in_south (GAMMA «No Exos
+    -- in the South») казнит NPC фракций monolith/greh/isg на южных картах
+    -- (set_health_ex(0) + release — потому смерти были без хитов, а тела
+    -- исчезали). Его штатное исключение — NPC со story id: регистрируем
+    -- story id каждому бойцу (и перерегистрируем после загрузки сейва в
+    -- quest_update — реестр story_objects не сохраняется).
+    -- Ручной канал БЕЗ привязки к смарту. История: привязка к смарту
+    -- (bounty-канал/прокси) заставляла движок при выходе в онлайн
+    -- расставлять бойцов ПО ДЖОБАМ смарта собак — позиция спавна
+    -- затиралась, и они оказывались на логове. Марш нам больше не нужен
+    -- (спавн у игрока, бой перцепцией) — значит, и смарт не нужен:
+    -- сквад-скиталец рождается ровно в точке кольца и стоит там.
+    local board = sim_board.get_sim_board()
+    -- фиксированные точки окружения (юзер расставил в LE); высота — от
+    -- игрока (АИ-сетка от старого рельефа), взгляд — на игрока
+    local actor_pos = db.actor:position()
+    local gvid = db.actor:game_vertex_id()
+    local pts = {}
+    for _, mp in ipairs(MONO_POINTS) do
+        local p = vector():set(mp.x, actor_pos.y + 0.5, mp.z)
+        local lv = level.vertex_id(p)
+        if lv and lv < 4294967295 then
+            table.insert(pts, { p = p, lvid = lv })
+        end
+    end
+    if #pts == 0 then
+        printf("[fairy_quest] !!! ни одной валидной точки окружения")
+        return
+    end
+    local ok, sq = pcall(function()
+        return sim:create(MONO_SQUAD_SEC, pts[1].p, pts[1].lvid, gvid)
+    end)
+    if not (ok and sq) then
+        printf("[fairy_quest] !!! сквад заслона не создался: %s", tostring(sq))
+        return
+    end
+    for i = 1, 5 do
+        local pt = pts[((i - 1) % #pts) + 1]
+        pcall(function()
+            local mid = sq:add_squad_member("fairy_mono_a", pt.p, pt.lvid, gvid)
+            local mse = mid and sim:object(mid)
+            if mse then
+                -- лицом к игроку: heading = atan2(dx, dz)
+                local yaw = math.atan2(actor_pos.x - pt.p.x, actor_pos.z - pt.p.z)
+                mse.angle = vector():set(0, yaw, 0)
+            end
+        end)
+    end
+    for k in sq:squad_members() do
+        local se = k.object or (k.id and sim:object(k.id))
+        if se then
+            pcall(function() board:setup_squad_and_group(se) end)
+        end
+    end
+    -- сим-цель НЕ ставим: марш reach_task делал их деревянными;
+    -- рождённые в 9 м от игрока, они входят в бой перцепцией
+    story_objects.register(sq.id, "fairy_mono_guard_squad")
+    local ids = {}
+    local pda_done = false
+    for k in sq:squad_members() do
+        local se = k.object or (k.id and sim:object(k.id))
+        if se then
+            table.insert(ids, se.id)
+            story_objects.register(se.id, "fairy_mono_guard_" .. tostring(se.id))
+            if not pda_done then
+                pda_done = true
+                pcall(function()
+                    sim:create(MONO_PDA_SEC, se.position,
+                               se.m_level_vertex_id, se.m_game_vertex_id, se.id)
+                end)
+                -- держатель ПДА: метка «обыщи тела» встанет на его труп
+                save_var(db.actor, "fairy_mono_pda_holder", se.id)
+            end
+        end
+    end
+    save_var(db.actor, "fairy_mono_squad", sq.id)
+    printf(string.format("[fairy_quest] сквад заслона id=%s, бойцов %d (окружение)",
+           tostring(sq.id), #ids))
+    if #ids == 0 then return end
+    save_var(db.actor, "fairy_mono_ids", table.concat(ids, ","))
+    db.actor:give_info_portion("fairy_q2_monolith")
+    -- Гарантия агрессии: одиночки при спавне не знают об игроке.
+    -- Микро-хит оказался слабым триггером (боевая память перетиралась
+    -- чужими целями по всей округе). Движковый способ (паттерн Hip-квеста
+    -- и GAMMA AI Rework): make_object_visible_somewhen кладёт актора в
+    -- визуальную память + set_enemy назначает врагом напрямую. Повторяем
+    -- 5 раз каждые 3 сек — пока не сблизятся и бой не станет естественным.
+    local aggro_ids = ids
+    local aggro_ticks = 0
+    local sq_id_for_aggro = sq.id
+    CreateTimeEvent("vasgen_fairy", "mono_aggro", 2, function()
+        aggro_ticks = aggro_ticks + 1
+        local act = db.actor
+        local min_d = math.huge
+        if act then
+            for _, id in ipairs(aggro_ids) do
+                local obj = level.object_by_id(id)
+                if obj and obj:alive() then
+                    pcall(function() obj:make_object_visible_somewhen(act) end)
+                    local d = obj:position():distance_to(act:position())
+                    if d < min_d then min_d = d end
+                end
+            end
+        end
+        -- сблизились — снять сим-цель: «маршевый» reach_task делает бой
+        -- деревянным, свободный боевой AI (как у органических NPC) живее
+        if min_d < 30 then
+            local s = alife_object(sq_id_for_aggro)
+            if s and s.scripted_target then
+                s.scripted_target = nil
+                printf("[fairy_quest] заслон близко — отпущен в свободный бой")
+            end
+        end
+        if aggro_ticks >= 8 then return true end
+        ResetTimeEvent("vasgen_fairy", "mono_aggro", 3)
+        return false
+    end)
+    printf("[fairy_quest] заслон Монолита: %s бойцов (sim_board-сквад, ids=%s)",
+           tostring(#ids), table.concat(ids, ","))
+    -- ВРЕМЕННО: посекундный монитор состояния бойцов (60 тиков)
+    local tick = 0
+    CreateTimeEvent("vasgen_fairy", "mono_watch", 1, function()
+        tick = tick + 1
+        local sim = alife()
+        if not sim then return true end
+        local report = {}
+        local gone = 0
+        for _, id in ipairs(ids) do
+            local se = sim:object(id)
+            if se then
+                local obj = db.storage[id] and db.storage[id].object
+                local hp = obj and obj.health or -1
+                local alive = "?"
+                pcall(function() alive = tostring(se:alive()) end)
+                local p = se.position
+                table.insert(report, string.format(
+                    "%d[on=%s,al=%s,hp=%.2f,(%.0f,%.0f)]",
+                    id, tostring(se.online), alive, hp, p.x, p.z))
+                if alive == "false" then gone = gone + 1 end
+            else
+                table.insert(report, string.format("%d[СЕ ИСЧЕЗ]", id))
+                gone = gone + 1
+            end
+        end
+        printf(string.format("[fairy_probe] t=%02d %s", tick, table.concat(report, " ")))
+        if tick >= 60 or gone >= #ids then return true end
+        ResetTimeEvent("vasgen_fairy", "mono_watch", 1)
+        return false
+    end)
+end
+
+-- Действие «Установить»: прибор из инвентаря -> физический объект перед
+-- игроком (как ванильный jup_b32), метка на Сидоровича, заслон Монолита
+function use_place_scanner(obj)
+    local p = obj and obj:parent()
+    if not (p and p:id() == AC_ID) then return end
+    if level.name() ~= LEVEL then return end
+
+    alife_release_id(obj:id())
+    local pos = db.actor:position()
+    pos:add(device().cam_dir:mul(1.2))
+    pos.y = db.actor:position().y + 0.1
+    local se_obj = alife_create(PH_SCANNER_SEC, pos,
+                                db.actor:level_vertex_id(), db.actor:game_vertex_id())
+    if se_obj then
+        se_obj.angle = vector():set(0, device().cam_dir:getH(), 0)
+    end
+    db.actor:give_info_portion("fairy_q2_scanner_placed")
+    pcall(function() actor_menu.set_msg(1, game.translate_string("st_flq_scanner_set"), 4) end)
+    spawn_monolith()
+end
+
+-- ---------------- уход с локации: сообщение от Сахарова ----------------
+
+local function monolith_squad_alive()
+    local sim = alife()
+    if not sim then return false end
+    local ids = load_var(db.actor, "fairy_mono_ids")
+    if not ids or ids == "" then return false end
+    for id_str in string.gmatch(ids, "[^,]+") do
+        local se = sim:object(tonumber(id_str) or -1)
+        if se then
+            local alive = false
+            pcall(function() alive = se:alive() end)
+            if alive then return true end
+        end
+    end
+    return false
+end
+
+local function release_ph_scanner()
+    local sim = alife()
+    if not sim then return end
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and se:section_name() == PH_SCANNER_SEC then
+            sim:release(se, true)   -- офлайн-объект, release безопасен
+            break
+        end
+    end
+end
+
+local function sakharov_msg_update()
+    if not has("fairy_q2_scanner_placed") then return end
+    if has("fairy_q2_msg_sent") then return end
+    if level.name() == LEVEL then return end
+    local alive = monolith_squad_alive()
+    if alive then
+        -- «Грех» выжил: лорно бойцы уничтожили прибор и ушли
+        release_ph_scanner()
+        pcall(function() news_manager.send_tip(db.actor, "st_flq_msg_fail", nil, "ecolog", 15000) end)
+    else
+        pcall(function() news_manager.send_tip(db.actor, "st_flq_msg_ok", nil, "ecolog", 15000) end)
+    end
+    db.actor:give_info_portion("fairy_q2_msg_sent")
+    -- Зачистка заслона: игрок покинул Лощину — живые уходят, тела выносят
+    -- свои (нечего им там шляться с ПДА). Все офлайн — release безопасен.
+    local sim = alife()
+    if sim then
+        local ids = load_var(db.actor, "fairy_mono_ids")
+        if ids and ids ~= "" then
+            for s in string.gmatch(ids, "[^,]+") do
+                local id = tonumber(s)
+                local se = id and sim:object(id)
+                if se and se:section_name() == "fairy_mono_a" then
+                    story_objects.unregister(id)
+                    pcall(function() sim:release(se, true) end)
+                end
+            end
+        end
+        local sq_id = load_var(db.actor, "fairy_mono_squad")
+        local sqse = sq_id and sim:object(sq_id)
+        if sqse and sqse:section_name() == MONO_SQUAD_SEC then
+            story_objects.unregister(sq_id)
+            pcall(function() sim:release(sqse, true) end)
+        end
+    end
+    db.actor:give_info_portion("fairy_q2_bodies_gone")
+    printf("[fairy_quest] заслон зачищен после ухода с Лощины")
+end
+
+-- ----------------------------------------------------------------------
+-- Метки задачи: target_functor (инжектится в task_functor ниже)
+-- ----------------------------------------------------------------------
+
+-- Кеш по образцу имени: та же логика, что была у Дровосека, но общая для всех
+-- НПС задания (раньше Сидорович, Сахаров и техник искались полным проходом
+-- на КАЖДЫЙ опрос метки задания).
+local npc_id_cache = {}          -- [образец имени] = id
+
+local function find_npc_id_by_name(pattern)
+    local sim = alife()
+    if not sim then return nil end
+    local cached = npc_id_cache[pattern]
+    if cached then
+        local se = sim:object(cached)
+        if se and string.find(se:name(), pattern, 1, true) then
+            return cached
+        end
+        npc_id_cache[pattern] = nil
+    end
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and string.find(se:name(), pattern, 1, true) then
+            npc_id_cache[pattern] = i
+            return i
+        end
+    end
+    return nil
+end
+
+local function lesnik_id()
+    return find_npc_id_by_name("dasc_trade_mlr")
+end
+
+local function sakharov_id()
+    return get_story_object_id("yan_stalker_sakharov")
+end
+
+local function sapsan_id()
+    return find_npc_id_by_name("mechanic_army_yan_mlr")
+end
+
+local function sidorovich_id()
+    return find_npc_id_by_name("esc_m_trader")
+end
+
+function target_functor_impl(task_id, field, p, tsk)
+    -- акт 2 (проверки от поздних стадий к ранним)
+    if has("fairy_q2_scanner_placed") then
+        -- заслон перебит, зацепка не взята — метка на ЛАГЕРЬ (костёр),
+        -- а не на конкретный труп: поиск должен оставаться поиском.
+        -- После ухода с Лощины тела вынесены — стадия поиска закрыта
+        if has("fairy_q2_mono_dead") and not has("fairy_q2_bodies_gone")
+           and not has_item(MONO_PDA_SEC) then
+            local cid = find_id_by_section("fairy_campfire")   -- через кеш
+            if cid then return cid end
+        end
+        return sidorovich_id()                  -- за расчётом на Кордон
+    end
+    if has("fairy_q2_agreed") then
+        return poi_marker_id()                  -- установить сканер
+    end
+    if has("fairy_q2_declined") then
+        return sakharov_id()                    -- вдруг передумает
+    end
+    if has("fairy_q2_decoded") then
+        return sakharov_id()                    -- вернуть расшифрованный ПДА
+    end
+    if has("fairy_q2_sakharov") then
+        return sapsan_id()                      -- к технику
+    end
+    -- акт 1
+    if has("fairy_q_reported") then
+        return sakharov_id()
+    end
+    -- пока не поговорил с Дровосеком — метка ВСЕГДА на нём, даже если
+    -- игрок уже сам набрёл на аномалию (обыск лагеря не подсказываем)
+    if not has("fairy_q_talked") then
+        return lesnik_id()
+    end
+    if has("fairy_yaga_poi_discovered") and has_pda() then
+        return lesnik_id()                      -- вернуться с отчётом
+    end
+    if has("fairy_q_coords") or has("fairy_yaga_poi_discovered") then
+        return poi_marker_id()                  -- обследовать место
+    end
+    return lesnik_id()                          -- за координатами
+end
+
+-- ----------------------------------------------------------------------
+-- Трупы у костра: первый вход на Лощину после взятия квеста
+-- ----------------------------------------------------------------------
+
+local corpse_check = 0
+
+local function spawn_corpses()
+    local sim = alife()
+    if not sim then return end
+    local gvid = db.actor:game_vertex_id()
+    for _, c in ipairs(CORPSES) do
+        local lvid = level.vertex_id(c.pos)
+        local ok, se = pcall(function() return sim:create(c.sec, c.pos, lvid, gvid) end)
+        if ok and se then
+            if c.pda then
+                pcall(function() sim:create(PDA_SEC, c.pos, lvid, gvid, se.id) end)
+            end
+            pcall(function() se:kill() end)
+            printf("[fairy_quest] труп '%s' у костра (id=%s)", c.sec, tostring(se.id))
+        else
+            printf("[fairy_quest] !!! не заспавнился труп '%s': %s", c.sec, tostring(se))
+        end
+    end
+    db.actor:give_info_portion("fairy_q_corpses_done")
+end
+
+-- ----------------------------------------------------------------------
+-- Запрет динамических аномалий на споте. Поля drx_da (Arrival/DAO)
+-- спавнились прямо на точках заслона и у логова — NPC с обходчиком
+-- аномалий запирались внутри и «застревали». Две меры:
+--  1) вето: обёртка над drx_da_main.drx_da_spawn_anomaly — в радиусе
+--     спота на Лощине аномалия не создаётся;
+--  2) одноразовая зачистка уже существующих динамических зон в сейве.
+-- ----------------------------------------------------------------------
+
+local ANOM_BAN_POS = vector():set(-69.70, 0.00, -284.90)
+local ANOM_BAN_R   = 80.0
+
+local function gvid_on_darkscape(gvid)
+    local ok, res = pcall(function()
+        local gg = game_graph()
+        if not (gg and gg:valid_vertex_id(gvid)) then return false end
+        return alife():level_name(gg:vertex(gvid):level_id()) == LEVEL
+    end)
+    return ok and res or false
+end
+
+local function guard_dynamic_anomalies()
+    local m = _G.drx_da_main
+    if not (m and m.drx_da_spawn_anomaly) then return end
+    local orig = m.drx_da_spawn_anomaly
+    m.drx_da_spawn_anomaly = function(anom_type, pos, lvid, gvid, level_file)
+        if pos and gvid and gvid_on_darkscape(gvid)
+           and pos:distance_to(ANOM_BAN_POS) <= ANOM_BAN_R then
+            printf(string.format(
+                "[fairy_quest] вето на динамическую аномалию '%s' у спота (%.1f, %.1f)",
+                tostring(anom_type), pos.x, pos.z))
+            return nil
+        end
+        return orig(anom_type, pos, lvid, gvid, level_file)
+    end
+end
+
+-- Одноразовая зачистка существующих динамических зон в радиусе спота.
+-- Статичных ванильных зон у спота нет (проверено по all.spawn), так что
+-- всё с секцией zone_* в радиусе — динамика. Реестры биндеров чистим до
+-- release (иначе спам «destroyed object» из bind_campfire/anomaly).
+local anom_purge_queue = {}
+
+local function anom_purge_tick()
+    if not next(anom_purge_queue) then
+        UnregisterScriptCallback("actor_on_update", anom_purge_tick)
+        return
+    end
+    local sim = alife()
+    if not sim then return end
+    for id, attempts in pairs(anom_purge_queue) do
+        local se = sim:object(id)
+        if not se then
+            anom_purge_queue[id] = nil
+        elseif se.online == false or attempts >= 10 then
+            sim:release(se, true)
+            anom_purge_queue[id] = nil
+        else
+            anom_purge_queue[id] = attempts + 1
+        end
+    end
+end
+
+local function purge_spot_anomalies()
+    if level.name() ~= LEVEL then return end
+    local sim = alife()
+    if not sim then return end
+    local n = 0
+    for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+        local se = sim:object(i)
+        if se and se.position
+           and string.find(se:section_name(), "^zone_")
+           and se.position:distance_to(ANOM_BAN_POS) <= ANOM_BAN_R then
+            anom_purge_queue[i] = 1
+            pcall(function() bind_campfire.campfires_all[i] = nil end)
+            pcall(function()
+                if db.anomaly_by_name then db.anomaly_by_name[se:name()] = nil end
+            end)
+            pcall(function()
+                sim:set_switch_online(i, false)
+                sim:set_switch_offline(i, true)
+            end)
+            n = n + 1
+        end
+    end
+    if n > 0 then
+        RegisterScriptCallback("actor_on_update", anom_purge_tick)
+        printf(string.format("[fairy_quest] зачистка динамических аномалий у спота: %d шт", n))
+    end
+end
+
+
+local anom_purged = false
+
+local function quest_update()
+    if not (db.actor and db.actor:alive()) then return end
+    local tg = time_global()
+    if tg < corpse_check + 5000 then return end
+    corpse_check = tg
+    sakharov_msg_update()
+    -- заслон перебит на месте -> доп-задание «обыскать тела»
+    if has("fairy_q2_monolith") and not has("fairy_q2_mono_dead")
+       and level.name() == LEVEL and not monolith_squad_alive() then
+        db.actor:give_info_portion("fairy_q2_mono_dead")
+        printf("[fairy_quest] заслон перебит — этап «обыскать тела»")
+    end
+    -- Реестр story_objects не переживает сейв/лоад: перерегистрируем
+    -- story id бойцам заслона, иначе после загрузки их казнит
+    -- grok_no_north_faction_in_south (см. spawn_monolith)
+    local ids = load_var(db.actor, "fairy_mono_ids")
+    if ids and ids ~= "" then
+        local sim = alife()
+        for s in string.gmatch(ids, "[^,]+") do
+            local id = tonumber(s)
+            local se = id and sim and sim:object(id)
+            if se and se:section_name() == "fairy_mono_a" then
+                story_objects.register(id, "fairy_mono_guard_" .. s)
+            end
+        end
+        local sq_id = load_var(db.actor, "fairy_mono_squad")
+        local sq = sq_id and sim and sim:object(sq_id)
+        if sq and sq:section_name() == MONO_SQUAD_SEC then
+            story_objects.register(sq_id, "fairy_mono_guard_squad")
+        end
+    end
+    if level.name() ~= LEVEL then return end
+    if has("fairy_q_taken") and not has("fairy_q_corpses_done") then
+        spawn_corpses()
+    end
+end
+
+-- ----------------------------------------------------------------------
+-- ВРЕМЕННЫЕ ЗОНДЫ: кто убивает заслон Монолита (снять после диагностики)
+-- ----------------------------------------------------------------------
+
+local HIT_TYPES = {
+    [0]="burn",[1]="shock",[2]="chemical_burn",[3]="radiation",[4]="telepatic",
+    [5]="wound",[6]="fire_wound",[7]="strike",[8]="explosion",[9]="wound_2",
+    [10]="light_burn",
+}
+
+local PROBE_SECTIONS = {
+    ["sim_default_monolith_0"] = true,
+    ["sim_default_stalker_1"] = true,   -- контрольная группа
+    ["fairy_mono_a"] = true,            -- наша секция, community=monolith
+    ["fairy_mono_b"] = true,            -- наша секция, community=renegade
+}
+
+local function mono_hit_probe(npc, shit, bone_id)
+    if not (npc and PROBE_SECTIONS[npc:section()]) then return end
+    local dr = shit and shit.draftsman
+    printf(string.format(
+        "[fairy_probe] ХИТ по %s: type=%s power=%s draftsman=%s(%s)",
+        tostring(npc:id()),
+        tostring(shit and (HIT_TYPES[shit.type] or shit.type)),
+        tostring(shit and shit.power),
+        dr and tostring(dr:id()) or "nil",
+        dr and tostring(dr:section()) or "-"))
+end
+
+local function mono_death_probe(npc, killer)
+    if not (npc and PROBE_SECTIONS[npc:section()]) then return end
+    local p = npc:position()
+    printf(string.format(
+        "[fairy_probe] СМЕРТЬ %s: killer=%s(%s) pos=(%.1f,%.1f,%.1f)",
+        tostring(npc:id()),
+        killer and tostring(killer:id()) or "nil",
+        killer and tostring(killer:section()) or "-",
+        p.x, p.y, p.z))
+    -- колбэк смерти выполняется синхронно внутри вызова kill:
+    -- трейс покажет Lua-стек убийцы построчно
+    local tb = debug and debug.traceback and debug.traceback("", 2) or "нет traceback"
+    for line in string.gmatch(tostring(tb), "[^\r\n]+") do
+        printf("[fairy_probe] TRACE %s", line)
+    end
+end
+
+local function mono_hit_probe2(npc, amount, local_direction, who, bone_index)
+    if not (npc and PROBE_SECTIONS[npc:section()]) then return end
+    printf(string.format(
+        "[fairy_probe] ПОСТ-ХИТ по %s: amount=%s who=%s(%s)",
+        tostring(npc:id()), tostring(amount),
+        who and tostring(who:id()) or "nil",
+        who and tostring(who:section()) or "-"))
+end
+
+-- ----------------------------------------------------------------------
+-- Защита от «палача по id»: динамическая задача «забери вещь с трупа»
+-- (tasks_recover_item_on_corpse) хранит id СВОЕГО трупа и тварей и каждый
+-- тик статуса добивает их, если «ожили» (kill_if_online), а при фейле —
+-- release'ит. Когда её старые объекты вычищены, движок переиспользует
+-- эти id — и наши свежезаспавненные монолитовцы наследуют смертный
+-- приговор: kill с killer==self без единого хита + мгновенный release
+-- (подтверждено зондами: hp=1.00 до самого конца). Оборачиваем её
+-- функции: наши id не трогать.
+-- ----------------------------------------------------------------------
+
+local function is_our_mono_id(id)
+    local ids = db.actor and load_var(db.actor, "fairy_mono_ids")
+    if not ids then return false end
+    for s in string.gmatch(ids, "[^,]+") do
+        if tonumber(s) == id then return true end
+    end
+    return false
+end
+
+local function guard_corpse_task_executioners()
+    local t = _G.tasks_recover_item_on_corpse
+    if not t then return end
+    for _, fname in ipairs({ "kill_if_online", "kill_if_online_mutant",
+                             "release_item_if_exists" }) do
+        local orig = t[fname]
+        if orig then
+            t[fname] = function(id, ...)
+                if id and is_our_mono_id(id) then
+                    printf(string.format(
+                        "[fairy_quest] защитил бойца %s от %s (переиспользованный id)",
+                        tostring(id), fname))
+                    return
+                end
+                return orig(id, ...)
+            end
+        end
+    end
+end
+
+function on_game_start()
+    -- target_functor для таска (модульный инжект, ваниль не трогаем)
+    task_functor.vasgen_fairy_target = target_functor_impl
+    guard_corpse_task_executioners()
+    RegisterScriptCallback("actor_on_update", quest_update)
+    -- кеши id живут в пределах сессии: на выгрузке уровня сбрасываем
+    RegisterScriptCallback("actor_on_net_destroy", function()
+        sec_id_cache, npc_id_cache = {}, {}
+    end)
+    -- зонды диагностики заслона
+    RegisterScriptCallback("npc_on_before_hit", mono_hit_probe)
+    RegisterScriptCallback("npc_on_hit_callback", mono_hit_probe2)
+    RegisterScriptCallback("npc_on_death_callback", mono_death_probe)
+end

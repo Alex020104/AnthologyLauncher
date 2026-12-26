@@ -1,16 +1,22 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# QuickQK Task Status Tool
 
-# &#91;GFX&#93; QuickQK Task Status Tool Anthology — Принудительное завершение заданий от Kristiano
+Anomaly 1.5.3 / Anthology 2.1. Версия 1.4.1.
 
-**2.2.8** · Файлов с подпапками — 8 · 49.0 КБ
+Аварийный инструмент: принудительно меняет статус задания, которое сейчас отслеживается в КПК.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [gamedata](./gamedata/) | 4 | 44.2 КБ |
+- F7 + Q — закрыть как выполненное
+- F7 + E — закрыть как проваленное
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [BUILD&#95;INFO.txt](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20QuickQK%20Task%20Status%20Tool%20Anthology%20%E2%80%94%20%D0%9F%D1%80%D0%B8%D0%BD%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5%20%D0%B7%D0%B0%D0%B2%D0%B5%D1%80%D1%88%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B7%D0%B0%D0%B4%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%BE%D1%82%20Kristiano/BUILD_INFO.txt) | 187 Б | `bfa9affe8f26` |
-| [CHANGELOG.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20QuickQK%20Task%20Status%20Tool%20Anthology%20%E2%80%94%20%D0%9F%D1%80%D0%B8%D0%BD%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5%20%D0%B7%D0%B0%D0%B2%D0%B5%D1%80%D1%88%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B7%D0%B0%D0%B4%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%BE%D1%82%20Kristiano/CHANGELOG.md) | 2.6 КБ | `a867625810fe` |
-| [meta.ini](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20QuickQK%20Task%20Status%20Tool%20Anthology%20%E2%80%94%20%D0%9F%D1%80%D0%B8%D0%BD%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5%20%D0%B7%D0%B0%D0%B2%D0%B5%D1%80%D1%88%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B7%D0%B0%D0%B4%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%BE%D1%82%20Kristiano/meta.ini) | 445 Б | `3217d2ec474c` |
-| [README.md](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20QuickQK%20Task%20Status%20Tool%20Anthology%20%E2%80%94%20%D0%9F%D1%80%D0%B8%D0%BD%D1%83%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5%20%D0%B7%D0%B0%D0%B2%D0%B5%D1%80%D1%88%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%B7%D0%B0%D0%B4%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%BE%D1%82%20Kristiano/README.md) | 1.6 КБ | `c511a56494ce` |
+Клавиши меняются в MCM. Нужное задание должно быть отслеживаемым. Если включено подтверждение, комбинацию нужно повторить в заданное время.
+
+Мод вызывает Task Manager (`set_task_completed` / `set_task_failed`). Condlist `on_complete` / `on_fail` при закрытии **выполнятся**. Награда, которая выдаётся только в диалоге с заказчиком, не гарантируется. Перед использованием сделайте отдельное сохранение.
+
+## Установка (MO2)
+
+1. Выключить предыдущие версии QuickQK, в том числе `[GFX] QuickQK Task Status Tool Anthology` из сборки.
+2. Поставить этот архив отдельным модом.
+3. Полностью перезапустить игру.
+
+Имена скриптов в 1.4.1 другие (`quickqk_task_complete.script`). Если оставить старую копию включённой, обработчики задублируются.
+
+Настройки MCM с id `quickqk` сохраняются.

@@ -1,11 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wpn_igi_ks23_ecolog
 
-# wpn&#95;igi&#95;ks23&#95;ecolog
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 3 · 3.15 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wpn&#95;igi&#95;ks23&#95;ecolog&#95;hud.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20wtf%204_2/gamedata/meshes/dynamics/weapons/wpn_igi_ks23_ecolog/wpn_igi_ks23_ecolog_hud.ogf) | 1.66 МБ | `b31669fdb429` |
-| [wpn&#95;igi&#95;ks23&#95;ecolog&#95;world.ogf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20wtf%204_2/gamedata/meshes/dynamics/weapons/wpn_igi_ks23_ecolog/wpn_igi_ks23_ecolog_world.ogf) | 1.47 МБ | `940ae7c5e1aa` |
-| [wpn&#95;igi&#95;ks23&#95;hud&#95;animation.omf](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20wtf%204_2/gamedata/meshes/dynamics/weapons/wpn_igi_ks23_ecolog/wpn_igi_ks23_hud_animation.omf) | 18.6 КБ | `ba82311266cb` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wpn_igi_ks23_ecolog_hud.ogf</code> | 1661632 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>b31669fdb4292bfa7171d0a8ed772303566815f84e5bf7a2d15e5b0e17ef17d5</code> |
+| <code>wpn_igi_ks23_ecolog_world.ogf</code> | 1471680 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>940ae7c5e1aa7cc7a73f8a8e2014aa7a8675fc68e118ed3930762861b6853ebb</code> |

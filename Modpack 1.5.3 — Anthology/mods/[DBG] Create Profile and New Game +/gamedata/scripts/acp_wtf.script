@@ -1,0 +1,330 @@
+-- Explicit adapter for the four Ghentuong families. No imported Lua is evaluated.
+local FAMILIES={heavy=true,mutant=true,supply=true,transaction=true}
+local CONTROLLERS={kill="@$ igi_target_kill.Kill",assault="@$ igi_target_assault.Assault",
+    parcel="@$ igi_target_return.Return",ara="@$ igi_ara.Ara"}
+local ACTIONS={
+    mark={run='@$ igi_actions.update_mark(|this.id|, "treasure_unique") or true',when="@$ true"},
+    faction={run="@$ igi_actions.change_faction(|this.id|, |enemy.faction|) or false",when="@$ igi_actions.is_online(|this.id|)"},
+}
+local SCALARS={to_description=true,init=true,status=true,_status=true,_complexity=true,_group=true,
+    ara_key=true,link_id=true,name=true,section_name=true,faction=true,mutants_section=true}
+local function id_string(s) return type(s)=="string" and #s>0 and #s<=128 and not s:find("[^%w_.:%-]") end
+local function installed()
+    return getFS():exist("$game_scripts$","igi_generic_task.script")
+        and getFS():exist("$game_scripts$","igi_task_manager.script")
+        and igi_generic_task.TASKS_VERSION=="4.2.2"
+end
+local function fingerprint(family)
+    if not FAMILIES[family] then return end
+    local fs=getFS()
+    local file="igi_tasks\\tasks\\ghentuong\\"..family..".json"
+    local entry=fs:exist("$game_config$",file)
+    if not entry or entry.size_real>262144 then return end
+    local raw=r_file_as_string(fs:update_path("$game_config$",file))
+    if type(raw)~="string" or #raw>262144 then return end
+    return acp_codec.encode(raw):match("^ACP1\n(%d+)\n")..":"..#raw
+end
+local function scalar(value)
+    return type(value)=="boolean" or acp_codec.finite(value) or id_string(value)
+end
+local function copy_description(data)
+    local result={}
+    for _,name in ipairs({"targets","locations","factions"}) do
+        result[name]={}
+        local count=0
+        for key,value in pairs(data and data[name] or {}) do
+            count=count+1; assert(count<=128 and id_string(key) and type(value)=="boolean","invalid WTF description")
+            result[name][key]=value
+        end
+    end
+    return result
+end
+
+function capture()
+    local out={version=1,tasks={},objects={},skipped={}}
+    if not installed() then return out end
+    out.available=true
+    local actor,sim=acp_world.context()
+    local references,member_indices={},{}
+    local function reference(id)
+        if type(id)~="number" then return end
+        if references[id] then return references[id] end
+        assert(#out.objects<2048,"WTF object limit")
+        local index=#out.objects+1
+        local row={kind="gone"}; out.objects[index]=row; references[id]=index
+        local se=sim:object(id)
+        if not se then return index end
+        local section=se:section_name()
+        row.section=section
+        local sid=story_objects.story_id_by_object_id[id]
+        if sid then row.kind,row.sid="story",sid
+        elseif SIMBOARD.smarts_by_names[se:name()] then row.kind,row.name="smart",se:name()
+        elseif acp_world.ini_string(section,"class")=="ON_OFF_S" then
+            row.kind,row.members="squad",{}
+            local smart=se.smart_id and sim:object(se.smart_id)
+            row.smart=smart and smart:name()
+            assert(row.smart,"WTF squad has no smart")
+            row.location=acp_world.descriptor(se)
+            row.definition={}
+            for _,key in ipairs({"npc","npc_random","npc_in_squad"}) do row.definition[key]=acp_world.ini_string(section,key) or "" end
+            member_indices[id]={}
+            for member in se:squad_members() do
+                local npc=member.object or sim:object(member.id)
+                if npc and acp_world.method(npc,"alive")~=false then
+                    assert(#row.members<64,"WTF member limit")
+                    row.members[#row.members+1]={section=npc:section_name()}
+                    member_indices[id][npc.id]=#row.members
+                end
+            end
+        elseif acp_world.item_section(section) then
+            row.kind,row.item,row.location="item",acp_world.capture_item(se,1),acp_world.descriptor(se)
+            assert(row.item,"unsupported WTF item")
+            if se.parent_id==actor:id() then row.owner="actor"
+            elseif se.parent_id and se.parent_id~=65535 then error("WTF item has unsupported holder") end
+        elseif se.group_id and sim:object(se.group_id) then
+            row.kind,row.squad="member",reference(se.group_id)
+            row.member=member_indices[se.group_id] and member_indices[se.group_id][id]
+            if not row.member then row.kind="gone" end
+        else error("WTF object needs an adapter: "..section) end
+        return index
+    end
+    local function ref_list(source)
+        local list={}
+        for _,id in ipairs(source or {}) do list[#list+1]=reference(id); assert(#list<=128,"WTF reference limit") end
+        return list
+    end
+    local function task_record(cache,runtime)
+        local family=cache.quest_id and cache.quest_id[2]
+        assert(cache.quest_id and cache.quest_id[1]=="ghentuong" and FAMILIES[family],"unsupported WTF family")
+        local signature=assert(fingerprint(family),"WTF definition missing")
+        local giver=reference(cache.task_giver_id)
+        assert(giver and out.objects[giver].kind=="story","WTF giver has no stable identity")
+        local result={family=family,definition=signature,giver=giver,entities={},description=copy_description(cache.description),
+            icon=cache.icon,status=cache.status,journal_status=runtime.status}
+        assert(id_string(result.icon) and (not result.status or id_string(result.status)),"invalid WTF status")
+        for key in pairs(cache) do
+            assert(({WTF_VERSION=true,task_id=true,task_giver_id=true,quest_id=true,description=true,description_key=true,
+                icon=true,CREDITS=true,entities=true,status=true,quest_targets=true})[key],"unsupported WTF cache field: "..tostring(key))
+        end
+        for _,entity in ipairs(cache.entities or {}) do
+            assert(#result.entities<64,"WTF entity limit")
+            local row={}
+            for key,value in pairs(entity) do
+                if SCALARS[key] then assert(scalar(value),"invalid WTF scalar"); row[key]=value
+                else assert(({id=true,ids=true,squads=true,ara_to_kill=true,CONTROLLER=true,actions=true,_GEN=true})[key],"unsupported WTF entity field") end
+            end
+            if entity.CONTROLLER then
+                for key,value in pairs(CONTROLLERS) do if value==entity.CONTROLLER then row.controller=key end end
+                assert(row.controller,"unsupported WTF controller")
+            end
+            row.object=reference(entity.id)
+            row.squads=entity.squads and ref_list(entity.squads)
+            if entity.ara_to_kill then
+                row.ara_members={}
+                for id in pairs(entity.ara_to_kill) do row.ara_members[#row.ara_members+1]=reference(id) end
+            end
+            if entity.actions then
+                row.actions={}
+                for _,action in ipairs(entity.actions) do
+                    local key
+                    for kind,allowed in pairs(ACTIONS) do if action.run==allowed.run and action.when==allowed.when then key=kind end end
+                    assert(key and (action._done==nil or type(action._done)=="boolean"),"unsupported WTF action")
+                    row.actions[#row.actions+1]={kind=key,done=action._done==true}
+                end
+            end
+            result.entities[#result.entities+1]=row
+        end
+        return result
+    end
+    local tm=task_manager.get_task_manager()
+    local ids={}; for id in pairs(igi_generic_task.TASKS_CACHE or {}) do ids[#ids+1]=id end; table.sort(ids)
+    assert(#ids<=128,"WTF task limit")
+    for _,id in ipairs(ids) do
+        local runtime=tm.task_info[id]
+        if runtime and runtime.type=="igi" then
+            local count=#out.objects
+            local ok,row=pcall(task_record,igi_generic_task.TASKS_CACHE[id],runtime)
+            if ok then out.tasks[#out.tasks+1]=row else
+                for native,index in pairs(references) do
+                    if index>count then references[native],member_indices[native]=nil,nil end
+                end
+                for index=#out.objects,count+1,-1 do out.objects[index]=nil end
+                out.skipped[#out.skipped+1]={id=id,reason=tostring(row)}
+            end
+        end
+    end
+    return out
+end
+
+local function validate_object(row)
+    if type(row)~="table" then return false end
+    if row.kind=="gone" then return true end
+    if not id_string(row.section) or not ini_sys:section_exist(row.section) then return false end
+    if row.kind=="story" then
+        local id=story_objects.object_id_by_story_id[row.sid]
+        local se=id and alife():object(id)
+        return se and se:section_name()==row.section or false
+    elseif row.kind=="smart" then return SIMBOARD.smarts_by_names[row.name]~=nil
+    elseif row.kind=="member" then return type(row.squad)=="number" and type(row.member)=="number"
+    elseif row.kind=="item" then return row.item and row.item.section==row.section and acp_world.available_item(row.section)
+        and (row.owner==nil or row.owner=="actor") and type(row.location)=="table"
+        and acp_codec.distance2(row.location.position,row.location.position)==0
+    elseif row.kind=="squad" then
+        if acp_world.ini_string(row.section,"class")~="ON_OFF_S" or not SIMBOARD.smarts_by_names[row.smart]
+            or type(row.members)~="table" or #row.members<1 or #row.members>64 then return false end
+        for _,key in ipairs({"npc","npc_random","npc_in_squad"}) do
+            if (acp_world.ini_string(row.section,key) or "")~=(row.definition or {})[key] then return false end
+        end
+        for _,member in ipairs(row.members) do if not id_string(member.section) or not ini_sys:section_exist(member.section) then return false end end
+        return true
+    end
+    return false
+end
+
+function restore(saved,objects,report)
+    if not installed() then report("missing_wtf","4.2.2"); return end
+    if type(saved)~="table" or saved.definition~=fingerprint(saved.family) then report("changed_wtf_definition",saved and saved.family); return end
+    assert(type(objects)=="table" and #objects<=2048 and type(saved.entities)=="table" and #saved.entities<=64,"WTF limits")
+    local actor,sim=acp_world.context()
+    local run=acp_profile.current_state().import
+    run.wtf_objects=run.wtf_objects or {}; run.wtf_used_items=run.wtf_used_items or {}
+    local refs,used=run.wtf_objects,run.wtf_used_items
+    local needed,visiting,required_items={},{},{}
+    local function preflight(index)
+        if not index then return end
+        assert(type(index)=="number" and index==math.floor(index) and objects[index],"invalid WTF reference")
+        if needed[index] then return end
+        assert(not visiting[index],"cyclic WTF reference"); visiting[index]=true
+        local row=objects[index]
+        assert(validate_object(row),"missing or changed WTF object: "..tostring(row.section))
+        if row.kind=="member" then preflight(row.squad) end
+        if row.kind=="item" and row.owner=="actor" and not refs[index] then
+            required_items[row.section]=(required_items[row.section] or 0)+1
+        end
+        visiting[index]=nil; needed[index]=true
+    end
+    local cache={WTF_VERSION="4.2",quest_id={"ghentuong",saved.family},description_key="igi_task_text_ghentuong_"..saved.family,
+        description=copy_description(saved.description),entities={},icon=saved.icon,status=saved.status}
+    assert(id_string(cache.icon) and (not cache.status or id_string(cache.status)),"invalid WTF metadata")
+    preflight(saved.giver)
+    for _,row in ipairs(saved.entities) do
+        for key,value in pairs(row) do
+            if SCALARS[key] then assert(scalar(value),"invalid WTF scalar")
+            else assert(({object=true,controller=true,squads=true,ara_members=true,actions=true})[key],"unknown WTF field") end
+        end
+        if row.controller then assert(CONTROLLERS[row.controller],"unknown WTF controller") end
+        for _,action in ipairs(row.actions or {}) do assert(ACTIONS[action.kind] and type(action.done)=="boolean","unknown WTF action") end
+        preflight(row.object)
+        for _,index in ipairs(row.squads or {}) do preflight(index) end
+        for _,index in ipairs(row.ara_members or {}) do preflight(index) end
+    end
+    local available_items={}
+    acp_world.objects(function(se)
+        if se.parent_id==actor:id() and not used[se.id] then
+            local section=se:section_name()
+            available_items[section]=(available_items[section] or 0)+1
+        end
+    end)
+    for section,count in pairs(required_items) do assert((available_items[section] or 0)>=count,"WTF parcel missing from transferred cargo: "..section) end
+    local function resolve(index,depth)
+        if not index then return end
+        assert((depth or 0)<8,"WTF reference depth")
+        local remembered=refs[index]
+        if remembered then
+            local se=sim:object(remembered.id)
+            if se and se:name()==remembered.name and se:section_name()==remembered.section then return se.id end
+            error("WTF restored object disappeared")
+        end
+        local row=objects[index]; local se
+        if row.kind=="gone" then return end
+        if row.kind=="story" then se=sim:object(story_objects.object_id_by_story_id[row.sid])
+        elseif row.kind=="smart" then se=SIMBOARD.smarts_by_names[row.name]
+        elseif row.kind=="member" then
+            resolve(row.squad,(depth or 0)+1)
+            local group=refs[row.squad]
+            se=group and group.members and sim:object(group.members[row.member])
+        elseif row.kind=="item" then
+            acp_world.objects(function(candidate)
+                if se or used[candidate.id] or candidate:section_name()~=row.section then return end
+                if row.owner=="actor" then
+                    if candidate.parent_id==actor:id() then se=candidate end
+                elseif candidate.parent_id==65535 and acp_world.level_name(candidate)==row.location.level
+                    and acp_codec.distance2(acp_world.position(candidate.position),row.location.position)<=4 then se=candidate end
+            end)
+            if not se and not row.owner then
+                local anchor=assert(acp_world.location_anchor(row.location),"WTF item map missing")
+                local id=acp_world.spawn_item(row.item,{id=65535,position=anchor.position,m_level_vertex_id=anchor.lid,m_game_vertex_id=anchor.gid})
+                se=id and sim:object(id)
+            end
+            assert(se,"WTF parcel missing from transferred cargo"); used[se.id]=true
+        elseif row.kind=="squad" then
+            local smart=SIMBOARD.smarts_by_names[row.smart]
+            local anchor=assert(acp_world.location_anchor(row.location),"WTF squad map missing")
+            se=assert(alife_create(row.section,anchor.position,anchor.lid,anchor.gid),"WTF squad spawn failed")
+            se.smart_id=smart.id
+            local members={}
+            for _,member in ipairs(row.members) do members[#members+1]=assert(se:add_squad_member(member.section,anchor.position,anchor.lid,anchor.gid)) end
+            se:set_squad_relation(); se:refresh(); SIMBOARD:assign_squad_to_smart(se,smart.id)
+            for _,id in ipairs(members) do
+                local npc=sim:object(id)
+                SIMBOARD:setup_squad_and_group(npc); SendScriptCallback("squad_on_npc_creation",se,npc,smart)
+            end
+            refs[index]={id=se.id,name=se:name(),section=se:section_name(),members=members}
+        end
+        assert(se,"unresolved WTF object")
+        refs[index]=refs[index] or {id=se.id,name=se:name(),section=se:section_name()}
+        return se.id
+    end
+    local giver=assert(resolve(saved.giver),"WTF giver absent")
+    local task_id="ghentuong"..saved.family..giver
+    local tm=task_manager.get_task_manager()
+    if tm.task_info[task_id] or igi_generic_task.TASKS_CACHE[task_id] then report("existing_wtf_task",task_id); return end
+    cache.task_id,cache.task_giver_id=task_id,giver
+    for _,row in ipairs(saved.entities) do
+        local entity={}
+        for key in pairs(SCALARS) do entity[key]=row[key] end
+        entity.id=resolve(row.object)
+        entity.CONTROLLER=CONTROLLERS[row.controller]
+        if row.squads then
+            entity.squads={}
+            for _,index in ipairs(row.squads) do local id=resolve(index); if id then entity.squads[#entity.squads+1]=id end end
+        end
+        if row.ara_members then
+            entity.ara_to_kill={}
+            for _,index in ipairs(row.ara_members) do local id=resolve(index); if id then entity.ara_to_kill[id]=true end end
+        end
+        if row.actions then
+            entity.actions={}
+            for _,action in ipairs(row.actions) do
+                local allowed=ACTIONS[action.kind]
+                entity.actions[#entity.actions+1]={run=allowed.run,when=allowed.when,_done=action.done}
+            end
+        end
+        cache.entities[#cache.entities+1]=entity
+    end
+    -- IgiTask.give_task reruns entity initialization. Rebind the saved task instead.
+    local ok,err=pcall(function()
+    igi_generic_task.TASKS_CACHE[task_id]=cache
+    igi_generic_task.TASK_SETUP[task_id]=cache
+    local runtime=igi_task_manager.IgiTask.new(task_id)
+    igi_generic_task.TASK_SETUP[task_id]=nil
+    igi_subtask.update_current_map_target(cache)
+    runtime.current_title=igi_generic_task.quest_text(task_id,"name")
+    runtime.current_descr=igi_generic_task.quest_text(task_id,"text")
+    runtime.current_target=(igi_generic_task.quest_target(task_id) or {})[1]
+    runtime.status=saved.journal_status=="selected" and "selected" or "normal"
+    local journal=CGameTask()
+    journal:set_id(task_id); journal:set_type(task.additional)
+    journal:set_title(runtime.current_title); journal:set_description(runtime.current_descr)
+    journal:set_icon_name(runtime.icon); journal:set_priority(igi_task_manager.get_prior(runtime.prior,0))
+    journal:add_complete_func("task_manager.task_complete"); journal:add_fail_func("task_manager.task_fail")
+    if runtime.current_target then journal:set_map_location(runtime.spot); journal:set_map_object_id(runtime.current_target) end
+    runtime.t=journal; tm.task_info[task_id]=runtime
+    actor:give_task(journal,0,false,0)
+    end)
+    if not ok then
+        igi_generic_task.TASKS_CACHE[task_id],igi_generic_task.TASK_SETUP[task_id],tm.task_info[task_id]=nil,nil,nil
+        report("wtf_activation_failed",tostring(err)); return
+    end
+    report("restored_wtf_task",task_id)
+end

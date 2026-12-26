@@ -1,18 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# kurtka_nvc_rps
 
-# kurtka&#95;nvc&#95;rps
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 10 · 13.98 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [nvc&#95;rps.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps.dds) | 2.80 МБ | `8299d5dc40f8` |
-| [nvc&#95;rps.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps.thm) | 179 Б | `c4a1ccaa2e5c` |
-| [nvc&#95;rps&#95;hood.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_hood.dds) | 2.80 МБ | `ea8683e765d0` |
-| [nvc&#95;rps&#95;hood.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_hood.thm) | 169 Б | `6a8b662dba6e` |
-| [nvc&#95;rps&#95;kurtka.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_kurtka.dds) | 2.80 МБ | `1385249221aa` |
-| [nvc&#95;rps&#95;kurtka.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_kurtka.thm) | 186 Б | `61af3e9da289` |
-| [nvc&#95;rps&#95;meloch.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_meloch.dds) | 2.80 МБ | `6e9977bf05b9` |
-| [nvc&#95;rps&#95;meloch.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_meloch.thm) | 186 Б | `d5c05400657b` |
-| [nvc&#95;rps&#95;pnts.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_pnts.dds) | 2.80 МБ | `0dfa152f40a3` |
-| [nvc&#95;rps&#95;pnts.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/sta/kurtka_nvc_rps/nvc_rps_pnts.thm) | 169 Б | `38e83d542362` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>nvc_rps.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>8299d5dc40f8b3e4fa7b13ffad9fed58117d56b8886efbcd09ac96555e251f85</code> |
+| <code>nvc_rps_hood.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>ea8683e765d084ef87b7abfad7d94d80fe4184e57de2489526a0bdfc946b7fb3</code> |
+| <code>nvc_rps_kurtka.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>1385249221aad75b97540c4e05dcce7214e60e47be9ed760ff13a0e57c973227</code> |
+| <code>nvc_rps_meloch.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>6e9977bf05b9437f831c995f9add091b9a307d794b26893c946ff17f219363d5</code> |
+| <code>nvc_rps_pnts.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>0dfa152f40a3b5c9ac195fa0e9065e9e15eb15337af3b4333659e937e447b1bb</code> |

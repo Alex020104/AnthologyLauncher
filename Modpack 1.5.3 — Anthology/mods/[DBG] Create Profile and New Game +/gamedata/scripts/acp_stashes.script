@@ -1,0 +1,171 @@
+local MARKER,SPOT="acp_profile_flash","acp_profile_stash"
+local function anomalous(se)
+    local section=se:section_name()
+    return section=="hidden_anom_stash" or section=="anom_inv_stash"
+end
+local checked_spots
+local function available_spots()
+    if checked_spots then return checked_spots end
+    checked_spots=acp_world.try("profile stash map XML",function()
+        local xml=CScriptXmlInit()
+        xml:ParseFile("map_spots.xml")
+        local result={treasure=xml:NodeExist("treasure",0)}
+        result[SPOT]=true
+        for _,path in ipairs({SPOT,SPOT..":level_map",SPOT..":mini_map",
+            SPOT.."_spot:texture",SPOT.."_mini:texture","quest_pointer"}) do
+            if not xml:NodeExist(path,0) then result[SPOT]=false end
+        end
+        return result
+    end) or {}
+    if not checked_spots[SPOT] then
+        acp_world.log("profile stash marker unavailable; "..(checked_spots.treasure and "using treasure" or "keeping existing marker"))
+    end
+    return checked_spots
+end
+local function storage()
+    return alife_storage_manager and alife_storage_manager.get_state()
+end
+local function metadata(se)
+    return se_load_var(se.id,se:name(),"acp_stash")
+end
+local function mark(se,name,origin)
+    if not se or type(name)~="string" or #name>96 then return end
+    local data={profile=name,origin=origin or acp_world.descriptor(se)}
+    se_save_var(se.id,se:name(),"acp_stash",data)
+    if anomalous(se) then
+        level.map_remove_object_spot(se.id,SPOT)
+        return
+    end
+    if acp_furniture then
+        local owner=acp_furniture.marker_object(se)
+        if owner~=se then level.map_remove_object_spot(se.id,SPOT); se=owner end
+    end
+    -- A missing map type is a native fatal, not a catchable Lua exception.
+    local available=available_spots()
+    local selected=available[SPOT] and SPOT or (available.treasure and "treasure")
+    if not selected then return end
+    for _,spot in ipairs({"treasure","treasure_player","treasure_searched",SPOT}) do level.map_remove_object_spot(se.id,spot) end
+    -- Persist metadata, then recreate the custom icon after load. The save
+    -- must not depend on a custom XML type during native map deserialization.
+    level.map_add_object_spot(se.id,selected,game.translate_string("acp_stash_label")..": "..name)
+end
+
+function refresh()
+    for _,box in ipairs(acp_world.boxes()) do
+        local se=alife():object(box.id)
+        local data=se and metadata(se)
+        if type(data)=="table" then mark(se,data.profile,data.origin) end
+    end
+end
+
+function capture(se,box)
+    if acp_anomalous then acp_anomalous.capture(se,box) end
+    if acp_furniture then acp_furniture.capture(se,box) end
+    local state=storage()
+    local backpack=state and state.player_created_stashes and state.player_created_stashes[se.id]
+    if se:section_name()=="inv_backpack" and type(backpack)=="string" and ini_sys:section_exist(backpack) then
+        box.player_created=true
+        box.backpack_section=backpack
+    end
+    local data=metadata(se)
+    if type(data)=="table" then box.origin=data.origin end
+end
+
+function exported(payload,name)
+    local boxes=acp_world.boxes()
+    for _,box in ipairs(payload.stashes or {}) do
+        local found=acp_codec.match_stash(box,boxes)
+        if found then mark(alife():object(found.id),name,box.origin) end
+    end
+end
+
+function restore(box,name,boxes,report)
+    if box.section=="hidden_anom_stash" then
+        if not acp_anomalous then report("missing_stash_adapter","anomalous_stash"); return end
+        return acp_anomalous.restore(box,boxes,report)
+    end
+    if acp_furniture and acp_furniture.handles(box) then
+        local result=acp_furniture.restore(box,boxes,report)
+        if result then mark(alife():object(result.id),name,box.origin or acp_codec.copy(box.furniture and box.furniture.owner or
+            {name=box.name,section=box.section,level=box.level,position=box.position})) end
+        return result
+    end
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local found,reason=acp_codec.match_stash(box,boxes)
+    -- Restored player containers acquire new native names. Use saved provenance.
+    if not found and box.player_created then
+        for _,entry in ipairs(boxes) do
+            local se=sim:object(entry.id)
+            local data=se and metadata(se)
+            local origin=box.origin or box
+            if data and data.origin and data.origin.name==origin.name and data.origin.level==origin.level
+                and entry.section==box.section and acp_codec.distance2(entry.position,box.position)<=4 then
+                if found then report("ambiguous_stash",box.name); return end
+                found=entry
+            end
+        end
+    end
+    local se=found and sim:object(found.id)
+    if not se and reason=="ambiguous_stash" then report(reason,box.name); return end
+    if not se and box.player_created==true then
+        -- Only the game's explicit player-backpack registry authorizes creation.
+        if box.section~="inv_backpack" or not ini_sys:section_exist(box.section)
+            or type(box.backpack_section)~="string" or not ini_sys:section_exist(box.backpack_section) then
+            report("missing_stash_section",box.section); return
+        end
+        local anchor=acp_world.location_anchor(box)
+        if not anchor then report("missing_stash_location",box.name); return end
+        local state=storage()
+        if not state then report("missing_stash_registry",box.name); return end
+        se=alife_create(box.section,anchor.position,anchor.lid,anchor.gid)
+        if not se then report("stash_spawn_failed",box.name); return end
+        state.player_created_stashes=state.player_created_stashes or {}
+        state.player_created_stashes[se.id]=box.backpack_section
+        local entry=acp_world.descriptor(se); entry.id=se.id; boxes[#boxes+1]=entry
+        report("restored_player_stash",box.name)
+    end
+    if not se then report(reason or "missing_stash",box.name); return end
+    mark(se,name,box.origin or {name=box.name,level=box.level,position=box.position,section=box.section})
+    return {id=se.id,name=se:name(),section=se:section_name()}
+end
+
+local function put(box,item)
+    if not box or not item or item:section()~=MARKER then return end
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local se=sim:object(box:id())
+    local name=acp_profile.current_state().last_profile_name or actor:character_name()
+    mark(se,name)
+end
+local function take(box,item)
+    if not box or not item or item:section()~=MARKER then return end
+    local sim=alife()
+    local se=sim and sim:object(box:id())
+    if not se then return end
+    -- The callback may run before the item has been detached from its old box.
+    for id in sim:get_children(se) do
+        local child=sim:object(id)
+        if id~=item:id() and child and child:section_name()==MARKER then return end
+    end
+    level.map_remove_object_spot(se.id,SPOT)
+    se_save_var(se.id,se:name(),"acp_stash",nil)
+    if anomalous(se) then return end
+    if acp_furniture then se=acp_furniture.marker_object(se) end
+    level.map_remove_object_spot(se.id,SPOT)
+    if available_spots().treasure then
+        level.map_remove_object_spot(se.id,"treasure")
+        level.map_add_object_spot_ser(se.id,"treasure",se:name())
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",function()
+        CreateTimeEvent("acp_stashes","markers",0.5,function()
+            if acp_profile.busy() then return false end
+            acp_world.try("refresh profile stash markers",refresh)
+            return true
+        end)
+    end)
+    RegisterScriptCallback("actor_on_item_put_in_box",function(...) acp_world.try("mark profile stash",put,...) end)
+    RegisterScriptCallback("actor_on_item_take_from_box",function(...) acp_world.try("unmark profile stash",take,...) end)
+end

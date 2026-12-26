@@ -1,0 +1,27 @@
+local scheme = [[
+<template name="upgrade_scheme_pda">
+    <column>
+        <cell x="0" y="24" point_x="40" point_y="40"/>
+        <cell x="0" y="104" point_x="40" point_y="120"/>
+        <cell x="0" y="184" point_x="40" point_y="200"/>
+        <cell x="0" y="264" point_x="40" point_y="280"/>
+    </column>
+    <column>
+        <cell x="90" y="24" point_x="130" point_y="40"/>
+        <cell x="90" y="104" point_x="130" point_y="120"/>
+    </column>
+    <column>
+        <cell x="180" y="24" point_x="220" point_y="40"/>
+    </column>
+</template>
+]]
+
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(name, xml)
+        if name ~= "ui\\inventory_upgrade.xml" and name ~= "ui\\inventory_upgrade_16.xml" then return end
+        if next(xml:query("template[name=upgrade_scheme_pda]")) then return end
+        for _, node in ipairs(xml:query("templates")) do
+            xml:insertFromXMLString(scheme, node)
+        end
+    end)
+end

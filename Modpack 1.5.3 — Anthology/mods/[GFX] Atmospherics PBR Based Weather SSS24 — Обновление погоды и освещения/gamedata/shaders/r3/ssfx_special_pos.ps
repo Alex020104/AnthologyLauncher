@@ -1,0 +1,28 @@
+uniform float4 ant24_nohud;
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 24
+ * @ Description: Position Depth + No HUD + MatID (NaN-safe atan2)
+ * @ Author: https://www.moddb.com/members/ascii1457
+ */
+
+#include "screenspace_common.h"
+#include "screenspace_materials.h"
+
+Texture2D s_position2;
+Texture2D s_mat_id;
+
+float4 main(p_screen I) : SV_Target
+{
+	float3 P = s_position[int2(I.hpos.xy)].xyz;
+	
+	float MatID = s_mat_id[int2(I.hpos.xy)].z;
+    // R4 takes the no-HUD snapshot before Details->Render(). At a visible
+    // blade the old depth belongs to the ground behind the new normal and ID.
+    bool visibleFlora = abs(MatID - SSFX_MAT_FLORA) <= 0.05f && P.z > SKY_EPS;
+    float P2 = (ant24_nohud.x > 0.5f && !visibleFlora) ? s_position2[int2(I.hpos.xy)].z : P.z;
+
+	// Normal Packed (guard atan2(0, 0) on sky / camera-facing normals against NaN)
+	float3 N = gbuf_unpack_normal(P.xy);
+	float  ang = (abs(N.x) + abs(N.y) > 1e-6f) ? atan2(N.y, N.x) * (1.0f / 3.14159f) : 0.0f;
+	return float4(ssfx_pack_float2_f16(float2(ang, N.z)), P2, P.z, MatID);
+}

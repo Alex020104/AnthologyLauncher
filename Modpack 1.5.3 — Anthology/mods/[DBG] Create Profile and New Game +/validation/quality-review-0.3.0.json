@@ -1,0 +1,2876 @@
+﻿{
+  "conflict_surface": {
+    "callbacks": [
+      "actor_on_first_update",
+      "actor_on_item_take",
+      "actor_on_item_take_from_box",
+      "load_state",
+      "main_menu_on_init",
+      "npc_on_death_callback",
+      "on_game_load",
+      "save_state",
+      "squad_on_npc_death"
+    ],
+    "sections": [
+      "acp_profile_flash",
+      "storage"
+    ],
+    "xml_ids": [
+      "acp_back",
+      "acp_cargo",
+      "acp_character",
+      "acp_counts",
+      "acp_different_worlds",
+      "acp_error",
+      "acp_flash_description",
+      "acp_flash_given",
+      "acp_flash_name",
+      "acp_folder",
+      "acp_get_flash",
+      "acp_help",
+      "acp_help_loaded",
+      "acp_import_busy",
+      "acp_import_done",
+      "acp_invalid_name",
+      "acp_name",
+      "acp_need_loaded",
+      "acp_ng_help",
+      "acp_ngplus",
+      "acp_no_cargo",
+      "acp_no_character",
+      "acp_no_profile",
+      "acp_profile",
+      "acp_rank",
+      "acp_restore",
+      "acp_save_cargo",
+      "acp_save_character",
+      "acp_saved",
+      "acp_storage_invalid",
+      "acp_storage_limit",
+      "acp_storage_unavailable"
+    ]
+  },
+  "dependency_graph": {
+    "scripts/acp_adapters.script": {
+      "callbacks": [],
+      "calls": [
+        "acp_codec.finite",
+        "acp_world.item_section",
+        "acp_world.try",
+        "assert",
+        "call",
+        "id:match",
+        "ipairs",
+        "item_parts.get_parts_con",
+        "item_parts.set_parts_con",
+        "math.max",
+        "math.min",
+        "next",
+        "pairs",
+        "register",
+        "report",
+        "txr_routes.is_route_discovered",
+        "txr_routes.open_route",
+        "type"
+      ],
+      "exports": [
+        "capture_character",
+        "capture_item",
+        "init",
+        "register",
+        "restore_character",
+        "restore_item"
+      ],
+      "functions": [
+        {
+          "line": 4,
+          "name": "register",
+          "params": [
+            "id",
+            "adapter"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 11,
+          "name": "call",
+          "params": [
+            "adapter",
+            "name"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 16,
+          "name": "capture",
+          "params": [
+            "kind"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 30,
+          "name": "restore",
+          "params": [
+            "kind",
+            "data",
+            "object",
+            "report"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 42,
+          "name": "capture_character",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 43,
+          "name": "capture_item",
+          "params": [
+            "se",
+            "obj"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 44,
+          "name": "restore_character",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 45,
+          "name": "restore_item",
+          "params": [
+            "se",
+            "data"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 47,
+          "name": "init",
+          "params": [],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_character.script": {
+      "callbacks": [],
+      "calls": [
+        "CGameTask",
+        "CScriptXmlInit",
+        "acp_adapters.capture_character",
+        "acp_codec.copy",
+        "acp_codec.finite",
+        "acp_compat.age",
+        "acp_compat.capture_progress",
+        "acp_compat.passive_task",
+        "acp_compat.restore_task_clock",
+        "acp_quest_items.capture",
+        "acp_story.capture_counters",
+        "acp_story.capture_references",
+        "acp_story.capture_squads",
+        "acp_story.prepare_task",
+        "acp_story.static_task",
+        "acp_story.task_context",
+        "acp_world.context",
+        "acp_world.csv",
+        "acp_world.ini_string",
+        "acp_world.log",
+        "acp_world.method",
+        "acp_world.position",
+        "acp_world.try",
+        "actor:change_character_reputation",
+        "actor:character_community",
+        "actor:character_name",
+        "actor:character_rank",
+        "actor:character_reputation",
+        "actor:get_task",
+        "actor:get_task_state",
+        "actor:give_money",
+        "actor:give_task",
+        "actor:id",
+        "actor:money",
+        "actor:position",
+        "actor:set_character_community",
+        "actor:set_character_rank",
+        "actor:set_task_state",
+        "assert",
+        "communities",
+        "error",
+        "exist",
+        "filename:match",
+        "game_relations.set_factions_community_num",
+        "getFS",
+        "id:find",
+        "id:match",
+        "ini:line_exist",
+        "ini:r_section",
+        "ini:r_string",
+        "ini:section_count",
+        "ini_file",
+        "ipairs",
+        "journal:set_description",
+        "journal:set_id",
+        "journal:set_title",
+        "journal:set_type",
+        "known_infos",
+        "level.name",
+        "level.object_by_id",
+        "math.floor",
+        "math.max",
+        "math.min",
+        "obj:alive",
+        "obj:id",
+        "obj:kill",
+        "obj:section",
+        "pairs",
+        "pcall",
+        "persistent_info",
+        "record_death",
+        "relation_registry.community_goodwill",
+        "relation_registry.community_relation",
+        "relation_registry.set_community_goodwill",
+        "report",
+        "restore_info",
+        "restore_info_state",
+        "save_var",
+        "se:section_name",
+        "set_character_name",
+        "sim:actor",
+        "sim:disable_info",
+        "sim:give_info",
+        "sim:iterate_info",
+        "sim:kill_entity",
+        "sim:object",
+        "story_id",
+        "table.sort",
+        "task_manager.get_task_manager",
+        "task_manager.task_ini:r_bool_ex",
+        "task_manager.task_ini:section_exist",
+        "task_objects.CGeneralTask",
+        "task_record",
+        "tsk:get_id",
+        "type",
+        "xml:GetNodesNum",
+        "xml:ParseDirFile",
+        "xml:ReadAttribute"
+      ],
+      "exports": [
+        "capture",
+        "communities",
+        "known_infos",
+        "persistent_info",
+        "record_death",
+        "record_server_death",
+        "record_task",
+        "reset",
+        "restore_basics",
+        "restore_death",
+        "restore_info",
+        "restore_info_state",
+        "restore_infos",
+        "restore_task"
+      ],
+      "functions": [
+        {
+          "line": 4,
+          "name": "persistent_info",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 8,
+          "name": "communities",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 18,
+          "name": "known_infos",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 37,
+          "name": "reset",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 39,
+          "name": "story_id",
+          "params": [
+            "id"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 43,
+          "name": "task_record",
+          "params": [
+            "id",
+            "runtime",
+            "state"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 53,
+          "name": "capture",
+          "params": [
+            "history"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 106,
+          "name": "restore_basics",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 131,
+          "name": "restore_info",
+          "params": [
+            "id",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 144,
+          "name": "restore_info_state",
+          "params": [
+            "data"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 158,
+          "name": "restore_infos",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 164,
+          "name": "restore_task",
+          "params": [
+            "record",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 208,
+          "name": "restore_death",
+          "params": [
+            "sid",
+            "record",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 224,
+          "name": "record_task",
+          "params": [
+            "tsk",
+            "state",
+            "history"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 231,
+          "name": "record_death",
+          "params": [
+            "obj",
+            "history"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 242,
+          "name": "record_server_death",
+          "params": [
+            "se",
+            "history"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_codec.script": {
+      "callbacks": [],
+      "calls": [
+        "assert",
+        "blob:match",
+        "blob:sub",
+        "c:byte",
+        "checksum",
+        "decode",
+        "distance2",
+        "encode",
+        "error",
+        "finite",
+        "getmetatable",
+        "id:find",
+        "ipairs",
+        "length",
+        "n",
+        "name:find",
+        "name:gsub",
+        "name:match",
+        "pairs",
+        "put",
+        "read",
+        "s:byte",
+        "string.format",
+        "table.concat",
+        "table.sort",
+        "tonumber",
+        "type",
+        "write"
+      ],
+      "exports": [
+        "copy",
+        "decode",
+        "distance2",
+        "encode",
+        "finite",
+        "match_stash",
+        "profile_id",
+        "valid_id"
+      ],
+      "functions": [
+        {
+          "line": 6,
+          "name": "finite",
+          "params": [
+            "v"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 10,
+          "name": "checksum",
+          "params": [
+            "s"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 19,
+          "name": "encode",
+          "params": [
+            "value"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 21,
+          "name": "put",
+          "params": [
+            "s"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 26,
+          "name": "write",
+          "params": [
+            "v",
+            "depth"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 62,
+          "name": "decode",
+          "params": [
+            "blob"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 67,
+          "name": "length",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 73,
+          "name": "read",
+          "params": [
+            "depth"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 106,
+          "name": "copy",
+          "params": [
+            "value"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 110,
+          "name": "profile_id",
+          "params": [
+            "name"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 117,
+          "name": "valid_id",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 121,
+          "name": "distance2",
+          "params": [
+            "a",
+            "b"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 130,
+          "name": "match_stash",
+          "params": [
+            "saved",
+            "candidates"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_compat.script": {
+      "callbacks": [],
+      "calls": [
+        "IsArtefact",
+        "RegisterScriptCallback",
+        "UnregisterScriptCallback",
+        "acp_character.communities",
+        "acp_codec.copy",
+        "acp_codec.finite",
+        "acp_profile.busy",
+        "acp_profile.current_state",
+        "acp_world.context",
+        "acp_world.item_section",
+        "acp_world.method",
+        "acp_world.objects",
+        "acp_world.try",
+        "act_",
+        "action:match",
+        "actor:id",
+        "age",
+        "alife",
+        "alife_storage_manager.get_state",
+        "capture_passive",
+        "capture_western",
+        "diffSec",
+        "duration:setHMSms",
+        "exist",
+        "fn",
+        "from_age",
+        "game.CTime",
+        "game.get_game_time",
+        "getFS",
+        "id:match",
+        "ipairs",
+        "level.get_time_days",
+        "list",
+        "load_ctime",
+        "load_var",
+        "math.abs",
+        "math.floor",
+        "math.max",
+        "math.min",
+        "mod.load_state",
+        "mod.save_state",
+        "module_if_present",
+        "now:add",
+        "now:sub",
+        "object",
+        "pairs",
+        "passinc_task_",
+        "pcall",
+        "report",
+        "restore_passive",
+        "restore_western",
+        "save_ctime",
+        "save_var",
+        "se:clsid",
+        "se:section_name",
+        "sim:object",
+        "task_manager.get_task_manager",
+        "task_manager.task_ini:section_exist",
+        "time_global",
+        "type",
+        "utils_data.CTime_from_table",
+        "utils_data.CTime_to_table",
+        "valid"
+      ],
+      "exports": [
+        "age",
+        "capture_passive",
+        "capture_progress",
+        "capture_western",
+        "from_age",
+        "guard_callbacks",
+        "passive_task",
+        "restore_passive",
+        "restore_progress",
+        "restore_task_clock",
+        "restore_western",
+        "task_context",
+        "western_action"
+      ],
+      "functions": [
+        {
+          "line": 20,
+          "name": "module_if_present",
+          "params": [
+            "name"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 26,
+          "name": "age",
+          "params": [
+            "value"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 32,
+          "name": "from_age",
+          "params": [
+            "seconds"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 43,
+          "name": "valid",
+          "params": [
+            "value",
+            "kind"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 49,
+          "name": "list",
+          "params": [
+            "values",
+            "kind",
+            "report",
+            "label"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 59,
+          "name": "silent",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 61,
+          "name": "capture_western",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 82,
+          "name": "restore_western",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 104,
+          "name": "western_action",
+          "params": [
+            "action",
+            "context"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 114,
+          "name": "capture_passive",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 136,
+          "name": "restore_passive",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 175,
+          "name": "capture_progress",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 211,
+          "name": "restore_progress",
+          "params": [
+            "data",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 250,
+          "name": "task_context",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 256,
+          "name": "passive_task",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 263,
+          "name": "restore_task_clock",
+          "params": [
+            "record",
+            "current"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 272,
+          "name": "guard_callbacks",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 282,
+          "name": "wrapper",
+          "params": [],
+          "scope": "local"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_profile.script": {
+      "callbacks": [
+        "actor_on_first_update",
+        "actor_on_item_take",
+        "actor_on_item_take_from_box",
+        "load_state",
+        "main_menu_on_init",
+        "npc_on_death_callback",
+        "on_game_load",
+        "save_state",
+        "squad_on_npc_death"
+      ],
+      "calls": [
+        "CreateTimeEvent",
+        "IsBolt",
+        "IsItem",
+        "RegisterScriptCallback",
+        "RemoveTimeEvent",
+        "acp_adapters.init",
+        "acp_adapters.restore_character",
+        "acp_character.capture",
+        "acp_character.communities",
+        "acp_character.reset",
+        "acp_character.restore_basics",
+        "acp_character.restore_death",
+        "acp_character.restore_info",
+        "acp_character.restore_info_state",
+        "acp_character.restore_infos",
+        "acp_character.restore_task",
+        "acp_codec.copy",
+        "acp_codec.match_stash",
+        "acp_codec.valid_id",
+        "acp_compat.guard_callbacks",
+        "acp_compat.restore_progress",
+        "acp_quest_items.index",
+        "acp_quest_items.restore",
+        "acp_store.read",
+        "acp_store.write",
+        "acp_story.restore_counters",
+        "acp_story.restore_reference",
+        "acp_story.restore_squad",
+        "acp_story.static_task",
+        "acp_world.apply_online",
+        "acp_world.available_item",
+        "acp_world.boxes",
+        "acp_world.capture_cargo",
+        "acp_world.context",
+        "acp_world.ini_string",
+        "acp_world.log",
+        "acp_world.section_story_id",
+        "acp_world.spawn_item",
+        "acp_world.try",
+        "actor:id",
+        "actor:iterate_inventory",
+        "add",
+        "alife",
+        "alife_release",
+        "assert",
+        "axr_main.config:r_value",
+        "axr_main.config:remove_line",
+        "axr_main.config:save",
+        "axr_main.config:w_value",
+        "busy",
+        "clear_request",
+        "complete",
+        "data.item.section:find",
+        "db.actor:alive",
+        "device",
+        "error",
+        "faction:gsub",
+        "game.translate_string",
+        "ini_sys:r_bool_ex",
+        "ipairs",
+        "item.section:find",
+        "item:id",
+        "item:section",
+        "level.name",
+        "level.object_by_id",
+        "level.present",
+        "math.random",
+        "menu:SetMsg",
+        "new_state",
+        "obj:section",
+        "old_callback",
+        "old_give",
+        "old_new",
+        "old_quit",
+        "old_start",
+        "original",
+        "os.date",
+        "pairs",
+        "pcall",
+        "remove_starting_gear",
+        "report",
+        "se:name",
+        "se:section_name",
+        "section:find",
+        "sim:actor",
+        "sim:object",
+        "table.concat",
+        "table.sort",
+        "tostring",
+        "type",
+        "validate_selection"
+      ],
+      "exports": [
+        "arm",
+        "busy",
+        "current_state",
+        "export_profile",
+        "on_game_start",
+        "validate_selection"
+      ],
+      "functions": [
+        {
+          "line": 8,
+          "name": "new_state",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 13,
+          "name": "busy",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 15,
+          "name": "current_state",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 17,
+          "name": "clear_request",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 23,
+          "name": "export_profile",
+          "params": [
+            "name",
+            "kind"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 34,
+          "name": "validate_selection",
+          "params": [
+            "id",
+            "mode"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 46,
+          "name": "arm",
+          "params": [
+            "id",
+            "mode"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 69,
+          "name": "report",
+          "params": [
+            "reason",
+            "detail"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 77,
+          "name": "build_import",
+          "params": [
+            "id",
+            "mode"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 80,
+          "name": "add",
+          "params": [
+            "kind",
+            "data"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 126,
+          "name": "remove_starting_gear",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 143,
+          "name": "run_job",
+          "params": [
+            "job",
+            "boxes",
+            "quest_index"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 189,
+          "name": "complete",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 217,
+          "name": "start_worker",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 258,
+          "name": "on_load",
+          "params": [
+            "data"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 270,
+          "name": "on_save",
+          "params": [
+            "data"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 272,
+          "name": "game_load",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 289,
+          "name": "first_update",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 309,
+          "name": "npc_death",
+          "params": [
+            "obj"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 313,
+          "name": "on_game_start",
+          "params": [],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [
+        "task_manager.task_callback",
+        "task_manager.CRandomTask.give_task",
+        "task_manager.CRandomTask[name]",
+        "ui_main_menu.main_menu.StartGame",
+        "ui_main_menu.main_menu.OnButton_new_game",
+        "ui_mm_faction_select.UINewGame.OnQuit"
+      ],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_quest_items.script": {
+      "callbacks": [],
+      "calls": [
+        "IsInvbox",
+        "acp_codec.distance2",
+        "acp_codec.finite",
+        "acp_profile.current_state",
+        "acp_world.available_item",
+        "acp_world.capture_item",
+        "acp_world.context",
+        "acp_world.descriptor",
+        "acp_world.ini_string",
+        "acp_world.item_section",
+        "acp_world.level_name",
+        "acp_world.method",
+        "acp_world.objects",
+        "acp_world.position",
+        "acp_world.section_story_id",
+        "acp_world.spawn_item",
+        "actor:id",
+        "alife",
+        "alife_create",
+        "assert",
+        "body:kill",
+        "body:name",
+        "body:section_name",
+        "corpse_parent",
+        "existing:name",
+        "existing:section_name",
+        "game_graph",
+        "gg:valid_vertex_id",
+        "gg:vertex",
+        "gmatch",
+        "ini:line_exist",
+        "ini:r_string",
+        "ini:section_exist",
+        "ini_sys:r_bool_ex",
+        "interesting",
+        "ipairs",
+        "level.name",
+        "level.patrol_path_exists",
+        "level.vertex_id",
+        "level.vertex_position",
+        "level_id",
+        "level_name",
+        "location_parent",
+        "math.floor",
+        "object",
+        "original_report",
+        "pairs",
+        "parent:clsid",
+        "parent:section_name",
+        "path:count",
+        "path:game_vertex_id",
+        "path:level_vertex_id",
+        "path:point",
+        "patrol",
+        "patrol_anchor",
+        "report",
+        "se:section_name",
+        "sections",
+        "set",
+        "sid:match",
+        "sim:level_name",
+        "sim:object",
+        "table.sort",
+        "task_manager.get_task_manager",
+        "type",
+        "vector",
+        "vertex:level_id",
+        "vertex:level_point",
+        "vertex:level_vertex_id"
+      ],
+      "exports": [
+        "capture",
+        "index",
+        "restore",
+        "supported_corpse",
+        "supported_spawn"
+      ],
+      "functions": [
+        {
+          "line": 4,
+          "name": "patrol_anchor",
+          "params": [
+            "section",
+            "location"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 18,
+          "name": "sections",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 33,
+          "name": "interesting",
+          "params": [
+            "section",
+            "selected"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 37,
+          "name": "capture",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 70,
+          "name": "index",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 93,
+          "name": "location_parent",
+          "params": [
+            "saved",
+            "cache"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 131,
+          "name": "corpse_parent",
+          "params": [
+            "row",
+            "cache",
+            "report"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 164,
+          "name": "restore",
+          "params": [
+            "row",
+            "cache",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 223,
+          "name": "supported_corpse",
+          "params": [
+            "section",
+            "context"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 230,
+          "name": "supported_spawn",
+          "params": [
+            "section",
+            "context"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_store.script": {
+      "callbacks": [],
+      "calls": [
+        "_",
+        "acp_",
+        "acp_codec.encode",
+        "acp_codec.finite",
+        "acp_codec.profile_id",
+        "acp_codec.valid_id",
+        "assert",
+        "config:line_exist",
+        "config:r_string",
+        "config:section_exist",
+        "create",
+        "directory",
+        "ensure_directory",
+        "error",
+        "f:close",
+        "f:read",
+        "f:write",
+        "filesystem",
+        "folder:match",
+        "fs.attributes",
+        "fs.dir",
+        "fs.mkdir",
+        "fs:exist",
+        "fs:path_exist",
+        "fs:update_path",
+        "getFS",
+        "gsub",
+        "handle:close",
+        "ini_file",
+        "io.open",
+        "name:match",
+        "os.date",
+        "pairs",
+        "parent:match",
+        "path",
+        "pcall",
+        "read",
+        "read_file",
+        "relative:find",
+        "relative:gsub",
+        "relative:match",
+        "relative:sub",
+        "root:gsub",
+        "root:match",
+        "table.sort",
+        "type",
+        "valid"
+      ],
+      "exports": [
+        "directory",
+        "list",
+        "read",
+        "write",
+        "write_report"
+      ],
+      "functions": [
+        {
+          "line": 4,
+          "name": "filesystem",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 15,
+          "name": "directory",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 39,
+          "name": "ensure_directory",
+          "params": [],
+          "scope": "local"
+        },
+        {
+          "line": 41,
+          "name": "create",
+          "params": [
+            "folder",
+            "depth"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 55,
+          "name": "path",
+          "params": [
+            "id",
+            "kind",
+            "slot"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 62,
+          "name": "read_file",
+          "params": [
+            "filename"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 73,
+          "name": "valid",
+          "params": [
+            "data",
+            "id",
+            "kind"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 79,
+          "name": "read",
+          "params": [
+            "id",
+            "kind"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 88,
+          "name": "write",
+          "params": [
+            "name",
+            "kind",
+            "payload",
+            "world"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 107,
+          "name": "list",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 131,
+          "name": "write_report",
+          "params": [
+            "text",
+            "append"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_story.script": {
+      "callbacks": [],
+      "calls": [
+        "SendScriptCallback",
+        "acp_codec.encode",
+        "acp_codec.finite",
+        "acp_compat.task_context",
+        "acp_compat.western_action",
+        "acp_quest_items.supported_corpse",
+        "acp_quest_items.supported_spawn",
+        "acp_world.context",
+        "acp_world.csv",
+        "acp_world.ini_string",
+        "acp_world.method",
+        "acp_world.section_story_id",
+        "acp_world.try",
+        "alife",
+        "alife_create",
+        "args:match",
+        "assert",
+        "board:assign_squad_to_smart",
+        "board:setup_squad_and_group",
+        "candidate:section_name",
+        "current.on_init:gmatch",
+        "data.definition.on_init:gmatch",
+        "definition",
+        "error",
+        "exist",
+        "existing:remove_squad",
+        "existing:section_name",
+        "existing:squad_members",
+        "file:gsub",
+        "game_graph",
+        "getFS",
+        "ini:line_exist",
+        "ini:r_string",
+        "ini:section_exist",
+        "ini_sys:r_section",
+        "ini_sys:section_count",
+        "ini_sys:section_exist",
+        "ini_value",
+        "ipairs",
+        "load_var",
+        "math.floor",
+        "object",
+        "pairs",
+        "pcall",
+        "reference_available",
+        "report",
+        "same_definition",
+        "save_var",
+        "se:name",
+        "se:section_name",
+        "se_load_var",
+        "sim:has_info",
+        "sim:object",
+        "smart:name",
+        "squad:add_squad_member",
+        "squad:refresh",
+        "squad:section_name",
+        "squad:set_squad_relation",
+        "squad:squad_members",
+        "table.sort",
+        "task_definition",
+        "tostring",
+        "type",
+        "valid_vertex_id"
+      ],
+      "exports": [
+        "capture_counters",
+        "capture_references",
+        "capture_squads",
+        "prepare_task",
+        "restore_counters",
+        "restore_reference",
+        "restore_squad",
+        "static_task",
+        "task_context"
+      ],
+      "functions": [
+        {
+          "line": 4,
+          "name": "ini_value",
+          "params": [
+            "ini",
+            "section",
+            "key"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 8,
+          "name": "object",
+          "params": [
+            "sid"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 14,
+          "name": "definition",
+          "params": [
+            "section"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 23,
+          "name": "same_definition",
+          "params": [
+            "a",
+            "b"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 31,
+          "name": "capture_squads",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 62,
+          "name": "restore_squad",
+          "params": [
+            "entry",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 131,
+          "name": "task_definition",
+          "params": [
+            "id"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 146,
+          "name": "task_context",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 158,
+          "name": "static_task",
+          "params": [
+            "id"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 165,
+          "name": "prepare_task",
+          "params": [
+            "record",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 199,
+          "name": "capture_counters",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 215,
+          "name": "restore_counters",
+          "params": [
+            "values",
+            "report"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 228,
+          "name": "reference_available",
+          "params": [
+            "key"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 235,
+          "name": "capture_references",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 257,
+          "name": "restore_reference",
+          "params": [
+            "key",
+            "ref",
+            "report"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_story_catalog.script": {
+      "callbacks": [],
+      "calls": [],
+      "exports": [],
+      "functions": [],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_ui.script": {
+      "callbacks": [],
+      "calls": [
+        "CScriptXmlInit",
+        "CUIScriptWnd.OnKeyboard",
+        "Frect",
+        "ProfileDialog",
+        "acp_profile.busy",
+        "acp_world.log",
+        "actor:character_name",
+        "button:Enable",
+        "db.actor:alive",
+        "dialog.acp_caption:SetText",
+        "dialog:AddCallback",
+        "dialog:Register",
+        "dialog:ShowDialog",
+        "ipairs",
+        "level.present",
+        "menu:AddCallback",
+        "menu:HideDialog",
+        "menu:Register",
+        "menu:Show",
+        "message:match",
+        "newgame_init",
+        "old_show",
+        "open",
+        "pcall",
+        "return_dialog:HideDialog",
+        "self.folder:SetText",
+        "self.list:AddTextItem",
+        "self.list:GetSelectedIndex",
+        "self.list:RemoveAll",
+        "self.list:ShowSelectedItem",
+        "self.menu:Show",
+        "self.menu:ShowDialog",
+        "self.menu:ShowFactionUI",
+        "self.name:GetText",
+        "self.name:SetText",
+        "self.return_dialog:ShowDialog",
+        "self.status:SetText",
+        "self:AddCallback",
+        "self:Back",
+        "self:Error",
+        "self:HideDialog",
+        "self:Refresh",
+        "self:Register",
+        "self:Selected",
+        "self:SetWndRect",
+        "set",
+        "string.format",
+        "table.concat",
+        "tostring",
+        "tr",
+        "xml:Init3tButton",
+        "xml:InitEditBox",
+        "xml:InitListBox",
+        "xml:InitStatic",
+        "xml:InitTextWnd",
+        "xml:ParseFile"
+      ],
+      "exports": [
+        "ProfileDialog:Back",
+        "ProfileDialog:Choose",
+        "ProfileDialog:Error",
+        "ProfileDialog:Flash",
+        "ProfileDialog:NGPlus",
+        "ProfileDialog:OnKeyboard",
+        "ProfileDialog:OnSelect",
+        "ProfileDialog:Refresh",
+        "ProfileDialog:Restore",
+        "ProfileDialog:Save",
+        "ProfileDialog:SaveCargo",
+        "ProfileDialog:SaveCharacter",
+        "ProfileDialog:Selected",
+        "ProfileDialog:__init",
+        "menu_init",
+        "newgame_init",
+        "open"
+      ],
+      "functions": [
+        {
+          "line": 3,
+          "name": "tr",
+          "params": [
+            "id"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 5,
+          "name": "ProfileDialog:__init",
+          "params": [
+            "menu",
+            "mode",
+            "return_dialog"
+          ],
+          "scope": "method"
+        },
+        {
+          "line": 40,
+          "name": "ProfileDialog:Refresh",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 55,
+          "name": "ProfileDialog:Selected",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 59,
+          "name": "ProfileDialog:OnSelect",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 76,
+          "name": "ProfileDialog:Save",
+          "params": [
+            "kind"
+          ],
+          "scope": "method"
+        },
+        {
+          "line": 83,
+          "name": "ProfileDialog:Error",
+          "params": [
+            "err"
+          ],
+          "scope": "method"
+        },
+        {
+          "line": 90,
+          "name": "ProfileDialog:SaveCharacter",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 91,
+          "name": "ProfileDialog:SaveCargo",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 92,
+          "name": "ProfileDialog:Flash",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 97,
+          "name": "ProfileDialog:Choose",
+          "params": [
+            "mode"
+          ],
+          "scope": "method"
+        },
+        {
+          "line": 110,
+          "name": "ProfileDialog:Restore",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 111,
+          "name": "ProfileDialog:NGPlus",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 113,
+          "name": "ProfileDialog:Back",
+          "params": [],
+          "scope": "method"
+        },
+        {
+          "line": 119,
+          "name": "ProfileDialog:OnKeyboard",
+          "params": [
+            "key",
+            "action"
+          ],
+          "scope": "method"
+        },
+        {
+          "line": 125,
+          "name": "open",
+          "params": [
+            "menu",
+            "mode",
+            "return_dialog"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 133,
+          "name": "newgame_init",
+          "params": [
+            "dialog",
+            "menu"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 149,
+          "name": "menu_init",
+          "params": [
+            "menu"
+          ],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [
+        "menu.ShowFactionUI"
+      ],
+      "requires": [],
+      "save_functions": []
+    },
+    "scripts/acp_world.script": {
+      "callbacks": [],
+      "calls": [
+        "ChangeLevel",
+        "IsInvbox",
+        "IsItem",
+        "acp_adapters.capture_item",
+        "acp_adapters.restore_item",
+        "acp_codec.distance2",
+        "acp_codec.finite",
+        "actor:id",
+        "actor:item_in_slot",
+        "actor:set_actor_position",
+        "alife",
+        "alife_create",
+        "alife_create_item",
+        "allowed_upgrades",
+        "assert",
+        "available_item",
+        "clamp",
+        "classes:gmatch",
+        "contents",
+        "context",
+        "csv",
+        "custom:find",
+        "descriptor",
+        "exist",
+        "game.translate_string",
+        "game_graph",
+        "getFS",
+        "gg:valid_vertex_id",
+        "gg:vertex",
+        "gmatch",
+        "id",
+        "ini:line_count",
+        "ini:r_line",
+        "ini:section_exist",
+        "ini_file",
+        "ini_string",
+        "ini_sys:line_exist",
+        "ini_sys:r_string",
+        "ini_sys:section_exist",
+        "ipairs",
+        "item:id",
+        "item_section",
+        "level.name",
+        "level.object_by_id",
+        "level.present",
+        "level.vertex_id",
+        "level.vertex_position",
+        "level_id",
+        "level_name",
+        "log",
+        "math.floor",
+        "math.max",
+        "math.min",
+        "method",
+        "obj:id",
+        "obj:iterate_installed_upgrades",
+        "obj:name",
+        "obj:parent",
+        "obj:section",
+        "objects",
+        "pairs",
+        "pcall",
+        "position",
+        "printf",
+        "read_data",
+        "se:clsid",
+        "se:name",
+        "se:section_name",
+        "se_load_var",
+        "se_save_var",
+        "set",
+        "sim:iterate_objects",
+        "sim:level_name",
+        "sim:object",
+        "sim:register",
+        "sim:release",
+        "table.sort",
+        "tonumber",
+        "tostring",
+        "try",
+        "type",
+        "valid_vertex_id",
+        "vector",
+        "vertex",
+        "vertex:level_id",
+        "vertex:level_point",
+        "vertex:level_vertex_id",
+        "visitor",
+        "visual:match"
+      ],
+      "exports": [
+        "apply_online",
+        "available_item",
+        "boxes",
+        "capture_cargo",
+        "capture_item",
+        "context",
+        "csv",
+        "descriptor",
+        "give_flash",
+        "ini_string",
+        "item_section",
+        "level_name",
+        "log",
+        "method",
+        "objects",
+        "position",
+        "restore_location",
+        "section_story_id",
+        "spawn_item",
+        "try"
+      ],
+      "functions": [
+        {
+          "line": 12,
+          "name": "context",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 19,
+          "name": "log",
+          "params": [
+            "message"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 23,
+          "name": "try",
+          "params": [
+            "label",
+            "fn"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 29,
+          "name": "method",
+          "params": [
+            "obj",
+            "key"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 36,
+          "name": "position",
+          "params": [
+            "v"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 40,
+          "name": "level_name",
+          "params": [
+            "se"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 48,
+          "name": "descriptor",
+          "params": [
+            "se"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 52,
+          "name": "objects",
+          "params": [
+            "visitor"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 65,
+          "name": "boxes",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 77,
+          "name": "ini_string",
+          "params": [
+            "section",
+            "key"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 83,
+          "name": "csv",
+          "params": [
+            "value"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 89,
+          "name": "section_story_id",
+          "params": [
+            "section"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 101,
+          "name": "item_section",
+          "params": [
+            "section"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 107,
+          "name": "available_item",
+          "params": [
+            "section"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 117,
+          "name": "read_data",
+          "params": [
+            "se"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 124,
+          "name": "capture_item",
+          "params": [
+            "se",
+            "index",
+            "slots"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 161,
+          "name": "capture_cargo",
+          "params": [],
+          "scope": "global"
+        },
+        {
+          "line": 179,
+          "name": "contents",
+          "params": [
+            "id",
+            "equipped"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 203,
+          "name": "allowed_upgrades",
+          "params": [
+            "section"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 222,
+          "name": "clamp",
+          "params": [
+            "value",
+            "low",
+            "high"
+          ],
+          "scope": "local"
+        },
+        {
+          "line": 227,
+          "name": "spawn_item",
+          "params": [
+            "item",
+            "parent"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 290,
+          "name": "apply_online",
+          "params": [
+            "obj"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 309,
+          "name": "restore_location",
+          "params": [
+            "saved"
+          ],
+          "scope": "global"
+        },
+        {
+          "line": 343,
+          "name": "give_flash",
+          "params": [],
+          "scope": "global"
+        }
+      ],
+      "mcm_roots": [],
+      "monkey_patches": [],
+      "requires": [],
+      "save_functions": []
+    }
+  },
+  "issues": [
+    {
+      "category": "lua-quality",
+      "evidence": "export_character=function()",
+      "line": 51,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "import_character=function(data)",
+      "line": 58,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "export_character=function()",
+      "line": 68,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "import_character=function(data)",
+      "line": 77,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "export_item=function(se,obj)",
+      "line": 91,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "import_item=function(data,se)",
+      "line": 99,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_adapters.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "clocks=runtime and state==\"active\" and acp_compat and {inited_time=acp_compat.age(runtime.inited_time),timeout=acp_compat.age(runtime.timeout)} or nil}",
+      "line": 50,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_character.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "location={level=level.name(),position=acp_world.position(actor:position())},",
+      "line": 63,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_character.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "progress=acp_compat.capture_progress(),items=acp_quest_items.capture()}}",
+      "line": 67,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_character.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local obj=level.object_by_id(id)",
+      "line": 215,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_character.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "save-safety",
+      "evidence": "missing STATE_VERSION",
+      "line": 1,
+      "message": "Persistent save/load code has no visible state version.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "SAVE_MISSING_VERSION",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Add STATE_VERSION, store it with serialized data, and migrate defaults on load."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "western_goods_tasks_act_1={",
+      "line": 4,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "act_3_task_2_init=true,act_3_task_3_init=true,act_3_task_4_init=true}",
+      "line": 12,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "act_3_task_2_init=\"wg_deployment_notice_quest_item\"}",
+      "line": 14,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "accumulated_packs=\"section\",promotion_prizes=\"section\"}",
+      "line": 18,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "payday_offset=math.max(0,math.min(1,(entry.next_payday or level.get_time_days())-level.get_time_days()))}",
+      "line": 125,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "payday_offset=math.max(0,math.min(1,(entry.next_payday or level.get_time_days())-level.get_time_days()))}",
+      "line": 125,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "employer_community=row.employer_community,arti_ids_found={}}",
+      "line": 152,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "entry.next_payday=level.get_time_days()+(acp_codec.finite(row.payday_offset) and math.max(0,math.min(1,row.payday_offset)) or 1)",
+      "line": 159,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local se=alife():object(id)",
+      "line": 189,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "western_goods_persistent_timed_events={ProcessPersistentEventQueue=\"actor_on_update\"}}",
+      "line": 275,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_compat.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "tracked_since=os.date(\"%Y-%m-%d %H:%M:%S\")}",
+      "line": 10,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "created_items={},started=os.date(\"%Y-%m-%d %H:%M:%S\")}",
+      "line": 123,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "if location.level~=level.name() then state.location_after_transition=location end",
+      "line": 206,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local sim=alife()",
+      "line": 247,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "acp_world.try(\"apply online\",acp_world.apply_online,level.object_by_id(entry.id))",
+      "line": 250,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "if location and location.level==level.name() then",
+      "line": 301,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "task_manager.task_callback",
+      "line": 329,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "task_manager.CRandomTask.give_task",
+      "line": 339,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "task_manager.CRandomTask[name]",
+      "line": 353,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "ui_main_menu.main_menu.StartGame",
+      "line": 360,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "ui_main_menu.main_menu.OnButton_new_game",
+      "line": 376,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "ui_mm_faction_select.UINewGame.OnQuit",
+      "line": 381,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_profile.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "if type(level.patrol_path_exists)~=\"function\" then return end",
+      "line": 5,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local sim,gg=alife(),game_graph()",
+      "line": 81,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "if saved.patrol and type(level.patrol_path_exists)==\"function\" and type(saved.patrol.name)==\"string\"",
+      "line": 95,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "and level.patrol_path_exists(saved.patrol.name) then",
+      "line": 96,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "if gg:valid_vertex_id(gid) and alife():level_name(gg:vertex(gid):level_id())==saved.level",
+      "line": 102,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local valid=level.vertex_position(lid)",
+      "line": 119,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local existing=saved and alife():object(saved.id)",
+      "line": 140,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local body=not cache.used[id] and alife():object(id)",
+      "line": 146,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_quest_items.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "revision=(old and old.revision or 0)+1, saved_at=os.date(\"%Y-%m-%d %H:%M:%S\"), payload=payload}",
+      "line": 92,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_store.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local sim=alife()",
+      "line": 9,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_story.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "counters = {",
+      "line": 2,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_story_catalog.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "references = {",
+      "line": 76,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_story_catalog.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "timers = {",
+      "line": 98,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_story_catalog.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "spawn_points = {",
+      "line": 102,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_story_catalog.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "static_tasks = {",
+      "line": 1070,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_story_catalog.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "tasks-story-alife",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "compatibility",
+      "evidence": "menu.ShowFactionUI",
+      "line": 162,
+      "message": "Lua code appears to monkey patch an existing table/function.",
+      "path": "scripts/acp_ui.script",
+      "rule_id": "MONKEY_PATCH",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Prefer callbacks/config hooks. If patching is required, preserve the original function and document load-order risk."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local sim=type(alife)==\"function\" and alife() or nil",
+      "line": 14,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_world.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local sim=type(alife)==\"function\" and alife() or nil",
+      "line": 41,
+      "message": "alife() is used without a nearby nil guard.",
+      "path": "scripts/acp_world.script",
+      "rule_id": "LUA_UNSAFE_ALIFE",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Store alife() in a local and return safely when it is nil."
+    },
+    {
+      "category": "nil-safety",
+      "evidence": "local obj = level.object_by_id(se.id)",
+      "line": 129,
+      "message": "level is used without a nearby availability guard.",
+      "path": "scripts/acp_world.script",
+      "rule_id": "LUA_UNSAFE_LEVEL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Guard level-dependent calls and keep them out of root/on_game_start setup."
+    },
+    {
+      "category": "lua-quality",
+      "evidence": "upgrades={}, slot=slots and slots[se.id] or nil}",
+      "line": 138,
+      "message": "Bare assignment may create a hidden module global.",
+      "path": "scripts/acp_world.script",
+      "rule_id": "LUA_HIDDEN_GLOBAL",
+      "severity": "medium",
+      "subsystem": "scripting-runtime",
+      "suggestion": "Use local for private state or an explicit exported function/table for public API."
+    },
+    {
+      "category": "encoding-guard",
+      "evidence": "codec=cp1251",
+      "line": 1,
+      "message": "Localization XML uses a legacy encoding.",
+      "path": "configs/text/rus/st_acp_profile.xml",
+      "rule_id": "LOCALIZATION_LEGACY_ENCODING",
+      "severity": "info",
+      "subsystem": "ui-mcm",
+      "suggestion": "Use xml_localization_tool.py prepare-edit before editing and finish-edit before finalizing."
+    }
+  ],
+  "patch_opportunities": [],
+  "risk_level": "medium",
+  "risk_score": 159,
+  "root": "X:\\OpenAI\\anomaly-codex-main\\projects\\anthology-character-profile\\gamedata",
+  "source_tier_markers": [
+    "verified local",
+    "verified MCP",
+    "inference"
+  ],
+  "summary": {
+    "category_counts": {
+      "compatibility": 7,
+      "encoding-guard": 1,
+      "lua-quality": 24,
+      "nil-safety": 21,
+      "save-safety": 1
+    },
+    "files_scanned": 16,
+    "issues": 54,
+    "severity_counts": {
+      "high": 0,
+      "info": 1,
+      "low": 0,
+      "medium": 53
+    },
+    "task_gates": [
+      "lua-quality",
+      "save-safety",
+      "hotpath",
+      "patch-strategy",
+      "done-report"
+    ]
+  },
+  "task": "feature",
+  "vanilla_delta": [
+    {
+      "gamedata_path": "configs/acp_storage.ltx",
+      "path": "configs/acp_storage.ltx",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "configs/mod_system_acp_profile.ltx",
+      "path": "configs/mod_system_acp_profile.ltx",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "configs/text/eng/st_acp_profile.xml",
+      "path": "configs/text/eng/st_acp_profile.xml",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "configs/text/rus/st_acp_profile.xml",
+      "path": "configs/text/rus/st_acp_profile.xml",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "configs/ui/acp_profile.xml",
+      "path": "configs/ui/acp_profile.xml",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_adapters.script",
+      "path": "scripts/acp_adapters.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_character.script",
+      "path": "scripts/acp_character.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_codec.script",
+      "path": "scripts/acp_codec.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_compat.script",
+      "path": "scripts/acp_compat.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_profile.script",
+      "path": "scripts/acp_profile.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_quest_items.script",
+      "path": "scripts/acp_quest_items.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_store.script",
+      "path": "scripts/acp_store.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_story.script",
+      "path": "scripts/acp_story.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_story_catalog.script",
+      "path": "scripts/acp_story_catalog.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_ui.script",
+      "path": "scripts/acp_ui.script",
+      "status": "new-file"
+    },
+    {
+      "gamedata_path": "scripts/acp_world.script",
+      "path": "scripts/acp_world.script",
+      "status": "new-file"
+    }
+  ]
+}

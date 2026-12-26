@@ -1,0 +1,3938 @@
+-- Added messages to better communicate what is happening - ilrathCXV (last edit: 04/13/2024)
+
+local tmr_upd
+local tmr_dgr
+local tank_cond = {}
+local tank_air_protection = 0
+local filter_air_protection = 0
+local effects_factor = 0
+local tank_anm_length = 4
+
+local function filter_alt_key(key)
+	if type(key) == "number" then
+		return tostring(key)
+	elseif type(key) == "string" then
+		return tonumber(key)
+	end
+	return nil
+end
+
+local function make_filter_table(tbl)
+	return setmetatable(tbl or {}, {
+		__index = function(t, key)
+			local alt = filter_alt_key(key)
+			return alt and rawget(t, alt) or nil
+		end,
+	})
+end
+
+local function normalized_filter_key(key)
+	return tonumber(key) or key
+end
+
+local function plain_filter_table(tbl)
+	local normalized = {}
+	for key, value in pairs(tbl or {}) do
+		if type(value) == "table" and value.name then
+			normalized[normalized_filter_key(key)] = value
+		end
+	end
+	return normalized
+end
+
+local function normalize_filter_table(tbl)
+	return make_filter_table(plain_filter_table(tbl))
+end
+
+local filters = make_filter_table({})
+
+local function make_id_bool_table(tbl)
+	return setmetatable(tbl or {}, {
+		__index = function(t, key)
+			local alt = filter_alt_key(key)
+			return alt and rawget(t, alt) or nil
+		end,
+	})
+end
+
+local function plain_id_bool_table(tbl)
+	local normalized = {}
+	for key, value in pairs(tbl or {}) do
+		if value then
+			normalized[normalized_filter_key(key)] = true
+		end
+	end
+	return normalized
+end
+
+local function normalize_id_bool_table(tbl)
+	return make_id_bool_table(plain_id_bool_table(tbl))
+end
+
+local tanks = make_id_bool_table({})
+local pending_tank_restore = {}
+local pending_tank_restore_attempts = 0
+local tank_restore_guard_until = 0
+local restoring_tank_state = false
+local rnd = math.random
+local sfind = string.find
+local gc = game.translate_string
+local allow_anm_play = false
+local actor_dying = false
+local first_upd_toxic_protect = true
+
+local filter_rad_protection = 0
+local filter_chem_protection = 0
+local filter_rad_reduction = 0
+local filter_toxic_reduction = 0
+local filter_toxic_degrade_mult = 1
+local tank_rad_protection = 0
+local tank_chem_protection = 0
+local tank_rad_reduction = 0
+local tank_toxic_reduction = 0
+local tank_toxic_degrade_mult = 1
+local helm_cond = 0
+local move_mult = 1
+
+local rad_hit = 0
+local chem_hit = 0
+
+local function get_filter_state(id)
+	return id and filters[id] or nil
+end
+
+local function set_filter_state(id, state)
+	if not id then return end
+	local key = normalized_filter_key(id)
+	filters[key] = state
+	local alt = filter_alt_key(key)
+	if alt then
+		rawset(filters, alt, nil)
+	end
+end
+
+local function clear_filter_state(id)
+	if not id then return end
+	local key = normalized_filter_key(id)
+	rawset(filters, key, nil)
+	local alt = filter_alt_key(key)
+	if alt then
+		rawset(filters, alt, nil)
+	end
+end
+
+local function actor_is_alive()
+	if not (db and db.actor) then return false end
+	if not db.actor.alive then return true end
+
+	local ok, alive = pcall(function()
+		return db.actor:alive()
+	end)
+
+	return ok and alive == true
+end
+
+local function get_tank_state(id)
+	return id and tanks[id] or nil
+end
+
+local function set_tank_state(id, active)
+	if not id then return end
+	local key = normalized_filter_key(id)
+	tanks[key] = active and true or nil
+	local alt = filter_alt_key(key)
+	if alt then
+		rawset(tanks, alt, nil)
+	end
+end
+
+local function clear_tank_state(id)
+	if not id then return end
+	local key = normalized_filter_key(id)
+	rawset(tanks, key, nil)
+	local alt = filter_alt_key(key)
+	if alt then
+		rawset(tanks, alt, nil)
+	end
+end
+
+local mcm_breathe_feature = toxic_air_mcm.get_config("breathe_feature")
+local mcm_breathe_key = toxic_air_mcm.get_config("breathe_key")
+local mcm_breathe_modifier = toxic_air_mcm.get_config("breathe_modifier")
+local mcm_breathe_mode = toxic_air_mcm.get_config("breathe_mode")
+local mcm_keybinds = ui_mcm and ui_mcm.key_hold
+
+local mcm_filter_equip_key = toxic_air_mcm.get_config("filter_equip_key")
+local mcm_filter_equip_modifier = toxic_air_mcm.get_config("filter_equip_modifier")
+local mcm_filter_equip_mode = toxic_air_mcm.get_config("filter_equip_mode")
+local mcm_mod_filter_equip_key = toxic_air_mcm.get_config("filter_mod_equip_key")
+local mcm_mod_filter_equip_modifier = toxic_air_mcm.get_config("filter_mod_equip_modifier")
+local mcm_mod_filter_equip_mode = toxic_air_mcm.get_config("filter_mod_equip_mode")
+
+local mcm_filter_check_key = toxic_air_mcm.get_config("filter_check_key")
+local mcm_filter_check_modifier = toxic_air_mcm.get_config("filter_check_modifier")
+local mcm_filter_check_mode = toxic_air_mcm.get_config("filter_check_mode")
+local mcm_filter_check_cond = toxic_air_mcm.get_config("filter_check_cond")
+
+local mcm_toxic_underground = toxic_air_mcm.get_config("toxic_underground")
+local mcm_filter_degradation_mult = toxic_air_mcm.get_config("filter_degradation_mult")
+local mcm_flow_rate_mult = toxic_air_mcm.get_config("flow_rate_mult")
+
+local mcm_rad_air = toxic_air_mcm.get_config("radioactive_air")
+local mcm_rad_air_mult = toxic_air_mcm.get_config("radioactive_air_mult")
+local mcm_rad_penetrarion = toxic_air_mcm.get_config("radiation_penetration")
+local mcm_rad_penetrarion_mult = toxic_air_mcm.get_config("rad_penetration_mult")
+local mcm_rad_damage = toxic_air_mcm.get_config("radiation_damage")
+local mcm_rad_damage_mult = toxic_air_mcm.get_config("rad_damage_mult")
+
+local mcm_spawn_items_with_chance = toxic_air_mcm.get_config("spawn_items_with_chance")
+local mcm_chance_items_spawn = toxic_air_mcm.get_config("chance_items_spawn")
+local mcm_spawn_items_cond_mult = toxic_air_mcm.get_config("spawn_items_cond_mult")
+
+local hold_breathe = false
+local need_hold_breathe = false
+local hold_breathe_max_time = 30
+local hold_breathe_time = 30
+
+local chemical_dmg = 0
+local radioactive_dmg = 0
+
+local MAX_RAD_AIR_IMMUNITY = 0.062
+local MAX_TOXIC_AIR_IMMUNITY = 0.1
+
+local oxt_tbl = {}
+local airgear_filter_consumables = {}
+local airgear_tank_consumables = {}
+local airgear_profile_modes = {}
+
+local airgear_ini = ini_file("plugins\\toxic_air_gear.ltx")
+local airgear_items = {}
+local airgear_profiles = {}
+
+local function trim_value(value)
+	if not value then
+		return ""
+	end
+
+	value = tostring(value)
+	value = value:gsub("^%s+", "")
+	value = value:gsub("%s+$", "")
+	return value
+end
+
+local function normalize_mode(value)
+	value = trim_value(value):lower()
+	if (value == "tank") or (value == "tanks") then
+		return "tank"
+	end
+	return "filter"
+end
+
+local function parse_bool_value(value)
+	value = trim_value(value):lower()
+	return (value == "true") or (value == "1") or (value == "yes")
+end
+
+local function parse_fraction_value(value, default)
+	local result = tonumber(trim_value(value)) or default or 0
+	if result < 0 then
+		return 0
+	elseif result > 1 then
+		return 1
+	end
+	return result
+end
+
+local function parse_positive_value(value, default)
+	local result = tonumber(trim_value(value)) or default or 0
+	return result < 0 and 0 or result
+end
+
+local function profile_entry_allowed(entry)
+	return (entry == true) or (type(entry) == "table" and entry.allowed == true)
+end
+
+local function get_profile_rad_reduction(entry)
+	return type(entry) == "table" and (tonumber(entry.rad_reduction) or 0) or 0
+end
+
+local function get_profile_toxic_reduction(entry)
+	return type(entry) == "table" and (tonumber(entry.toxic_reduction) or 0) or 0
+end
+
+local function get_profile_toxic_degrade_mult(entry)
+	return type(entry) == "table" and (tonumber(entry.toxic_degrade_mult) or 1) or 1
+end
+
+local function get_profile_rad_protection(entry)
+	return get_profile_rad_reduction(entry) * MAX_RAD_AIR_IMMUNITY
+end
+
+local function get_profile_chem_protection(entry)
+	return get_profile_toxic_reduction(entry) * MAX_TOXIC_AIR_IMMUNITY
+end
+
+local universal_filter_profiles = {
+	["af_mask_filter_homemade"] = { allowed = true, rad_reduction = 0.20, toxic_reduction = 0.40, toxic_degrade_mult = 1, ui_tier = "T1" },
+	["af_mask_filter_ms4"] = { allowed = true, rad_reduction = 0.25, toxic_reduction = 0.30, toxic_degrade_mult = 1, ui_tier = "T1" },
+	["af_mask_filter_1"] = { allowed = true, rad_reduction = 0.30, toxic_reduction = 0.30, toxic_degrade_mult = 1, ui_tier = "T1" },
+	["af_mask_filter_1sci"] = { allowed = true, rad_reduction = 0.30, toxic_reduction = 0.30, toxic_degrade_mult = 1, ui_tier = "T1" },
+	["af_mask_filter_dp1"] = { allowed = true, rad_reduction = 0.25, toxic_reduction = 0.30, toxic_degrade_mult = 1, ui_tier = "T1" },
+	["af_mask_filter_mof6"] = { allowed = true, rad_reduction = 0.35, toxic_reduction = 0.88, toxic_degrade_mult = 1, ui_tier = "T2" },
+	["af_mask_filter_2"] = { allowed = true, rad_reduction = 0.40, toxic_reduction = 0.88, toxic_degrade_mult = 1, ui_tier = "T2" },
+	["af_mask_filter_2dolg"] = { allowed = true, rad_reduction = 0.40, toxic_reduction = 0.88, toxic_degrade_mult = 1, ui_tier = "T2" },
+	["af_mask_filter_3"] = { allowed = true, rad_reduction = 0.50, toxic_reduction = 0.95, toxic_degrade_mult = 2, ui_tier = "T3" },
+	["af_mask_filter_r18"] = { allowed = true, rad_reduction = 0.45, toxic_reduction = 0.95, toxic_degrade_mult = 2, ui_tier = "T3" },
+	["af_mask_filter_3isg"] = { allowed = true, rad_reduction = 0.50, toxic_reduction = 0.95, toxic_degrade_mult = 2, ui_tier = "T3" },
+}
+
+local function is_filter_consumable_section(sec)
+	return sec and airgear_filter_consumables[sec] == true
+end
+
+local function is_tank_consumable_section(sec)
+	return sec and airgear_tank_consumables[sec] == true
+end
+
+local function is_supported_airgear(item)
+	return item and airgear_items[item:section()] or nil
+end
+
+local function get_airgear_profile(item)
+	local def = is_supported_airgear(item)
+	return def and airgear_profiles[def.hud] or nil, def
+end
+
+local function normalize_ui_tier_label(tier)
+	tier = trim_value(tier)
+	if tier == "" then return nil end
+
+	local n = tier:match("^T(%d+)$") or tier:match("^(%d+)$")
+	if n == "1" then return "I" end
+	if n == "2" then return "II" end
+	if n == "3" then return "III" end
+
+	return tier
+end
+
+local function get_profile_ui_tier(entry)
+	local tier = type(entry) == "table" and trim_value(entry.ui_tier) or ""
+	return normalize_ui_tier_label(tier)
+end
+
+local radioactive_air_tier_degrade_mult = {
+	[1] = 2.5,
+	[2] = 1,
+	[3] = 0.25,
+}
+
+local function get_profile_tier_number(entry)
+	local tier = type(entry) == "table" and trim_value(entry.ui_tier) or ""
+	local n = tier:match("^T(%d+)$") or tier:match("^(%d+)$")
+	return tonumber(n)
+end
+
+local function get_profile_radioactive_degrade_mult(entry, scale_by_level)
+	local tier_mult = radioactive_air_tier_degrade_mult[get_profile_tier_number(entry)] or 1
+	if not scale_by_level then
+		return tier_mult
+	end
+
+	if not (mcm_rad_air and radioactive_dmg > 0) then
+		return 1
+	end
+
+	local intensity = radioactive_dmg / 0.00248
+	intensity = clamp(intensity, 0, 1)
+	return 1 + ((tier_mult - 1) * intensity)
+end
+
+local function get_tank_cond_loss(tank_sec, tank_entry)
+	local cond_loss = ini_sys:r_float_ex(tank_sec, "flow_rate") or 0
+	if tank_sec == "af_oxygen_tank_3" then
+		return cond_loss * mcm_flow_rate_mult
+	end
+	return cond_loss * mcm_flow_rate_mult * get_profile_toxic_degrade_mult(tank_entry) * get_profile_radioactive_degrade_mult(tank_entry, true)
+end
+
+local function get_profile_ui_tiers(profile)
+	if type(profile) ~= "table" then return nil end
+
+	local tiers = {}
+	local used = {}
+	for _, entry in pairs(profile) do
+		if profile_entry_allowed(entry) then
+			local tier = get_profile_ui_tier(entry)
+			if tier and not used[tier] then
+				tiers[#tiers + 1] = tier
+				used[tier] = true
+			end
+		end
+	end
+
+	if #tiers == 0 then return nil end
+	table.sort(tiers)
+	return table.concat(tiers, "/")
+end
+
+local function get_consumable_ui_tiers(sec, mode)
+	if not sec then return nil end
+
+	local tiers = {}
+	local used = {}
+	for hud, profile in pairs(airgear_profiles) do
+		local modes = airgear_profile_modes[hud]
+		if (not mode) or (modes and modes[mode]) then
+			local entry = profile and profile[sec]
+			if profile_entry_allowed(entry) then
+				local tier = get_profile_ui_tier(entry)
+				if tier and not used[tier] then
+					tiers[#tiers + 1] = tier
+					used[tier] = true
+				end
+			end
+		end
+	end
+
+	if #tiers == 0 then return nil end
+	table.sort(tiers)
+	return table.concat(tiers, "/")
+end
+
+local function get_airgear_tooltip_line(item, teal_clr, grey_clr)
+	local profile, def = get_airgear_profile(item)
+	if not def then return "" end
+
+	local mode = def.mode == "tank" and gc("st_toxic_air_tooltip_tank") or gc("st_toxic_air_tooltip_filter")
+	local tiers = get_profile_ui_tiers(profile)
+	local tier_str = ""
+	if tiers and not (def.mode == "tank" and string.lower(tiers) == "tank") then
+		tier_str = " " .. tiers
+	end
+
+	return teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_toxic_air_tooltip_prefix") .. " " .. mode .. tier_str .. "\\n" .. grey_clr
+end
+
+local function prefer_separate_helmet_filter()
+	if not (db and db.actor) then return end
+
+	local outfit = db.actor:item_in_slot(7)
+	local outfit_def = is_supported_airgear(outfit)
+	local helmet = db.actor:item_in_slot(12)
+	local helmet_def = is_supported_airgear(helmet)
+	if not (outfit and outfit_def and outfit_def.mode == "filter" and helmet and helmet_def and helmet_def.mode == "filter") then
+		return
+	end
+
+	local outfit_filter = get_filter_state(outfit:id())
+	if outfit_filter and not get_filter_state(helmet:id()) then
+		set_filter_state(helmet:id(), outfit_filter)
+		clear_filter_state(outfit:id())
+	end
+end
+
+local function get_filter_target_item()
+	if not db or not db.actor then
+		return nil, nil
+	end
+
+	prefer_separate_helmet_filter()
+
+	local helmet = db.actor:item_in_slot(12)
+	local helmet_def = is_supported_airgear(helmet)
+	if helmet_def and helmet_def.mode == "filter" then
+		return helmet, helmet_def
+	end
+
+	local outfit = db.actor:item_in_slot(7)
+	local outfit_def = is_supported_airgear(outfit)
+	if outfit_def and outfit_def.mode == "filter" then
+		return outfit, outfit_def
+	end
+
+	return nil, nil
+end
+
+local function get_installed_filter_item()
+	if not db or not db.actor then
+		return nil, nil
+	end
+
+	prefer_separate_helmet_filter()
+
+	local helmet = db.actor:item_in_slot(12)
+	local helmet_def = is_supported_airgear(helmet)
+	if helmet and helmet_def and helmet_def.mode == "filter" and get_filter_state(helmet:id()) then
+		return helmet, helmet_def
+	end
+
+	local outfit = db.actor:item_in_slot(7)
+	local outfit_def = is_supported_airgear(outfit)
+	if outfit and outfit_def and outfit_def.mode == "filter" and get_filter_state(outfit:id()) then
+		return outfit, outfit_def
+	end
+
+	return nil, nil
+end
+
+local function get_active_tank_gear()
+	if not db or not db.actor then
+		return nil, nil
+	end
+
+	local outfit = db.actor:item_in_slot(7)
+	local outfit_def = is_supported_airgear(outfit)
+	if outfit_def and outfit_def.mode == "tank" then
+		return outfit, outfit_def
+	end
+
+	local helmet = db.actor:item_in_slot(12)
+	local helmet_def = is_supported_airgear(helmet)
+	if helmet_def and helmet_def.mode == "tank" then
+		return helmet, helmet_def
+	end
+
+	return nil, nil
+end
+
+local function get_active_airgear_item()
+	local item, def = get_installed_filter_item()
+	if item then
+		return item, def
+	end
+
+	item, def = get_active_tank_gear()
+	if item then
+		return item, def
+	end
+
+	if not db or not db.actor then
+		return nil, nil
+	end
+
+	local helmet = db.actor:item_in_slot(12)
+	local helmet_def = is_supported_airgear(helmet)
+	if helmet_def then
+		return helmet, helmet_def
+	end
+
+	local outfit = db.actor:item_in_slot(7)
+	local outfit_def = is_supported_airgear(outfit)
+	if outfit_def then
+		return outfit, outfit_def
+	end
+
+	return nil, nil
+end
+
+local function can_use_filter_on_gear(gear, filter_sec)
+	if not (gear and filter_sec) then
+		return false
+	end
+
+	local profile, gear_def = get_airgear_profile(gear)
+	if not (profile and gear_def and gear_def.mode == "filter") then
+		return false
+	end
+
+	return profile_entry_allowed(profile[filter_sec])
+end
+
+local function get_filter_profile_entry(gear_def, filter_sec)
+	if not (gear_def and filter_sec) then
+		return nil
+	end
+
+	local profile = airgear_profiles[gear_def.hud]
+	local entry = profile and profile[filter_sec]
+	return profile_entry_allowed(entry) and entry or nil
+end
+
+local function get_tank_profile_entry(gear_def, tank_sec)
+	if not (gear_def and tank_sec) then
+		return nil
+	end
+
+	local profile = airgear_profiles[gear_def.hud]
+	local entry = profile and profile[tank_sec]
+	return profile_entry_allowed(entry) and entry or nil
+end
+
+local function get_active_tank_entry(tank_sec)
+	local tank_gear, tank_gear_def = get_active_tank_gear()
+	local tank_entry = get_tank_profile_entry(tank_gear_def, tank_sec)
+	if not tank_entry then
+		return nil, nil, nil
+	end
+
+	return tank_gear, tank_gear_def, tank_entry
+end
+
+local function get_equipped_tank_item()
+	if not (db and db.actor) then return nil end
+
+	local tank_item
+	db.actor:iterate_belt(function(owner, tank)
+		if not tank_item and get_tank_state(tank:id()) then
+			tank_item = tank
+		end
+	end)
+
+	return tank_item
+end
+
+local function active_tank_is_scientific()
+	local tank = get_equipped_tank_item()
+	return tank and tank:section() == "af_oxygen_tank_3" and get_active_tank_entry(tank:section()) ~= nil
+end
+
+local function find_filter_candidate(gear, gear_def, min_cond, limit_prot, prefer_low)
+	if not (gear and gear_def and db and db.actor) then
+		return nil
+	end
+
+	local chosen_item
+	local chosen_prot
+
+	local function check_filters(actor, itm)
+		local sec = itm:section()
+		if not (is_filter_consumable_section(sec) and can_use_filter_on_gear(gear, sec)) then
+			return
+		end
+
+		local cond = itm:condition()
+		if (cond <= 0) or (cond < min_cond) then
+			return
+		end
+
+		local profile_entry = get_filter_profile_entry(gear_def, sec)
+		local rad_prot = get_profile_rad_protection(profile_entry)
+		if rad_prot <= 0 then
+			return
+		end
+
+		if limit_prot then
+			if prefer_low and (rad_prot < limit_prot) then
+				return
+			end
+			if (not prefer_low) and (rad_prot > limit_prot) then
+				return
+			end
+		end
+
+		if not chosen_item then
+			chosen_item = itm
+			chosen_prot = rad_prot
+			return
+		end
+
+		if prefer_low then
+			if rad_prot < chosen_prot then
+				chosen_item = itm
+				chosen_prot = rad_prot
+			end
+		else
+			if rad_prot > chosen_prot then
+				chosen_item = itm
+				chosen_prot = rad_prot
+			end
+		end
+	end
+
+	db.actor:iterate_inventory(check_filters, db.actor)
+	return chosen_item
+end
+
+local function filter_slot_has_filter()
+	if not db or not db.actor then return false end
+
+	local outfit = db.actor:item_in_slot(7)
+	local helmet = db.actor:item_in_slot(12)
+	return (outfit and get_filter_state(outfit:id()) ~= nil) or (helmet and get_filter_state(helmet:id()) ~= nil) or false
+end
+
+local function can_restore_tank(tank)
+	if not (tank and is_tank_consumable_section(tank:section())) then return false end
+	if filter_slot_has_filter() then return false end
+	local _, _, tank_entry = get_active_tank_entry(tank:section())
+	return tank_entry ~= nil
+end
+
+local function find_actor_item_by_id(id)
+	if not (db and db.actor and id) then return nil end
+
+	local target_id = tonumber(id) or id
+	local found
+	db.actor:iterate_belt(function(owner, item)
+		if not found and item:id() == target_id then
+			found = item
+		end
+	end)
+	if found then return found end
+
+	db.actor:iterate_inventory(function(owner, item)
+		if not found and item:id() == target_id then
+			found = item
+		end
+	end, db.actor)
+	if found then return found end
+
+	return nil
+end
+
+local function find_actor_tank_by_section(sec, cond)
+	if not (db and db.actor and sec) then return nil end
+
+	local best
+	local best_diff
+	local function check_item(owner, item)
+		if item and item:section() == sec then
+			local diff = cond and math.abs(item:condition() - cond) or 0
+			if (not best) or diff < best_diff then
+				best = item
+				best_diff = diff
+			end
+		end
+	end
+
+	db.actor:iterate_belt(check_item)
+	db.actor:iterate_inventory(check_item, db.actor)
+	return best
+end
+
+local function build_active_tank_restore_data()
+	local data = {}
+	if not (db and db.actor) then return data end
+
+	db.actor:iterate_belt(function(owner, tank)
+		if tank and is_tank_consumable_section(tank:section()) and can_restore_tank(tank) then
+			set_tank_state(tank:id(), true)
+			data[tostring(tank:id())] = {
+				section = tank:section(),
+				cond = tank_cond[tank:id()] or tank:condition(),
+			}
+		end
+	end)
+
+	return data
+end
+
+local function sync_tanks_from_belt()
+	if not (db and db.actor) then return false end
+
+	local has_active = false
+	db.actor:iterate_belt(function(owner, tank)
+		if tank and is_tank_consumable_section(tank:section()) then
+			if (not has_active) and can_restore_tank(tank) then
+				set_tank_state(tank:id(), true)
+				tank_cond[tank:id()] = tank_cond[tank:id()] or tank:condition()
+				has_active = true
+			else
+				clear_tank_state(tank:id())
+			end
+		end
+	end)
+
+	return has_active
+end
+
+local function tank_restore_guard_active()
+	return tank_restore_guard_until > 0 and time_global() < tank_restore_guard_until
+end
+
+local function pending_restore_matches_tank(tank)
+	if not tank then return false end
+	local tank_id = tank:id()
+	local tank_sec = tank:section()
+	for saved_id, state in pairs(pending_tank_restore or {}) do
+		if (tonumber(saved_id) == tank_id) or (type(state) == "table" and state.section == tank_sec) then
+			return true
+		end
+	end
+	return false
+end
+
+local function has_active_tank_except(id)
+	local cmp = normalized_filter_key(id)
+	for tank_id, active in pairs(tanks or {}) do
+		if active and normalized_filter_key(tank_id) ~= cmp then
+			return true
+		end
+	end
+	return false
+end
+
+local function restore_tanks_after_load()
+	if not (db and db.actor) then return false end
+
+	tanks = normalize_id_bool_table(tanks)
+	if not next(pending_tank_restore) then
+		sync_tanks_from_belt()
+		return true
+	end
+
+	local tg = time_global()
+	local guard_active = tank_restore_guard_until > tg
+	local belt_synced = sync_tanks_from_belt()
+	if belt_synced and guard_active then
+		return false
+	elseif belt_synced and (tank_restore_guard_until > 0) then
+		pending_tank_restore = {}
+		tank_restore_guard_until = 0
+		return true
+	end
+
+	if filter_slot_has_filter() then
+		pending_tank_restore = {}
+		tank_restore_guard_until = 0
+		return true
+	end
+
+	for saved_id, state in pairs(pending_tank_restore) do
+		local data = type(state) == "table" and state or {}
+		local sec = data.section
+		local cond = tonumber(data.cond)
+		local tank = find_actor_item_by_id(saved_id)
+		if (not tank or (sec and tank:section() ~= sec)) and sec then
+			tank = find_actor_tank_by_section(sec, cond)
+		end
+
+		if tank and can_restore_tank(tank) then
+			if cond then
+				tank:set_condition(cond)
+				tank_cond[tank:id()] = cond
+			else
+				tank_cond[tank:id()] = tank_cond[tank:id()] or tank:condition()
+			end
+
+			if not db.actor:is_on_belt(tank) then
+				restoring_tank_state = true
+				db.actor:move_to_belt(tank)
+				restoring_tank_state = false
+			end
+
+			if db.actor:is_on_belt(tank) then
+				set_tank_state(tank:id(), true)
+				tank_restore_guard_until = math.max(tank_restore_guard_until, tg + 15000)
+				return false
+			end
+		end
+	end
+
+	pending_tank_restore_attempts = pending_tank_restore_attempts + 1
+	if pending_tank_restore_attempts >= 15 then
+		pending_tank_restore = {}
+		tank_restore_guard_until = 0
+		return true
+	end
+
+	return false
+end
+
+local function install_filter_to_gear(gear, filter_item, animations_enabled)
+	if not (gear and filter_item) then
+		return false
+	end
+
+	local gear_id = gear:id()
+	local filter_id = filter_item:id()
+
+	local filter_state = {
+		name = filter_item:section(),
+		cond = filter_item:condition(),
+	}
+	set_filter_state(filter_id, filter_state)
+
+	alife_release(filter_item)
+	set_filter_state(gear_id, filter_state)
+
+	local tank_on_belt = false
+	local tank_sec_for_anm
+	db.actor:iterate_belt(function(owner, tank)
+		if oxt_tbl[tank:section()] then
+			tank_on_belt = true
+			tank_sec_for_anm = tank_sec_for_anm or tank:section()
+			db.actor:move_to_ruck(tank)
+		end
+	end)
+
+	if tank_on_belt then
+		play_ta_anm("off", "on", nil, tank_sec_for_anm)
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_filter_on_tanks_removed"), 0, nil, 5000)
+		end
+	else
+		play_ta_anm(nil, "on", 0)
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_filter_on"), 0, nil, 5000)
+		end
+	end
+
+	return true
+end
+
+local function load_airgear_settings()
+	if not airgear_ini then
+		return
+	end
+
+	empty_table(airgear_items)
+	empty_table(airgear_profiles)
+	empty_table(airgear_filter_consumables)
+	empty_table(airgear_tank_consumables)
+	empty_table(airgear_profile_modes)
+	empty_table(oxt_tbl)
+
+	local profile_sections = {}
+
+	if airgear_ini:section_exist("settings_gear") then
+		local n = airgear_ini:line_count("settings_gear")
+		for i = 0, n - 1 do
+			local _, id, value = airgear_ini:r_line_ex("settings_gear", i, "", "")
+			if id and value then
+				local tbl = parse_list(airgear_ini, "settings_gear", id)
+				local hud = tbl[1] and trim_value(tbl[1]) or "hud_gass"
+				local mode = tbl[2] and normalize_mode(tbl[2]) or "filter"
+				airgear_items[id] = {
+					hud = hud,
+					mode = mode,
+					respi = parse_bool_value(tbl[3]),
+				}
+				profile_sections[hud] = true
+				airgear_profile_modes[hud] = airgear_profile_modes[hud] or {}
+				airgear_profile_modes[hud][mode] = true
+			end
+		end
+	end
+
+	for sec, _ in pairs(profile_sections) do
+		local profile = {}
+
+		if airgear_ini:section_exist(sec) then
+			local n = airgear_ini:line_count(sec)
+			for j = 0, n - 1 do
+				local _, id, value = airgear_ini:r_line_ex(sec, j, "", "")
+				if id and value then
+					local tbl = parse_list(airgear_ini, sec, id)
+					profile[id] = {
+						allowed = parse_bool_value(tbl[1]),
+						rad_reduction = parse_fraction_value(tbl[2], 0),
+						toxic_reduction = parse_fraction_value(tbl[3], 0),
+						toxic_degrade_mult = parse_positive_value(tbl[4], 1),
+						ui_tier = trim_value(tbl[5]),
+					}
+
+					if profile[id].allowed then
+						oxt_tbl[id] = true
+
+						if airgear_profile_modes[sec] and airgear_profile_modes[sec].filter then
+							airgear_filter_consumables[id] = true
+						end
+
+						if airgear_profile_modes[sec] and airgear_profile_modes[sec].tank then
+							airgear_tank_consumables[id] = true
+						end
+					end
+				end
+			end
+		end
+
+		if airgear_profile_modes[sec] and airgear_profile_modes[sec].filter then
+			local profile_toxic_reduction = 0
+			local profile_toxic_degrade_mult = 1
+			for _, profile_entry in pairs(profile) do
+				if profile_entry_allowed(profile_entry) then
+					profile_toxic_reduction = math.max(profile_toxic_reduction, get_profile_toxic_reduction(profile_entry))
+					profile_toxic_degrade_mult = math.max(profile_toxic_degrade_mult, get_profile_toxic_degrade_mult(profile_entry))
+				end
+			end
+
+			for filter_sec, entry in pairs(universal_filter_profiles) do
+				if not profile[filter_sec] then
+					profile[filter_sec] = {
+						allowed = true,
+						rad_reduction = get_profile_rad_reduction(entry),
+						toxic_reduction = profile_toxic_reduction,
+						toxic_degrade_mult = profile_toxic_degrade_mult,
+						ui_tier = entry.ui_tier,
+					}
+					oxt_tbl[filter_sec] = true
+					airgear_filter_consumables[filter_sec] = true
+				end
+			end
+		end
+
+		airgear_profiles[sec] = profile
+	end
+
+	if airgear_ini:section_exist("service_items") then
+		local n = airgear_ini:line_count("service_items")
+		for i = 0, n - 1 do
+			local _, id, value = airgear_ini:r_line_ex("service_items", i, "", "")
+			if id and value and parse_bool_value(value) then
+				oxt_tbl[id] = true
+			end
+		end
+	end
+end
+
+load_airgear_settings()
+
+-- ”ровень токсичности воздуха на локаци€х. ¬ли€ет на скорость расхода фильтров и количество получаемого урона, если химической защиты недостаточно. ѕо умолчанию значени€ выставлены только дл€ подземных локаций.
+-- Ќе выставл€йте значени€ выше 0.0099, иначе фильтры и кислородные баллоны перестанут обеспечивать достаточный уровень защиты.
+local chemical_level = {
+
+		["l01_escape"]						= 0,
+		["k00_marsh"]						= 0,
+		["y04_pole"]							= 0,
+		["k01_darkscape"]				= 0,
+		["l03_agroprom"]					= 0,
+		["l05_bar"]							= 0,
+		["l04_darkvalley"]					= 0,
+
+		["l02_garbage"]					= 0,
+		["l08_yantar"]						= 0,
+
+		["k02_trucks_cemetery"]		= 0,
+		["jupiter"]								= 0,
+		["zaton"]								= 0,
+		["l07_military"]						= 0,
+		["l09_deadcity"]					= 0,
+		["l06_rostok"]						= 0,
+
+		["l10_radar"]						= 0,
+		["l10_red_forest"]					= 0,
+		["l10_limansk"]						= 0,
+		["l11_pripyat"]						= 0,
+		["pripyat"]							= 0,
+
+		["l11_hospital"]						= 0,
+		["l12_stancia"]						= 0,
+		["l12_stancia_2"]					= 0,
+		["l13_generators"]				= 0,
+
+	-- Labs
+		["l03u_agr_underground"]		= 0.0035,
+		["l04u_labx18"]					= 0.0045,
+		["l08u_brainlab"]					= 0.0055,
+		["jupiter_underground"]		= 0.0065,
+		["l10u_bunker"]					= 0.0065,
+		["labx8"]								= 0.0075,
+		["l12u_control_monolith"]		= 0.0085,
+		["l12u_sarcofag"]					= 0.0085,
+		["l13u_warlab"]					= 0.0095,
+}
+
+-- ”ровень радиационного фона на локации. Ќужен дл€ опции "–адиоактивный воздух"
+-- Ќе выставл€йте значени€ выше 0.0031 иначе фильтры и кислородные баллоны перестанут обеспечивать достаточный уровень защиты
+local radioactive_level = {
+	-- <= 0
+		["l01_escape"]						= 0.00031,
+		["k00_marsh"]						= 0.00031,
+		["y04_pole"]							= 0.00031,
+		["k01_darkscape"]				= 0.00031,
+		["l03_agroprom"]					= 0.00062,
+		["l05_bar"]							= 0.00093,
+		["l04_darkvalley"]					= 0.00062,
+
+	-- <= 0.1
+		["l02_garbage"]					= 0.00062,
+		["l08_yantar"]						= 0.00093,
+
+
+	-- < 0.2
+		["k02_trucks_cemetery"]		= 0.00093,
+		["jupiter"]								= 0.00186,
+		["zaton"]								= 0.00217,
+		["l07_military"]						= 0.00124,
+		["l09_deadcity"]					= 0.00124,
+		["l06_rostok"]						= 0.00093,
+
+	-- < 0.3
+		["l10_radar"]						= 0.00155,
+		["l10_red_forest"]					= 0.00155,
+		["l10_limansk"]						= 0.00155,
+		["l11_pripyat"]						= 0.00186,
+		["pripyat"]							= 0.00186,
+
+	-- <= 0.5
+		["l11_hospital"]						= 0.00217,
+		["l12_stancia"]						= 0.00248,
+		["l12_stancia_2"]					= 0.00248,
+		["l13_generators"]				= 0.00248,
+
+	-- Labs
+		["l03u_agr_underground"]		= 0.00093,
+		["l04u_labx18"]					= 0.00093,
+		["l08u_brainlab"]					= 0.00124,
+		["jupiter_underground"]		= 0.00217,
+		["l10u_bunker"]					= 0.00186,
+		["labx8"]								= 0.00217,
+		["l12u_control_monolith"]		= 0.00248,
+		["l12u_sarcofag"]					= 0.00279,
+		["l13u_warlab"]					= 0.00248,
+}
+
+local safe_smart_radius = {
+	--dead city
+		["cit_killers"] = 51,
+		["cit_killers_vs_bandits"] = 41,
+	--pripyat
+		["pri_monolith"] = 37,
+		["mlr_terrain"] = 35,
+	--pripyat outskirts
+		["pri_a18_smart_terrain"] = 27,
+		["pri_a16_mlr_copy"] = 15,
+		["pri_a16"] = 20,
+		["pri_a17"] = 20,
+	--mil warehouse
+		["mil_smart_terrain_7_10"] = 51,
+		["mil_smart_terrain_7_7"] = 71,
+		["mil_smart_terrain_7_12"] = 60,
+		["mil_smart_terrain_7_8"] = 56,
+	--yantar
+		["yan_smart_terrain_6_4"] = 51,
+	--agroprom
+		["agr_smart_terrain_1_6_near_1"] = 62,
+		["agr_smart_terrain_1_6_near_2"] = 74,
+		["agr_smart_terrain_1_6"] = 61,
+		["agr_smart_terrain_4_4_near_2"] = 25,
+		["agr_smart_terrain_4_4_near_3"] = 34,
+		["agr_smart_terrain_4_4_near_1"] = 31,
+		["agr_smart_terrain_4_4"] = 45,
+	--garbage
+		["gar_smart_terrain_3_5"] = 60,
+		["gar_smart_terrain_5_2"] = 36,
+	--dark valley
+		["val_smart_terrain_7_4"] = 41,
+		["val_smart_terrain_7_3"] = 55,
+		["val_smart_terrain_7_5"] = 39,
+		["val_smart_terrain_8_6"] = 25,
+	--darkscape
+		["ds2_domik_st"] = 51,
+	--escape
+		["esc_smart_terrain_5_7"] = 43,
+		["esc_smart_terrain_2_12"] = 67,
+	--marsh
+		["mar_smart_terrain_10_5"] = 51,
+		["mar_smart_terrain_3_3"] = 31,
+		["mar_smart_terrain_doc"] = 11,
+		["mar_smart_terrain_base"] = 36,
+	--zaton
+		["zat_stalker_base_smart"] = 27,
+		["zat_b18"] = 12,
+		["zat_b40_smart_terrain"] = 33,
+	-- jupiter
+		["jup_a6"] = 25,
+		["jup_b41"] = 17,
+	-- bar
+		["bar_zastava"] = 51,
+		["bar_visitors"] = 60,
+		["bar_zastava_2"] = 60,
+		["bar_dolg_general"] =  70,
+		["bar_dolg_bunker"] =  70,
+	-- red forest
+		["red_smart_terrain_3_2"] = 70,
+}
+function actor_on_first_update()
+	actor_dying = false
+
+	if toxic_air_mcm.get_config("delete_items") then
+		for _aoe_index, i in ipairs(aoe_id32_queries.object_ids(false)) do
+			if alife_object(i) and oxt_tbl[alife_object(i):section_name()] then
+				alife_release(alife_object(i))
+				tank_cond = {}
+			end
+			filters = make_filter_table({})
+			tanks = make_id_bool_table({})
+		end
+	end
+
+	restore_tanks_after_load()
+	CreateTimeEvent("ta_restore_tanks_load_e", "ta_restore_tanks_load_a", 1, function()
+		return restore_tanks_after_load()
+	end)
+
+	chemical_dmg = chemical_level[level.name()] or 0
+	radioactive_dmg = radioactive_level[level.name()] or 0
+
+	CreateTimeEvent("first_upd_allow_anm_e", "first_upd_allow_anm_a", 2, function()
+		allow_anm_play = true
+		return true
+	end)
+	
+	CreateTimeEvent("first_upd_toxic_dmg", "first_upd_toxic_dmg", 10, function()
+		first_upd_toxic_protect = false
+		return true
+	end)
+
+end
+
+function save_state(m_data)
+    m_data.tank_cond = tank_cond
+	tanks = normalize_id_bool_table(tanks)
+	m_data.active_tanks = build_active_tank_restore_data()
+	m_data.tanks = plain_id_bool_table(tanks)
+	filters = normalize_filter_table(filters)
+	m_data.filters = plain_filter_table(filters)
+end
+
+function load_state(m_data)
+	tank_cond = m_data.tank_cond or {}
+	tanks = normalize_id_bool_table(m_data.tanks)
+	pending_tank_restore = {}
+	pending_tank_restore_attempts = 0
+	tank_restore_guard_until = 0
+	for id, state in pairs(m_data.active_tanks or {}) do
+		pending_tank_restore[id] = state
+	end
+	for id, active in pairs(m_data.tanks or {}) do
+		if active and not pending_tank_restore[id] then
+			pending_tank_restore[id] = {}
+		end
+	end
+	filters = normalize_filter_table(m_data.filters)
+end
+
+------------------ manage equipment slot/ruck/belt -------------
+function available_equipment(item)
+	local def = is_supported_airgear(item)
+	return def and def.mode == "filter" or false
+end
+
+
+function get_helmet_radiation_protection(object)
+  local section_object = object and object:section()
+  local id_object = object and object:id()
+  local total_radiation_protection = 0
+  local helmet_avaliable = false
+
+  local se_object = id_object and alife_object(id_object)
+  if se_object then
+      local data = utils_stpk.get_item_data(se_object)
+
+      for k,v in pairs(data) do
+          local radiation_protection = utils_data.read_from_ini(ini_sys, section_object, "radiation_protection", "float", 0)
+          total_radiation_protection = radiation_protection * object:condition()
+		  helm_cond = object:condition()
+          helmet_avaliable = utils_data.read_from_ini(ini_sys, section_object, "helmet_avaliable", "bool", false)
+          break
+      end
+      
+      for k,v in pairs(data.upgrades) do
+          local upgrade_sect = utils_data.read_from_ini(ini_sys, tostring(v), "section", "string", nil)
+          if upgrade_sect then
+              local upgrade_radiation_protection = utils_data.read_from_ini(ini_sys, upgrade_sect, "radiation_protection", "float", 0)
+              if (upgrade_radiation_protection) then
+                  total_radiation_protection = total_radiation_protection + upgrade_radiation_protection
+              end
+          end
+      end
+
+      return total_radiation_protection
+  end
+end
+
+function get_helmet_chemical_protection(object)
+  local section_object = object and object:section()
+  local id_object = object and object:id()
+  local total_chemical_protection = 0
+  local helmet_avaliable = false
+
+  local se_object = id_object and alife_object(id_object)
+  if se_object then
+      local data = utils_stpk.get_item_data(se_object)
+
+      for k,v in pairs(data) do
+          local chemical_protection = utils_data.read_from_ini(ini_sys, section_object, "chemical_burn_protection", "float", 0)
+          total_chemical_protection = chemical_protection * object:condition()
+		  helm_cond = object:condition()
+          helmet_avaliable = utils_data.read_from_ini(ini_sys, section_object, "helmet_avaliable", "bool", false)
+          break
+      end
+      
+      for k,v in pairs(data.upgrades) do
+          local upgrade_sect = utils_data.read_from_ini(ini_sys, tostring(v), "section", "string", nil)
+          if upgrade_sect then
+              local upgrade_chemical_protection = utils_data.read_from_ini(ini_sys, upgrade_sect, "chemical_burn_protection", "float", 0)
+              if (upgrade_chemical_protection) then
+                  total_chemical_protection = total_chemical_protection + upgrade_chemical_protection
+              end
+          end
+      end
+
+      return total_chemical_protection
+  end
+end
+
+function get_rad_protection(include_outfit)
+	local hit_type_rad = HitTypeID["Radiation"]
+	local actor = db.actor
+
+	--Calculate new power
+	local hit_additional = 0
+
+	-- Outfit protection
+	local outfit = actor:item_in_slot(7)
+	if include_outfit and outfit then
+		local c_obj = outfit:cast_CustomOutfit()
+		local prot = c_obj and c_obj:GetDefHitTypeProtection(hit_type_rad) or 0
+
+		hit_additional = hit_additional + prot / 10
+	end
+
+	-- Artefacts protection
+	actor:iterate_belt(function(owner, obj)
+		local sec = obj:section()
+		local cond = obj:condition()
+		local immunities_sec = SYS_GetParam(0, sec, "hit_absorbation_sect", sec)
+		local prot = SYS_GetParam(2, immunities_sec, "radiation_immunity", 0) * cond
+
+		hit_additional = hit_additional + prot
+	end)
+
+	-- Booster protection
+	actor:cast_Actor():conditions():BoosterForEach(function(booster_type, booster_time, booster_value)
+		-- printf("%s, %s, %s", booster_type, booster_time, booster_value)
+		if booster_type == BoosterID["RadiationProtection"] then
+			-- printf("booster_value %s", booster_value)
+			hit_additional = hit_additional + booster_value
+		end
+	end)
+
+	-- Final modifier
+	return hit_additional
+end
+
+function get_chem_protection()
+	local hit_type_chem = 2
+	local actor = db.actor
+
+	--Calculate new power
+	local hit_additional = 0
+
+	-- Artefacts protection
+	actor:iterate_belt(function(owner, obj)
+		local sec = obj:section()
+		local cond = obj:condition()
+		local immunities_sec = SYS_GetParam(0, sec, "hit_absorbation_sect", sec)
+		local prot = SYS_GetParam(2, immunities_sec, "chemical_burn_immunity", 0) * cond
+
+		hit_additional = hit_additional + prot
+	end)
+
+	-- Booster protection
+	actor:cast_Actor():conditions():BoosterForEach(function(booster_type, booster_time, booster_value)
+		-- printf("%s, %s, %s", booster_type, booster_time, booster_value)
+		if booster_type == BoosterID["ChemicalBurnProtection"] then
+			-- printf("booster_value %s", booster_value)
+			hit_additional = hit_additional + booster_value
+		end
+	end)
+
+	-- Final modifier
+	return hit_additional
+end
+
+function actor_on_before_hit(s_hit)
+	if actor_dying or not actor_is_alive() then
+		return
+	end
+
+	local hit_type_rad = HitTypeID["Radiation"]
+	
+	if s_hit.type ~= hit_type_rad and s_hit.type ~= 2 then
+		return
+	end
+	
+	local airgear = get_active_airgear_item()
+	local helm_gasmask = airgear and true or false
+	local helmet = db.actor:item_in_slot(12)
+	local scientific_tank_active = active_tank_is_scientific()
+	helm_cond = (airgear and airgear:condition()) or (helmet and helmet:condition()) or 1
+	
+	if (s_hit.type == hit_type_rad) then
+		local hit_power = 0
+		
+		if arszi_radiation then
+			if arszi_radiation.is_player_in_water() then
+				hit_power = 0
+			else
+				hit_power = arszi_radiation.calculate_zone_radiation_power(s_hit.power, s_hit.draftsman)
+			end
+		else
+			hit_power = s_hit.power
+		end
+
+		local has_rad_consumable = ((filter_air_protection > 0) or (tank_air_protection > 0)) and (not hold_breathe)
+		local radiation_protection = get_rad_protection(has_rad_consumable)
+		local helmet_rad_prot = has_rad_consumable and ((helmet and get_helmet_radiation_protection(helmet)) or 0) or 0
+		local helm_rad_prot = helmet_rad_prot/10
+		local filter_rad_prot = filter_rad_protection/10
+		local tank_rad_prot = tank_rad_protection/10
+
+		local diff_rad_helm = radiation_protection + helm_rad_prot - hit_power
+		local diff_rad_no_helm = radiation_protection - hit_power
+		local diff_rad_filter = radiation_protection + filter_rad_prot - hit_power
+		local diff_rad_tank = radiation_protection + helm_rad_prot + tank_rad_prot * helm_cond - hit_power
+		
+		if (helm_gasmask == true) then
+			if (filter_air_protection > 0) and (not hold_breathe) then
+				rad_hit = hit_power
+				filter_rad_cond()
+				if (diff_rad_no_helm < 0) then
+					if (diff_rad_helm > diff_rad_filter) then
+						hit_power = -diff_rad_filter
+					else
+						hit_power = -diff_rad_helm
+					end
+				else
+					hit_power = 0
+				end
+			elseif (tank_air_protection > 0) and (not hold_breathe) then
+				if scientific_tank_active then
+					s_hit.power = 0
+					hit_power = 0
+				else
+					s_hit.power = hit_power / 2
+					if (diff_rad_tank < 0) then
+						hit_power = -diff_rad_tank
+					else
+						hit_power = 0
+					end
+				end
+			else
+				if hold_breathe then
+					s_hit.power = hit_power / 2
+					hit_power = 0
+				else
+					hit_power = hit_power - radiation_protection - helm_rad_prot
+				end
+			end
+		else
+			if hold_breathe then
+				s_hit.power = hit_power / 2
+				hit_power = 0
+			else
+				hit_power = hit_power - helm_rad_prot
+			end
+		end
+		if (hit_power > 0) then
+			db.actor:change_radiation(hit_power)
+		end
+		
+		if (not scientific_tank_active) and mcm_rad_penetrarion and (diff_rad_no_helm < 0) then
+			local rad_penetration = -diff_rad_no_helm * mcm_rad_penetrarion_mult
+			db.actor:change_radiation(rad_penetration)
+		end
+		
+		if (not scientific_tank_active) and mcm_rad_damage and (diff_rad_no_helm < 0) then
+			local rad_damage = db.actor.health + diff_rad_no_helm * mcm_rad_damage_mult
+			db.actor:set_health_ex(rad_damage)
+		end
+	end
+	
+	if (s_hit.type == 2) then
+		local chem_hit_power = s_hit.power
+		
+		if (chem_hit_power > 0.01) then		-- ќграничитель урона, чтобы игрок не тер€л огромное кол-во здоровь€ при попадании в кислотные аномалии, а не пол€
+			return
+		end
+		
+		local chemical_protection = get_chem_protection()
+		
+		if (helm_gasmask == true) then
+			if (filter_air_protection > 0) and (not hold_breathe) then
+				chem_hit = s_hit.power
+				filter_chem_cond()
+				chem_hit_power = (chem_hit_power * (1 - filter_toxic_reduction)) - chemical_protection
+			elseif (tank_air_protection > 0) and (not hold_breathe) then
+				if scientific_tank_active then
+					s_hit.power = 0
+					chem_hit_power = 0
+				else
+					s_hit.power = chem_hit_power / 2
+					chem_hit_power = (chem_hit_power * (1 - tank_toxic_reduction)) - chemical_protection
+				end
+			else
+				if hold_breathe then
+					s_hit.power = chem_hit_power / 2
+					chem_hit_power = 0
+				else
+					chem_hit_power = chem_hit_power - chemical_protection
+				end
+			end
+		else
+			if hold_breathe then
+				s_hit.power = chem_hit_power / 2
+				chem_hit_power = 0
+			else
+				chem_hit_power = chem_hit_power - chemical_protection
+			end
+		end
+		if (chem_hit_power > 0) then
+			local actor_hp = db.actor.health
+			local actor_hp_reduction = actor_hp - chem_hit_power
+			db.actor:set_health_ex(actor_hp_reduction)
+		end
+	end
+end
+
+local need_breathe_snd = sound_object("toxic_air\\need_breathe")
+local hold_breathe_snd = sound_object("toxic_air\\hold_breathe")
+
+function no_breathe()
+	check_actor_move()
+	hold_breathe_time = hold_breathe_time - 0.2 * move_mult
+	if (hold_breathe_time <= 0) then
+		need_hold_breathe = false
+		hold_breathe = false
+		need_breathe_snd:play(db.actor, 0, sound_object.s2d)
+		actor_menu.set_msg(1, gc("st_need_restore_breath"), 4)
+	end
+	RemoveTimeEvent("no_breathe", "no_breathe")
+	check_breathe()
+end
+
+function need_breathe_timer()
+	check_actor_move()
+	hold_breathe_time = hold_breathe_time + 0.3 / move_mult
+	RemoveTimeEvent("need_breathe_timer", "need_breathe_timer")
+	check_breathe()
+end
+
+function check_breathe()
+	if need_hold_breathe then
+		if not hold_breathe and (hold_breathe_time > 10) then
+			hold_breathe = true
+			actor_menu.set_msg(1, gc("st_hold_breath"), 4)
+			hold_breathe_snd:play(db.actor, 0, sound_object.s2d)
+		end
+	else
+		if hold_breathe then
+			if (hold_breathe_time < hold_breathe_max_time / 2) then
+				need_breathe_snd:play(db.actor, 0, sound_object.s2d)
+			end
+			hold_breathe = false
+		end
+	end
+	
+	if hold_breathe then
+		if (hold_breathe_time > 0) then
+			CreateTimeEvent("no_breathe", "no_breathe", 0.2, no_breathe)
+		end
+	else
+		if (hold_breathe_time < hold_breathe_max_time) then
+			CreateTimeEvent("need_breathe_timer", "need_breathe_timer", 0.2, need_breathe_timer)
+		elseif (hold_breathe_time > hold_breathe_max_time) then
+			hold_breathe_time = hold_breathe_max_time
+		end
+	end
+end
+
+function control_breathe()
+	if not mcm_breathe_feature then
+		return
+	end
+
+	if not need_hold_breathe then
+		need_hold_breathe = true
+	else
+		need_hold_breathe = false
+	end
+	check_breathe()
+end
+
+function check_actor_move()
+	local sprinting = IsMoveState('mcSprint')
+	local moving = IsMoveState('mcAnyMove')
+		
+	if moving and not sprinting then
+		move_mult = 2
+	elseif sprinting then
+		move_mult = 4
+	else
+		move_mult = 1
+	end
+end
+
+function equip_filter()
+	local gear, gear_def = get_filter_target_item()
+	local gear_id = gear and gear:id()
+	local helmet = gear
+	local helmet_id = gear_id
+
+	local animations_enabled = toxic_air_mcm.get_config("filter_animation")
+	local t_on_belt = false
+	db.actor:iterate_belt( function(owner, tank)
+					if (oxt_tbl[tank:section()]) then
+						t_on_belt = true
+						db.actor:move_to_ruck(tank)
+					end
+				end)
+	local item = get_installed_filter_item()
+		
+	if item then
+		func_filters(item)
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_filter_off"), 0, nil, 5000)
+		end
+	elseif t_on_belt then
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_tank_off"), 0, nil, 5000)
+		end
+	else
+		if not gear then
+			news_manager.send_tip(db.actor, gc("st_no_gasmask"), 0, nil, 5000)
+			return
+		end
+		
+		local filter_min_cond = toxic_air_mcm.get_config("filter_min_condition")
+		local selected_max_quality = toxic_air_mcm.get_config("choose_max_quality_filter")
+		local filter_max_quality = toxic_air_mcm.get_config("filter_max_quality")
+		local max_quality = selected_max_quality and (filter_max_quality * 0.062) or nil
+		local oItem = find_filter_candidate(gear, gear_def, filter_min_cond, max_quality, false)
+
+		if oItem then
+			install_filter_to_gear(gear, oItem, animations_enabled)
+		else
+			news_manager.send_tip(db.actor, gc("st_no_filters"), 0, nil, 5000)
+		end
+	end
+end
+
+function mod_equip_filter()
+	local gear, gear_def = get_filter_target_item()
+	local gear_id = gear and gear:id()
+	local helmet = gear
+	local helmet_id = gear_id
+
+	local animations_enabled = toxic_air_mcm.get_config("filter_animation")
+	local t_on_belt = false
+	db.actor:iterate_belt( function(owner, tank)
+					if (oxt_tbl[tank:section()]) then
+						t_on_belt = true
+						db.actor:move_to_ruck(tank)
+					end
+				end)
+	local item = get_installed_filter_item()
+		
+	if item then
+		func_filters(item)
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_filter_off"), 0, nil, 5000)
+		end
+	elseif t_on_belt then
+		if not animations_enabled then
+			news_manager.send_tip(db.actor, gc("st_tank_off"), 0, nil, 5000)
+		end
+	else
+		if not gear then
+			news_manager.send_tip(db.actor, gc("st_no_gasmask"), 0, nil, 5000)
+			return
+		end
+		
+		local filter_min_cond = toxic_air_mcm.get_config("filter_min_condition")
+		local selected_low_quality = toxic_air_mcm.get_config("choose_low_quality_filter")
+		local filter_min_low_quality = toxic_air_mcm.get_config("filter_min_low_quality")
+		local low_quality = selected_low_quality and (filter_min_low_quality * 0.062) or nil
+		local oItem = find_filter_candidate(gear, gear_def, filter_min_cond, low_quality, true)
+
+		if oItem then
+			install_filter_to_gear(gear, oItem, animations_enabled)
+		else
+			news_manager.send_tip(db.actor, gc("st_no_filters"), 0, nil, 5000)
+		end
+	end
+end
+
+function filter_check()
+
+	local item = get_installed_filter_item()
+	local filter = item and get_filter_state(item:id())
+	local filter_check_msg = ""
+	
+	if not filter then
+		filter_check_msg = gc("st_filter_check_not_installed")
+	else
+		local sec = filter and filter.name
+		local filter_cond = filter and filter.cond
+		local filter_name = gc(ini_sys:r_string_ex(sec, "inv_name"))
+		if mcm_filter_check_cond then
+			local cond_str = ""
+			
+			if (filter_cond >= 0.5) then
+				cond_str = gc("st_filter_check_100")
+			elseif (filter_cond < 0.5) and (filter_cond >= 0.25) then
+				cond_str = gc("st_filter_check_50")
+			elseif (filter_cond < 0.25) and (filter_cond > 0) then
+				cond_str = gc("st_filter_check_25")
+			elseif (filter_cond <= 0) then
+				cond_str = gc("st_filter_check_0")
+			end
+				
+			filter_check_msg = filter_name .. ", " .. cond_str
+		else
+			filter_check_msg = filter_name
+		end
+	end
+	actor_menu.set_msg(1, filter_check_msg, 4)
+end
+
+function on_key_hold(key)
+	if mcm_keybinds and (key == mcm_filter_equip_key) and (mcm_filter_equip_mode == 2) and ui_mcm.get_mod_key(mcm_filter_equip_modifier) and ui_mcm.key_hold("equip_filter_kd", key) then
+		equip_filter()
+	end
+	
+	if mcm_keybinds and (key == mcm_mod_filter_equip_key) and (mcm_mod_filter_equip_mode == 2) and ui_mcm.get_mod_key(mcm_mod_filter_equip_modifier) and ui_mcm.key_hold("equip_filter_kd", key) then
+		mod_equip_filter()
+	end
+	
+	if mcm_keybinds and (key == mcm_breathe_key) and (mcm_breathe_mode == 2) and ui_mcm.get_mod_key(mcm_breathe_modifier) and ui_mcm.key_hold("breathe_kd", key) then
+		control_breathe()
+	end
+	
+	if mcm_keybinds and (key == mcm_filter_check_key) and (mcm_filter_check_mode == 2) and ui_mcm.get_mod_key(mcm_filter_check_modifier) and ui_mcm.key_hold("filter_check_kd", key) then
+		filter_check()
+	end
+end
+
+local hold_delay = 0.5
+
+function on_key_press(key)
+	if (key == mcm_filter_equip_key) then
+		if (not mcm_keybinds) then
+			CreateTimeEvent("filter_eq", "filter_eq", hold_delay, equip_filter)
+		elseif (mcm_filter_equip_mode == 0) and ui_mcm.get_mod_key(mcm_filter_equip_modifier) then
+			ui_mcm.simple_press("equip_filter_kd", key, equip_filter)
+		elseif (mcm_filter_equip_mode == 1) and ui_mcm.get_mod_key(mcm_filter_equip_modifier) and ui_mcm.double_tap("equip_filter_kd", key) then
+			equip_filter()
+		end
+	end
+	
+	if (key == mcm_mod_filter_equip_key) then
+		if (not mcm_keybinds) then
+			CreateTimeEvent("filter_eq", "filter_eq", hold_delay, equip_filter)
+		elseif (mcm_mod_filter_equip_mode == 0) and ui_mcm.get_mod_key(mcm_mod_filter_equip_modifier) then
+			ui_mcm.simple_press("equip_filter_kd", key, equip_filter)
+		elseif (mcm_mod_filter_equip_mode == 1) and ui_mcm.get_mod_key(mcm_mod_filter_equip_modifier) and ui_mcm.double_tap("equip_filter_kd", key) then
+			mod_equip_filter()
+		end
+	end
+
+	if (key == mcm_breathe_key) then
+		if (not mcm_keybinds) then
+			CreateTimeEvent("breathe", "breathe", hold_delay, control_breathe)
+		elseif (mcm_breathe_mode == 0) and ui_mcm.get_mod_key(mcm_breathe_modifier) then
+			ui_mcm.simple_press("breathe_kd", key, control_breathe)
+		elseif (mcm_breathe_mode == 1) and ui_mcm.get_mod_key(mcm_breathe_modifier) and ui_mcm.double_tap("breathe_kd", key) then
+			control_breathe()
+		end
+	end
+	
+	if (key == mcm_filter_check_key) then
+		if (not mcm_keybinds) then
+			CreateTimeEvent("filter_chk", "filter_chk", hold_delay, filter_check)
+		elseif (mcm_filter_check_mode == 0) and ui_mcm.get_mod_key(mcm_filter_check_modifier) then
+			ui_mcm.simple_press("filter_chk", key, filter_check)
+		elseif (mcm_filter_check_mode == 1) and ui_mcm.get_mod_key(mcm_filter_check_modifier) and ui_mcm.double_tap("filter_chk", key) then
+			filter_check()
+		end
+	end
+end
+
+function on_key_release(key)
+	if mcm_keybinds then return end
+
+	if key == mcm_filter_equip_key then
+		RemoveTimeEvent("filter_eq", "filter_eq")
+	end
+	
+	if key == mcm_mod_filter_equip_key then
+		RemoveTimeEvent("filter_eq", "filter_eq")
+	end
+	
+	if key == mcm_breathe_key then
+		RemoveTimeEvent("breathe", "breathe")
+	end
+	
+	if key == mcm_filter_check_key then
+		RemoveTimeEvent("filter_chk", "filter_chk")
+	end
+end
+
+function filter_rad_cond()
+	local item, gear_def = get_installed_filter_item()
+	if not (item) then return end
+
+	local item_id = item:id()
+	local filter_def = get_filter_state(item_id)
+	if not filter_def then return end
+	local profile_entry = get_filter_profile_entry(gear_def, filter_def.name)
+
+	local filter_resist = ini_sys:r_float_ex(filter_def.name, "air_immunity") or 0
+	if filter_resist <= 0 then return end
+	local cond_loss = ini_sys:r_float_ex(filter_def.name, "flow_rate") or 0
+	local rad_immunity = get_profile_rad_protection(profile_entry)
+	if rad_immunity <= 0 then return end
+	local rad_prot = rad_immunity / 10
+	local cond_koef = rad_hit / rad_prot / filter_resist / 2 * get_profile_radioactive_degrade_mult(profile_entry, false)
+	--[[
+	if mcm_rad_air and (radioactive_dmg > 0) then
+		cond_koef = cond_koef + radioactive_dmg / rad_prot / filter_resist / 2 * get_profile_radioactive_degrade_mult(profile_entry, true)
+	end
+	]]
+	check_actor_move()
+	local condition_hit = cond_loss * cond_koef * mcm_filter_degradation_mult * move_mult
+	filter_def.cond = filter_def.cond - condition_hit
+	filter_def.cond = clamp(filter_def.cond, 0, 1)
+	rad_hit = 0
+end
+
+function filter_chem_cond()
+	local item, gear_def = get_installed_filter_item()
+	if not (item) then return end
+
+	local item_id = item:id()
+	local filter_def = get_filter_state(item_id)
+	if not filter_def then return end
+	local profile_entry = get_filter_profile_entry(gear_def, filter_def.name)
+
+	local filter_resist = ini_sys:r_float_ex(filter_def.name, "air_immunity") or 0
+	if filter_resist <= 0 then return end
+	local cond_loss = ini_sys:r_float_ex(filter_def.name, "flow_rate") or 0
+	local toxic_reduction = get_profile_toxic_reduction(profile_entry)
+	if toxic_reduction <= 0 then return end
+	local chem_prot = get_profile_chem_protection(profile_entry) / 10
+	local cond_koef = chem_hit / chem_prot / filter_resist
+	--[[
+	if mcm_toxic_underground and (chemical_dmg > 0) then
+		cond_koef = cond_koef + chemical_dmg / chem_prot / filter_resist * 6
+	end
+	]]
+	check_actor_move()
+	local condition_hit = cond_loss * cond_koef * mcm_filter_degradation_mult * move_mult * get_profile_toxic_degrade_mult(profile_entry)
+	filter_def.cond = filter_def.cond - condition_hit
+	filter_def.cond = clamp(filter_def.cond, 0, 1)
+	chem_hit = 0
+end
+
+function chemical_level_damage()
+	local safe_zone = actor_in_safe_zone()
+	local chem_hit_power = chemical_dmg
+	
+	if safe_zone or first_upd_toxic_protect then
+		chem_hit_power = 0
+	end
+	
+	local airgear = get_active_airgear_item()
+	local helm_gasmask = airgear and true or false
+	local helmet = db.actor:item_in_slot(12)
+	local scientific_tank_active = active_tank_is_scientific()
+	helm_cond = (airgear and airgear:condition()) or (helmet and helmet:condition()) or 1
+
+	local t_cond = 0
+	db.actor:iterate_belt( function(owner, tank)
+		if get_tank_state(tank:id()) then
+			t_cond = tank_cond[tank:id()]
+		end
+	end)
+	
+	local chemical_protection = get_chem_protection()
+		
+	if (helm_gasmask == true) then
+		if (filter_air_protection > 0) and (not hold_breathe) then
+		--	filter_chem_cond()
+			chem_hit_power = (chem_hit_power * (1 - filter_toxic_reduction)) - chemical_protection
+		elseif (tank_air_protection > 0) and (not hold_breathe) then
+			if scientific_tank_active then
+				chem_hit_power = 0
+			else
+				chem_hit_power = (chem_hit_power * (1 - tank_toxic_reduction)) - chemical_protection
+			end
+		else
+			if hold_breathe then
+				chem_hit_power = 0
+			else
+				chem_hit_power = chem_hit_power - chemical_protection
+			end
+		end
+	else
+		if not hold_breathe then
+			control_breathe()
+		end
+		
+		if hold_breathe then
+			chem_hit_power = 0
+		else
+			chem_hit_power = chem_hit_power - chemical_protection
+		end
+	end
+		
+	if (chem_hit_power > 0) then
+		CreateTimeEvent("toxic_zone_x", "toxic_zone_x", 5, send_actor_msg)
+		effects_factor = chem_hit_power * 100
+		
+		-- ppe
+		if (toxic_air_mcm.get_config("ppe_toggle")) then
+			level.add_pp_effector("acidic_mine.ppe", 20201, true)
+			level.set_pp_effector_factor(20201, effects_factor)
+		else
+			level.remove_pp_effector(20201)
+		end
+		-- sound
+		if (toxic_air_mcm.get_config("sound_toggle")) then
+			CreateTimeEvent("chem_cough", "chem_cough", 5, chem_cough_snd)
+		else
+			RemoveTimeEvent("chem_cough", "chem_cough")
+		end
+		
+		local actor_hp = db.actor.health
+		local actor_hp_reduction = actor_hp - chem_hit_power * 10 * toxic_air_mcm.get_config("toxic_damage_mult")
+		db.actor:set_health_ex(actor_hp_reduction)
+		
+	else
+		effects_factor = 0
+		level.remove_pp_effector(20201)
+		RemoveTimeEvent("toxic_zone_x", "toxic_zone_x")
+		RemoveTimeEvent("chem_cough", "chem_cough")
+	end
+
+end
+
+function chem_cough_snd()
+	local snd
+	if effects_factor < 0.1 then return end
+
+	if effects_factor < 0.3 then
+		snd = sound_object("actor\\health_2toxicair_" .. rnd(1, 4))
+	elseif effects_factor < 0.5 then
+		snd = sound_object("actor\\health_1toxicair_" .. rnd(0, 4))
+	else
+		snd = sound_object("actor\\die" .. rnd(0, 3))
+	end
+	snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+	RemoveTimeEvent("chem_cough", "chem_cough")
+end
+
+function radiation_level_damage()
+	local safe_zone = actor_in_safe_zone()
+	local rad_hit_power = radioactive_dmg
+	
+	if safe_zone or first_upd_toxic_protect then
+		return
+	end
+	
+	local airgear = get_active_airgear_item()
+	local helm_gasmask = airgear and true or false
+	local helmet = db.actor:item_in_slot(12)
+	local scientific_tank_active = active_tank_is_scientific()
+	helm_cond = (airgear and airgear:condition()) or (helmet and helmet:condition()) or 1
+	
+	local has_rad_consumable = ((filter_air_protection > 0) or (tank_air_protection > 0)) and (not hold_breathe)
+	local radiation_protection = get_rad_protection(has_rad_consumable)
+	local helmet_rad_prot = has_rad_consumable and ((helmet and get_helmet_radiation_protection(helmet)) or 0) or 0
+	local helm_rad_prot = helmet_rad_prot/10
+	local filter_rad_prot = filter_rad_protection/10
+	local tank_rad_prot = tank_rad_protection/10
+
+	local diff_rad_helm = radiation_protection + helm_rad_prot - rad_hit_power
+	local diff_rad_filter = radiation_protection + filter_rad_prot - rad_hit_power
+	local diff_rad_tank = radiation_protection + helm_rad_prot + tank_rad_prot * helm_cond - rad_hit_power
+		
+	if (helm_gasmask == true) then
+		if (filter_air_protection > 0) and (not hold_breathe) then
+		--	filter_rad_cond()
+			if (diff_rad_helm > diff_rad_filter) then
+				rad_hit_power = -diff_rad_filter
+			else
+				rad_hit_power = -diff_rad_helm
+			end
+		elseif (tank_air_protection > 0) and (not hold_breathe) then
+			if scientific_tank_active then
+				rad_hit_power = 0
+			elseif (diff_rad_tank < 0) then
+				rad_hit_power = -diff_rad_tank
+			else
+				rad_hit_power = 0
+			end
+		else
+			if hold_breathe then
+				rad_hit_power = 0
+			else
+				rad_hit_power = rad_hit_power - radiation_protection - helm_rad_prot
+			end
+		end
+	else
+		if hold_breathe then
+			rad_hit_power = 0
+		else
+			rad_hit_power = rad_hit_power - radiation_protection - helm_rad_prot
+		end
+	end
+
+	if (rad_hit_power > 0) then
+		rad_hit_power = rad_hit_power * mcm_rad_air_mult
+		db.actor:change_radiation(rad_hit_power)
+	end
+
+end
+
+function slot_has_filter()
+	if not db or not db.actor then return false end
+	local outfit = db.actor:item_in_slot(7)
+	local helmet = db.actor:item_in_slot(12)
+	return (outfit and get_filter_state(outfit:id()) ~= nil) or (helmet and get_filter_state(helmet:id()) ~= nil) or false
+end
+
+-- tank_to_belt
+local prevent_anm = false
+function tank_in_belt(tank)
+	if not (tank and is_tank_consumable_section(tank:section())) then return end
+
+--	printf("tank: %s IN", tank:section())
+
+	local tank_gear, tank_gear_def, tank_entry = get_active_tank_entry(tank:section())
+	if not tank_entry then
+		db.actor:move_to_ruck(tank)
+		news_manager.send_tip(db.actor, gc("st_wrong_equip"), 0, nil, 5000)
+		return
+	end
+
+	if restoring_tank_state or pending_restore_matches_tank(tank) then
+		set_tank_state(tank:id(), true)
+		tank_cond[tank:id()] = tank_cond[tank:id()] or tank:condition()
+		if pending_restore_matches_tank(tank) then
+			tank_restore_guard_until = math.max(tank_restore_guard_until, time_global() + 15000)
+		end
+		return
+	end
+
+	local already_active = get_tank_state(tank:id()) ~= nil
+	if has_active_tank_except(tank:id()) or slot_has_filter() then		--	belt already has tank OR equipment has active filter - move tank to ruck
+		db.actor:move_to_ruck(tank)		-- doesnt seem to fire tank_out_belt
+		news_manager.send_tip(db.actor, gc("st_already_has_equipment"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+	else																			-- belt has no tanks and equipment has no filters - save tank ID
+		set_tank_state(tank:id(), true)
+		if not already_active then
+			play_tank_anm("on", tank:section())		-- tank on animation
+		end
+	end
+
+end
+
+-- tank to ruck / tank on item drop
+function tank_out_belt(tank)
+	if not (tank and get_tank_state(tank:id())) then return end
+
+	if pending_restore_matches_tank(tank) then
+		set_tank_state(tank:id(), true)
+		tank_cond[tank:id()] = tank_cond[tank:id()] or tank:condition()
+		tank_restore_guard_until = math.max(tank_restore_guard_until, time_global() + 15000)
+		return
+	end
+
+	clear_tank_state(tank:id())
+	tank_air_protection = 0
+	tank_rad_protection = 0
+	tank_chem_protection = 0
+	tank_rad_reduction = 0
+	tank_toxic_reduction = 0
+	tank_toxic_degrade_mult = 1
+
+	play_tank_anm("off", tank:section())		-- tank off animation
+	
+--	printf("tank: %s OUT", tank:section())
+
+end
+
+-- filter_to_slot
+function filter_to_slot(equip)
+	local tanks_removed = false
+	if equip and get_filter_state(equip:id()) then						-- if equipment with filter goes to slot - move tank to ruck
+		db.actor:iterate_belt( function(owner, tank)
+			if get_tank_state(tank:id()) then
+				db.actor:move_to_ruck(tank)					-- tank_out_belt fires
+				tanks_removed = true
+			end
+		end)
+	end
+	
+	if tanks_removed then
+		news_manager.send_tip(db.actor, gc("st_tanks_removed"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+	end
+	
+end
+
+function send_actor_msg()
+	actor_menu.set_msg(1, gc("st_air_is_toxic"), 3)
+	return true
+end
+
+------------------------ smart terrain check ----------------------
+function actor_in_safe_zone()
+	local id = smart_terrain.nearest_to_actor_smart.id
+	local smart = id and alife_object(id)
+	local dist = smart_terrain.nearest_to_actor_smart.dist
+
+	if (smart) and (safe_smart_radius[smart:name()]) and (dist <= safe_smart_radius[smart:name()]) then
+	--	printf("id: [ %s ] || name: [ %s ] || dist: [ %s ] || safe: [ true ]", id, smart:name(), round_idp(dist, 2))
+		return true
+	end
+
+	return false
+end
+
+------------------------------- filters ----------------------------
+function filter_cond_prot()
+	filter_air_protection = 0
+	filter_rad_protection = 0
+	filter_chem_protection = 0
+	filter_rad_reduction = 0
+	filter_toxic_reduction = 0
+	filter_toxic_degrade_mult = 1
+
+	local item, gear_def = get_installed_filter_item()
+	if not (item) then return end
+
+	local item_id = item:id()
+	local filter_def = get_filter_state(item_id)
+	if not filter_def then return end
+	local profile_entry = get_filter_profile_entry(gear_def, filter_def.name)
+
+	local filter_resist = ini_sys:r_float_ex(filter_def.name, "air_immunity") or 0
+	if filter_resist <= 0 then return end
+
+	local cond_loss = ini_sys:r_float_ex(filter_def.name, "flow_rate") or 0
+	local rad_immunity = get_profile_rad_protection(profile_entry)
+	filter_rad_reduction = get_profile_rad_reduction(profile_entry)
+	filter_toxic_reduction = get_profile_toxic_reduction(profile_entry)
+	filter_toxic_degrade_mult = get_profile_toxic_degrade_mult(profile_entry)
+	filter_chem_protection = get_profile_chem_protection(profile_entry)
+	filter_rad_protection = rad_immunity
+
+	if not hold_breathe then
+		check_actor_move()
+		local cond_koef = 1 - filter_resist
+		
+		if mcm_rad_air and (radioactive_dmg > 0) and (rad_immunity > 0) then
+			local rad_prot = rad_immunity / 10
+			cond_koef = cond_koef + radioactive_dmg / rad_prot / filter_resist / 2 * get_profile_radioactive_degrade_mult(profile_entry, true)
+		end
+		
+		if mcm_toxic_underground and (chemical_dmg > 0) and (filter_toxic_reduction > 0) then
+			local chem_prot = filter_chem_protection / 10
+			cond_koef = cond_koef + chemical_dmg / chem_prot / filter_resist * 6 * filter_toxic_degrade_mult
+		end
+		
+		local condition_hit = cond_loss * cond_koef * mcm_filter_degradation_mult * move_mult
+		local safe_zone = actor_in_safe_zone()
+		condition_hit = safe_zone and 0 or condition_hit
+		filter_def.cond = filter_def.cond - condition_hit
+		filter_def.cond = clamp(filter_def.cond, 0, 1)
+	end
+
+	filter_air_protection = (filter_def.cond > 0 and (filter_rad_reduction > 0 or filter_toxic_reduction > 0)) and filter_resist or 0
+	
+	if (filter_def.cond <= 0) then
+		if not hold_breathe then
+			control_breathe()
+		end
+	end
+
+--	printf("filter [ %s ] , in item [ %s ] , condition [ %s ]", filter_def.name, item:section(), filter_def.cond)
+
+end
+
+-- on right click remove
+function menu_filters(obj)
+	local p = obj:parent()
+	if not (p and p:id() == AC_ID) then return end
+
+	local id = obj and obj:id()
+
+	if not get_filter_state(id) then return end
+
+	return gc("st_remove_filter")
+end
+
+function func_filters(obj)
+	local p = obj:parent()
+	if not (p and p:id() == AC_ID) then return end
+
+	local id = obj and obj:id()
+	local filter = get_filter_state(id)
+	if not filter then return end
+
+	local name = filter.name
+	local con = filter.cond
+
+	alife_create_item(name, db.actor, {cond = con})
+
+	-- play "off" animation for slotted item
+	local item = get_installed_filter_item()
+	if item and item:id() == id then
+		play_ta_anm(nil, "off", 0)		-- filter off animation
+	end
+
+--	news_manager.send_tip(db.actor, string.format("item [ %s ] created with condition [ %s ]", name, con), 0, nil, 1500)
+	clear_filter_state(id)
+
+end
+
+local hud_fov = nil
+function on_item_drag_dropped(give, take, slot_from, slot_to)
+	if not (slot_from == EDDListType.iActorBag and (slot_to == EDDListType.iActorBag or slot_to == EDDListType.iActorSlot)) then
+		return
+	end
+
+	local sec_give = give and give:section()
+	local sec_take = take and take:section()
+	local id_take = take:id()
+
+	-- is given item filter?
+	if not is_filter_consumable_section(sec_give) then return end
+
+	-- is item tagged to receive filters + is item also not a filter?
+	if not (available_equipment(take)) then
+--[[		if not (sfind(sec_take, "mask_filter")) then
+			-- ilrathCXV (04/13/2024): ensure this message only triggers if item being dragged to is not a filter
+			news_manager.send_tip(db.actor, gc("st_wrong_equip"), 0, nil, 1500)	
+		end]]
+		return
+	end
+
+	if not can_use_filter_on_gear(take, sec_give) then
+		news_manager.send_tip(db.actor, gc("st_wrong_equip"), 0, nil, 1500)
+		return
+	end
+
+	-- does item already have filter?
+	if (get_filter_state(id_take) ~= nil) then
+		news_manager.send_tip(db.actor, gc("st_already_active"), 0, nil, 1500)
+		return
+	end
+
+	-- save shet and release
+	local filter_state = {
+		name = sec_give,
+		cond = give:condition(),
+	}
+	set_filter_state(id_take, filter_state)
+--	printf("equipment id: [ %s ] , sec: [ %s ] , cond: [ %s ]", id_take, filter_state.name, round_idp(filter_state.cond, 2))
+	alife_release(give)
+
+	if tank_cond[give:id()] then tank_cond[give:id()] = nil end
+
+	-- remove tanks from belt if filter attached to active slot
+	local item = get_installed_filter_item()
+	if not (item) then return end
+
+	local item_id = item:id()
+	if item and get_filter_state(item_id) then
+		-- check tanks on belt
+		local tank_on_belt = false
+		local tank_sec_for_anm
+		
+		local animations_enabled = toxic_air_mcm.get_config("filter_animation")
+		
+		db.actor:iterate_belt( function(owner, tank)
+			if (oxt_tbl[tank:section()]) then
+				tank_on_belt = true
+				tank_sec_for_anm = tank_sec_for_anm or tank:section()
+				db.actor:move_to_ruck(tank)
+			end
+		end)
+
+	-- play tank "off" anm if tank removed and delay filter anm
+		if tank_on_belt then
+			play_ta_anm("off", "on", nil, tank_sec_for_anm)		-- tank off + filter on animation
+			if not animations_enabled then
+				news_manager.send_tip(db.actor, gc("st_filter_on_tanks_removed"), 0, nil, 5000)		-- ilrathCXV (04/13/2024)
+			end
+		else
+		-- or play filter "on" animation for slotted item
+			play_ta_anm(nil, "on", 0)		-- filter on animation
+			if not animations_enabled then
+				news_manager.send_tip(db.actor, gc("st_filter_on"), 0, nil, 5000)					-- ilrathCXV (04/13/2024)
+			end
+		end
+	end
+
+--	news_manager.send_tip(db.actor, string.format("item [ %s ] released, item [ %s ] receive", sec_give, sec_take), 0, nil, 1500)
+
+end
+
+-- manual table check coz binder sucks
+function server_id_table_check()
+	local sim = alife()
+	for id, whatever in pairs(tank_cond) do
+		local se_obj = alife_object(id)
+		if not (se_obj) then
+			tank_cond[id] = nil
+		end
+	end
+
+end
+
+-- arti's UI monkey patch
+function get_cond_for_ui(obj, val)
+	local filter_resist
+	local condition_hit
+	local rad_protection
+	local chem_protection
+	if val == "gear" then
+		local filter_state = get_filter_state(obj:id())
+		if not filter_state then return 0, 0, 0, 0 end
+		local filter_sec = filter_state.name
+		local _, gear_def = get_airgear_profile(obj)
+		local profile_entry = get_filter_profile_entry(gear_def, filter_sec)
+		local rad_reduction = get_profile_rad_reduction(profile_entry)
+		local toxic_reduction = get_profile_toxic_reduction(profile_entry)
+		local toxic_degrade_mult = get_profile_toxic_degrade_mult(profile_entry)
+		filter_resist = ini_sys:r_float_ex(filter_sec, "air_immunity") or 0
+		local cond_loss = ini_sys:r_float_ex(filter_sec, "flow_rate") or 0
+		local cond_loss_factor = get_profile_rad_protection(profile_entry)
+		if filter_resist <= 0 then return 0, 0, 0, 0 end
+		local cond_koef = 1 - filter_resist
+		
+		if mcm_rad_air and (radioactive_dmg > 0) and (cond_loss_factor > 0) then
+			local rad_prot = cond_loss_factor / 10
+			cond_koef = cond_koef + radioactive_dmg / rad_prot / filter_resist / 2 * get_profile_radioactive_degrade_mult(profile_entry, true)
+		end
+		
+		if mcm_toxic_underground and (chemical_dmg > 0) and (toxic_reduction > 0) then
+			local chem_prot = get_profile_chem_protection(profile_entry) / 10
+			cond_koef = cond_koef + chemical_dmg / chem_prot / filter_resist * 6 * toxic_degrade_mult
+		end
+		
+		condition_hit = cond_loss * cond_koef * mcm_filter_degradation_mult		-- cond loss per irl sec
+		rad_protection = rad_reduction * 100
+		chem_protection = toxic_reduction * 100
+	elseif val == "no_gear" then
+		local filter_gear, filter_gear_def = get_filter_target_item()
+		local profile_entry = filter_gear and get_filter_profile_entry(filter_gear_def, obj:section()) or nil
+		local rad_reduction = get_profile_rad_reduction(profile_entry)
+		local toxic_reduction = get_profile_toxic_reduction(profile_entry)
+		local toxic_degrade_mult = get_profile_toxic_degrade_mult(profile_entry)
+		filter_resist = ini_sys:r_float_ex(obj:section(), "air_immunity") or 0
+		local cond_loss = ini_sys:r_float_ex(obj:section(), "flow_rate") or 0
+		local cond_loss_factor = get_profile_rad_protection(profile_entry)
+		if filter_resist <= 0 then return 0, 0, 0, 0 end
+		local cond_koef = 1 - filter_resist
+		
+		if mcm_rad_air and (radioactive_dmg > 0) and (cond_loss_factor > 0) then
+			local rad_prot = cond_loss_factor / 10
+			cond_koef = cond_koef + radioactive_dmg / rad_prot / filter_resist / 2 * get_profile_radioactive_degrade_mult(profile_entry, true)
+		end
+		
+		if mcm_toxic_underground and (chemical_dmg > 0) and (toxic_reduction > 0) then
+			local chem_prot = get_profile_chem_protection(profile_entry) / 10
+			cond_koef = cond_koef + chemical_dmg / chem_prot / filter_resist * 6 * toxic_degrade_mult
+		end
+		
+		condition_hit = cond_loss * cond_koef * mcm_filter_degradation_mult		-- cond loss per irl sec
+		rad_protection = rad_reduction * 100
+		chem_protection = toxic_reduction * 100
+	end
+
+	return filter_resist, condition_hit, rad_protection, chem_protection
+end
+
+BuildHeader = ui_item.build_desc_header
+
+local function ta_tip_line(line_clr, grey_clr, label_id, value)
+	local text = gc(label_id)
+	if value and value ~= "" then
+		text = text .. " " .. value
+	end
+	return line_clr .. gc("st_krug_xd") .. " " .. grey_clr .. text .. "\\n" .. grey_clr
+end
+
+local function ta_percent(value)
+	return round_idp(value or 0, 1) .. "%"
+end
+
+local function ta_rate_per_hour(cond_loss)
+	return round_idp((cond_loss or 0) * 10 * 60 * 100, 1) .. gc("st_ta_ui_per_hour")
+end
+
+local function ta_protection_value(value, show_percent)
+	value = tonumber(value) or 0
+	if value <= 0 then
+		return gc("st_ta_ui_absent")
+	end
+
+	return show_percent and ta_percent(value) or gc("st_ta_ui_present")
+end
+
+local function ta_desc_tail(str, grey_clr)
+	if not (str and str ~= "") then return "" end
+	return "\\n" .. grey_clr .. str
+end
+
+local function build_filter_gear_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	prefer_separate_helmet_filter()
+	local obj_id = obj:id()
+	local filter_state = get_filter_state(obj_id)
+	if filter_state then
+		local filter_sec = filter_state.name
+		local _, gear_def = get_airgear_profile(obj)
+		local profile_entry = get_filter_profile_entry(gear_def, filter_sec)
+		local tier = get_profile_ui_tier(profile_entry) or get_consumable_ui_tiers(filter_sec, "filter") or "?"
+		local _, cond_loss, rad_prot, chem_prot = get_cond_for_ui(obj, "gear")
+		local con = math.ceil((filter_state.cond or 0) * 100)
+		local cond_clr = utils_xml.get_color_con(con)
+		cond_loss = safe_zone and 0 or cond_loss
+
+		return
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_installed") ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_class", tier) ..
+			ta_tip_line(cond_clr, grey_clr, "st_ta_ui_filter_condition", cond_clr .. tostring(con) .. "%") ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_drain", ta_rate_per_hour(cond_loss)) ..
+			ta_tip_line(rad_prot > 0 and teal_clr or red_clr, grey_clr, "st_ta_ui_rad_air", ta_protection_value(rad_prot, false)) ..
+			ta_tip_line(chem_prot > 0 and teal_clr or red_clr, grey_clr, "st_ta_ui_toxic_air", ta_protection_value(chem_prot, true)) ..
+			BuildHeader(obj, obj:section(), str)
+	end
+
+	local profile = get_airgear_profile(obj)
+	local tiers = get_profile_ui_tiers(profile) or "?"
+	return
+		ta_tip_line(red_clr, grey_clr, "st_ta_ui_filter_missing") ..
+		ta_tip_line(teal_clr, grey_clr, "st_ta_ui_allowed_filter_class", tiers) ..
+		ta_tip_line(red_clr, grey_clr, "st_ta_ui_rad_air", gc("st_ta_ui_absent")) ..
+		ta_tip_line(red_clr, grey_clr, "st_ta_ui_toxic_air", gc("st_ta_ui_absent")) ..
+		BuildHeader(obj, obj:section(), str)
+end
+
+local function build_tank_gear_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	local profile, gear_def = get_airgear_profile(obj)
+	local tank_item = get_equipped_tank_item()
+	if tank_item then
+		local tank_entry = get_tank_profile_entry(gear_def, tank_item:section())
+		if tank_entry then
+			local tier = get_profile_ui_tier(tank_entry) or get_consumable_ui_tiers(tank_item:section(), "tank") or "?"
+			local con = math.ceil(((tank_cond[tank_item:id()] or tank_item:condition()) or 0) * 100)
+			local cond_clr = utils_xml.get_color_con(con)
+			local cond_loss = safe_zone and 0 or get_tank_cond_loss(tank_item:section(), tank_entry)
+
+			return
+				ta_tip_line(teal_clr, grey_clr, "st_ta_ui_tank_connected") ..
+				ta_tip_line(teal_clr, grey_clr, "st_ta_ui_tank_class", tier) ..
+				ta_tip_line(cond_clr, grey_clr, "st_ta_ui_tank_condition", cond_clr .. tostring(con) .. "%") ..
+				ta_tip_line(teal_clr, grey_clr, "st_ta_ui_air_drain", ta_rate_per_hour(cond_loss)) ..
+				ta_tip_line(teal_clr, grey_clr, "st_ta_ui_rad_toxic_air", gc("st_ta_ui_full")) ..
+				BuildHeader(obj, obj:section(), str)
+		end
+	end
+
+	local tiers = get_profile_ui_tiers(profile) or "?"
+	return
+		ta_tip_line(red_clr, grey_clr, "st_ta_ui_tank_missing") ..
+		ta_tip_line(teal_clr, grey_clr, "st_ta_ui_allowed_tank_class", tiers) ..
+		ta_tip_line(red_clr, grey_clr, "st_ta_ui_rad_toxic_air", gc("st_ta_ui_absent")) ..
+		BuildHeader(obj, obj:section(), str)
+end
+
+local function build_filter_item_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	local filter_gear, filter_gear_def = get_filter_target_item()
+	local profile_entry = filter_gear and get_filter_profile_entry(filter_gear_def, obj:section()) or nil
+	local tier = (profile_entry and get_profile_ui_tier(profile_entry)) or get_consumable_ui_tiers(obj:section(), "filter") or "?"
+	local con = math.ceil(obj:condition() * 100)
+	local cond_clr = utils_xml.get_color_con(con)
+	local result =
+		ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_class", tier) ..
+		ta_tip_line(cond_clr, grey_clr, "st_ta_ui_filter_condition", cond_clr .. tostring(con) .. "%")
+
+	if profile_entry then
+		local _, cond_loss = get_cond_for_ui(obj, "no_gear")
+		cond_loss = safe_zone and 0 or cond_loss
+		result = result ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_drain", ta_rate_per_hour(cond_loss))
+	else
+		result = result ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_filter_note")
+	end
+
+	return result .. ta_desc_tail(str, grey_clr)
+end
+
+local function build_tank_item_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	local tank_gear, tank_gear_def = get_active_tank_gear()
+	local tank_entry = get_tank_profile_entry(tank_gear_def, obj:section())
+	local tier = (tank_entry and get_profile_ui_tier(tank_entry)) or get_consumable_ui_tiers(obj:section(), "tank") or "?"
+	local con = math.ceil(((tank_cond[obj:id()] or obj:condition()) or 0) * 100)
+	local cond_clr = utils_xml.get_color_con(con)
+	local active = obj:id() and get_tank_state(obj:id()) and tank_entry
+	local result =
+		ta_tip_line(teal_clr, grey_clr, "st_ta_ui_tank_class", tier) ..
+		ta_tip_line(cond_clr, grey_clr, "st_ta_ui_tank_condition", cond_clr .. tostring(con) .. "%")
+
+	if active then
+		local cond_loss = safe_zone and 0 or get_tank_cond_loss(obj:section(), tank_entry)
+		result = result ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_air_drain", ta_rate_per_hour(cond_loss))
+	elseif not tank_entry then
+		result = result ..
+			ta_tip_line(teal_clr, grey_clr, "st_ta_ui_tank_note")
+	end
+
+	return result .. ta_desc_tail(str, grey_clr)
+end
+
+function ui_item.build_desc_header(obj, sec, str)
+	str = str or gc(ini_sys:r_string_ex(sec, "description"))
+	if (not str) then return "" end
+
+	local cond_str = ""
+	local cond_loss_str = ""
+	local resist_str = ""
+	local rad_prot_str = ""
+	local rad_prot_max_str = ""
+	local chem_prot_str = ""
+	local chem_prot_max_str = ""
+	local obj_id = obj and obj:id()
+	local obj_sec = obj and obj:section()
+	local teal_clr = strformat("%c[%s,%s,%s,%s]", 255, 150, 250, 240)
+	local red_clr = strformat("%c[%s,%s,%s,%s]", 255, 250, 50, 50)
+	local blue_clr = utils_xml.get_color("d_blue")
+	local grey_clr_light = utils_xml.get_color("ui_gray_3")
+	local grey_clr_xml = utils_xml.get_color("ui_gray_2")
+	local grey_clr = utils_xml.get_color("ui_gray_1")
+	local safe_zone = actor_in_safe_zone()
+	local airgear_def = is_supported_airgear(obj)
+
+	if obj and (IsHeadgear(obj) or IsOutfit(obj)) and airgear_def then
+		if airgear_def.mode == "tank" then
+			return build_tank_gear_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+		end
+		return build_filter_gear_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	elseif (is_filter_consumable_section(obj_sec)) then
+		return build_filter_item_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	elseif (is_tank_consumable_section(obj_sec)) then
+		return build_tank_item_tooltip(obj, str, teal_clr, red_clr, grey_clr, safe_zone)
+	end
+
+	local helmet = db.actor:item_in_slot(12)
+	local filter_gear = get_filter_target_item()
+	local tank_gear = get_active_tank_gear()
+	local helm_gasmask = filter_gear and true or false
+	local airgear_str = get_airgear_tooltip_line(obj, teal_clr, grey_clr)
+
+	-- filter on gear
+	local obj_filter_state = get_filter_state(obj_id)
+	if ((IsHeadgear(obj) or IsOutfit(obj)) and obj_filter_state) then
+		local resist, cond_loss, rad_prot, chem_prot = get_cond_for_ui(obj, "gear")
+		local con = math.ceil(obj_filter_state.cond * 100)
+		local cond_clr = utils_xml.get_color_con(con)
+		cond_loss = safe_zone and 0 or cond_loss
+		cond_str = cond_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_descr") .. " " .. cond_clr .. tostring(con)  .. "%" .. "\\n" .. grey_clr		-- test double \\n and move cond_loss_str after buildheader
+		rad_prot_max_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_rad_prot") .. " " .. round_idp(rad_prot, 1) .. "%" .. "\\n" .. grey_clr
+		chem_prot_max_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_chem_prot") .. " " .. round_idp(chem_prot, 1) .. "%" .. "\\n" .. grey_clr
+		local helmet_chem_prot = (IsHeadgear(obj) and get_helmet_chemical_protection(obj)) or 0
+		helmet_chem_prot = (helmet_chem_prot < 0.1) and helmet_chem_prot or 0.1
+		local gasmask_chem_prot = chem_prot - (helmet_chem_prot * 100 / 0.1)
+		
+		if (gasmask_chem_prot < 0) then
+			chem_prot_str = red_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_chem_prot") .. " " .. round_idp(gasmask_chem_prot, 1) .. "%" .. "\\n" .. grey_clr
+		else
+			chem_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_chem_max_prot") .. "\\n" .. grey_clr
+		end
+		
+		local helmet_rad_prot = (IsHeadgear(obj) and get_helmet_radiation_protection(obj)) or 0
+		local gasmask_rad_prot = rad_prot - (helmet_rad_prot * 100 / 0.062)
+		
+		if (gasmask_rad_prot < 0) then
+			rad_prot_str = red_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_prot") .. " " .. round_idp(gasmask_rad_prot, 1) .. "%" .. "\\n \\n" .. grey_clr
+		else
+			rad_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_max_prot") .. "\\n \\n" .. grey_clr
+		end
+		
+		resist_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_immunity") .. " " .. round_idp(resist * 100, 1) .. "%" .. "\\n" .. grey_clr
+		local dmg_check_str = (grey_clr_light .. round_idp(cond_loss * 10 * 60 * 100, 1) .. gc("st_tank_per_min"))
+		cond_loss_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_location_rate") .. " " .. dmg_check_str .. "\\n" .. grey_clr
+		
+		return airgear_str .. cond_str .. cond_loss_str .. resist_str .. chem_prot_max_str .. chem_prot_str .. rad_prot_max_str .. rad_prot_str .. BuildHeader(obj, sec, str)
+	-- filter by itself
+	elseif (is_filter_consumable_section(obj_sec)) then
+		local resist, cond_loss, rad_prot, chem_prot = get_cond_for_ui(obj, "no_gear")
+		local con = math.ceil(obj:condition() * 100)
+		local cond_clr = utils_xml.get_color_con(con)
+		cond_loss = safe_zone and 0 or cond_loss
+		cond_str = cond_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_descr") .. " " .. cond_clr .. tostring(con)  .. "%" .. "\\n" .. grey_clr		-- test double \\n and move cond_loss_str after buildheader
+		local dmg_check_str = (grey_clr_light .. round_idp(cond_loss * 10 * 60 * 100, 1) .. gc("st_tank_per_min"))
+		
+		if helm_gasmask then
+			cond_loss_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_location_rate") .. " " .. dmg_check_str .. "\\n" .. grey_clr
+			local helmet_chem_prot = (helmet and get_helmet_chemical_protection(helmet)) or 0
+			local helmet_rad_prot = (helmet and get_helmet_radiation_protection(helmet)) or 0
+			helmet_chem_prot = (helmet_chem_prot < 0.1) and helmet_chem_prot or 0.1
+			local gasmask_chem_prot = chem_prot - (helmet_chem_prot * 100 / 0.1)
+			local gasmask_rad_prot = rad_prot - (helmet_rad_prot * 100 / 0.062)
+			
+			if (gasmask_chem_prot < 0) then
+				chem_prot_str = red_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_chem_prot") .. " " .. round_idp(gasmask_chem_prot, 1) .. "%" .. "\\n" .. grey_clr
+			else
+				chem_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_chem_max_prot") .. "\\n" .. grey_clr
+			end
+			
+			if (gasmask_rad_prot < 0) then
+				rad_prot_str = red_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_prot") .. " " .. round_idp(gasmask_rad_prot, 1) .. "%" .. "\\n \\n" .. grey_clr
+			else
+				rad_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_gasmask_max_prot") .. "\\n \\n" .. grey_clr
+			end
+			
+			return cond_str .. cond_loss_str .. chem_prot_str .. rad_prot_str.. BuildHeader(obj, sec, str)
+		else
+			cond_loss_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_filter_location_rate") .. " " .. dmg_check_str .. "\\n \\n" .. grey_clr
+			return cond_str .. cond_loss_str .. BuildHeader(obj, sec, str)
+		end
+	--	return cond_loss_str .. BuildHeader(obj, sec, str)
+	-- tank
+	elseif (is_tank_consumable_section(obj_sec)) then
+		local tank_gear_def
+		if tank_gear then
+			local profile
+			profile, tank_gear_def = get_airgear_profile(tank_gear)
+		end
+		local tank_entry = get_tank_profile_entry(tank_gear_def, obj_sec)
+		local rad_reduction = get_profile_rad_reduction(tank_entry)
+		local toxic_reduction = get_profile_toxic_reduction(tank_entry)
+		local resist = (rad_reduction > 0 or toxic_reduction > 0) and 1 or 0
+		local cond_loss = get_tank_cond_loss(obj_sec, tank_entry)
+		local tank_rad_prot = rad_reduction * 100
+		local tank_chem_prot = toxic_reduction * 100
+		local dmg_check_str = (grey_clr_light .. round_idp(cond_loss * 10 * 60 * 100, 1) .. gc("st_tank_per_min"))
+		cond_loss_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_flow_rate") .. " " .. dmg_check_str .. "\\n" .. grey_clr
+		
+	--	chem_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_chem_prot") .. " " .. round_idp(tank_chem_prot, 1) .. "%" .. "\\n" .. grey_clr
+		
+	--	rad_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_rad_prot") .. " " .. round_idp(tank_rad_prot, 1) .. "%" .. "\\n \\n" .. grey_clr
+		
+		if tank_gear then
+			helm_cond = tank_gear:condition()
+			chem_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_chem_prot") .. " " .. round_idp(tank_chem_prot * helm_cond, 1) .. "%" .. "\\n" .. grey_clr
+			rad_prot_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_rad_prot") .. " " .. round_idp(tank_rad_prot * helm_cond, 1) .. "%" .. "\\n \\n" .. grey_clr
+			return cond_loss_str .. chem_prot_str .. rad_prot_str .. BuildHeader(obj, sec, str)
+		else
+			chem_prot_max_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_max_chem_prot") .. " " .. round_idp(tank_chem_prot, 1) .. "%" .. "\\n" .. grey_clr
+			rad_prot_max_str = teal_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_tank_max_rad_prot") .. " " .. round_idp(tank_rad_prot, 1) .. "%" .. "\\n \\n" .. grey_clr
+			return cond_loss_str .. chem_prot_max_str .. rad_prot_max_str .. BuildHeader(obj, sec, str)
+		end
+	elseif (obj_sec == "tank_filling_station") then
+		local charge_station = math.ceil(obj:condition() * 100)
+		local cond_clr = utils_xml.get_color_con(charge_station)
+		cond_str = cond_clr .. gc("st_krug_xd") .. " " .. grey_clr .. gc("st_charge_station") .. " " .. cond_clr .. tostring(charge_station)  .. "%" .. "\\n \\n" .. grey_clr
+		return cond_str .. BuildHeader(obj, sec, str)
+	elseif (airgear_str ~= "") then
+		return airgear_str .. BuildHeader(obj, sec, str)
+	-- normal str
+	else
+		return BuildHeader(obj, sec, str)
+	end
+
+end
+
+CanRepair = inventory_upgrades.can_repair_item
+function inventory_upgrades.can_repair_item(sec, cond, mechanic)
+    if is_filter_consumable_section(sec) then return false end
+    return CanRepair(sec, cond, mechanic)
+end
+
+function filters_install(obj)
+	if not obj then return end
+
+	local gear = get_filter_target_item()
+	if not gear then
+		news_manager.send_tip(db.actor, gc("st_no_gasmask"), 0, nil, 5000)
+		return
+	end
+
+	local gear_id = gear:id()
+	if get_filter_state(gear_id) then
+		news_manager.send_tip(db.actor, gc("st_already_has_equipment"), 0, nil, 5000)
+		return
+	end
+
+	if not can_use_filter_on_gear(gear, obj:section()) then
+		news_manager.send_tip(db.actor, gc("st_wrong_equip"), 0, nil, 5000)
+		return
+	end
+
+	install_filter_to_gear(gear, obj, toxic_air_mcm.get_config("filter_animation"))
+end
+
+function menu_filters_install(obj)
+	local sec = obj and obj:section()
+	if not is_filter_consumable_section(sec) then return end
+	local gear = get_filter_target_item()
+	if not (gear and can_use_filter_on_gear(gear, sec)) then return end
+	return gc("st_install_filter")
+end
+
+-- arti's action functor monkey patch ;]
+NameCustom = ui_inventory.UIInventory.Name_Custom
+
+function ui_inventory.UIInventory:Name_Custom(obj, bag, temp, i)
+	obj = self:CheckItem(obj,"Name_Custom " .. i)
+	if i == 9 and get_filter_state(obj:id()) then
+		return menu_filters(obj)
+	else
+		return NameCustom(self, obj, bag, temp, i)
+	end
+end
+
+ActionCustom = ui_inventory.UIInventory.Action_Custom
+function ui_inventory.UIInventory:Action_Custom(obj, bag, temp, i)
+	obj = self:CheckItem(obj,"Action_Custom " .. i)
+	if i == 9 and get_filter_state(obj:id()) then
+		func_filters(obj)
+	else
+		ActionCustom(self, obj, bag, temp, i)
+	end
+end
+
+------------------ anim (stole some from fdda) -------------------
+local cur_slot, hud_fov, det_active
+local anim_is_locked = false
+local anim_token = 0
+
+local function get_motion_seconds(hud_sec, motion, fallback)
+	local length = hud_sec and motion and game.get_motion_length(hud_sec, motion, 1) or nil
+	length = tonumber(length) or 0
+	if length > 0 then
+		return length / 1000
+	end
+	return fallback or 0
+end
+
+local function log_anim_message(message, value)
+	if printf then
+		if value ~= nil then
+			printf(message, value)
+		else
+			printf(message)
+		end
+	end
+end
+
+local function get_tank_anim_hud_section(tank_sec)
+	if not tank_sec then return "ta_rework_af_oxygen_tank_1_hud" end
+
+	local hud_sec = "ta_rework_" .. tank_sec .. "_hud"
+	if ini_sys:section_exist(hud_sec) then
+		return hud_sec
+	end
+
+	hud_sec = "ta_" .. tank_sec .. "_hud"
+	if ini_sys:section_exist(hud_sec) then
+		return hud_sec
+	end
+
+	return "ta_rework_af_oxygen_tank_1_hud"
+end
+
+local function get_anim_hud_fov(tank_typ, filter_typ, tank_sec)
+	if tank_typ then
+		local tank_hud = get_tank_anim_hud_section(tank_sec)
+		local tank_fov = tank_hud and ini_sys:r_float_ex(tank_hud, "hud_fov")
+		if tank_fov then return tank_fov end
+	end
+
+	if filter_typ then
+		local filter_hud = "ta_filter_" .. filter_typ .. "_hud"
+		if ini_sys:section_exist(filter_hud) then
+			local filter_fov = ini_sys:r_float_ex(filter_hud, "hud_fov")
+			if filter_fov then return filter_fov end
+		end
+	end
+
+	return 0.45
+end
+
+function play_tank_anm(tank_typ, tank_sec)
+	if not tank_typ then return end
+	if actor_dying or not actor_is_alive() then return end
+
+	if allow_anm_play then
+		play_ta_anm(tank_typ, nil, nil, tank_sec)
+		return
+	end
+
+	CreateTimeEvent("ta_tank_delayed_" .. tank_typ .. "_e", "ta_tank_delayed_" .. tank_typ .. "_a", 2, function()
+		if allow_anm_play and not actor_dying and actor_is_alive() then
+			play_ta_anm(tank_typ, nil, nil, tank_sec)
+		end
+		return true
+	end)
+end
+
+function play_ta_anm(tank_typ, filter_typ, filter_delay, tank_sec)		-- types: "on" / "off" / nil
+	if not toxic_air_mcm.get_config("filter_animation") then return end
+	if not allow_anm_play then return end
+	if actor_dying or not actor_is_alive() then return end
+	if not (db and db.actor and level) then return end
+
+--	printf("ANM PLAYING")
+
+	-- prepare anm
+	if anim_is_locked then
+		restore()
+	end
+
+	anim_is_locked = true
+	anim_token = anim_token + 1
+	local this_anim_token = anim_token
+
+	if hide_hud_inventory then
+		hide_hud_inventory()
+	end
+
+	game.only_allow_movekeys(true)
+
+	hud_fov = ui_options and ui_options.get and ui_options.get("video/basic/hud_fov") or nil
+	exec_console_cmd("hud_fov " .. tostring(get_anim_hud_fov(tank_typ, filter_typ, tank_sec)))
+
+	cur_slot = db.actor:active_slot()
+
+	det_active = db.actor:active_detector() or nil
+	if det_active then det_active:switch_state(2) end
+
+	db.actor:activate_slot(0)
+
+	local attempts = 0
+	local function check_n_play()
+		if not anim_is_locked or this_anim_token ~= anim_token then return true end
+		if actor_dying or not actor_is_alive() then
+			restore(false)
+			return true
+		end
+		if not (db and db.actor) then
+			restore()
+			return true
+		end
+
+		attempts = attempts + 1
+		if db.actor:active_slot() == 0 and not db.actor:active_detector() then
+			local ok, err = pcall(play_anm, tank_typ, filter_typ, filter_delay, tank_sec)
+			if not ok then
+				log_anim_message("toxic_air | animation failed: %s", tostring(err))
+				restore()
+			end
+			return true
+		end
+
+		if attempts >= 5 then
+			log_anim_message("toxic_air | animation cancelled: actor did not switch to idle slot")
+			restore()
+			return true
+		end
+
+		return false
+	end
+
+	CreateTimeEvent("ta_filter_anm_e", "ta_filter_anm_a", 1, check_n_play)
+	CreateTimeEvent("ta_filter_anm_failsafe_e", "ta_filter_anm_failsafe_a", 8, function()
+		if anim_is_locked and this_anim_token == anim_token then
+			log_anim_message("toxic_air | animation failsafe restore")
+			restore()
+		end
+		return true
+	end)
+
+end
+
+function play_anm(tank_typ, filter_typ, filter_delay, tank_sec)
+	local length = 0
+	local tank_delay = 0
+	if tank_typ ~= nil then
+		local tank_hud = get_tank_anim_hud_section(tank_sec)
+		local tank_anm = tank_typ == "off" and "anm_off" or "anm_on"
+		tank_delay = get_motion_seconds(tank_hud, tank_anm, tank_anm_length)
+		length = length + tank_delay
+		game.play_hud_motion(2, tank_hud, tank_anm, false, 1)
+		level.add_cam_effector(ini_sys:r_string_ex(tank_hud, "cam_" .. tank_typ) or ("toxic_air\\filter_use_" .. tank_typ .. ".anm"), 105613, false, "")
+		local tank_snd = sound_object(ini_sys:r_string_ex(tank_hud, "snd_" .. tank_typ) or ("toxic_air\\ta_tank_" .. tank_typ))
+		tank_snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+	end
+
+	if filter_typ ~= nil then
+		local filter_hud = "ta_filter_" .. filter_typ .. "_hud"
+		length = length + get_motion_seconds(filter_hud, "anm_filter_show", 2)
+		local function delay_filter_anm()
+			if not anim_is_locked then return true end
+			if actor_dying or not actor_is_alive() then return true end
+			local ok, err = pcall(function()
+				game.play_hud_motion(2, filter_hud, "anm_filter_show", false, 1)
+				level.add_cam_effector("toxic_air\\filter_use_" .. filter_typ .. ".anm", 105612, false, "")
+				local filter_snd = sound_object("toxic_air\\filter_use_" .. filter_typ)
+				filter_snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+			end)
+			if not ok then
+				log_anim_message("toxic_air | delayed filter animation failed: %s", tostring(err))
+				restore()
+			end
+			return true
+		end
+		CreateTimeEvent("ta_delay_filter_anm_e", "ta_delay_filter_anm_a", filter_delay or tank_delay, delay_filter_anm)
+	end
+
+	-- restore configs
+	if length <= 0 then
+		length = 0.1
+	end
+	CreateTimeEvent("ta_restore_settings_e", "ta_restore_settings_a", length, restore)
+
+end
+
+function restore(restore_slot)
+	restore_slot = restore_slot ~= false
+	anim_is_locked = false
+
+	game.only_allow_movekeys(false)
+
+	if hud_fov then
+		exec_console_cmd("hud_fov " .. tostring(hud_fov))
+	end
+
+	if restore_slot and not actor_dying and db and db.actor then
+		if cur_slot ~= nil then
+			db.actor:activate_slot(cur_slot or 0)
+		end
+
+		if det_active then det_active:switch_state(1) end
+	end
+
+	cur_slot, hud_fov, det_active = nil, nil, nil
+
+	return true
+end
+
+----------------------------- upd main --------------------------
+function actor_on_update()
+	if actor_dying or not actor_is_alive() then
+		return
+	end
+
+	local tg = time_global()
+	if (tmr_upd and tg < tmr_upd) then return end
+	tmr_upd = tg + 1000
+	if next(pending_tank_restore) then
+		restore_tanks_after_load()
+	end
+	Metrofilters()
+	server_id_table_check()
+
+	filter_cond_prot()
+
+--	news_manager.send_tip(db.actor, string.format("filter_prot [ %s ] , tank_prot [ %s ]", round_idp(filter_air_protection, 3), tank_air_protection), 0, nil, 1500)
+
+
+	if not allow_anm_play then return end
+
+	if (chemical_dmg > 0) and mcm_toxic_underground then
+		chemical_level_damage()
+	end
+	
+	if (radioactive_dmg > 0) and mcm_rad_air then
+		radiation_level_damage()
+	end
+end
+
+local metro_filter_cond_15 = false
+local metro_filter_cond_0 = false
+
+function Metrofilters()
+
+	if not (toxic_air_mcm.get_config("metro_toggle")) then
+		return
+	end
+	
+	-- check filters
+	local item = get_installed_filter_item()
+	local filter_t = item and get_filter_state(item:id())
+	local f_cond = filter_t and filter_t.cond
+--	printf("filter_cond: %s", f_cond)
+
+	-- check tanks
+	local t_cond
+	db.actor:iterate_belt( function(owner, tank)
+		if get_tank_state(tank:id()) then
+			t_cond = tank_cond[tank:id()]
+		end
+	end)
+--	printf("tank_cond: %s", t_cond)
+
+	-- has filter or tank
+	local cur_cond = f_cond or t_cond
+	if not cur_cond then return end
+	
+	if f_cond then
+		if (cur_cond <= 0.15) then
+			if (not metro_filter_cond_15) then
+				local timer_snd2 = sound_object("toxic_air\\watch_timer_alarm_2")
+				timer_snd2:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+				news_manager.send_tip(db.actor, gc("st_filter_timer_warning2"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+				metro_filter_cond_15 = true
+			end
+		else
+			metro_filter_cond_15 = false
+		end
+		
+		if (cur_cond <= 0) then
+			if (not metro_filter_cond_0) then
+				local timer_snd = sound_object("toxic_air\\watch_timer_alarm_1")
+				timer_snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+				news_manager.send_tip(db.actor, gc("st_filter_timer_warning"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+				metro_filter_cond_0 = true
+			end
+		else
+			metro_filter_cond_0 = false
+		end
+	end
+	
+	if t_cond then
+		if (cur_cond <= 0.15) then
+			if (not metro_filter_cond_15) then
+				local timer_snd2 = sound_object("toxic_air\\watch_timer_alarm_2")
+				timer_snd2:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+				news_manager.send_tip(db.actor, gc("st_tank_timer_warning2"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+				metro_filter_cond_15 = true
+			end
+		else
+			metro_filter_cond_15 = false
+		end
+		
+		if (cur_cond <= 0.01) then
+			if (not metro_filter_cond_0) then
+				local timer_snd = sound_object("toxic_air\\watch_timer_alarm_1")
+				timer_snd:play_no_feedback(db.actor, sound_object.s2d, 0, VEC_ZERO, 1.0, 1.0)
+				news_manager.send_tip(db.actor, gc("st_tank_timer_warning"), 0, nil, 5000)	-- ilrathCXV (04/13/2024)
+				metro_filter_cond_0 = true
+			end
+		else
+			metro_filter_cond_0 = false
+		end
+	end
+
+end
+
+----------------------------- binder ---------------------------
+function bind(obj)
+	obj:bind_object(oxygen_tank(obj))
+end
+
+class "oxygen_tank" (object_binder)
+
+function oxygen_tank:__init(obj) super(obj)
+	self.first_update = nil
+end
+
+function oxygen_tank:update(delta)
+	object_binder.update(self, delta)
+	local obj = self.object
+	local id = obj:id()
+
+	if not self.first_update then
+		self.first_update = true
+		if tank_cond[id] then
+			obj:set_condition(tank_cond[id])
+--			printf("- obj id: [ %s ] , sec: [ %s ] , SET COND TO: [ %s ]", id, obj:section(), tank_cond[id])
+		else
+			tank_cond[id] = obj:condition()
+--			printf("- SAVE id: [ %s ] , sec: [ %s ] , SAVE cond: [ %s ]", id, obj:section(), tank_cond[id])
+		end
+	end
+
+	local tg = time_global()
+	if (tmr_dgr and tg < tmr_dgr) then return end
+	tmr_dgr = tg + 1000
+
+	tank_degradation_and_protection(obj)
+
+	tank_cond[id] = obj:condition()
+
+end
+
+function tank_degradation_and_protection(tank)
+
+	if not (db.actor:is_on_belt(tank)) then return end
+
+	if not get_tank_state(tank:id()) then return end
+	
+	local tank_sec = tank:section()
+	local tank_gear, tank_gear_def, tank_entry = get_active_tank_entry(tank_sec)
+	local helm_gasmask = tank_gear and true or false
+	helm_cond = tank_gear and tank_gear:condition() or 1
+
+	if helm_gasmask then
+		
+		if not actor_in_safe_zone() and not hold_breathe then
+			check_actor_move()
+			local oxt_cond_hit = get_tank_cond_loss(tank_sec, tank_entry) * move_mult
+			local oxt_cond = tank:condition() - oxt_cond_hit
+			tank:set_condition(oxt_cond)
+		end
+		
+		tank_rad_reduction = get_profile_rad_reduction(tank_entry)
+		tank_toxic_reduction = get_profile_toxic_reduction(tank_entry)
+		tank_toxic_degrade_mult = get_profile_toxic_degrade_mult(tank_entry)
+		tank_air_protection = (tank_rad_reduction > 0 or tank_toxic_reduction > 0) and 1 or 0
+		tank_rad_protection = get_profile_rad_protection(tank_entry)
+		tank_chem_protection = get_profile_chem_protection(tank_entry)
+	else
+		tank_air_protection = 0
+		tank_rad_protection = 0
+		tank_chem_protection = 0
+		tank_rad_reduction = 0
+		tank_toxic_reduction = 0
+		tank_toxic_degrade_mult = 1
+	end
+
+--	printf("tank_id: [ %s ] , condition: [ %s ] , cond_loss: [ %s ]", tank:id(), round_idp(oxt_cond, 4), oxt_cond_hit)
+
+	if tank:condition() <= 0.001 then
+		tank:set_condition(0.001)
+		tank_air_protection = 0
+		tank_rad_protection = 0
+		tank_chem_protection = 0
+		tank_rad_reduction = 0
+		tank_toxic_reduction = 0
+		tank_toxic_degrade_mult = 1
+		
+		if not hold_breathe then
+			control_breathe()
+		end
+	end
+
+end
+
+function oxygen_tank:reload(section)
+	object_binder.reload(self, section)
+end
+
+function oxygen_tank:reinit()
+	object_binder.reinit(self)
+end
+
+function oxygen_tank:net_spawn(se_abstract)
+	if not (object_binder.net_spawn(self, se_abstract)) then
+		return false
+	end
+    return true
+end
+
+function oxygen_tank:net_destroy()
+	object_binder.net_destroy(self)
+end
+
+function oxygen_tank:save(stpk)
+end
+
+function oxygen_tank:load(stpk)
+end
+
+-------------------------- trader artiinject -------------------------
+local trade_table = {
+
+	["bandit"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["dolg"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_mask_filter_2dolg"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_mask_filter_2dolg"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["ecolog"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["freedom"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["killer"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["army"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["monolith"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["greh"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["stalker"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["csky"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["isg"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_mask_filter_3isg"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+	["renegade"] = {
+		[1] = {
+			["af_mask_filter_dp1"] = 2,
+			["af_mask_filter_ms4"] = 2,
+			["af_mask_filter_1"] = 2,
+			["af_mask_filter_1sci"] = 2,
+			["af_oxygen_tank_1"] = 2,
+			["af_oxygen_tank_1soviet"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[2] = {
+			["af_mask_filter_dp1"] = 3,
+			["af_mask_filter_ms4"] = 3,
+			["af_mask_filter_1"] = 3,
+			["af_mask_filter_1sci"] = 3,
+			["af_oxygen_tank_1"] = 3,
+			["af_oxygen_tank_1soviet"] = 3,
+			["af_mask_filter_mof6"] = 2,
+			["af_mask_filter_2"] = 2,
+			["af_oxygen_tank_2"] = 2,
+			["tank_filling_station"] = 1,
+		},
+		[3] = {
+			["af_mask_filter_dp1"] = 4,
+			["af_mask_filter_ms4"] = 4,
+			["af_mask_filter_1"] = 4,
+			["af_mask_filter_1sci"] = 4,
+			["af_oxygen_tank_1"] = 4,
+			["af_oxygen_tank_1soviet"] = 4,
+			["af_mask_filter_mof6"] = 3,
+			["af_mask_filter_2"] = 3,
+			["af_oxygen_tank_2"] = 3,
+			["af_mask_filter_3"] = 2,
+			["af_mask_filter_r18"] = 2,
+			["af_oxygen_tank_3"] = 2,
+			["tank_filling_station"] = 1,
+		},
+	},
+
+}
+
+function oxygen_stock(npc)
+
+	local is_trader = trader_autoinject.get_trader_type(npc) == trader_autoinject.SUPPLIER
+	if not is_trader then return end
+
+	local community = npc:character_community() or "stalker"
+	local trader_table = trade_table[community] or trade_table["stalker"]
+	local supply_level = clamp(trader_autoinject.supply_level(npc, true) or 1, 1, 3)
+
+	local multiply_items_by = toxic_air_mcm.get_config("trader_items")
+	if trader_table[supply_level] then
+		for i = 1, multiply_items_by do
+			trader_autoinject.spawn_items(npc, trader_table[supply_level], true)
+		end
+	end
+
+end
+
+TraderAuto = trader_autoinject.update
+
+function trader_autoinject.update(npc)
+    TraderAuto(npc)
+    oxygen_stock(npc)
+end
+
+-------------------------- loot -------------------------
+
+local rank_table = {
+	["novice"] 			= {
+		[1] = {"af_mask_filter_homemade", 0.25}, 
+		[2] = {"af_mask_filter_dp1", 0.2},
+		[3] = {"af_mask_filter_ms4", 0.15},
+	},
+	["trainee"] 		= {
+		[1] = {"af_mask_filter_homemade", 0.35}, 
+		[2] = {"af_mask_filter_dp1", 0.3},
+		[3] = {"af_mask_filter_ms4", 0.25},
+		[4] = {"af_mask_filter_1", 0.2},
+		[5] = {"af_oxygen_tank_1soviet", 0.15},
+	},
+	["experienced"] 	= {
+		[1] = {"af_mask_filter_1", 0.3},
+		[2] = {"af_oxygen_tank_1soviet", 0.25},
+		[3] = {"af_mask_filter_1sci", 0.2},
+		[4] = {"af_oxygen_tank_1", 0.15},
+	},
+	["professional"] 	= {
+		[1] = {"af_mask_filter_1sci", 0.3},
+		[2] = {"af_oxygen_tank_1", 0.25},
+		[3] = {"af_mask_filter_mof6", 0.2},
+		[4] = {"af_mask_filter_2", 0.15},
+		[5] = {"af_mask_filter_2dolg", 0.1},
+	},
+	["veteran"] 		= {
+		[1] = {"af_mask_filter_mof6", 0.3},
+		[2] = {"af_mask_filter_2", 0.25},
+		[3] = {"af_mask_filter_2dolg", 0.2},
+		[4] = {"af_oxygen_tank_2", 0.15},
+		[5] = {"af_mask_filter_r18", 0.1},
+	},
+	["expert"] 			= {
+		[1] = {"af_oxygen_tank_2", 0.25},
+		[2] = {"af_mask_filter_r18", 0.2},
+		[3] = {"af_mask_filter_3", 0.15},
+		[4] = {"af_oxygen_tank_3", 0.1},
+		[5] = {"tank_filling_station", 0.05},
+	},
+	["master"] 			= {
+		[1] = {"af_mask_filter_r18", 0.3},
+		[2] = {"af_mask_filter_3", 0.25},
+		[3] = {"af_oxygen_tank_3", 0.2},
+		[4] = {"af_mask_filter_3isg", 0.15},
+		[5] = {"tank_filling_station", 0.10},
+	},
+	["legend"] 			= {
+		[1] = {"af_mask_filter_r18", 0.4},
+		[2] = {"af_mask_filter_3", 0.35},
+		[3] = {"af_oxygen_tank_3", 0.3},
+		[4] = {"af_mask_filter_3isg", 0.25},
+		[5] = {"tank_filling_station", 0.20},
+	},
+}
+
+function spawn_oxygen_tank(npc, npc_rank, npc_comm)
+	local rank = npc_rank or "professional"
+	local rank_choice = rank_table[rank]
+	local random_k = rank_choice[rnd(1,#rank_choice)]
+	local sec_to_spawn = random_k[1] or "af_oxygen_tank_1"
+	local max_cond = ((mcm_spawn_items_cond_mult + random_k[2]) * 100) or 35
+	local avg_cond = rnd(5, max_cond) / 100
+	
+	if mcm_spawn_items_with_chance then
+		local rnd_threshold = rnd()
+		if (rnd_threshold <= mcm_chance_items_spawn) then
+			death_manager.spawn_with_condition(npc, sec_to_spawn, avg_cond)
+		end
+	else
+		death_manager.spawn_with_condition(npc, sec_to_spawn, avg_cond)
+	end
+end
+
+SpawnCosmetics = death_manager.spawn_cosmetics
+
+function death_manager.spawn_cosmetics(npc, npc_id, npc_comm, npc_rank, visual, rand_condition)
+    SpawnCosmetics(npc, npc_id, npc_comm, npc_rank, visual, rand_condition)
+    spawn_oxygen_tank(npc, npc_rank, npc_comm)
+end
+
+------------------- UI monkey patch, tnx RavenAscendant ;] -----------------------------
+base_add_bar = utils_ui.UICellItem.Add_ProgressBar
+local XMLP = CScriptXmlInit()
+XMLP:ParseFile("utils.xml")
+
+function utils_ui.UICellItem:Add_ProgressBar(xml, obj, sec, clsid)
+    if (not self.bar) and self.path == "equipment:cont_belt" then
+        self.bar = XMLP:InitProgressBar("container:cell:bar", self.cell)
+
+            local h_bar = self.bar:GetHeight()
+        self.bar:SetWndPos(vector2():set( 0 , (self.H - h_bar)))
+    end
+    base_add_bar(self, xml, obj, sec, clsid)
+end
+
+---------------------------------------- HUD ------------------------------------------------
+
+HUD = nil
+
+function activate_hud()
+	if HUD == nil then
+		HUD = ToxicAir()
+		get_hud():AddDialogToRender(HUD)
+	end
+end
+
+function deactivate_hud()
+	if HUD ~= nil then
+		get_hud():RemoveDialogToRender(HUD)
+		HUD = nil
+	end
+end
+
+local function cleanup_actor_runtime()
+	actor_dying = true
+	allow_anm_play = false
+
+	if anim_is_locked then
+		restore(false)
+	end
+
+	deactivate_hud()
+end
+
+class "ToxicAir" (CUIScriptWnd)
+
+function ToxicAir:__init() super()
+	self:InitControls()
+end
+
+function ToxicAir:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self:SetAutoDelete(true)
+
+	self.xml = CScriptXmlInit()
+	local xml = self.xml
+	xml:ParseFile("ui_toxic_air.xml")
+
+	self.bg = xml:InitStatic("bg", self)
+	self.bg:Show(false)
+
+	self.bar = xml:InitProgressBar("bar", self.bg)
+	self.bar:SetProgressPos(0)
+	
+	self.bar_air = xml:InitProgressBar("bar", self.bg)
+	self.bar_air:SetColor(GetARGB(150, 0, 191, 255))
+	self.bar_air:SetProgressPos(0)
+
+	self.mask = xml:InitStatic("mask", self.bg)
+	
+	self.txt = xml:InitTextWnd("txt", self.bg)
+
+	self:UpdPos()
+end
+
+local hud_tmr = 0
+function ToxicAir:Update()
+	CUIScriptWnd.Update(self)
+
+	local tg = time_global()
+	if hud_tmr > tg then return end
+	hud_tmr = tg + 1000
+
+	self.bg:Show(false)
+	self.bar_air:Show(false)
+	self.txt:Show(false)
+	if not toxic_air_mcm.get_config("enable_hud") then return end
+	
+	local filter_item = get_installed_filter_item()
+	local filter_t = filter_item and get_filter_state(filter_item:id())
+	local f_cond = filter_t and filter_t.cond
+--	printf("filter_cond: %s", f_cond)
+
+	-- check tanks
+	local t_cond
+	local tank_gear = get_active_tank_gear()
+	local tank_item
+	if tank_gear then
+		db.actor:iterate_belt( function(owner, tank)
+			if get_tank_state(tank:id()) then
+				t_cond = tank_cond[tank:id()]
+				tank_item = tank
+			end
+		end)
+	end
+--	printf("tank_cond: %s", t_cond)
+
+	-- has filter or tank
+	local cur_cond = f_cond or t_cond
+--	if not cur_cond then return end
+
+	local air = hold_breathe_time / hold_breathe_max_time
+
+	-- show bar
+	if cur_cond then
+		self.bg:Show(true)
+		self.bar:Show(true)
+		self.mask:Show(true)
+		self.bar:SetProgressPos(cur_cond)
+		if (air < 1) then
+			self.bar_air:Show(true)
+			self.bar_air:SetProgressPos(air)
+		end
+	elseif (air < 1) then
+		self.bg:Show(true)
+		self.bar:Show(false)
+		self.mask:Show(false)
+		self.bar_air:Show(true)
+		self.bar_air:SetProgressPos(air)
+	end
+
+	local sec = filter_t and filter_t.name or (tank_item and tank_item:section())
+	
+	if sec then
+		local filter_name = gc(ini_sys:r_string_ex(sec, "inv_name"))
+		self.txt:Show(true)
+		self.txt:SetText(filter_name)
+	else
+		self.txt:Show(false)
+	end
+
+end
+
+function ToxicAir:UpdPos()
+	self.bg:SetWndPos(vector2():set(toxic_air_mcm.get_config("position_x"), toxic_air_mcm.get_config("position_y")))
+end
+
+function ToxicAir:__finalize()
+end
+
+-----------------------------------------------------------------------------------------------
+function server_entity_on_unregister(se_obj, typ)
+    local id = se_obj.id
+    tank_cond[id] = nil
+	clear_tank_state(id)
+end
+
+function on_before_level_changing()
+	allow_anm_play = false
+end
+
+function on_option_change()
+	mcm_breathe_feature = toxic_air_mcm.get_config("breathe_feature")
+	mcm_breathe_key = toxic_air_mcm.get_config("breathe_key")
+	mcm_breathe_modifier = toxic_air_mcm.get_config("breathe_modifier")
+	mcm_breathe_mode = toxic_air_mcm.get_config("breathe_mode")
+	
+	mcm_filter_equip_key = toxic_air_mcm.get_config("filter_equip_key")
+	mcm_filter_equip_modifier = toxic_air_mcm.get_config("filter_equip_modifier")
+	mcm_filter_equip_mode = toxic_air_mcm.get_config("filter_equip_mode")
+	mcm_mod_filter_equip_key = toxic_air_mcm.get_config("filter_mod_equip_key")
+	mcm_mod_filter_equip_modifier = toxic_air_mcm.get_config("filter_mod_equip_modifier")
+	mcm_mod_filter_equip_mode = toxic_air_mcm.get_config("filter_mod_equip_mode")
+	
+	mcm_filter_check_key = toxic_air_mcm.get_config("filter_check_key")
+	mcm_filter_check_modifier = toxic_air_mcm.get_config("filter_check_modifier")
+	mcm_filter_check_mode = toxic_air_mcm.get_config("filter_check_mode")
+	mcm_filter_check_cond = toxic_air_mcm.get_config("filter_check_cond")
+	
+	mcm_toxic_underground = toxic_air_mcm.get_config("toxic_underground")
+	mcm_filter_degradation_mult = toxic_air_mcm.get_config("filter_degradation_mult")
+	mcm_flow_rate_mult = toxic_air_mcm.get_config("flow_rate_mult")
+	
+	mcm_rad_air = toxic_air_mcm.get_config("radioactive_air")
+	mcm_rad_air_mult = toxic_air_mcm.get_config("radioactive_air_mult")
+	mcm_rad_penetrarion = toxic_air_mcm.get_config("radiation_penetration")
+	mcm_rad_penetrarion_mult = toxic_air_mcm.get_config("rad_penetration_mult")
+	mcm_rad_damage = toxic_air_mcm.get_config("radiation_damage")
+	mcm_rad_damage_mult = toxic_air_mcm.get_config("rad_damage_mult")
+	
+	mcm_spawn_items_with_chance = toxic_air_mcm.get_config("spawn_items_with_chance")
+	mcm_chance_items_spawn = toxic_air_mcm.get_config("chance_items_spawn")
+	mcm_spawn_items_cond_mult = toxic_air_mcm.get_config("spawn_items_cond_mult")
+	
+	if HUD then
+		HUD:UpdPos()
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_on_before_hit",actor_on_before_hit)
+	RegisterScriptCallback("actor_item_to_belt", tank_in_belt)
+	RegisterScriptCallback("actor_item_to_ruck", tank_out_belt)
+	RegisterScriptCallback("actor_on_item_drop", tank_out_belt)
+	RegisterScriptCallback("actor_item_to_slot", filter_to_slot)
+	RegisterScriptCallback("ActorMenu_on_item_drag_drop", on_item_drag_dropped)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("server_entity_on_unregister", server_entity_on_unregister)
+	RegisterScriptCallback("on_before_level_changing", on_before_level_changing)
+	RegisterScriptCallback("actor_on_first_update", activate_hud)
+	RegisterScriptCallback("actor_on_net_destroy", cleanup_actor_runtime)
+	RegisterScriptCallback("actor_on_before_death", cleanup_actor_runtime)
+	RegisterScriptCallback("on_option_change", on_option_change)
+	RegisterScriptCallback("on_key_press", on_key_press)
+	RegisterScriptCallback("on_key_hold", on_key_hold)
+	RegisterScriptCallback("on_key_release", on_key_release)
+end

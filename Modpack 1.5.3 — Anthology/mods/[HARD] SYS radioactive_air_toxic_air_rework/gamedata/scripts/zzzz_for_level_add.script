@@ -1,0 +1,41 @@
+-- Toxic Air map compatibility for Anthology 2.1.
+-- Anthology already registers its maps, routes, graph IDs and Warfare data.
+-- The former new-level importer used another spawn's IDs (32 = fake_start
+-- here) and must not overwrite those registries or spawn map geometry.
+
+local toxic_damage_by_level = {
+	promzona = 0,
+	grimwood = 0,
+	poselok_ug = 0,
+	bunker_a1 = 0.45,
+	collaider = 0.65,
+}
+
+local callbacks_registered = false
+
+function actor_on_first_update()
+	if not (level and type(level.name) == "function") then
+		return
+	end
+	local name = level.name()
+	local damage = toxic_damage_by_level[name]
+	-- Older Toxic Air versions expose toxic_dmg; newer versions may not.
+	if damage == nil or not (toxic_air and type(toxic_air.toxic_dmg) == "number") then
+		return
+	end
+	CreateTimeEvent("new_level_toxic_air_e", "new_level_toxic_air_e", 0.1, function()
+		if level and type(level.name) == "function" and level.name() == name
+			and toxic_air and type(toxic_air.toxic_dmg) == "number" then
+			toxic_air.toxic_dmg = damage
+		end
+		return true
+	end)
+end
+
+function on_game_start()
+	if callbacks_registered then
+		return
+	end
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	callbacks_registered = true
+end

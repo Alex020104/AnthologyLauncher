@@ -1,0 +1,26 @@
+-- XRay string tables and edit controls use Windows-1251 in this pack.
+function normalize(value)
+    local text=type(value)=="string" and value or ""
+    text=text:gsub("[\192-\223]",function(c) return string.char(c:byte()+32) end)
+    text=text:gsub("\168","\184"):gsub("\184","\229")
+    return text:lower():gsub("%s+"," "):gsub("^ +",""):gsub(" +$","")
+end
+
+function matches(section,query)
+    if query=="" then return true end
+    if type(section)~="string" then return false end
+    local id=ini_sys:r_string_ex(section,"inv_name") or section
+    local name=normalize(game.translate_string(id).." "..section)
+    for word in query:gmatch("%S+") do
+        if not name:find(word,1,true) then return false end
+    end
+    return true
+end
+
+function filter(sections,query)
+    local result={}
+    for _,section in ipairs(sections or {}) do
+        if matches(section,query) then result[#result+1]=section end
+    end
+    return result
+end

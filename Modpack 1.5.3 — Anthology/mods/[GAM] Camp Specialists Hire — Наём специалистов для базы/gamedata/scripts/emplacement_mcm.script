@@ -1,0 +1,43 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+VERSION = "1.5"
+
+function on_option_change()
+	if (ui_mcm) then
+		emplacement_items.SHOW_GUIDE = ui_mcm.get("gt/emplacement/show_guide")
+		emplacement_items.SHOW_GUIDE_KEY = ui_mcm.get("gt/emplacement/show_guide_key") or emplacement_items.SHOW_GUIDE_KEY_DEF
+		emplacement_items.KEY_PACKUP = ui_mcm.get("gt/emplacement/key_packup") or emplacement_items.KEY_PACKUP_DEF
+	end
+end
+
+function on_mcm_load()
+	return
+	{
+		id	= "emplacement",
+		sh = true,
+		gr = {
+			{id = "tittle_line_1",type = "line"},
+			{id = "tittle_name",type = "title",text = GT("ui_mcm_menu_emplacement") .. " " .. VERSION},
+			{id = "tittle_line_2",type = "line"},
+			
+			{id = "option",type = "title",text = "ui_mcm_gt_emplacement_option"},
+			
+			{id = "show_guide",type = "check",val = 1,def = true},
+			{id = "show_guide_key",type = "key_bind",val = 2,def = emplacement_items.SHOW_GUIDE_KEY_DEF},
+			{id = "key_packup",type = "key_bind",val = 2,def = emplacement_items.KEY_PACKUP_DEF},
+			{id = "desc_1",type = "desc",text = "ui_mcm_gt_emplacement_desc_1"},
+			{id = "line_4",type = "line"},
+		}
+	}, "gt"
+end
+
+function on_game_start()
+	RegisterScriptCallback("on_option_change",on_option_change)
+	on_option_change()
+end

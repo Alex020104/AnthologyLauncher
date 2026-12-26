@@ -1,0 +1,81 @@
+-- Built-in suit monitor: reuse WD's health page without a wearable item owner.
+local singleton = nil
+local UPDATE_MS = 250
+
+class("WDGFYExoMonitor")(CUIScriptWnd)
+
+function WDGFYExoMonitor:__init()
+    super()
+    self:Show(true)
+    self:Enable(true)
+    local xml = CScriptXmlInit()
+    xml:ParseFile("ui_wd.xml")
+    xml:InitWindow("wd", 0, self)
+    -- WD 0.9.x pages need the parent window and the theme in the build context
+    self.page = d_promin_health_ui.build({
+        wnd = self,
+        theme = d_promin_config.DEFAULT_THEME,
+        init = function(id)
+            return xml:InitStatic("wd:" .. id, self)
+        end,
+    })
+    self.page.set_visible(true)
+    self:hide_battery()
+    self:hide_tab_keys()
+    self.next_update = 0
+end
+
+-- There is no Promin battery in built-in mode; do not show a false empty charge.
+-- Built-in mode has the biomonitor page only: hide the page keys (1 2 3) that the shared header would show
+-- (the full tablet with all pages is the native Promin, available once the bracer with Promin is worn).
+function WDGFYExoMonitor:hide_tab_keys()
+    local chrome = self.page and self.page.chrome
+    if not chrome then
+        return
+    end
+    for _, key in ipairs(chrome.keys or {}) do
+        key.set_visible(false)
+    end
+    if chrome.unread then
+        wd_screen.set_shown(chrome.unread, false)
+    end
+end
+
+function WDGFYExoMonitor:hide_battery()
+    local chrome = self.page and self.page.chrome
+    local slot = chrome and chrome.bat_icon
+    if slot and slot.widget then
+        slot.widget:Show(false)
+    end
+end
+
+function WDGFYExoMonitor:Update()
+    CUIScriptWnd.Update(self)
+    if not (db and db.actor) then
+        return
+    end
+    local now = time_global()
+    if now < self.next_update then
+        return
+    end
+    self.next_update = now + UPDATE_MS
+    self.page.repaint()
+    self.page.update()
+    self:hide_battery()
+    self:hide_tab_keys()
+end
+
+function WDGFYExoMonitor:__finalize() end
+
+function get_ui()
+    if not singleton then
+        singleton = WDGFYExoMonitor()
+    end
+    return singleton
+end
+
+function reset()
+    if singleton then
+        singleton.next_update = 0
+    end
+end

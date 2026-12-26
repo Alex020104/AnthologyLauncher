@@ -1,0 +1,126 @@
+#define SPECAA_EXTERNAL_VARIANCE
+#include "common.h"
+
+#include "lmodel.h"
+#include "atmos_hud_hs.h"
+#include "shadow.h"
+
+// Check Screen Space Shaders modules & addons
+#include "check_screenspace.h"
+
+#ifdef SSFX_SSS
+	int sss_id;
+	Texture2D s_ssfx_sss;
+
+	#define SSFX_PT_LEN_SCALE 1.0f
+	#include "screenspace_shadows.h"
+#endif
+
+float4 m_lmap[2];
+
+#ifdef MSAA_OPTIMIZATION
+float4 main(p_volume I, float4 pos2d : SV_Position, uint iSample : SV_SAMPLEINDEX  ) : SV_Target
+#else
+float4 main(p_volume I, float4 pos2d : SV_Position ) : SV_Target
+#endif
+{
+	float2	tcProj = I.tc.xy / I.tc.w;
+
+	gbuffer_data gbd = gbuffer_load_data(GLD_P(tcProj, pos2d, ISAMPLE) );
+
+	float4 _P = float4(gbd.P, gbd.mtl );
+	float4 _N = float4(gbd.N, gbd.hemi );
+	float4 _C = float4(gbd.C, gbd.gloss );
+	
+	float m = xmaterial	;
+#ifndef USE_R2_STATIC_SUN
+			m = _P.w;
+#endif
+	atmos_hud_hs_load(int2(pos2d.xy), m);
+
+	// FLORA FIXES & IMPROVEMENTS - SSS Update 14.2
+#ifdef SSFX_FLORAFIX
+	if (abs(m - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E && !(atmos_flora_pbr(m)))
+	{
+		_N.rgb = lerp( _N.rgb, -normalize(_P - Ldynamic_pos.xyz), 0.5f);
+		_C.w *= 0.5f;
+	}
+#endif
+
+	g_specAA_var = atmos_specaa_var(normalize(_N.xyz), m);
+
+	float rsqr;
+	float3 ld  = atmos_light_vec(m, _P.xyz, Ldynamic_pos);
+	float  att = plight_local_att_d(ld, Ldynamic_pos.w, rsqr);
+
+	if (att <= 0.0f)
+		return (float4)0;
+
+	bool is_flora = abs(m - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E;
+	bool skin_ex  = atmos_skin_sun_pass(m, _C);
+	[branch]
+	if (!is_flora && !skin_ex && dot(_N.xyz, ld) <= 0.0f)
+		return (float4)0;
+
+	float3 Offset = 0;
+#ifdef SSFX_SHADOWS
+	// Biasing ( Use the nDotL from plight_local... )
+	float3 sn = atmos_grass_canopy_n(m, _C, _N.xyz);
+	float bias_int = (1.0 - saturate(dot(sn, normalize(ld)))) * rsqr * Ldynamic_pos.w;
+	Offset = atmos_shadow_offset_n(m, _P.xyz, sn) * (0.025f + bias_int * ssfx_shadow_bias.x);
+#endif
+
+	float3 P_sh = _P.xyz;
+	if (!SSFX_IS_TERRAIN(m) && (abs(m - MAT_FLORA_SENTINEL) > MAT_FLORA_SENTINEL_E) && atmos_is_hud_mtl(m))
+		P_sh.xy *= atmos_hud_view_scale();
+	float4 P4 = float4(P_sh + Offset, 1);
+	float4 PS = mul(m_shadow, P4 );
+
+	float s = 1.h;
+	#ifdef  USE_SHADOW
+		s = shadow( PS );
+	#endif
+
+	// ----- lightmap
+	float4 lightmap= 1.h;
+	#ifdef USE_LMAP
+		#ifdef USE_LMAPXFORM
+			PS.x = dot(P4, m_lmap[0] );
+			PS.y = dot(P4, m_lmap[1] );
+		#endif
+
+		//	Can use linear with mip point
+		lightmap = s_lmap.SampleLevel(smp_rtlinear, PS.xy / PS.w, 0 );
+	#endif
+
+	float s_noss  = s;
+
+#ifdef SSFX_SSS
+	if (sss_id > -1)
+	{
+		float2 offset = (sss_id < 4 ? float2(0,0) : float2(0.5f,0));
+
+		float4 SSS_Sample = s_ssfx_sss.SampleLevel( smp_rtlinear, tcProj * float2(0.5f, 1.0f) + offset, 0 );
+		bool pt_hud = !SSFX_IS_TERRAIN(m) && (abs(m - MAT_FLORA_SENTINEL) > MAT_FLORA_SENTINEL_E) && atmos_is_hud_mtl(m);
+		float pt_ss = SSS_Sample[sss_id % 4];
+		[branch] if (pt_hud)
+			pt_ss = atmos_sss_point_hud(float4(_P.xyz, m), tcProj, Ldynamic_pos, 0.09f, 0);
+		s *= pt_ss;
+	}
+#endif
+
+	if ((skin_ex ? s_noss : s) <= 0.0f)
+		return (float4)0;
+
+	float4 light = plight_local_shade_d(m, _P.xyz, _N.xyz, _C, ld, att);
+
+	float4 lit = light * s;
+	if (skin_ex)
+		lit.rgb += g_skin_light * (s_noss - s);
+
+#ifdef SSFX_ENHANCED_SHADERS
+		return atmos_light_out(SRGBToLinear(Ldynamic_color.rgb) * SRGBToLinear(lightmap.rgb), 1.0f, lit);
+#else
+		return atmos_light_out(Ldynamic_color.rgb * lightmap.rgb, Ldynamic_color.w * lightmap.a, lit);
+#endif
+}

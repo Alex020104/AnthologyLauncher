@@ -1,0 +1,170 @@
+-- Vektor colour options (all can be switched in the WD settings: Watch > Colors).
+--   digit_color  colour of the time digits (arcs clock face, classic face digits)
+--   icon_colors  colour of the HP / stamina / psy / radiation icons on the arcs faces
+--   dist_colors  distance colour by range (arcs navigation face, classic face distance digits)
+--   bar_alert    colour of the classic face status bar by level
+--   air_colors   colour of the filter / cylinder fill on the arcs "limbs" face by remaining air
+--   (the effect timers of the Promin biomonitor are always coloured, see is_timer_colors)
+-- The colour tables are persistent on purpose: the face tinter caches colours by table.
+
+local WHITE = { 255, 255, 255 }
+
+DIGIT_COLORS = {
+    { name = "white", label = "White", rgb = WHITE },
+    { name = "amber", label = "Amber", rgb = { 255, 176, 48 } },
+    { name = "orange", label = "Orange", rgb = { 255, 120, 20 } },
+    { name = "red", label = "Red", rgb = { 255, 50, 50 } },
+    { name = "green", label = "Green", rgb = { 70, 255, 70 } },
+    { name = "cyan", label = "Cyan", rgb = { 60, 230, 255 } },
+    { name = "blue", label = "Blue", rgb = { 70, 120, 255 } },
+    { name = "violet", label = "Violet", rgb = { 190, 90, 255 } },
+}
+
+ON_OFF = {
+    { name = "off", label = "Off" },
+    { name = "on", label = "On" },
+}
+
+-- icons of the arcs faces (same red / green / violet as the colour options above, yellow for radiation)
+ICON_RGB = {
+    hp = { 255, 50, 50 },
+    stamina = { 70, 255, 70 },
+    psy = { 190, 90, 255 },
+    radiation = { 255, 215, 50 },
+}
+
+-- classic status bar: BAR_WHITE_FROM % and above white, BAR_ORANGE_FROM..BAR_WHITE_FROM-1 orange, below red
+BAR_WHITE_FROM = 51
+BAR_ORANGE_FROM = 20
+local BAR_RGB_MID = { 255, 140, 0 }
+local BAR_RGB_LOW = { 255, 40, 40 }
+
+-- air (filter / cylinder) in percent: AIR_WHITE_FROM and above white, AIR_ORANGE_FROM..AIR_WHITE_FROM-1 orange, below red
+AIR_WHITE_FROM = 51
+AIR_ORANGE_FROM = 20
+
+-- distance: above DIST_FAR red, DIST_NEAR..DIST_FAR orange, 1..DIST_NEAR-1 green, 0 uncoloured
+DIST_FAR = 400
+DIST_NEAR = 50
+local DIST_RGB_FAR = { 255, 40, 40 }
+local DIST_RGB_MID = { 255, 140, 0 }
+local DIST_RGB_NEAR = { 70, 255, 70 }
+
+-- arcs navigation face: "pill" paints the distance chip (text stays dark and readable),
+-- "text" paints the digits themselves
+DISTANCE_PAINT = "pill"
+
+local function transforms()
+    return d_vektor_config.transforms
+end
+
+function get_digit_rgb()
+    local name = transforms().digit_color
+    for _, entry in ipairs(DIGIT_COLORS) do
+        if entry.name == name then
+            return entry.name ~= "white" and entry.rgb or nil
+        end
+    end
+    return nil
+end
+
+function is_icon_colors()
+    return transforms().icon_colors == "on"
+end
+
+function is_dist_colors()
+    return transforms().dist_colors == "on"
+end
+
+function is_bar_alert()
+    return transforms().bar_alert == "on"
+end
+
+function is_air_colors()
+    return transforms().air_colors == "on"
+end
+
+-- effect timers of the Promin biomonitor: always coloured
+function is_timer_colors()
+    return true
+end
+
+-- tone state ("ok" white, "warn" orange, "crit" red) of the remaining air ratio 0..1
+function get_air_state(ratio)
+    local percent = math.floor((ratio or 0) * 100 + 0.5)
+    if percent >= AIR_WHITE_FROM then
+        return "ok"
+    end
+    return percent >= AIR_ORANGE_FROM and "warn" or "crit"
+end
+
+function get_icon_rgb(key)
+    return is_icon_colors() and ICON_RGB[key] or nil
+end
+
+function get_distance_rgb(meters)
+    if not is_dist_colors() or not meters then
+        return nil
+    end
+    local rounded = math.floor(meters + 0.5)
+    if rounded < 1 then
+        return nil
+    end
+    if rounded > DIST_FAR then
+        return DIST_RGB_FAR
+    end
+    if rounded >= DIST_NEAR then
+        return DIST_RGB_MID
+    end
+    return DIST_RGB_NEAR
+end
+
+function get_bar_rgb(ratio)
+    if not is_bar_alert() then
+        return nil
+    end
+    local percent = math.floor((ratio or 0) * 100 + 0.5)
+    if percent >= BAR_WHITE_FROM then
+        return nil
+    end
+    return percent >= BAR_ORANGE_FROM and BAR_RGB_MID or BAR_RGB_LOW
+end
+
+-- Paints a fixed set of windows. rgb == nil restores the plain screen tint. The host re-tints its windows
+-- whenever the brightness changes, so the painter repaints when either the colour or the brightness changed.
+function new_painter(windows, ctx)
+    local painter = {}
+    local last_color, last_brightness = nil, nil
+    function painter.set(rgb)
+        local brightness = ctx.get_brightness()
+        local color = ctx.get_tint("ok", rgb or WHITE)
+        if color ~= last_color or brightness ~= last_brightness then
+            last_color, last_brightness = color, brightness
+            wd_screen.set_windows_color(windows, color)
+        end
+    end
+    return painter
+end
+
+local function new_enum_field(catalog, key, config, opts)
+    return wd_gui.new_catalog_enum(catalog, function()
+        return wd_appearance.get_index(config.transforms, catalog, key)
+    end, opts)
+end
+
+-- rows go to the "Watch colors" device of the settings window; is_classic tells which theme is active
+function add_gui_rows(fields, rows, config, is_classic)
+    local function in_arcs()
+        return not is_classic()
+    end
+    fields.digit_color = new_enum_field(DIGIT_COLORS, "digit_color", config, { no_apply = true })
+    fields.icon_colors = new_enum_field(ON_OFF, "icon_colors", config, { no_apply = true, is_shown = in_arcs })
+    fields.dist_colors = new_enum_field(ON_OFF, "dist_colors", config, { no_apply = true })
+    fields.bar_alert = new_enum_field(ON_OFF, "bar_alert", config, { no_apply = true, is_shown = is_classic })
+    fields.air_colors = new_enum_field(ON_OFF, "air_colors", config, { no_apply = true, is_shown = in_arcs })
+    rows[#rows + 1] = { "digit_color", nil, 1, "Digit color" }
+    rows[#rows + 1] = { "icon_colors", nil, 1, "Icon colors" }
+    rows[#rows + 1] = { "dist_colors", nil, 1, "Distance colors" }
+    rows[#rows + 1] = { "bar_alert", nil, 1, "Low bar colors" }
+    rows[#rows + 1] = { "air_colors", nil, 1, "Air colors" }
+end

@@ -1,20 +1,11 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # smokes
 
-**2.2.8** · Файлов с подпапками — 12 · 29.01 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [cuban.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/cuban.dds) | 5.59 МБ | `6834378bc415` |
-| [cuban&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/cuban_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [cuban&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/cuban_bump.dds) | 349.7 КБ | `86e752ca7faa` |
-| [handroll.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/handroll.dds) | 5.59 МБ | `489c045e5f75` |
-| [handroll&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/handroll_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [handroll&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/handroll_bump.dds) | 349.7 КБ | `86e752ca7faa` |
-| [joint.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/joint.dds) | 5.59 МБ | `7d7176898b37` |
-| [joint&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/joint_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [joint&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/joint_bump.dds) | 5.59 МБ | `292041e37544` |
-| [rus.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/rus.dds) | 5.59 МБ | `831a2dd67c07` |
-| [rus&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/rus_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [rus&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/smokes/rus_bump.dds) | 349.7 КБ | `86e752ca7faa` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>cuban.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>6834378bc4152650917372d4a6c2625fde8848642ba10bf5fe042d1359d60170</code> |
+| <code>handroll.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>489c045e5f7590e071536aaf9545d027575721666aa8da6c8d0975611058e3bd</code> |
+| <code>joint.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>7d7176898b37ae6d90726533795b213aecdf9abfb4f8217e1137cf540cfc1061</code> |
+| <code>joint_bump.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>292041e37544dcf4c231a5d43be08543630fdab92c8b230621529fb46506e801</code> |
+| <code>rus.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>831a2dd67c07e3d0a9ba0ce2f45ef32a40c5bd7ab894c4f896cd8b7401980ca9</code> |

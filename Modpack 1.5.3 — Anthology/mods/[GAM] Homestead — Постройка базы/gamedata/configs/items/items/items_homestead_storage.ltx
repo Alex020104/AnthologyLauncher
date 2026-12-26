@@ -1,0 +1,218 @@
+;--------------------------------------------------------------------------------------------------
+; HomesteadHF: Settlement storage boxes
+; Only boxes with homestead_storage (and work-station stashes, workbench stashes and fridges) are
+; camp storage; every other Hideout Furniture box is the player's own. homestead_storage_buckets
+; says what the sorter sends each box (stalker_camp_builder_storage.script).
+; Each box has its own model on plain game textures (one per material, no custom atlas) and an icon on the workstation icon atlas.
+;--------------------------------------------------------------------------------------------------
+
+;--------------------------
+;--- Armory Crate (Оружейный ящик): weapons, ammo, grenades
+;--- An open Soviet rifle crate with an AK-74, 5.45 packs and F-1s inside (vanilla meshes joined in),
+;--- game textures per material (no atlas), a link box for the crate and a rigid box for the lid
+;--------------------------
+
+[homestead_armory_crate]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\armory_crate.ogf
+description                             = st_homestead_armory_crate_descr
+inv_name                                = st_homestead_armory_crate
+inv_name_short                          = st_homestead_armory_crate
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 4
+inv_grid_y                              = 9
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 6000
+inv_weight                              = 14.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = stash
+placeable_section                       = placeable_homestead_armory
+
+[placeable_homestead_armory]:inv_backpack
+visual                                  = dynamics\HomesteadHF\armory_crate.ogf
+capacity                                = 250
+placeable_type                          = stash
+item_section                            = homestead_armory_crate
+homestead_storage                       = armory
+homestead_storage_buckets               = weapon
+
+base_rotation                           = 0
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds (open lid included), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.291000, 0.728000, 0.829000
+bounding_box_origin                     = 0.000500, 0.514500, 0.101000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.002
+
+;--------------------------
+;--- Quartermaster Locker (Шкаф интенданта): armour, helmets, outfits
+;--- A two-door Soviet steel locker, left door padlocked, right door open on a steel helmet, a GP-5
+;--- and boots, a folded army outfit on top (vanilla meshes joined in); one atlas
+;--- (homestead_hf\atlas_quartermaster_locker), a link box for the body and a rigid box for the open door
+;--------------------------
+
+[homestead_quartermaster_locker]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\quartermaster_locker.ogf
+description                             = st_homestead_quartermaster_locker_descr
+inv_name                                = st_homestead_quartermaster_locker
+inv_name_short                          = st_homestead_quartermaster_locker
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 7
+inv_grid_y                              = 9
+inv_grid_width                          = 2
+inv_grid_height                         = 4
+cost                                    = 7000
+inv_weight                              = 18.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = stash
+placeable_section                       = placeable_homestead_quartermaster
+
+[placeable_homestead_quartermaster]:inv_backpack
+visual                                  = dynamics\HomesteadHF\quartermaster_locker.ogf
+capacity                                = 250
+placeable_type                          = stash
+item_section                            = homestead_quartermaster_locker
+homestead_storage                       = quartermaster
+homestead_storage_buckets               = armor
+
+base_rotation                           = 0
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds (open door and outfit included), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 0.830000, 0.817000, 2.065000
+bounding_box_origin                     = 0.035000, 1.132500, -0.174500
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Pantry (Кладовая): food and drink that keeps (the fridge stays the first stop for food)
+;--- An open plank rack stocked with sacks and potatoes, tushonka, conserva, rations, vodka, flasks, jars
+;--- and hanging sausages (vanilla and Farmer Station meshes joined in); game textures per material (no atlas), one link box
+;--------------------------
+
+[homestead_pantry]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\pantry.ogf
+description                             = st_homestead_pantry_descr
+inv_name                                = st_homestead_pantry
+inv_name_short                          = st_homestead_pantry
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 4
+inv_grid_y                              = 11
+inv_grid_width                          = 3
+inv_grid_height                         = 4
+cost                                    = 4000
+inv_weight                              = 10.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = stash
+placeable_section                       = placeable_homestead_pantry
+
+[placeable_homestead_pantry]:inv_backpack
+visual                                  = dynamics\HomesteadHF\pantry.ogf
+capacity                                = 200
+placeable_type                          = stash
+item_section                            = homestead_pantry
+homestead_storage                       = pantry
+homestead_storage_buckets               = pantry
+
+base_rotation                           = 0
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds, 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.264000, 0.528000, 1.784000
+bounding_box_origin                     = 0.009000, 0.992000, -0.009000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000
+
+;--------------------------
+;--- Supply Crate (Ящик снабжения): parts, tools and everything else
+;--- A plywood shipping crate in grey battens on a pallet, lid slid half off over a tray of kit boxes, components,
+;--- copper wire and gun oil (vanilla meshes joined in); game textures per material (no atlas), one link box
+;--------------------------
+
+[homestead_supply_crate]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\supply_crate.ogf
+description                             = st_homestead_supply_crate_descr
+inv_name                                = st_homestead_supply_crate
+inv_name_short                          = st_homestead_supply_crate
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 7
+inv_grid_y                              = 13
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 8000
+inv_weight                              = 22.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = stash
+placeable_section                       = placeable_homestead_supply_crate
+
+[placeable_homestead_supply_crate]:inv_backpack
+visual                                  = dynamics\HomesteadHF\supply_crate.ogf
+capacity                                = 300
+placeable_type                          = stash
+item_section                            = homestead_supply_crate
+homestead_storage                       = supply
+homestead_storage_buckets               = chest, tech, crafter
+
+base_rotation                           = 0
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds (lid included), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.323000, 0.967000, 0.671000
+bounding_box_origin                     = 0.089500, 0.435500, -0.013500
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = -0.002
+
+;--------------------------
+;--- Med Crate (Медицинский ящик): medkits, bandages, drugs
+;--- A Soviet steel field medical chest with painted red crosses, lid open on medkits, bandages, stims and a drugs
+;--- kit, a med bag beside it (vanilla meshes joined in); game textures per material (no atlas), a link box and a lid box
+;--------------------------
+
+[homestead_med_crate]:tch_junk
+class                                   = II_ATTCH
+kind                                    = i_tool
+visual                                  = dynamics\HomesteadHF\med_crate.ogf
+description                             = st_homestead_med_crate_descr
+inv_name                                = st_homestead_med_crate
+inv_name_short                          = st_homestead_med_crate
+icons_texture                           = ui\ui_icon_homestead_workstations
+inv_grid_x                              = 0
+inv_grid_y                              = 15
+inv_grid_width                          = 3
+inv_grid_height                         = 2
+cost                                    = 5000
+inv_weight                              = 6.0
+
+use1_functor                            = placeable_furniture.place_item
+use1_action_functor                     = placeable_furniture.func_place_item
+
+placeable_type                          = stash
+placeable_section                       = placeable_homestead_med_crate
+
+[placeable_homestead_med_crate]:inv_backpack
+visual                                  = dynamics\HomesteadHF\med_crate.ogf
+capacity                                = 100
+placeable_type                          = stash
+item_section                            = homestead_med_crate
+homestead_storage                       = medical
+homestead_storage_buckets               = medic
+
+base_rotation                           = 0
+; width, depth, height / origin x, y (up), z: measured from the mesh bounds (open lid and med bag included), 3 cm inset per side, 10 cm lifted
+bounding_box_size                       = 1.068000, 0.580000, 0.677000
+bounding_box_origin                     = -0.135000, 0.438500, 0.073000
+; mesh base relative to the pivot: furniture snapped onto a floor rests this on the surface (the box above is lifted 10 cm)
+homestead_snap_base                     = 0.000

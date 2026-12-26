@@ -1,0 +1,251 @@
+local B=pda_inter_business
+local W=pda_inter_monolith_world
+local kinds={"artifact","assault","defend","device","rescue"}
+local difficulties={artifact=2,assault=4,defend=5,device=1,rescue=3}
+local STATE_VERSION=1
+local state={version=STATE_VERSION,phase="new",orders={},remaining=604800,cycle=0}
+local revision,last_runtime,updating=0,0,false
+local query_job,query_rows=nil,{}
+local function touch() revision=revision+1 end
+function version() return revision end
+function snapshot() return state end
+local function tr(id) return game.translate_string(id) end
+local function config() return ini_file("plugins\\pda_monolith_service.ltx") end
+local function setting(key,default,lo,hi) return B.number(config():r_string_ex("settings",key),default,lo,hi) end
+function monolith()
+    if not db or not db.actor then return false end
+    local comm=get_actor_true_community and get_actor_true_community() or db.actor:character_community()
+    return type(comm)=="string" and comm:gsub("^actor_","")=="monolith"
+end
+function story_active()
+    if has_alife_info("ws_anthology_bars_start") then return not has_alife_info("wsc_freeplay") end
+    return not has_alife_info("story_mode_disabled")
+end
+function supply_allowed() return monolith() and state.phase~="disobedient" end
+function tab_enabled(tab)
+    if not monolith() then return false end
+    if tab==2 then return supply_allowed() end
+    if tab==4 then return true end
+    if story_active() then return false end
+    return tab==1 and state.phase~="disobedient" or tab==3 and state.phase=="disobedient"
+end
+local function notify(id)
+    if dynamic_news_helper then dynamic_news_helper.send_tip(tr(id),tr("pda_ms_title")) end
+end
+local function artifact()
+    local pool={}
+    local ini=config()
+    for i=0,ini:line_count("artefacts")-1 do
+        local ok,sec=ini:r_line_ex("artefacts",i,"","")
+        if ok and ini_sys:section_exist(sec) then pool[#pool+1]=sec end
+    end
+    return #pool>0 and pool[math.random(#pool)] or nil
+end
+local function make_job(kind,penance)
+    return {kind=kind,state="offer",selected=false,difficulty=difficulties[kind],
+        section=kind=="artifact" and artifact() or nil,
+        count=kind=="artifact" and (penance and 3 or 2) or kind=="assault" and (penance and 3 or 2)
+            or kind=="defend" and (penance and 4 or 3) or 1,
+        duration=setting(penance and "penance_defence_seconds" or "defence_seconds",penance and 900 or 600,60,3600)}
+end
+local function new_cycle()
+    state.orders={};state.cycle=state.cycle+1;state.phase="choosing"
+    state.remaining=setting("week_days",7,1,30)*86400
+    for _,kind in ipairs(kinds) do state.orders[#state.orders+1]=make_job(kind,false) end
+    touch();notify("pda_ms_new_week")
+end
+local function goodwill(value)
+    local actor=db and db.actor
+    if actor then actor:set_community_goodwill("monolith",value) end
+end
+local function disobey()
+    if state.phase=="disobedient" then return end
+    local actor=db and db.actor
+    if not actor then return end
+    state.previous_goodwill=relation_registry.community_goodwill("monolith",actor:id())
+    state.phase="disobedient";state.trials={make_job("assault",true),make_job("artifact",true),make_job("defend",true)}
+    for _,job in ipairs(state.orders) do W.retire(job) end
+    goodwill(-5000);touch();notify("pda_ms_disobeyed")
+end
+local function redeem()
+    for _,job in ipairs(state.trials or {}) do W.retire(job) end
+    W.dismiss_hunt(state.hunt);state.hunt=nil;state.trials=nil
+    goodwill(math.max(1000,B.number(state.previous_goodwill,1000,-100000,100000)))
+    state.previous_goodwill=nil;notify("pda_ms_redeemed");new_cycle()
+end
+function choose(index)
+    if not tab_enabled(1) or state.phase~="choosing" then return false,"pda_ms_unavailable" end
+    local job=state.orders[index]
+    if not job then return false,"pda_ms_unavailable" end
+    local n=0;for _,row in ipairs(state.orders) do if row.selected then n=n+1 end end
+    if not job.selected and n>=3 then return false,"pda_ms_choose_three" end
+    job.selected=not job.selected;touch();return true
+end
+function accept()
+    if not tab_enabled(1) or state.phase~="choosing" then return false,"pda_ms_unavailable" end
+    local n=0;for _,job in ipairs(state.orders) do if job.selected then n=n+1 end end
+    if n~=3 then return false,"pda_ms_choose_three" end
+    state.phase="serving"
+    for _,job in ipairs(state.orders) do job.state=job.selected and "active" or "skipped" end
+    touch();notify("pda_ms_accepted");return true
+end
+function start_trial(index)
+    if not tab_enabled(3) or state.trial_index then return false,"pda_ms_unavailable" end
+    if not state.trials[index] then return false,"pda_ms_unavailable" end
+    state.trial_index=index;state.trials[index].state="active";touch();return true
+end
+function complete(index,penance)
+    local rows=penance and state.trials or state.orders
+    local job=rows and rows[index]
+    if not tab_enabled(penance and 3 or 1) or not job or (job.state~="ready" and job.state~="turning_in") then
+        return false,"pda_ms_unavailable"
+    end
+    job.state="turning_in";touch();return true
+end
+local function run_job(job,dt)
+    if job.state=="turning_in" then
+        if W.turn_in(job) then job.state="done";W.retire(job);touch() end
+        return true
+    end
+    if job.state~="active" and job.state~="ready" then return true end
+    local ok,reason=W.prepare(job)
+    if not ok then job.problem=reason;return false end
+    local next_state=W.tick(job,dt)
+    job.problem=next_state=="pending" and "pda_ms_no_site" or nil
+    if next_state~="pending" and next_state~=job.state then job.state=next_state;touch() end
+    return next_state~="pending"
+end
+function tick()
+    if updating or not db or not db.actor then return end
+    updating=true
+    local now=B.stamp();local elapsed=state.last_game and B.age(state.last_game) or 0
+    local runtime=time_global();local dt=last_runtime>0 and math.max(0,math.min(2,(runtime-last_runtime)/1000)) or 0
+    last_runtime=runtime;state.last_game=now
+    if not monolith() then updating=false;return end
+    if story_active() then state.was_story=true;updating=false;return end
+    if state.was_story then elapsed=0;state.was_story=nil end
+    if state.phase=="new" then new_cycle();elapsed=0 end
+    if state.phase=="disobedient" then
+        if not state.hunt then state.hunt=W.hunt() end
+        local job=state.trial_index and state.trials and state.trials[state.trial_index]
+        if job then
+            run_job(job,dt)
+            if job.state=="failed" then W.retire(job);state.trial_index=nil;state.trials={make_job("assault",true),make_job("artifact",true),make_job("defend",true)};touch()
+            elseif job.state=="done" then state.trial_index=nil;redeem() end
+        end
+    else
+        local operational=true;local done=0
+        for _,job in ipairs(state.orders) do
+            if job.selected then
+                if not run_job(job,dt) then operational=false end
+                if job.state=="failed" then disobey();break end
+                if job.state=="done" then done=done+1 end
+            end
+        end
+        if state.phase~="disobedient" then
+            if operational then state.remaining=math.max(0,state.remaining-elapsed) end
+            if done==3 then state.phase="satisfied" end
+            if state.remaining<=0 then if state.phase=="satisfied" then new_cycle() else disobey() end end
+        end
+    end
+    updating=false
+end
+function query_results() return query_rows end
+function querying() return query_job~=nil end
+function query(text,locations)
+    if not monolith() then return false end
+    query_rows={};query_job=nil
+    local normalized=pda_inter_item_list.normalize(text)
+    if locations then
+        for _,name in ipairs(pda_inter_locations.maps()) do
+            if normalized=="" or pda_inter_item_list.normalize(tr(name).." "..name):find(normalized,1,true) then
+                query_rows[#query_rows+1]={name=tr(name),detail=tr("pda_ms_location")..": "..tr(name)}
+            end
+        end
+        touch();return true
+    end
+    query_job={text=normalized,cursor=nil,scanned=0};touch();return true
+end
+function query_step()
+    local job=query_job
+    if not job then return end
+    local catalog=pda_inter_x_tasks.get_npc_catalog()
+    if job.cursor and not catalog[job.cursor] then job.cursor=nil end
+    for _=1,128 do
+        local id=next(catalog,job.cursor)
+        if not id or job.scanned>=8192 or #query_rows>=64 then query_job=nil;touch();return end
+        job.cursor=id;job.scanned=job.scanned+1
+        local se=alife_object(id)
+        if se and se.character_name and se.alive and se:alive() then
+            local name=se:character_name()
+            if job.text=="" or pda_inter_item_list.normalize(name):find(job.text,1,true) then
+                local graph=game_graph();local vertex=graph:valid_vertex_id(se.m_game_vertex_id) and graph:vertex(se.m_game_vertex_id)
+                local sim=alife and alife()
+                local map=vertex and sim and sim:level_name(vertex:level_id()) or "pda_ms_unknown"
+                query_rows[#query_rows+1]={name=name,detail=tr("pda_ms_location")..": "..tr(map).."\\n"..tr(se:community())}
+                touch()
+            end
+        end
+    end
+end
+local function supply_guard()
+    local S=rawget(_G,"rak_monolith_supply")
+    if not S or S.pda_monolith_guard then return end
+    S.pda_monolith_guard=true
+    local eligible,available=S.eligible,S.available
+    S.eligible=function(...) return supply_allowed() and eligible(...) end
+    S.available=function(...) return supply_allowed() and available(...) end
+end
+local function enemy_eval(who,enemy,flags)
+    if state.phase~="disobedient" or not monolith() or story_active() or not who or not enemy or not flags then return end
+    local actor=db and db.actor
+    if not actor then return end
+    local actor_id=actor:id();local npc
+    if who:id()==actor_id then npc=enemy elseif enemy:id()==actor_id then npc=who end
+    if npc and IsStalker(npc) and npc:character_community()=="monolith" then flags.override=true;flags.result=true end
+end
+local function save(data) data.pda_monolith_service=state end
+local function load(data)
+    local saved=data and data.pda_monolith_service
+    state={version=STATE_VERSION,phase="new",orders={},remaining=604800,cycle=0}
+    last_runtime=0;query_job=nil;query_rows={}
+    if type(saved)=="table" and saved.version==STATE_VERSION then
+        local copy=W.restore(saved)
+        local phases={new=true,choosing=true,serving=true,satisfied=true,disobedient=true}
+        local valid=copy and phases[copy.phase] and type(copy.orders)=="table" and #copy.orders<=5
+            and B.number(copy.remaining,nil,0,2592000) and B.integer(copy.cycle,0,1000000)
+        local states={offer=true,active=true,ready=true,turning_in=true,done=true,skipped=true,failed=true}
+        local function valid_job(job)
+            return type(job)=="table" and difficulties[job.kind] and states[job.state]
+                and B.integer(job.count,1,10) and B.number(job.duration,nil,60,3600)
+                and W.valid_job(job)
+        end
+        for _,job in ipairs(valid and copy.orders or {}) do
+            if not valid_job(job) then valid=false;break end
+        end
+        if valid and copy.phase~="new" and #copy.orders~=5 then valid=false end
+        if valid and copy.phase=="disobedient" then
+            if type(copy.trials)~="table" or #copy.trials~=3 then valid=false
+            else for _,job in ipairs(copy.trials) do if not valid_job(job) then valid=false end end end
+            if copy.trial_index and not B.integer(copy.trial_index,1,3) then valid=false end
+        end
+        if valid and copy.last_game and not B.valid_time(copy.last_game) then valid=false end
+        if valid and copy.hunt and not W.valid_group(copy.hunt) then valid=false end
+        if valid then state=copy end
+    end
+    touch()
+end
+local function update()
+    ResetTimeEvent("pda_monolith_service","tick",1)
+    supply_guard();tick();pda_inter_supply.tick();query_step();return false
+end
+local function first_update()
+    supply_guard();tick()
+    RemoveTimeEvent("pda_monolith_service","tick")
+    CreateTimeEvent("pda_monolith_service","tick",1,update)
+end
+function on_game_start()
+    RegisterScriptCallback("save_state",save);RegisterScriptCallback("load_state",load)
+    RegisterScriptCallback("actor_on_first_update",first_update)
+    RegisterScriptCallback("on_enemy_eval",enemy_eval)
+end

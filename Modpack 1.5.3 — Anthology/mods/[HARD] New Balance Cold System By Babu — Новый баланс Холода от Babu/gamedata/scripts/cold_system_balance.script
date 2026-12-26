@@ -1,0 +1,158 @@
+--[[
+  GENESIS Cold System Overhaul v1.47 - shared balance table
+
+  One place for every consumable number, read by the gameplay (cold_system,
+  cold_system_effects), the tooltips, the GAMMA-style stat rows and the
+  character creation screen. Pure data + pure functions: safe to load at the
+  main menu before a game exists.
+
+  Units
+    cold  : share of Cold System's max cold (0.14 = 14 % of max body chill)
+    fever : fever (sickness) points, 0..100
+  Every value is a TOTAL delivered over the item's Effect Duration
+  (its boost_time), not an instant amount. Smokes are the exception: they
+  only warm while lit (LIT_TIME), not for the whole effect duration.
+
+  Realism guard rails
+    - no single item restores more than ITEM_COLD_CAP of body chill
+    - no single medicine removes more than ITEM_FEVER_CAP fever
+    - all consumable warming together is held to WARM_RATE_CAP
+]]
+
+OVERTIME_FACTOR = 1.5    -- totals vs the old instant values (over-time is weaker per second)
+ITEM_COLD_CAP   = 0.20   -- one item never removes more than 20 % of max chill
+ITEM_FEVER_CAP  = 15     -- one medicine never removes more than 15 fever
+WARM_RATE_CAP   = 10     -- cold points/s from all consumables together (0.5 %/s of max)
+
+MIN_TIME = 20            -- seconds, clamp for boost_time
+MAX_TIME = 600
+
+-- Alcohol (cold total). Old instant values x1.5, rounded.
+ALCOHOL = {
+	vodka                  = 0.14,
+	vodka2                 = 0.13,
+	vodka_quality          = 0.135,
+	bottle_metal           = 0.145,
+	tea                    = 0.15,
+	wg_wine_chateau_latour = 0.10,   -- Western Goods wine
+}
+ALCOHOL_TIME = 90        -- seconds, when the item has no boost_time
+
+-- Drinks that are hot when made/sold. `cold` is the very-hot total; it falls
+-- to 66 % (hot), 33 % (warm) and 0 once cold. `fever` is cured whatever the
+-- temperature. `cooling` multiplies Cold System's food cooling speed.
+-- `sold_hot = false`: traders never sell it hot (it must be prepared).
+HOT_DRINKS = {
+	drink_crow = { cold = 0.15, fever = 7, time = 120 },              -- Tea "The Beak"
+}
+-- Mate in the Zone (installed with the Yerba Mate option). Per sip; a mate
+-- has 3 sips and is brewed, never bought. Cools 3x faster than food:
+-- very hot ~5.5 min, hot ~11 min, warm ~18 min, then gives no warmth.
+MATE = { drink_mate = { cold = 0.10, fever = 4, time = 100, cooling = 3, sold_hot = false, multi = true } }
+
+HOT_FOOD_TIME = 120      -- seconds, hot food with no boost_time
+FOOD_FACTOR   = 1.5      -- hot food: satiety/4 x 1.5, capped at ITEM_COLD_CAP
+
+-- Medicine that cures fever (total over the effect duration).
+MEDICINE = {
+	akvatab = true, medkit = true, medkit_army = true, medkit_scientic = true,
+	stimpack = true, stimpack_army = true, stimpack_scientic = true, salicidic_acid = true,
+	antibio_sulfad = true, antibio_chlor = true, antiemetic = true,
+	-- v1.48: Potassium Iodide (antirad_kalium) removed - it is a radiation
+	-- blocker, not an antipyretic. Its other effects are untouched.
+}
+MED_FIXED = { akvatab = 8 }   -- Ibuprofen: a real antipyretic, potent but not a cure-all
+MED_TIME  = 120               -- seconds, medicine with no boost_time
+
+---------------------------------------------------------------------------
+-- Fever: exposure -> incubation -> fever
+---------------------------------------------------------------------------
+CHILL_THRESHOLD   = 0.30  -- body chill at which cold exposure starts to count
+INFECT_DOSE       = 200   -- chill-seconds: ~11 min at 30 % chill, ~3.3 min at 100 %
+DOSE_RECOVERY     = 0.25  -- dose lost per second while warmer than the threshold
+INCUBATION_HOURS  = 3     -- game hours from catching it to the first fever
+EARLY_FEVER       = 5     -- fever at or below this can be beaten by warmth alone
+WARM_CHILL        = 0.20  -- "warm": body chill below this ...
+WARM_CURE_S       = 20    -- ... and by a fire OR on a hot drink: -1 fever every 20 s
+WARM_CLEAR_S      = 90    -- incubation cleared after 90 s warm (half with fire + hot drink)
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+local function ini() return rawget(_G, "ini_sys") or ini_sys end
+
+local function mate_installed()
+	if rawget(_G, "cold_system_mate") then return true end
+	local ok, ex = pcall(function() return getFS():exist("$game_scripts$", "cold_system_mate.script") end)
+	return ok and ex and true or false
+end
+
+-- HOT_DRINKS plus the Mate entry when that option is installed.
+local hot_cache
+function hot_drinks()
+	if hot_cache then return hot_cache end
+	local t = {}
+	for k, v in pairs(HOT_DRINKS) do t[k] = v end
+	if mate_installed() then for k, v in pairs(MATE) do t[k] = v end end
+	hot_cache = t
+	return t
+end
+
+-- Effect duration in seconds: the item's boost_time, clamped.
+function duration(sec, default)
+	local bt
+	if sec then
+		local ok, v = pcall(function() return ini():r_float_ex(sec, "boost_time") end)
+		bt = ok and tonumber(v) or nil
+	end
+	if not bt or bt <= 0 then bt = default or 60 end
+	return math.min(MAX_TIME, math.max(MIN_TIME, bt))
+end
+
+function alcohol_total(sec)
+	local v = ALCOHOL[sec]
+	return v and math.min(v, ITEM_COLD_CAP) or nil
+end
+
+function food_base(sec)
+	local d = hot_drinks()[sec]
+	if d then return math.min(d.cold or 0, ITEM_COLD_CAP) end
+	local ok, sat = pcall(function() return ini():r_float_ex(sec, "eat_satiety") end)
+	sat = ok and tonumber(sat) or 0
+	return math.min(math.max(sat, 0) / 4 * FOOD_FACTOR, ITEM_COLD_CAP)
+end
+
+-- Temperature stage share: very hot 1, hot 0.66, warm 0.33, cold 0.
+function stage(warmth, max_warmth)
+	if not (warmth and warmth > 0) then return 0 end
+	max_warmth = max_warmth or 1000
+	if warmth > max_warmth * 0.7 then return 1 end
+	if warmth > max_warmth * 0.4 then return 0.66 end
+	return 0.33
+end
+
+-- Old Cold System cure value (cost/uses), before the over-time factor.
+local function legacy_cure(sec)
+	local I = ini()
+	local cost = I:r_float_ex(sec, "cost") or 0
+	local max_use = I:r_float_ex(sec, "max_uses") or 1
+	local tier = I:r_float_ex(sec, "tier") or 1
+	local v = math.floor(cost / max_use * 0.001 * tier + 0.5)
+	if sec == "stimpack_army" or sec == "stimpack_scientic" then v = v * 0.5 end
+	return v
+end
+
+function med_fever_total(sec)
+	if not (sec and MEDICINE[sec]) then return 0 end
+	if MED_FIXED[sec] then return MED_FIXED[sec] end
+	local ok, v = pcall(legacy_cure, sec)
+	v = ok and v or 0
+	return math.min(math.floor(v * OVERTIME_FACTOR + 0.5), ITEM_FEVER_CAP)
+end
+
+function hot_fever_total(sec)
+	local d = hot_drinks()[sec]
+	return d and (d.fever or 0) or 0
+end
+
+function reset_cache() hot_cache = nil end

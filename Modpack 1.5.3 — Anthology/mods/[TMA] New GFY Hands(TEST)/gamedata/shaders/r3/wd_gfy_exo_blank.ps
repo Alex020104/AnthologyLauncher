@@ -1,0 +1,7 @@
+// The WD UI supplies its own opaque background. This HUD glass is drawn after
+// attachment UI; suppress its fragments so it cannot paint over the screen.
+float4 main() : SV_Target
+{
+    clip(-1.0);
+    return float4(0.0, 0.0, 0.0, 0.0);
+}

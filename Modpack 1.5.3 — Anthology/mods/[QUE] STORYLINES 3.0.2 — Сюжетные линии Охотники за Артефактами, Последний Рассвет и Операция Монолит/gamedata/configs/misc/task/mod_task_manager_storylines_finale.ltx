@@ -1,0 +1,17 @@
+; tm_ah.ltx is included by task_manager.ltx; DLTX must target the root INI.
+![ah_skabinsky_quest1]
+; Refusal is a deliberate failed hand-in. Keep the original failure consequence.
+condlist_2 = {+storylines_ah_refused_artifact} fail
+
+[storylines_ah_eliminate_scientists]
+icon = ui_inGame2_PD_Nauchniy_sotrudnik
+prior = 121
+storyline = true
+title = storylines_ah_eliminate_scientists_title
+descr = storylines_ah_eliminate_scientists_descr
+target = {+ah_skabinsky_final_dead} nil, ah_aes_skabinsky_final_squad
+; This is the FINAL SQUAD death info, not Skabinsky's individual death.
+condlist_0 = {+ah_skabinsky_final_dead} complete
+on_init = %+storylines_ah_scientists_hunt_started%
+; No peaceful-hand-in info, reward, artefact removal, or second goodwill penalty.
+on_complete = %+storylines_ah_scientists_eliminated -ahi_quest_inprogress -ahi_skabinsky_1_quest_start -ah_artefact_founded%

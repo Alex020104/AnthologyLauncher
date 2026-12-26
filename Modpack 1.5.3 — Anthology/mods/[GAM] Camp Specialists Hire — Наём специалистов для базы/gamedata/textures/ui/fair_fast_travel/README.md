@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# fair_fast_travel
 
-# fair&#95;fast&#95;travel
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 16.78 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;fft&#95;tutorials.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Camp%20Specialists%20Hire%20%E2%80%94%20%D0%9D%D0%B0%D1%91%D0%BC%20%D1%81%D0%BF%D0%B5%D1%86%D0%B8%D0%B0%D0%BB%D0%B8%D1%81%D1%82%D0%BE%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/ui/fair_fast_travel/ui_fft_tutorials.dds) | 16.78 МБ | `ff73dc7312dd` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_fft_tutorials.dds</code> | 16777344 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>ff73dc7312dd13f19fb3a64ac7f909477661ae4f8faba94c3fb0a9398f3999fa</code> |

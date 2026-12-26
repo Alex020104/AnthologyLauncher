@@ -1,43 +1,19 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # dlls
 
-**2.2.8** · Файлов с подпапками — 42 · 210.19 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [imageformats](./imageformats/) | 9 | 1.68 МБ |
-| [tls](./tls/) | 3 | 622.5 КБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [7z.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/7z.dll) | 1.58 МБ | `b224443d3209` |
-| [archive.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/archive.dll) | 211.5 КБ | `e68058f49760` |
-| [d3dcompiler&#95;47.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/d3dcompiler_47.dll) | 4.92 МБ | `af7b99be1b87` |
-| [dlls.manifest](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/dlls.manifest) | 1.7 КБ | `1e40a159272f` |
-| [libbsarch.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/libbsarch.dll) | 2.05 МБ | `a7e552d027cb` |
-| [libcrypto-3-x64.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/libcrypto-3-x64.dll) | 6.10 МБ | `4692f455171a` |
-| [liblz4.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/liblz4.dll) | 121.3 КБ | `33e2aada9d54` |
-| [libssl-3-x64.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/libssl-3-x64.dll) | 778.2 КБ | `e70b587a0027` |
-| [opengl32sw.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/opengl32sw.dll) | 20.63 МБ | `bca15d37fdd6` |
-| [Qt6Concurrent.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Concurrent.dll) | 35.5 КБ | `715f7bfb77f7` |
-| [Qt6Core.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Core.dll) | 5.75 МБ | `abf826a5763c` |
-| [Qt6Gui.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Gui.dll) | 7.80 МБ | `d2da55714d56` |
-| [Qt6Network.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Network.dll) | 1.38 МБ | `ad92ea3b43d4` |
-| [Qt6OpenGL.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6OpenGL.dll) | 1.93 МБ | `35fe1c213c8a` |
-| [Qt6OpenGLWidgets.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6OpenGLWidgets.dll) | 60.0 КБ | `0c3de6765158` |
-| [Qt6Positioning.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Positioning.dll) | 482.4 КБ | `d3c9b15cb8f7` |
-| [Qt6PrintSupport.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6PrintSupport.dll) | 394.4 КБ | `27990e4a027e` |
-| [Qt6Qml.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Qml.dll) | 4.61 МБ | `7f15ebaf4411` |
-| [Qt6QmlModels.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6QmlModels.dll) | 683.2 КБ | `0d093f7a794d` |
-| [Qt6QmlWorkerScript.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6QmlWorkerScript.dll) | 75.4 КБ | `84142af1cbfd` |
-| [Qt6Quick.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Quick.dll) | 5.19 МБ | `bd6fdfb8f64e` |
-| [Qt6QuickEffects.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6QuickEffects.dll) | 201.4 КБ | `8bd6b64cfd13` |
-| [Qt6QuickWidgets.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6QuickWidgets.dll) | 112.8 КБ | `036bb47ac434` |
-| [Qt6SerialPort.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6SerialPort.dll) | 119.4 КБ | `75f574e8f9db` |
-| [Qt6Svg.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Svg.dll) | 360.6 КБ | `35d1795e4352` |
-| [Qt6WebChannel.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6WebChannel.dll) | 254.6 КБ | `e64f2003db03` |
-| [Qt6WebEngineCore.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6WebEngineCore.dll) | 135.65 МБ | `b21a7aaa3e9c` |
-| [Qt6WebEngineWidgets.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6WebEngineWidgets.dll) | 174.7 КБ | `f43a1d32684d` |
-| [Qt6WebSockets.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6WebSockets.dll) | 200.8 КБ | `68bc940b8dd4` |
-| [Qt6Widgets.dll](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/dlls/Qt6Widgets.dll) | 6.04 МБ | `37f8afad175e` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>7z.dll</code> | 1584128 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>b224443d32092c2efd56fb19f9ada52464d1ee8b6f048f48348f01860930b3f4</code> |
+| <code>Qt6Core.dll</code> | 5746320 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>abf826a5763c4b3517258f07060a7a93f4d47ae14f79253304dc2a4dbe0d98a2</code> |
+| <code>Qt6Gui.dll</code> | 7798416 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>d2da55714d56e0af7c033fd0a84dd1dcd669e976abc07861e70b054c7d08c01e</code> |
+| <code>Qt6Network.dll</code> | 1382032 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>ad92ea3b43d4602b554a50d18d739ee2ee9fcaf47ac82f30aa8143f82fbea932</code> |
+| <code>Qt6OpenGL.dll</code> | 1925264 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>35fe1c213c8a6b596e07674c3eba080845aef783d8241aaecbc59de3c13d13ca</code> |
+| <code>Qt6Qml.dll</code> | 4607632 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>7f15ebaf44115ac977f6424356a4bb227efc1069779a949c21dba6b4fb770a0c</code> |
+| <code>Qt6Quick.dll</code> | 5190800 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>bd6fdfb8f64e1273397b8985e9b538fffbb840360ebf9b01be6e20a76f71f73d</code> |
+| <code>Qt6WebEngineCore.dll</code> | 135646864 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>b21a7aaa3e9ce056177174f4d7068a5af26f02a53b1d9f11b645484bdee77718</code> |
+| <code>Qt6Widgets.dll</code> | 6042256 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>37f8afad175e298e9cb2f4aaa33a0c1817f39cc0435afae7e160d0ea16d808da</code> |
+| <code>d3dcompiler_47.dll</code> | 4916728 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>af7b99be1b8770c0e4d18e43b04e81d11bdeb667fa6b07ade7a88f4c5676bf9a</code> |
+| <code>libbsarch.dll</code> | 2052096 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>a7e552d027cbd6fe5fa407ab0272599be1c43d28c3a1026643178c2e839da25f</code> |
+| <code>libcrypto-3-x64.dll</code> | 6096384 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>4692f455171adc7ad305ad382fb4ce639bf60643a6b372c3d703d1dbd31bce87</code> |
+| <code>opengl32sw.dll</code> | 20633208 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>bca15d37fdd6dcec34a01459f7710a572b9eb7f6f8b5d382a8d66c65d65b16d5</code> |

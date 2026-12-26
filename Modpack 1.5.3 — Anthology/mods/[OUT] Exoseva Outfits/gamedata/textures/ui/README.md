@@ -1,11 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 3 · 3.72 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [exoseva&#95;icons.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BOUT%5D%20Exoseva%20Outfits/gamedata/textures/ui/exoseva_icons.dds) | 2.10 МБ | `a8255c548f51` |
-| [ui&#95;actor&#95;exoseva&#95;portraits.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BOUT%5D%20Exoseva%20Outfits/gamedata/textures/ui/ui_actor_exoseva_portraits.dds) | 570.4 КБ | `19dd3fe2a6a1` |
-| [ui&#95;icons&#95;new&#95;icons&#95;outfits&#95;milstalk&#95;ANT&#95;a&#95;pack.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BOUT%5D%20Exoseva%20Outfits/gamedata/textures/ui/ui_icons_new_icons_outfits_milstalk_ANT_a_pack.dds) | 1.05 МБ | `c01d770fb7e7` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>exoseva_icons.dds</code> | 2097280 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>a8255c548f516ba42fd496e31ac01301b88a24e9d05fb500af06442b586b7c6e</code> |
+| <code>ui_icons_new_icons_outfits_milstalk_ANT_a_pack.dds</code> | 1048704 | <code>mo2-mods-035-aa4bcfe30f36cf22.zip</code> | <code>c01d770fb7e7e6b2b371e5950ead4b3b8d8f056c05715f5859548d8278ebded3</code> |

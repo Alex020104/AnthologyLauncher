@@ -1,0 +1,96 @@
+-- RAK owns faction eligibility and pricing; only FE device kits are waived.
+local device_upgrades = {
+    up_sect_firsta_pda = true, up_sect_firstc_pda = true, up_sect_firste_pda = true,
+    up_sect_secona_pda = true, up_sect_seconc_pda = true,
+    up_sect_thirda_pda = true, up_sect_fourta_pda = true,
+}
+local device_context = false
+local wrapped = {}
+local option_wrapper, confirmation_wrapper, startup_wrapper
+local refresh_registered = false
+
+local function pack(...)
+    return {n = select("#", ...), ...}
+end
+
+local function with_device(section, fn, ...)
+    local previous = device_context
+    device_context = device_upgrades[section] == true
+    local result = pack(pcall(fn, ...))
+    device_context = previous
+    if not result[1] then error(result[2], 0) end
+    return unpack(result, 2, result.n)
+end
+
+local function install()
+    local supply = rawget(_G, "rak_monolith_supply")
+    local services = rawget(_G, "rak_monolith_supply_services")
+    if not supply or not services or type(supply.option) ~= "function" then return end
+
+    if supply.option ~= option_wrapper then
+        local original = supply.option
+        option_wrapper = function(key, ...)
+            if device_context and (key == "require_upgrade_kits" or key == "consume_upgrade_kits") then
+                return false
+            end
+            return original(key, ...)
+        end
+        supply.option = option_wrapper
+    end
+
+    local upgrades = rawget(_G, "inventory_upgrades")
+    if upgrades then
+        for _, name in ipairs({"get_global_precondition_functor", "precondition_functor_a",
+            "prereq_functor_a", "effect_functor_a"}) do
+            local original = upgrades[name]
+            if type(original) == "function" and original ~= wrapped[name] then
+                local wrapper = function(param, section, ...)
+                    return with_device(section, original, param, section, ...)
+                end
+                wrapped[name] = wrapper
+                upgrades[name] = wrapper
+            end
+        end
+    end
+
+    local ui = rawget(_G, "ui_inventory")
+    local class = ui and ui.UIInventory
+    local confirm = class and class.RMode_UpgradeYes
+    if type(confirm) == "function" and confirm ~= confirmation_wrapper then
+        confirmation_wrapper = function(self, ...)
+            local row = self.upgr_tree and self.upgr_tree[self.upgr_last_row]
+            local info = row and row[self.upgr_last_col]
+            local section = self.mode == "repair" and info and info.stats
+            if type(section) ~= "string" or not info or
+                info.section ~= section:gsub("^up_sect_", "up_") then section = nil end
+            return with_device(section, confirm, self, ...)
+        end
+        class.RMode_UpgradeYes = confirmation_wrapper
+    end
+end
+
+local function refresh_after_services()
+    -- Keep the fallback after RAK's own first-update patch, including late UI load.
+    if refresh_registered then UnregisterScriptCallback("actor_on_first_update", install) end
+    RegisterScriptCallback("actor_on_first_update", install)
+    refresh_registered = true
+end
+
+function on_game_start()
+    local services = rawget(_G, "rak_monolith_supply_services")
+    if not services or type(services.on_game_start) ~= "function" then return end
+    if services.on_game_start ~= startup_wrapper then
+        local original = services.on_game_start
+        startup_wrapper = function(...)
+            local result = pack(original(...))
+            install()
+            refresh_after_services()
+            return unpack(result, 1, result.n)
+        end
+        services.on_game_start = startup_wrapper
+    end
+    -- All modules are loaded before startup; support either startup order.
+    -- Wrappers are in place before ALife caches the upgrade functors.
+    install()
+    refresh_after_services()
+end

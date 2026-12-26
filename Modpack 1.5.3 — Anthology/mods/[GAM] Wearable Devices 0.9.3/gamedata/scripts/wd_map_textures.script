@@ -1,0 +1,51 @@
+local warned = {}
+
+local function warn_once(key, message)
+    if warned[key] then
+        return
+    end
+    warned[key] = true
+    printf(message)
+end
+
+local function resolve(texture_name, baked)
+    if not baked then
+        return nil
+    end
+    local width, height = wd_screen.get_loaded_size(texture_name)
+    if not width then
+        return baked
+    end
+    return { id = baked.id, width = width, height = height }
+end
+
+function get_global()
+    local ini = game_ini()
+    local declared = ini and ini:r_string_ex("global_map", "texture")
+    if type(declared) == "string" and string.lower(declared) ~= wd_map_levels.GLOBAL_TEXTURE then
+        warn_once(
+            "global:" .. declared,
+            string.format(
+                "[wd_map_textures] game ini names the global map %s, drawing the baked %s instead",
+                declared,
+                wd_map_levels.GLOBAL_TEXTURE
+            )
+        )
+    end
+    return resolve(wd_map_levels.GLOBAL_TEXTURE, wd_map_levels.get_baked_global())
+end
+
+function get_level_texture(texture_name)
+    if type(texture_name) ~= "string" then
+        return nil
+    end
+    local name = string.lower(texture_name)
+    local baked = wd_map_levels.get_baked_level_texture(name)
+    if not baked then
+        warn_once(
+            "level:" .. name,
+            string.format("[wd_map_textures] no baked map for level texture %s, detail layer skipped", name)
+        )
+    end
+    return resolve(name, baked)
+end

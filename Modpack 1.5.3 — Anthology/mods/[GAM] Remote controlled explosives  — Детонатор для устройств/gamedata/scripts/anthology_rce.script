@@ -1,0 +1,399 @@
+-- Remote Controlled Explosives: independent Anthology controller, Lua 5.1.
+local MAX_CHARGES = 128
+local STATE_VERSION = 1
+local UPDATE_MS, UPDATE_BUDGET = 100, 16
+local SPOT = "anthology_rce_charge"
+local sections = {mine_new = "anthology_rce_mine", ied_rpg_new = "anthology_rce_rpg", ied_new = "anthology_rce_ied"}
+local effects = {mine_new = "mine", ied_rpg_new = "ied_rpg", ied_new = "ied"}
+local charges, cursor, next_update = {}, 1, 0
+local proximity_count = 0
+local registered, radio_hooked, replacing_hit = false, false, false
+local flash_until, flash_next, flash_state = 0, 0, false
+local allowed_modes = {prox = true, timer = true, remote = true}
+
+local function actor() return db and db.actor end
+local function now() return game.get_game_time():diffSec(level.get_start_time()) end
+local function after(seconds) return now() + seconds * math.max(1, level.get_time_factor()) end
+local function finite(value) return type(value) == "number" and value == value and math.abs(value) < math.huge end
+local function log(message) if printf then printf("! [Anthology RCE] %s", message) end end
+local function tr(key) return game.translate_string(key) end
+local function message(key, extra)
+    if actor_menu and actor_menu.set_msg then actor_menu.set_msg(1, tr(key) .. (extra or ""), 4) end
+end
+local function close_inventory() if hide_hud_inventory then hide_hud_inventory() end end
+local function crouching() return IsMoveState and IsMoveState("mcCrouch") end
+local function frequency()
+    local value = item_radio and item_radio.get_freq and tonumber(item_radio.get_freq())
+    if finite(value) and value >= 1 and value <= 999 and value == math.floor(value) then return value end
+end
+local function live_object(record)
+    local obj = level.object_by_id(record.id)
+    if obj and obj:name() == record.name then return obj end
+end
+local function server_object(record)
+    local obj = alife_object(record.id)
+    if obj and obj:name() == record.name then return obj end
+end
+local function remove_spot(record)
+    if level.map_has_object_spot(record.id, SPOT) ~= 0 then level.map_remove_object_spot(record.id, SPOT) end
+end
+local function add_spot(record)
+    local title = record.mode == "remote" and "st_plant_explosive_remote_map_marker_pt1"
+        or (record.mode == "prox" and "st_plant_explosive_proximity_map_marker" or "st_plant_explosive_timed_map_marker")
+    local hint = tr(title) .. ": " .. tr("st_plant_explosive_remote_" .. record.kind)
+    if record.mode == "remote" then hint = hint .. " / " .. tostring(record.freq) .. " MHz" end
+    if level.map_has_object_spot(record.id, SPOT) == 0 then level.map_add_object_spot_ser(record.id, SPOT, hint) end
+end
+local function play_signal()
+    flash_until, flash_next = time_global() + 500, 0
+    if xr_sound and xr_sound.get_safe_sound_object and actor() then
+        local snd = xr_sound.get_safe_sound_object([[detectors\detector_radio_explosive_triggered]])
+        if snd then snd:play(actor(), 0, sound_object.s2d) end
+    end
+end
+
+local function install_radio_hook()
+    local class = item_radio and item_radio.UI3D_RF
+    if radio_hooked or not class or type(class.Update) ~= "function" then return end
+    local original_update = class.Update
+    class.Update = function(self, ...)
+        original_update(self, ...)
+        local tg = time_global()
+        if tg < flash_until and self.m_led then
+            if tg >= flash_next then flash_next, flash_state = tg + 50, not flash_state end
+            self.m_led:Show(flash_state)
+        end
+    end
+    radio_hooked = true
+end
+
+local function consume_item(record)
+    if not record.source_id then return end
+    local original = alife_object(record.source_id)
+    if original and original:name() == record.source_name then alife_release_id(record.source_id) end
+    record.source_id, record.source_name = nil, nil
+end
+local function remove_charge(index)
+    local record = charges[index]
+    if record.mode == "prox" and record.phase == "armed" then proximity_count = proximity_count - 1 end
+    table.remove(charges, index)
+end
+local function spawn_at(kind, obj)
+    local section = sections[kind]
+    if not section or not obj or not system_ini():section_exist(section) then return end
+    return alife_create(section, obj:position(), obj:level_vertex_id(), obj:game_vertex_id())
+end
+local function owns_item(item)
+    if not actor() or not actor():alive() or not item or not sections[item:section()] then return false end
+    local parent = item:parent()
+    if not parent or parent:id() ~= actor():id() then return false end
+    for _, record in ipairs(charges) do if record.source_id == item:id() then return false end end
+    if #charges >= MAX_CHARGES then message("st_rce_limit"); return false end
+    return true
+end
+local function is_rigged(id)
+    for _, record in ipairs(charges) do
+        if record.place == "npc" and record.id == id then return true end
+    end
+    return false
+end
+local function nearest_npc()
+    local best, distance = nil, 2.001
+    for _, id in pairs(db.OnlineStalkers or {}) do
+        local npc = level.object_by_id(id)
+        if npc and npc:id() ~= actor():id() and IsStalker(npc) and npc:alive() and not is_rigged(id) then
+            local d = actor():position():distance_to(npc:position())
+            if d <= 2 and d < distance then best, distance = npc, d end
+        end
+    end
+    return best
+end
+local function send_tip(npc, key, count)
+    if not (dynamic_news_helper and dynamic_news_helper.send_tip) then return end
+    local msg = tr(key .. tostring(math.random(count)))
+    dynamic_news_helper.send_tip(msg, npc:character_name(), 0, 10, npc:character_icon(), "beep_1", "npc")
+end
+local function companion(npc)
+    return axr_companions and axr_companions.non_task_companions and axr_companions.non_task_companions[npc:id()]
+end
+local function accepts_charge(npc)
+    if crouching() then
+        for _, id in pairs(db.OnlineStalkers or {}) do
+            local witness = level.object_by_id(id)
+            if witness and IsStalker(witness) and witness:alive() and witness:see(actor()) then
+                message("st_plant_explosive_remote_pocket_cant_sneak_plant_while_being_seen")
+                return false
+            end
+        end
+        return true
+    end
+    if IsWounded and IsWounded(npc) then
+        if npc:character_community() ~= "zombied" then
+            npc:force_set_goodwill(-5000, actor()); send_tip(npc, "st_rigged_msg_wounded_", 4)
+        end
+        return true
+    end
+    if companion(npc) then send_tip(npc, "st_rigged_msg_comp_", 4); return true end
+    local goodwill = npc:general_goodwill(actor())
+    if goodwill <= -1000 then
+        if npc:character_community() ~= "zombied" and npc:see(actor()) then
+            send_tip(npc, "st_rigged_msg_enemy_", 2)
+            return true, after(math.random(5, 15))
+        end
+        return true
+    end
+    local friendly = goodwill >= 1000
+    local accepted = math.random(10) <= (friendly and 8 or 2)
+    local key = friendly and "st_rigged_msg_friend_" or "st_rigged_msg_neutral_"
+    send_tip(npc, key .. (accepted and "" or "decline_"), 3)
+    return accepted
+end
+
+local function place(item, mode, delay, pocket)
+    if not owns_item(item) then return false end
+    local freq = mode == "remote" and frequency() or nil
+    if mode == "remote" and not freq then message("st_rce_no_radio_frequency"); return false end
+    local destination, detach_at
+    if pocket then
+        destination = nearest_npc()
+        if not destination then
+            message("st_plant_explosive_remote_pocket_nobody_unrigged_and_alive_nearby")
+            close_inventory(); return false
+        end
+        local accepted
+        accepted, detach_at = accepts_charge(destination)
+        if not accepted then close_inventory(); return false end
+    else
+        destination = spawn_at(item:section(), actor())
+        if not destination then message("st_rce_spawn_failed"); log("Could not create deployed charge"); return false end
+    end
+    local record = {
+        id = pocket and destination:id() or destination.id,
+        name = destination:name(), kind = item:section(), mode = mode,
+        place = pocket and "npc" or "ground", phase = "armed",
+        deadline = after(delay or 5), freq = freq, detach_at = detach_at,
+        source_id = item:id(), source_name = item:name(),
+    }
+    charges[#charges + 1] = record
+    if mode == "prox" then proximity_count = proximity_count + 1 end
+    add_spot(record)
+    if mode == "remote" then message("st_plant_explosive_remote_freq", " " .. freq .. " MHz")
+    elseif pocket then message("st_plant_explosive_pocket_planted") end
+    if not pocket and actor_effects and actor_effects.play_item_fx then actor_effects.play_item_fx(effects[record.kind]) end
+    close_inventory()
+    return true
+end
+
+function str_prox_plant() return "st_plant_explosive_prox" end
+function str_timer_plant_10() return "st_plant_explosive_timer_10" end
+function str_timer_plant_30() return "st_plant_explosive_timer_30" end
+function str_remote_plant() return "st_plant_explosive_remote" end
+function str_remote_pocket_plant() return "st_plant_explosive_remote_pocket" end
+function str_pocket_plant_timed_10() return "st_plant_explosive_pocket_timed_10" end
+function str_pocket_plant_timed_30() return "st_plant_explosive_pocket_timed_30" end
+function func_prox_plant(item) return place(item, "prox") end
+function func_timer_plant_10(item) return place(item, "timer", 10) end
+function func_timer_plant_30(item) return place(item, "timer", 30) end
+function func_remote_plant(item) return place(item, "remote") end
+function func_remote_pocket_plant(item) return place(item, "remote", nil, true) end
+function func_pocket_plant_timed_10(item) return place(item, "timer", 10, true) end
+function func_pocket_plant_timed_30(item) return place(item, "timer", 30, true) end
+
+local function arm_detonation(record)
+    local obj = live_object(record)
+    if not obj or record.phase ~= "armed" then return false end
+    consume_item(record)
+    if record.place == "npc" then
+        local explosive = spawn_at(record.kind, obj)
+        if not explosive then log("NPC charge spawn failed; keeping its state for retry"); return false end
+        if companion(obj) and axr_companions.remove_from_actor_squad then axr_companions.remove_from_actor_squad(obj) end
+        remove_spot(record)
+        record.id, record.name, record.place = explosive.id, explosive:name(), "ground"
+        record.deadline = after(0.3)
+    else
+        remove_spot(record)
+        record.deadline = now()
+    end
+    if record.mode == "prox" then proximity_count = proximity_count - 1 end
+    record.phase, record.detach_at, record.detach_done = "pending", nil, nil
+    return true
+end
+
+local function process_record(record, time)
+    consume_item(record)
+    if record.phase == "spent" then return time < record.deadline end
+    local se = server_object(record)
+    if not se then remove_spot(record); return false end
+    local obj = live_object(record)
+    if not obj then return true end -- Keep offline charges across level changes.
+    if record.phase == "pending" then
+        if time >= record.deadline then
+            record.phase, record.deadline = "spent", after(5)
+            -- explode's argument is not an actor ID; attribute damage in the hit callback.
+            obj:explode(0)
+        end
+        return true
+    end
+    if record.place == "npc" then
+        if not obj:alive() then
+            if alife_create_item(record.kind, obj) then remove_spot(record); return false end
+            return true
+        end
+        if record.detach_at and time >= record.detach_at then
+            send_tip(obj, "st_rigged_msg_enemy_detach_start_", 2)
+            record.detach_at, record.detach_done = nil, after(math.random(3, 10))
+        end
+        if record.detach_done and time >= record.detach_done then
+            record.detach_done = nil
+            if math.random(10) >= 3 then
+                send_tip(obj, "st_rigged_msg_enemy_detach_fail_", 2)
+                if not arm_detonation(record) then record.detach_done = after(1) end
+            else
+                send_tip(obj, "st_rigged_msg_enemy_detaching_", 2)
+                remove_spot(record); return false
+            end
+        end
+    end
+    if record.phase == "armed" and record.mode == "timer" and time >= record.deadline then arm_detonation(record) end
+    return true
+end
+
+local function actor_on_update()
+    if not actor() or #charges == 0 or time_global() < next_update then return end
+    next_update = time_global() + UPDATE_MS
+    local time, budget = now(), math.min(UPDATE_BUDGET, #charges)
+    for _ = 1, budget do
+        if #charges == 0 then break end
+        if cursor > #charges then cursor = 1 end
+        if process_record(charges[cursor], time) then cursor = cursor + 1 else remove_charge(cursor) end
+    end
+end
+
+local function proximity_update(npc)
+    if proximity_count == 0 or not actor() or not npc or not npc:alive() then return end
+    local time = now()
+    for _, record in ipairs(charges) do
+        if record.place == "ground" and record.phase == "armed" and record.mode == "prox"
+            and not record.source_id and time >= record.deadline then
+            local mine = live_object(record)
+            if mine and mine:position():distance_to(npc:position()) <= 2.5 then
+                -- Only the crouching actor is exempt; nearby enemies still trigger it.
+                if npc:id() ~= actor():id() or not crouching() then arm_detonation(record) end
+            end
+        end
+    end
+end
+local function actor_proximity_update() if actor() then proximity_update(actor()) end end
+
+local function input_available()
+    return actor() and actor():alive() and (not actor_menu or actor_menu.get_last_mode() == 0)
+        and not (item_device and item_device.is_pda_active and item_device.is_pda_active())
+end
+local function on_key_release(key)
+    if not input_available() then return end
+    local binding = dik_to_bind(key)
+    if binding == key_bindings.kWPN_FUNC then
+        local radio, freq = actor():active_detector(), frequency()
+        if not radio or radio:section() ~= "detector_radio" or actor():active_item() or not freq then return end
+        if radio:condition() < radio:power_critical() then return end
+        local triggered = false
+        for _, record in ipairs(charges) do
+            if record.mode == "remote" and record.freq == freq and record.phase == "armed" then
+                if arm_detonation(record) then triggered = true end
+            end
+        end
+        if triggered then play_signal() end
+    elseif binding == key_bindings.kUSE and crouching() then
+        local selected, distance = nil, 1.001
+        for index, record in ipairs(charges) do
+            local obj = record.place == "ground" and record.phase == "armed" and not record.source_id and live_object(record)
+            if obj then
+                local d = actor():position():distance_to(obj:position())
+                if d <= 1 and d < distance then selected, distance = index, d end
+            end
+        end
+        if selected then
+            local record = charges[selected]
+            if alife_create_item(record.kind, actor()) then
+                remove_spot(record)
+                remove_charge(selected)
+                alife_release_id(record.id)
+            end
+        end
+    end
+end
+
+local function npc_on_before_hit(npc, damage, bone, flags)
+    if replacing_hit or not actor() or not npc or not damage or not damage.draftsman
+        or not flags or flags.ret_value == false then return end
+    local id = damage.draftsman:id()
+    for _, record in ipairs(charges) do
+        if record.place == "ground" and record.id == id and record.name == damage.draftsman:name() then
+            local replacement = hit(damage)
+            replacement.draftsman = actor()
+            flags.ret_value = false
+            replacing_hit = true
+            npc:hit(replacement)
+            replacing_hit = false
+            return
+        end
+    end
+end
+
+local number_fields = {"id", "deadline", "freq", "detach_at", "detach_done", "source_id"}
+local string_fields = {"name", "kind", "mode", "place", "phase", "source_name"}
+local function copy_record(input)
+    if type(input) ~= "table" or not sections[input.kind] or not allowed_modes[input.mode]
+        or not finite(input.id) or input.id < 1 or (input.id == 65535 or input.id > 4294967294) or input.id ~= math.floor(input.id)
+        or type(input.name) ~= "string" or not finite(input.deadline)
+        or (input.place ~= "ground" and input.place ~= "npc")
+        or (input.phase ~= "armed" and input.phase ~= "pending" and input.phase ~= "spent") then return end
+    if input.mode == "remote" and (not finite(input.freq) or input.freq < 1 or input.freq > 999) then return end
+    local result = {}
+    for _, key in ipairs(number_fields) do if finite(input[key]) then result[key] = input[key] end end
+    for _, key in ipairs(string_fields) do if type(input[key]) == "string" then result[key] = input[key] end end
+    return result
+end
+local function save_state(data)
+    if type(data) ~= "table" then return end
+    local saved = {}
+    for _, record in ipairs(charges) do
+        local copy = copy_record(record)
+        if copy then saved[#saved + 1] = copy end
+    end
+    data.anthology_rce = {version = STATE_VERSION, charges = saved}
+end
+local function load_state(data)
+    charges, cursor, next_update, flash_until, proximity_count = {}, 1, 0, 0, 0
+    local saved = type(data) == "table" and data.anthology_rce
+    if type(saved) ~= "table" then return end
+    if saved.version ~= STATE_VERSION then log("Unsupported saved state version; state not loaded"); return end
+    if type(saved.charges) ~= "table" then return end
+    local seen = {}
+    for index = 1, math.min(#saved.charges, MAX_CHARGES) do
+        local record = copy_record(saved.charges[index])
+        if record and not seen[record.id] then
+            charges[#charges + 1], seen[record.id] = record, true
+            if record.mode == "prox" and record.phase == "armed" then proximity_count = proximity_count + 1 end
+        end
+    end
+end
+local function actor_on_first_update()
+    install_radio_hook()
+    for _, record in ipairs(charges) do
+        if record.phase == "armed" and server_object(record) then add_spot(record) end
+    end
+end
+function on_game_start()
+    if registered then return end
+    registered = true
+    RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    RegisterScriptCallback("actor_on_update", actor_proximity_update)
+    RegisterScriptCallback("npc_on_update", proximity_update)
+    RegisterScriptCallback("monster_on_update", proximity_update)
+    RegisterScriptCallback("npc_on_before_hit", npc_on_before_hit)
+    RegisterScriptCallback("on_key_release", on_key_release)
+    RegisterScriptCallback("save_state", save_state)
+    RegisterScriptCallback("load_state", load_state)
+end

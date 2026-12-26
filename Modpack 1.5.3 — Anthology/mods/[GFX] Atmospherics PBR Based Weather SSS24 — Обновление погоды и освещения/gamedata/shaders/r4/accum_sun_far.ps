@@ -1,0 +1,166 @@
+#define SPECAA_EXTERNAL_VARIANCE
+#include "common.h"
+
+#include "lmodel.h"
+#include "atmos_hud_hs.h"
+
+// Check Screen Space Shaders modules & addons
+#include "check_screenspace.h"
+
+float4 m_cascade_id;
+
+#ifdef SSFX_SSS
+	#include "screenspace_shadows.h"
+	Texture2D s_ssfx_sss;
+	uniform float4 ssfx_issvp;
+#endif
+
+#ifdef USE_MINMAX_SM
+#define SM_MINMAX
+#endif
+
+#if SUN_QUALITY>2
+#define ULTRA_SHADOWS_ON
+#endif //	SUN_QUALITY>2
+
+#ifdef ULTRA_SHADOWS_ON
+#define USE_ULTRA_SHADOWS
+#endif
+
+#include "shadow.h"
+
+uniform float3 view_shadow_proj; // Unused
+
+#ifdef USE_SUNFILTER
+#ifdef MSAA_OPTIMIZATION
+float4 main ( v2p_volume I, uint iSample : SV_SAMPLEINDEX  ) : SV_Target
+#else
+float4 main ( v2p_volume I  ) : SV_Target
+#endif
+{
+	gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc, I.hpos, ISAMPLE) );
+
+	float4 _P = float4( gbd.P, 1.0);
+
+	float4 PS = mul( m_shadow,  _P );
+
+	float s	= shadowtest_sun( PS, I.tcJ ) * sunmask( _P );
+
+	return s;
+}
+#else
+#ifdef MSAA_OPTIMIZATION
+float4 main ( v2p_volume I,  uint iSample : SV_SAMPLEINDEX ) : SV_Target
+#else
+[earlydepthstencil]
+float4 main ( v2p_volume I ) : SV_Target
+#endif
+{
+	gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc.xy/I.tc.w, I.hpos, ISAMPLE) );
+
+	float4 _P = float4( gbd.P, gbd.mtl );
+	float4  _N = float4( gbd.N, gbd.hemi );
+	float4 _C = float4( gbd.C, gbd.gloss );
+	
+	// ----- light-model
+	float	m	= xmaterial;
+#ifndef USE_R2_STATIC_SUN
+			m 	= _P.w;
+#endif
+	atmos_hud_hs_load(int2(I.hpos.xy), m);
+
+	bool   is_flora = (abs(m - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E);
+	float3 Nn       = normalize( _N.xyz );
+	float  ndl      = dot( Nn, normalize( -Ldynamic_dir.xyz ) );
+
+	g_specAA_var = atmos_specaa_var( Nn, m );
+	[branch] if (g_specAA_var > 1e30f) discard;
+
+	bool skin_ex = atmos_skin_sun_pass(m, _C);
+	if ( ndl <= 0.0f && !is_flora && !skin_ex )
+		return 0;
+
+	bool mask_ok = skin_ex || (is_flora && flora_is_grass(_C, m)) || ((is_flora ? 1.0f : _N.w) * ndl > 1e-4f);
+	if (is_flora && atmos_flora_pbr(m))
+		mask_ok = true;
+	[branch]
+	if (!mask_ok)
+		return 0;
+
+#ifdef SSFX_SSS
+	float sss_b = s_ssfx_sss.SampleLevel( smp_nofilter, I.tc.xy / I.tc.w, 0 ).b;
+	g_canopy_ss = sss_b < 0.998f;
+	float sss_f = saturate((sss_b > 0.994f ? 1.0f : sss_b) + ssfx_issvp.x);
+	[branch]
+	if (!skin_ex && sss_f <= 0.0f)
+		return 0;
+#endif
+
+	// ----- shadow
+	// SHADOWS FIXES - SSS Update 19
+	float3 NormalOffset = 0;
+
+#ifdef SSFX_SHADOWS
+    float bias_val = ssfx_shadow_bias.y * (m_cascade_id.x * 2);
+#else
+    float bias_val = 0.01f;
+#endif
+
+    if (is_flora)
+    {
+        float3 sn = atmos_grass_canopy_n(m, _C, _N.xyz);
+        float facing = dot(sn, -Ldynamic_dir.xyz);
+        float3 flip = (facing >= 0.0f) ? sn : -sn;
+        NormalOffset = flip * bias_val * 2.0f;
+    }
+    else
+    {
+        NormalOffset = atmos_shadow_offset_n(m, _P.xyz, _N.xyz) * bias_val;
+    }
+
+	float3 P_sh = _P.xyz;
+	if (!SSFX_IS_TERRAIN(m) && !is_flora && atmos_is_hud_mtl(m))
+		P_sh.xy *= atmos_hud_view_scale();
+  	float4 	P4 	= float4( P_sh + NormalOffset, 1.0);
+	float4 	PS	= mul( m_shadow, P4 );
+	
+	// SHADOWS FIXES - SSS Update 14.7
+	// New far edge fading code
+	float s = shadow( PS ); // Far Shadows
+	float shadows = sunmask( P4 ); // Clouds. Don't fade clouds.
+
+	// Fade UV
+	float2 FadeUV = PS.xy / PS.w;
+
+	// Fade calc
+	float4 fade = smoothstep(0.0f, 0.003f, float4(FadeUV.x, 1.0f - FadeUV.x, FadeUV.y, 1.0f - FadeUV.y));
+	float f = fade.x * fade.y * fade.z * fade.w;
+	s += ( 1.0f - s ) * ( 1.0f - f );
+	float s_noss = s;
+
+#ifdef SSFX_SSS
+	s *= sss_f;
+#endif
+
+	// Add Shadows
+	float shadows_noss = shadows * s_noss;
+	shadows *= s;
+
+	if ( (skin_ex ? shadows_noss : shadows) <= 0.0f )
+		return 0;
+
+	float4	light	= plight_infinity ( m, _P, _N, _C, Ldynamic_dir );
+
+#ifdef SSFX_ENHANCED_SHADERS
+	float4 lit = light * shadows;
+	if (skin_ex)
+		lit.rgb += g_skin_light * (shadows_noss - shadows);
+	return blend( atmos_light_out(SRGBToLinear(Ldynamic_color.rgb), 1.0f, lit), I.tc );
+#else
+	float4 lit = light * shadows;
+	if (skin_ex)
+		lit.rgb += g_skin_light * (shadows_noss - shadows);
+	return blend( atmos_light_out(Ldynamic_color.rgb, Ldynamic_color.w, lit), I.tc );
+#endif
+}
+#endif

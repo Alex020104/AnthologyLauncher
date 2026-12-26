@@ -1,0 +1,130 @@
+-- The Anomalous Stash uses one movable hidden inventory and multiple entrances.
+local HIDDEN,ENTRANCE="hidden_anom_stash","anom_inv_stash"
+local LIMIT=256
+local function addon()
+    if not getFS():exist("$game_scripts$","anomalous_stash.script") then return end
+    local mod=anomalous_stash
+    if type(mod)=="table" and type(mod.anom_stashes)=="table" then return mod end
+end
+local function valid(sim,id,section)
+    local se=type(id)=="number" and sim:object(id)
+    return se and se:section_name()==section and se or nil
+end
+local function hint(id)
+    if type(level.map_get_object_spots_by_id)~="function" then return end
+    for _,spot in pairs(level.map_get_object_spots_by_id(id) or {}) do
+        if spot.spot_type=="anombp" and type(spot.text)=="string" and #spot.text<=512 then return spot.text end
+    end
+end
+function capture(se,box)
+    if se:section_name()~=HIDDEN then return end
+    local mod=addon()
+    if not mod or mod.hidden_stash~=se.id then return end
+    local sim=alife()
+    local entrances={}
+    for id in pairs(mod.anom_stashes) do
+        local entry=valid(sim,id,ENTRANCE)
+        if entry then
+            assert(#entrances<LIMIT,"anomalous stash entrance limit exceeded")
+            local record=acp_world.descriptor(entry)
+            record.hint=hint(id)
+            entrances[#entrances+1]=record
+        end
+    end
+    table.sort(entrances,function(a,b) return a.name<b.name end)
+    box.shared_stash={adapter="anomalous_stash",version=1,entrances=entrances}
+end
+local function available(section)
+    if not ini_sys:section_exist(section) then return false end
+    local visual=acp_world.ini_string(section,"visual")
+    if visual and visual~="" then
+        if not visual:match("%.ogf$") then visual=visual..".ogf" end
+        if not getFS():exist("$game_meshes$",visual) then return false end
+    end
+    return true
+end
+local function marker_available()
+    return acp_world.try("anomalous stash map XML",function()
+        local xml=CScriptXmlInit(); xml:ParseFile("map_spots.xml")
+        return xml:NodeExist("anombp",0)
+    end)
+end
+local function add_index(se,boxes)
+    local entry=acp_world.descriptor(se); entry.id=se.id
+    boxes[#boxes+1]=entry
+end
+local function find_entrance(saved,boxes,sim)
+    local found
+    for _,entry in ipairs(boxes) do
+        if entry.section==ENTRANCE and entry.level==saved.level
+            and acp_codec.distance2(entry.position,saved.position)<=4 then
+            local se=valid(sim,entry.id,ENTRANCE)
+            if se then
+                if found then return nil,"ambiguous_stash" end
+                found=se
+            end
+        end
+    end
+    return found
+end
+function restore(box,boxes,report)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local mod=addon()
+    if not mod or not available(HIDDEN) or not available(ENTRANCE) then
+        report("missing_stash_adapter","anomalous_stash"); return
+    end
+    local shared=box.shared_stash
+    if shared~=nil and (type(shared)~="table" or shared.adapter~="anomalous_stash" or shared.version~=1
+        or type(shared.entrances)~="table" or #shared.entrances>LIMIT) then
+        report("unsupported_stash_adapter","anomalous_stash"); return
+    end
+    local entrances=shared and shared.entrances or {}
+    local first
+    for id in pairs(mod.anom_stashes) do
+        first=valid(sim,id,ENTRANCE)
+        if first then break end
+    end
+    if #entrances==0 and not first then
+        -- Pre-adapter exports contain the inventory but no entrance positions.
+        -- Give that inventory one usable native entrance at the restored actor.
+        entrances={{section=ENTRANCE,level=level.name(),position=acp_world.position(actor:position())}}
+        report("legacy_shared_stash_entrance",level.name())
+    end
+    local can_mark=marker_available()
+    if not can_mark then report("missing_stash_marker","anombp") end
+    for _,saved in ipairs(entrances) do
+        if type(saved)=="table" and saved.section==ENTRANCE then
+            local se,reason=find_entrance(saved,boxes,sim)
+            if not se and not reason then
+                local anchor=acp_world.location_anchor(saved)
+                if anchor then
+                    se=alife_create(ENTRANCE,anchor.position,anchor.lid,anchor.gid)
+                    if se then add_index(se,boxes); report("restored_shared_stash_entrance",saved.name or saved.level)
+                    else report("stash_spawn_failed",ENTRANCE) end
+                else report("missing_stash_location",saved.name or saved.level) end
+            elseif reason then report(reason,saved.name) end
+            if se then
+                first=first or se
+                mod.anom_stashes[se.id]=true
+                -- Preserve the addon's own type and label, never the blue ACP icon.
+                if can_mark and not hint(se.id) then
+                    local text=type(saved.hint)=="string" and #saved.hint<=512 and saved.hint
+                        or game.translate_string("st_anombp_name")
+                    level.map_add_object_spot_ser(se.id,"anombp",text)
+                end
+            end
+        else report("invalid_stash_entrance",ENTRANCE) end
+    end
+    if not first then report("missing_shared_stash_entrance",box.name); return end
+    local hidden=valid(sim,mod.hidden_stash,HIDDEN)
+    if not hidden then
+        -- Native addon convention: the inventory lives below the entrance map.
+        local p=first.position
+        hidden=alife_create(HIDDEN,vector():set(p.x+50,-50,p.z+50),first.m_level_vertex_id,first.m_game_vertex_id)
+        if not hidden then report("stash_spawn_failed",HIDDEN); return end
+        mod.hidden_stash=hidden.id
+        add_index(hidden,boxes)
+    end
+    return {id=hidden.id,name=hidden:name(),section=HIDDEN}
+end

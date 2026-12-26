@@ -1,0 +1,55 @@
+-- wd_lang: language dependent texts and textures.
+-- The Russian string table (configs\text\rus\st_wd.xml) defines st_wd_tex_lang = "rus". Any other language does
+-- not have that string, game.translate_string() returns the id itself and the original English texts and the
+-- original textures are used.
+--   tex(id)                  texture id of the current language (<id>_rus for Russian)
+--   tr(text)                 translation of an English UI text (string id ui_wd_<slug>), the text itself if none
+--   unit(key, default)       translation of a unit / date part (string id ui_wd_<key>), default if none
+-- Translations are looked up when a text is shown, never when a script is loaded.
+
+local rus = nil
+local cache = {}
+
+function is_rus()
+    if rus == nil then
+        local ok, value = pcall(game.translate_string, "st_wd_tex_lang")
+        rus = (ok and value == "rus") and true or false
+    end
+    return rus
+end
+
+function tex(id)
+    if is_rus() then
+        return id .. "_rus"
+    end
+    return id
+end
+
+function tr(text)
+    if not is_rus() then
+        return text
+    end
+    local cached = cache[text]
+    if cached then
+        return cached
+    end
+    local id = "ui_wd_" .. string.gsub(string.gsub(string.gsub(text, "[^%w]+", "_"), "^_+", ""), "_+$", "")
+    local translated = game.translate_string(id)
+    if not translated or translated == "" or translated == id then
+        translated = text
+    end
+    cache[text] = translated
+    return translated
+end
+
+function unit(key, default)
+    if not is_rus() then
+        return default
+    end
+    local id = "ui_wd_" .. key
+    local translated = game.translate_string(id)
+    if not translated or translated == "" or translated == id then
+        return default
+    end
+    return translated
+end

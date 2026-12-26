@@ -1,0 +1,53 @@
+-- Resolve a redirected file using its native handle, including MO2 overwrite.
+local native
+local function api()
+    if native then return native end
+    local ok,ffi=pcall(require,"ffi")
+    assert(ok and ffi.os=="Windows","acp_storage_unavailable")
+    if not pcall(ffi.typeof,"acp_path_dword_v1") then ffi.cdef[[
+        typedef unsigned long acp_path_dword_v1;
+        void* __stdcall CreateFileA(const char*, unsigned long, unsigned long, void*, unsigned long, unsigned long, void*);
+        unsigned long __stdcall GetFinalPathNameByHandleA(void*, char*, unsigned long, unsigned long);
+        int __stdcall CloseHandle(void*);
+        void* __stdcall ShellExecuteA(void*, const char*, const char*, const char*, const char*, int);
+    ]] end
+    native={ffi=ffi,win=ffi.load("kernel32"),invalid=ffi.cast("void*",-1)}
+    return native
+end
+
+local function valid(path)
+    assert(type(path)=="string" and #path>0 and #path<32768 and not path:find('[%c"<>|?*]'),"acp_storage_invalid")
+    return path:gsub("/","\\")
+end
+
+function physical(path)
+    path=valid(path)
+    local n=api()
+    local handle=n.win.CreateFileA(path,0,7,nil,3,0x02000000,nil)
+    assert(handle~=n.invalid,"acp_storage_unavailable")
+    handle=n.ffi.gc(handle,function(value) n.win.CloseHandle(value) end)
+    local ok,result=pcall(function()
+        local buffer=n.ffi.new("char[32768]")
+        local size=n.win.GetFinalPathNameByHandleA(handle,buffer,32768,0)
+        assert(size>0 and size<32768,"acp_storage_unavailable")
+        local value=n.ffi.string(buffer,size)
+        if value:sub(1,8)=="\\\\?\\UNC\\" then value="\\\\"..value:sub(9)
+        elseif value:sub(1,4)=="\\\\?\\" then value=value:sub(5) end
+        return value
+    end)
+    n.ffi.gc(handle,nil)
+    local closed=n.win.CloseHandle(handle)
+    assert(ok,result)
+    assert(closed~=0,"acp_storage_unavailable")
+    return result
+end
+
+function open_folder(path)
+    path=valid(path)
+    assert(path:match("^%a:\\") or path:sub(1,2)=="\\\\","acp_storage_invalid")
+    local n=api()
+    local shell=n.ffi.load("shell32")
+    local result=shell.ShellExecuteA(nil,"open",path,nil,nil,1)
+    assert(tonumber(n.ffi.cast("intptr_t",result))>32,"acp_open_folder_failed")
+    return true
+end

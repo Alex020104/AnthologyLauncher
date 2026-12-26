@@ -1,0 +1,110 @@
+-- A loading stage driven by UI frames, so the world can stay paused during import.
+local window,step,paused,input_locked,frozen,on_failure
+local native_ready=false
+local PREF="acp_loading"
+function prepare()
+    local config=axr_main and axr_main.config
+    if not config or type(get_console)~="function" then return end
+    local console=get_console()
+    local saved=config:r_value(PREF,"keypress",3)
+    if saved~="on" and saved~="off" then
+        saved=console:get_bool("keypress_on_start") and "on" or "off"
+        config:w_value(PREF,"keypress",saved); config:save()
+    end
+    console:execute("keypress_on_start off")
+end
+function restore_prompt()
+    local config=axr_main and axr_main.config
+    if not config or type(get_console)~="function" then return end
+    local saved=config:r_value(PREF,"keypress",3)
+    if saved=="on" or saved=="off" then
+        get_console():execute("keypress_on_start "..saved)
+        config:remove_line(PREF,"keypress"); config:save()
+    end
+end
+function ready()
+    -- Precache can reach zero while the engine still owns its loading cover.
+    return native_ready or type(rawget(_G,"OnLoadingScreenKeyPrompt"))~="function"
+end
+class "ProfileLoading" (CUIScriptWnd)
+function ProfileLoading:__init() super()
+    self:SetWndRect(Frect():set(0,0,1024,768))
+    self:AllowWorkInPause(true)
+    local xml=CScriptXmlInit()
+    xml:ParseFile("acp_loading.xml")
+    xml:InitStatic("background",self)
+    xml:InitTextWnd("title",self)
+    xml:InitTextWnd("help",self)
+    self.progress=xml:InitTextWnd("progress",self)
+end
+function ProfileLoading:Update()
+    CUIScriptWnd.Update(self)
+    if self~=window or not step then return end
+    -- Some dialog holders update the input receiver and render list separately.
+    local frame=device().frame
+    if frame and self.last_frame==frame then return end
+    self.last_frame=frame
+    local run=acp_profile.current_state().import
+    if run then
+        local total=#run.jobs+#(run.created_items or {})
+        local done=math.min(total,run.cursor-1+(run.online_cursor or 1)-1)
+        local percent=math.max(self.percent or 0,math.min(99,math.floor(100*done/math.max(1,total))))
+        if percent~=self.percent then self.progress:SetText(tostring(percent).."%"); self.percent=percent end
+    end
+    local ok,done=pcall(step)
+    if not ok then
+        acp_world.log("loading worker: "..tostring(done))
+        if on_failure then acp_world.try("loading failure report",on_failure,done) end
+        close()
+        return
+    end
+    if done then close() end
+end
+function start(worker,failure)
+    if window then step,on_failure=worker,failure; return true end
+    local dialog=ProfileLoading()
+    window,step,on_failure=dialog,worker,failure
+    level.disable_input(); input_locked=true
+    level.add_dialog_to_render(dialog)
+    dialog:Show(true)
+    return true
+end
+function freeze()
+    if window and not frozen then
+        if paused==nil then paused=device():is_paused() end
+        if type(device().pause_ex)=="function" then device():pause_ex(true) else device():pause(true) end
+        frozen=true
+    end
+end
+function pump_world()
+    -- Native net_Update is paused too. Drain spawn/release events behind the UI.
+    if window and frozen then
+        if type(device().pause_ex)=="function" then device():pause_ex(false) else device():pause(false) end
+        frozen=false
+    end
+end
+function close(transition)
+    step,on_failure,frozen=nil,nil,nil
+    if paused~=nil then
+        if type(device().pause_ex)=="function" then device():pause_ex(paused) else device():pause(paused) end
+        paused=nil
+    end
+    if input_locked then level.enable_input(); input_locked=nil end
+    if window then
+        local dialog=window; window=nil
+        level.remove_dialog_to_render(dialog)
+        dialog:Show(false)
+    end
+    if not transition then restore_prompt() end
+end
+function on_game_start()
+    RegisterScriptCallback("on_loading_screen_key_prompt",function() native_ready=true end)
+    RegisterScriptCallback("on_loading_screen_dismissed",function() native_ready=true end)
+    RegisterScriptCallback("actor_on_net_destroy",function()
+        native_ready=false
+        acp_world.try("close loading stage",close,true)
+    end)
+    RegisterScriptCallback("main_menu_on_init",function()
+        if not acp_profile.busy() then acp_world.try("restore loading preference",restore_prompt) end
+    end)
+end

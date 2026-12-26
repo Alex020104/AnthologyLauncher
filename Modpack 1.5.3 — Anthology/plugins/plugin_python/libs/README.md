@@ -1,23 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # libs
 
-**2.2.8** · Файлов с подпапками — 58 · 24.72 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [PyQt6](./PyQt6/) | 47 | 17.22 МБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [mobase.cp311-win&#95;amd64.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/mobase.cp311-win_amd64.pyd) | 1.39 МБ | `20e23254b2ab` |
-| [pyexpat.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/pyexpat.pyd) | 192.5 КБ | `4f3074187b00` |
-| [pythoncore.zip](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/pythoncore.zip) | 4.27 МБ | `cbd671ad96c3` |
-| [select.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/select.pyd) | 18.9 КБ | `638f56d59567` |
-| [unicodedata.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/unicodedata.pyd) | 1.13 МБ | `e3bfc09998cf` |
-| [&#95;bz2.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_bz2.pyd) | 79.4 КБ | `746faa3394a2` |
-| [&#95;ctypes.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_ctypes.pyd) | 121.3 КБ | `82983181024d` |
-| [&#95;overlapped.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_overlapped.pyd) | 43.0 КБ | `10f2edc49a02` |
-| [&#95;queue.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_queue.pyd) | 20.0 КБ | `d99503e29a8b` |
-| [&#95;socket.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_socket.pyd) | 69.1 КБ | `631656431c18` |
-| [&#95;ssl.pyd](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/plugins/plugin_python/libs/_ssl.pyd) | 171.5 КБ | `53328dccf7dd` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>mobase.cp311-win_amd64.pyd</code> | 1394176 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>20e23254b2abb77ca032539c7f283dbff1e462c530efb37a387c33a28c37ccf0</code> |
+| <code>pythoncore.zip</code> | 4269834 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>cbd671ad96c3f8e7016977ba8588f96b36dc27355ae02389865b1ed3f3087da5</code> |
+| <code>unicodedata.pyd</code> | 1126912 | <code>mo2-mods-080-d15d3d54a9feb1a4.zip</code> | <code>e3bfc09998cfa3b8ddbc8e3eb3492375fbaec1f109c9183e6eec983173a496ab</code> |

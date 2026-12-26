@@ -1,13 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# liz_outfit_animations
 
-# liz&#95;outfit&#95;animations
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 5 · 2.88 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [backpack&#95;straps.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20SYS%20radioactive_air_toxic_air_rework/gamedata/textures/liz_outfit_animations/backpack_straps.dds) | 1.40 МБ | `4ce5560bd863` |
-| [backpack&#95;straps.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20SYS%20radioactive_air_toxic_air_rework/gamedata/textures/liz_outfit_animations/backpack_straps.thm) | 149 Б | `fd98380bcf5a` |
-| [backpack&#95;straps&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20SYS%20radioactive_air_toxic_air_rework/gamedata/textures/liz_outfit_animations/backpack_straps_bump%23.dds) | 87.5 КБ | `df8c78ab168f` |
-| [backpack&#95;straps&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20SYS%20radioactive_air_toxic_air_rework/gamedata/textures/liz_outfit_animations/backpack_straps_bump.dds) | 1.40 МБ | `201734ca8592` |
-| [backpack&#95;straps&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20SYS%20radioactive_air_toxic_air_rework/gamedata/textures/liz_outfit_animations/backpack_straps_bump.thm) | 107 Б | `0e28d4c8b2ea` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>backpack_straps.dds</code> | 1398256 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>4ce5560bd863c04549a2b29d935ee42c828c1d7e317c3041601620654648d7ef</code> |
+| <code>backpack_straps_bump.dds</code> | 1398256 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>201734ca8592a44ddce6be4450c50b0b4d60744df1dad70f3e15f26272c1a502</code> |

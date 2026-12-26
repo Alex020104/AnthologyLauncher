@@ -1,0 +1,123 @@
+-- Anthology PiP v128, integrated directly into the R.A.K PiP 1.1 module.
+-- This bridge uses unique callbacks and never overrides Beef NVG or Heat Vision.
+
+local console = nil
+local ini_sys = nil
+local next_probe = 0
+local last_nvg = nil
+local last_thermal = nil
+local last_mode
+
+local function set_flag(command, value)
+	console = console or get_console()
+	console:execute(command .. (value and " 1" or " 0"))
+end
+
+local function read_device_state()
+	if not db or not db.actor or not item_device then
+		return false, false
+	end
+
+	local active
+	if item_device.is_nv_active then
+		active = item_device.is_nv_active() and true or false
+	else
+		active = item_device.nv_state and true or false
+	end
+
+	if not active then
+		return false, false
+	end
+
+	local thermal = false
+	local device_item = db.actor:item_in_slot(10)
+    if not device_item then return false,false end
+	if device_item then
+		ini_sys = ini_sys or system_ini()
+		local section = device_item:section()
+		local heat_effect = section and ini_sys:r_string_ex(section, "heat_effect")
+		thermal = heat_effect == "heatvision"
+	end
+
+	return not thermal, thermal
+end
+
+local function sync_device_state(force)
+	local nvg, thermal = read_device_state()
+
+	if force or nvg ~= last_nvg then
+		set_flag("scope_lense_head_nvg_active", nvg)
+		last_nvg = nvg
+	end
+
+	if force or thermal ~= last_thermal then
+		set_flag("scope_lense_head_thermal_active", thermal)
+		last_thermal = thermal
+	end
+
+	return nvg, thermal
+end
+
+function clear_head_flags()
+    last_mode = nil
+    sync_device_state(true)
+end
+local function restore_allowed_pip_device()
+    local nvg, thermal = sync_device_state(true)
+    if nvg and z_beefs_nvgs and z_beefs_nvgs.refresh_head_scope then
+        z_beefs_nvgs.refresh_head_scope()
+    elseif thermal and z_heatvision and z_heatvision.refresh_head_scope then
+        z_heatvision.refresh_head_scope()
+    end
+    return true
+end
+
+local function actor_on_first_update()
+	sync_device_state(true)
+end
+
+local function actor_on_update()
+	local now = time_global()
+	console = console or get_console()
+	local pip_ads = console:get_integer("scope_lense_ads_is_pip") > 0
+	if not pip_ads and now < next_probe then
+		return
+	end
+
+	next_probe = now + 100
+    local nvg, thermal = sync_device_state(false)
+    local mode = (pip_ads and 4 or 0) + console:get_integer("scope_lense_allow_nvg") + 2*console:get_integer("scope_lense_allow_thermal")
+    if mode ~= last_mode and (nvg or thermal) then restore_allowed_pip_device() end
+    last_mode = mode
+end
+
+local function actor_on_weapon_zoom_in()
+	sync_device_state(true)
+	restore_allowed_pip_device()
+
+	-- Run once more after the other ADS callbacks. This keeps the module
+	-- compatible regardless of the registration order used by the device addon.
+	CreateTimeEvent("anthology_pip_device", "restore_ads", 0.01, restore_allowed_pip_device)
+end
+
+local function actor_on_weapon_zoom_out()
+	RemoveTimeEvent("anthology_pip_device", "restore_ads")
+	sync_device_state(true)
+end
+
+function on_game_start()
+	console = get_console()
+	set_flag("scope_lense_head_nvg_active", false)
+	set_flag("scope_lense_head_thermal_active", false)
+	set_flag("scope_lense_ads_is_pip", false)
+	last_nvg = false
+	last_thermal = false
+	last_mode = nil
+	next_probe = 0
+
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+    RegisterScriptCallback("on_option_change", restore_allowed_pip_device)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("actor_on_weapon_zoom_in", actor_on_weapon_zoom_in)
+	RegisterScriptCallback("actor_on_weapon_zoom_out", actor_on_weapon_zoom_out)
+end

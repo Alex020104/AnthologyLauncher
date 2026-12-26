@@ -1,0 +1,15 @@
+-- Extend only the explicit refusal. The original dialogue/actions stay intact.
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(filename, xml)
+        if filename:lower():gsub("/", "\\") ~= [[gameplay\ah_dialogs.xml]] then return end
+        local phrase = xml:query("dialog[id=skabinsky_1_quest_end] > phrase_list > phrase[id=6]")
+        if type(phrase) ~= "table" or #phrase ~= 1 then
+            printf("STORYLINES Anthology: finale refusal phrase not found")
+            return
+        end
+        local existing = xml:query("dialog[id=skabinsky_1_quest_end] > phrase_list > phrase[id=6] > give_info")
+        if type(existing) == "table" and #existing == 0 then
+            xml:insertFromXMLString("<give_info>storylines_ah_refused_artifact</give_info>", phrase[1], #phrase[1].kids)
+        end
+    end)
+end

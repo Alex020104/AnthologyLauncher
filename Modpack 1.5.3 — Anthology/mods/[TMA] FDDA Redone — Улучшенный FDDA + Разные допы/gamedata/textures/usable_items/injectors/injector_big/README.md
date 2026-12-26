@@ -1,17 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# injector_big
 
-# injector&#95;big
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 9 · 4.89 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [injector&#95;big&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [injector&#95;big&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_bump.dds) | 1.40 МБ | `a4b4c0b3d175` |
-| [injector&#95;big&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_bump.thm) | 139 Б | `3a2300c4e122` |
-| [injector&#95;big&#95;diffuse -army.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse%20-army.dds) | 1.40 МБ | `d98ade1ee1e3` |
-| [injector&#95;big&#95;diffuse -army.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse%20-army.thm) | 139 Б | `9b11c0a81e27` |
-| [injector&#95;big&#95;diffuse-scientic.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse-scientic.dds) | 1.40 МБ | `04b857b11a2e` |
-| [injector&#95;big&#95;diffuse-scientic.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse-scientic.thm) | 139 Б | `9b11c0a81e27` |
-| [injector&#95;big&#95;diffuse.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse.dds) | 699.2 КБ | `fc6052cc373e` |
-| [injector&#95;big&#95;diffuse.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/injectors/injector_big/injector_big_diffuse.thm) | 139 Б | `cc99b7007e2e` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>injector_big_bump.dds</code> | 1398256 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>a4b4c0b3d17540f88ef6cfe98f14599b86977c8c0340c651f36bce3fae618c27</code> |
+| <code>injector_big_diffuse -army.dds</code> | 1398256 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>d98ade1ee1e3f00cd5457e28126af1d14c5af7afe4addca389df068d2266a213</code> |
+| <code>injector_big_diffuse-scientic.dds</code> | 1398256 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>04b857b11a2e1ce4111c35bde2b23a9755de90565efda4805a159b4df89892cf</code> |

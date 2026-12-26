@@ -1,0 +1,66 @@
+--[[
+  GENESIS Cold System Overhaul v1.47 - Mate in the Zone compatibility
+
+  A mate is brewed (kitchen tool + fuel + yerba + purified water), never
+  bought. Freshly brewed, it is very hot and gets Cold System's red "Very
+  Hot" overlay, like cooked food. It then cools down about 3x faster than
+  food, and its warmth falls with it:
+      very hot (red)     ~5.5 min   full warmth per sip
+      hot (orange)       ~11 min    66 %
+      warm (yellow)      ~18 min    33 %
+      cold               after      no warmth, only the fever cure
+  Each of the 3 sips works over the mate's Effect Duration (100 s). The
+  values are in cold_system_balance.MATE; Cold System applies them like its
+  own hot drinks, so the same item doesn't stack with itself.
+
+  Detection: a drink_mate that is created and lands in your inventory within
+  a few seconds (brewed) is made hot. Mates found in stashes or on bodies
+  are cold. Brewing through Cold System's cooking window works too.
+
+  xrRazom co-op: per player; the warmth is kept in Cold System's item table,
+  which the overhaul syncs.
+
+  Author: GENESIS
+]]
+
+MATE_SECTIONS = { drink_mate = true }
+FRESH_WINDOW = 10000   -- ms between the item being created and reaching you
+
+-- v1.46 name, kept for other scripts: per-sip values at the hottest
+WARM_DRINKS = (cold_system_balance and cold_system_balance.MATE) or {}
+
+local fresh = {}
+local ready = false
+
+local function on_register(se_obj)
+	if not ready or not se_obj then return end
+	local ok, sec = pcall(function() return se_obj:section_name() end)
+	if ok and sec and MATE_SECTIONS[sec] then fresh[se_obj.id] = time_global() end
+end
+
+local function on_take(item)
+	if not (ready and item) then return end
+	local id = item:id()
+	local t = fresh[id]
+	if not t then return end
+	fresh[id] = nil
+	if time_global() - t > FRESH_WINDOW then return end
+	if cold_system and cold_system.set_meal_hot then cold_system.set_meal_hot(id) end
+end
+
+local function on_first_update()
+	-- items loaded with the save also register: only count new ones
+	CreateTimeEvent("cs_mate", "ready", 3, function() ready = true fresh = {} return true end)
+end
+
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	if not cold_system then return end
+	if cold_system_balance then cold_system_balance.reset_cache() end
+	RegisterScriptCallback("server_entity_on_register", on_register)
+	RegisterScriptCallback("actor_on_item_take", on_take)
+	RegisterScriptCallback("actor_on_first_update", on_first_update)
+end

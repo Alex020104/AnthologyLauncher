@@ -1,0 +1,4 @@
+#ifndef ATMOS_CLARITY
+#define ATMOS_CLARITY 1
+#define ATMOS_CLARITY_SKY 0
+#endif

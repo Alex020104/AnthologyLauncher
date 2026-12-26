@@ -1,0 +1,113 @@
+#include "dlss_contract.h"
+uniform float4 ssfx_issvp;
+Texture2D s_pip_main_reflection;
+Texture2D s_pip_main_effect_position;
+float4x4 pip_effect_to_main;
+float4 pip_effect_source;
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: SSR
+ * @ Modified time: 2026-10-16 23:10:12
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_reflections.h"
+
+float4x4 m_current;  // Current projection matrix
+float4x4 m_previous; // Previous projection matrix
+float4 cam_pos;
+
+Texture2D ssr_image;
+Texture2D s_prev_pos;
+Texture2D s_gloss_data;
+Texture2D s_motion_vectors;
+
+float4 main(p_screen I) : SV_Target
+{
+    // Scale TexCoor
+    float2 tc    = I.tc0 * ssr_setup.x;
+    float2 Pos2D = I.hpos.xy * ssr_setup.x;
+
+#ifndef USE_MSAA
+    float4 Pos = s_position.SampleLevel(smp_nofilter, tc, 0);
+#else
+    float4 Pos = s_position.Load(int3(Pos2D, 0), 0);
+#endif
+
+    if (Pos.z <= SKY_EPS)
+        return 0;
+
+    float4 GlossData = s_gloss_data.SampleLevel(smp_nofilter, tc, 0);
+    float  mtl       = gbuf_unpack_mtl(Pos.w);
+    bool   m_terrain_px = abs(mtl - MAT_TERRAIN_SENTINEL) <= MAT_TERRAIN_SENTINEL_E;
+    float  px_weight    = m_terrain_px ? GlossData.a : ssr_unpack_weight(GlossData);
+    if (px_weight <= 0.0f)
+        return 0;
+
+    // [ xy = MV | z = HUD Mask ]
+    float3 Motion_Vectors = s_motion_vectors.SampleLevel(smp_nofilter, tc, 0).xyz;
+    float  HUD_mask       = (abs(abs(Motion_Vectors.z) - 1.0f) <= 0.05f) ? 0.0f : 1.0f;
+
+    float3 P    = float3(Pos.z * (Pos2D * pos_decompression_params.zw - pos_decompression_params.xy), Pos.z);
+    float3 N    = normalize(gbuf_unpack_normal(Pos.xy));
+    float  hemi = gbuf_unpack_hemi(Pos.w);
+    g_atmos_gbuf_n = Pos.xy;
+
+    float4 ssr_result = 0;
+    float2 noise      = 0;
+    float  HitDepth   = 0;
+
+    // The wide view contains reflection hits outside the scope frustum.
+    // Reuse only the same terrain surface; disocclusions retain native tracing.
+    if (ssfx_issvp.x > 0.5f && pip_effect_source.x > 0.5f && m_terrain_px)
+    {
+        float4 projected = mul(pip_effect_to_main, float4(P, 1.0f));
+        float2 uv = projected.xy / max(projected.w, 0.00001f) * float2(0.5f, -0.5f) + 0.5f;
+        if (projected.w > 0.01f && all(uv > 0.001f) && all(uv < 0.999f))
+        {
+            float4 previous = s_pip_main_effect_position.SampleLevel(smp_nofilter, uv, 0);
+            float previous_mtl = gbuf_unpack_mtl(previous.w);
+            if (abs(previous_mtl - MAT_TERRAIN_SENTINEL) <= MAT_TERRAIN_SENTINEL_E &&
+                abs(previous.z - projected.w) <= max(0.05f, projected.w * 0.01f))
+                return float4(s_pip_main_reflection.SampleLevel(smp_linear, uv / pip_effect_source.y, 0).rgb, 1.0f);
+        }
+    }
+
+    SSFX_ScreenSpaceReflections(tc, float4(P, mtl), N, GlossData, hemi, ssr_result, HUD_mask, noise, HitDepth, 0);
+
+    if (ssfx_issvp.x > 0.5f) return ssr_result;
+    bool m_flora_px = abs(mtl - MAT_FLORA_SENTINEL) <= MAT_FLORA_SENTINEL_E;
+    [branch] if (m_flora_px)
+        return ssr_result;
+
+    float  virtual_z = (HitDepth > SKY_EPS) ? HitDepth : 10000.0f;
+    float3 Hit_Pv    = float3(virtual_z * (Pos2D * pos_decompression_params.zw - pos_decompression_params.xy), virtual_z);
+    float4 P4        = float4(Hit_Pv, 1.0f);
+
+    float4 p_current  = mul(m_current, P4);
+    float4 p_previous = mul(m_previous, P4);
+
+    float3 current  = p_current.xyz / max(p_current.w, 1e-5f);
+    float3 previous = p_previous.xyz / max(p_previous.w, 1e-5f);
+
+    float2 uv_rp = float2(current.x - previous.x, -(current.y - previous.y)) * 0.5f;
+    uv_rp = lerp(Motion_Vectors.xy, uv_rp, HUD_mask) - dlss_history_offset();
+
+    float2 ssr_uv_prev = I.tc0 - (uv_rp / ssr_setup.x);
+    bool   outoffsrc   = any(ssr_uv_prev < 0.0f) || any(ssr_uv_prev > (1.0f / ssr_setup.x));
+    [branch] if (outoffsrc)
+        return ssr_result;
+
+    float4 prev_P = s_prev_pos.SampleLevel(smp_linear, tc - Motion_Vectors.xy, 0);
+    float  docc   = abs(1.0f - P.z / max(prev_P.z, 1e-4f)) * 5.0f;
+    float4 prev   = ssr_image.SampleLevel(smp_linear, ssr_uv_prev, 0);
+
+    float vel_penalty = saturate(length(uv_rp - Motion_Vectors.xy) * 15.0f) * 0.35f;
+    float sky_weight  = HitDepth <= SKY_EPS ? 0.2f : 0.0f;
+    float color_jump  = saturate(length(ssr_result.rgb - prev.rgb) * 2.0f);
+
+    float weight = saturate(0.82f - (docc + sky_weight + vel_penalty + color_jump));
+
+    return lerp(ssr_result, prev, weight);
+}

@@ -1,10 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# pc_screen
 
-# pc&#95;screen
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 2 · 1.05 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [prop&#95;komp.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/pc_screen/prop_komp.dds) | 1.05 МБ | `380eff64764b` |
-| [prop&#95;komp.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/pc_screen/prop_komp.thm) | 139 Б | `1642cfc25d93` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>prop_komp.dds</code> | 1048704 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>380eff64764bef771a733c1d68242fd1c14a668aefd79755b1defc6c0a0601ef</code> |

@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # fft
 
-**2.2.8** · Файлов с подпапками — 1 · 4.19 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [ui&#95;icons&#95;fft.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Camp%20Specialists%20Hire%20%E2%80%94%20%D0%9D%D0%B0%D1%91%D0%BC%20%D1%81%D0%BF%D0%B5%D1%86%D0%B8%D0%B0%D0%BB%D0%B8%D1%81%D1%82%D0%BE%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%B1%D0%B0%D0%B7%D1%8B/gamedata/textures/ui/fft/ui_icons_fft.dds) | 4.19 МБ | `84875133d005` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>ui_icons_fft.dds</code> | 4194432 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>84875133d005892c6ead04492c9c3a0198e31784a4d44c86c1fb5f7227979f94</code> |

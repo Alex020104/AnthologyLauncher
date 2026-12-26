@@ -1,0 +1,311 @@
+-- Per-item moisture; local civilian layer; host-owned nearby NPC, corpse and
+-- loose ground-outfit exposure (v1.46). Offline/unobserved intervals are not
+-- reconstructed from the player's weather. Wetness is shown ONLY as the
+-- outfit's own Damp/Wet/Soaked property; no HUD/Promin readout exists.
+local next_tick,last_tick,next_npc=0,nil,0
+LOOSE_RADIUS=80      -- metres around the host player
+LOOSE_MAX=48         -- loose outfits simulated per 5 s scan
+local last_loose_seen={}
+local session_started=false
+local dirty_at={}
+local last_npc_seen={}
+local function mdata()
+ local m=alife_storage_manager.get_state()
+ m.cs_clothing_wet=m.cs_clothing_wet or {}
+ m.cs_civilian=m.cs_civilian or {wet=0}
+ m.cs_npc_exposure=m.cs_npc_exposure or {}
+ return m
+end
+local function host()
+ return not (XrrIsConnected and XrrIsConnected()) or (XrrIsHost and XrrIsHost())
+end
+local function outfit(obj)
+ if not obj then return false end
+ local ok,v=pcall(IsOutfit,obj)
+ return ok and v and true or false
+end
+local function waterproof(sec)
+ local ok,v=pcall(function() return cold_system_waterproof.is_waterproof(sec) end)
+ return ok and v or false
+end
+-- Waterproof invariant: use the same resolver as the outfit label.
+-- 0.4999 is the highest four-decimal value below the Wet threshold (0.50).
+local function bounded_wetness(sec,w)
+ w=tonumber(w) or 0
+ if w~=w then w=0 end
+ return clamp(w,0,waterproof(sec) and 0.4999 or 1)
+end
+function get(obj)
+ if not obj then return 0 end
+ local r=mdata().cs_clothing_wet[obj:id()]
+ return r and r.sec==obj:section() and bounded_wetness(obj:section(),r.wet) or 0
+end
+local function store(obj,w)
+ local m=mdata()
+ local id=obj:id()
+ local old=m.cs_clothing_wet[id]
+ w=math.floor(bounded_wetness(obj:section(),w)*10000+0.5)/10000
+ if old and old.sec==obj:section() and old.wet==w then return end
+ m.cs_clothing_wet[id]={sec=obj:section(),wet=w}
+ -- NPC/world clothing isn't covered by inventory-only rider polling.
+ if host() and XrrWorld and ((XrrIsHosted and XrrIsHosted()) or (XrrIsConnected and XrrIsConnected())) then
+  local now=time_global()
+  if not dirty_at[id] or now-dirty_at[id]>=1000 then
+   dirty_at[id]=now
+   pcall(function() XrrWorld():MarkSeObjectDirty(id) end)
+  end
+ end
+end
+local function current_outfit()
+ return db.actor and db.actor:item_in_slot(7)
+end
+function current()
+ local o=current_outfit()
+ return o and get(o) or clamp(mdata().cs_civilian.wet or 0,0,1)
+end
+function wade(amount)
+ local o=current_outfit()
+ if o then store(o,get(o)+amount)
+ else local c=mdata().cs_civilian;c.wet=clamp((c.wet or 0)+amount,0,1) end
+end
+function label(w)
+ if w>=0.75 then return "cs_clothing_soaked","%c[255,55,125,255]" end
+ if w>=0.50 then return "cs_clothing_wet","%c[255,110,180,255]" end
+ if w>=0.25 then return "cs_clothing_damp","%c[255,175,220,255]" end
+end
+function drying_multiplier(heat)
+ heat=tonumber(heat) or 0
+ if heat~=heat then heat=0 end
+ return 1/(4-2*math.max(0,math.min(1,heat/3)))
+end
+-- v1.65: clothes get wet faster, light rain too, and waterproof suits turn Damp
+-- in the rain (they never go past Damp from rain).
+--   Heavy rain: Damp ~30 s, Wet ~60 s, Soaked ~90 s (v1.64: 60 / 120 / 180 s).
+--   Light rain (30 %): Damp ~52 s, Wet ~103 s, Soaked ~155 s
+--   (v1.64: Damp ~200 s and never Wet).
+WET_RATE_S = 120          -- seconds of full rain to go from dry to fully soaked
+WET_CAP_BASE = 0.5        -- any rain can make clothes Wet; heavier rain Soaked
+SEALED_RAIN_CAP = 0.30    -- waterproof suits: Damp (0.25) and no further from rain
+function evolve(w,rain,heat,dt,sealed)
+ rain=clamp(rain or 0,0,1)
+ if rain>0 then
+  local cap=sealed and SEALED_RAIN_CAP or math.min(1,WET_CAP_BASE+rain)
+  if w<cap then w=math.min(cap,w+dt/WET_RATE_S*(0.4+0.6*rain)) end
+ end
+ -- Rain cannot simultaneously erase its own soaking; fire may overcome it.
+ local dry=(rain<=0) and dt/300 or 0
+ if heat>0 then dry=dt/300*(1+heat*3) end
+ return clamp(w-dry*drying_multiplier(heat),0,sealed and 0.4999 or 1)
+end
+-- Five vertical roof tests at the subject's own location.
+-- Returns true (open sky), false (roofed) or nil (probe failed).
+function sky_open(pos)
+ local open,valid=0,0
+ for _,v in ipairs({{0,0},{0.4,0},{-0.4,0},{0,0.4},{0,-0.4}}) do
+  local ok,covered=pcall(function()
+   local p=ray_pick()
+   p:set_position(vector():set(pos.x+v[1],pos.y+0.35,pos.z+v[2]))
+   p:set_direction(vector():set(0,1,0));p:set_flags(2);p:set_range(200);p:query()
+   return p:get_distance()>0
+  end)
+  if ok then valid=valid+1;if not covered then open=open+1 end end
+ end
+ if valid<5 then return nil end
+ return open>=3
+end
+-- Rain reaching this position. Fail closed: a failed probe gives no rain.
+function local_rain(pos,open)
+ local rain=weather.get_value_numric("rain_density") or 0
+ if rain<=0 then return 0 end
+ if open==nil then open=sky_open(pos) end
+ return open==true and rain or 0
+end
+local function emission_at(pos,open)
+ local ok,v=pcall(function() return cold_system_emission.heat_at(pos,open) end)
+ return (ok and type(v)=="number") and v or 0
+end
+-- Fires/anomalies plus regular-emission heat (psi-storms add none).
+local function heat_at(pos,open)
+ local ok,c,f,e=pcall(cold_system_heat.at,pos)
+ local h=ok and ((c or 0)+(f or 0)+(e or 0)) or 0
+ return h+emission_at(pos,open)
+end
+local function actor_heat_total()
+ local ok,c,f,e=pcall(cold_system_heat.at,db.actor:position())
+ local h=ok and ((c or 0)+(f or 0)+(e or 0)) or 0
+ local oke,eh=pcall(function() return cold_system_emission.actor_heat() end)
+ return h+((oke and type(eh)=="number") and eh or 0)
+end
+local function scan_npc(o,now)
+ if not o or o:id()==db.actor:id() or not IsStalker(o) or (IsActor and IsActor(o)) then return end
+ local m=mdata();local id=o:id();local sec=o:section()
+ local rec=m.cs_npc_exposure[id]
+ if not rec or rec.sec~=sec then rec={wet=0,sec=sec};m.cs_npc_exposure[id]=rec end
+ local prior=last_npc_seen[id];last_npc_seen[id]=now
+ local elapsed=prior and (now-prior)/1000 or 0
+ local dt=(elapsed>=0 and elapsed<=6) and elapsed or 0
+ local pos=o:position();local open=sky_open(pos)
+ local rain=local_rain(pos,open);local heat=heat_at(pos,open)
+ -- Exposure ledger also supports outfits generated later as corpse loot.
+ rec.wet=evolve(rec.wet or 0,rain,heat,dt,false)
+ local worn
+ pcall(function() worn=o:item_in_slot(7) end)
+ o:iterate_inventory(function(_,item)
+  if outfit(item) then
+   -- NPC inventory outfits without a usable slot are treated as its exposed clothing.
+   local exposed=not worn or item:id()==worn:id()
+   local w=get(item)
+   store(item,evolve(w,exposed and rain or 0,heat,dt,waterproof(item:section())))
+  end
+ end,o)
+end
+-- v1.46: an outfit lying loose in the world (no owner, not in any container)
+-- gains rain at its own position and dries beside lit fires/heat, without
+-- being equipped. Host-only; changes are explicitly dirtied for co-op.
+local function is_loose(o)
+ if not outfit(o) then return false end
+ local ok,p=pcall(function() return o:parent() end)
+ if not ok or p then return false end
+ local okp,pid=pcall(function() return o:parent_id() end)
+ if okp and type(pid)=="number" and pid~=65535 and pid~=-1 then return false end
+ return true
+end
+function scan_loose(o,now)
+ if not is_loose(o) then return false end
+ local id=o:id()
+ local prior=last_loose_seen[id];last_loose_seen[id]=now
+ local elapsed=prior and (now-prior)/1000 or 0
+ local dt=(elapsed>=0 and elapsed<=6) and elapsed or 0
+ if dt<=0 then return true end
+ local pos=o:position();local open=sky_open(pos)
+ local rain=local_rain(pos,open);local heat=heat_at(pos,open)
+ store(o,evolve(get(o),rain,heat,dt,waterproof(o:section())))
+ return true
+end
+local function host_scan(now)
+ local loose=0
+ level.iterate_nearest(db.actor:position(),LOOSE_RADIUS,function(o)
+  if not o then return end
+  local ok,err=pcall(function()
+   if IsStalker(o) then scan_npc(o,now)
+   elseif loose<LOOSE_MAX and scan_loose(o,now) then loose=loose+1 end
+  end)
+  if not ok and not _G.cs_npc_wet_warned then
+   _G.cs_npc_wet_warned=true;printf("![GENESIS Cold] world moisture: %s",tostring(err))
+  end
+ end)
+end
+function actor_on_update()
+ if not db.actor then return end
+ local now=time_global()
+ if now<next_tick then return end
+ next_tick=now+1000
+ local dt=last_tick and math.min(math.max((now-last_tick)/1000,0),2) or 0
+ last_tick=now
+ local o=current_outfit();local m=mdata()
+ local rain=(cold_system_utils.calc_rain_raw or cold_system_utils.calc_rain)()
+ local heat=actor_heat_total()
+ if o then store(o,evolve(get(o),rain,heat,dt,waterproof(o:section()))) end
+ -- Civilian clothes remain a distinct layer when another outfit is equipped.
+ m.cs_civilian.wet=evolve(m.cs_civilian.wet or 0,o and 0 or rain,heat,dt,false)
+ -- Rucksack clothing is sheltered; slower ambient drying, heat still helps.
+ db.actor:iterate_inventory(function(_,item)
+  if outfit(item) and (not o or item:id()~=o:id()) then
+   store(item,math.max(0,get(item)-dt/600*(1+heat*3)*drying_multiplier(heat)))
+  end
+ end,db.actor)
+ cold_system.wetness=current()
+ if host() and now>=next_npc and level.iterate_nearest then
+  next_npc=now+5000
+  host_scan(now)
+ end
+end
+function server_entity_on_register(se)
+ if not (host() and se) then return end
+ local sec
+ pcall(function() sec=se:section_name() end)
+ if not sec or not IsItem("outfit",sec) then return end
+ local m=mdata()
+ local existing=m.cs_clothing_wet[se.id]
+ if existing and existing.sec==sec then return end
+ local rec=m.cs_npc_exposure[se.parent_id]
+ if not rec then return end
+ m.cs_clothing_wet[se.id]={sec=sec,wet=waterproof(sec) and 0 or rec.wet or 0}
+ -- The first full item blob carries this declared rider on creation/transfer.
+end
+function server_entity_on_unregister(se)
+ if not se or not host() then return end
+ local m=mdata();m.cs_clothing_wet[se.id]=nil;m.cs_npc_exposure[se.id]=nil
+ dirty_at[se.id]=nil;last_npc_seen[se.id]=nil;last_loose_seen[se.id]=nil
+end
+local function lifecycle(m)
+ m.cs_clothing_wet=m.cs_clothing_wet or {}
+ m.cs_civilian=m.cs_civilian or {wet=0}
+ m.cs_npc_exposure=m.cs_npc_exposure or {}
+ last_tick=nil;next_tick=0;next_npc=0;last_npc_seen={};last_loose_seen={};dirty_at={}
+end
+function on_game_start()
+ if session_started then return end
+ session_started=true
+ local peer=rawget(_G,"xrr_peer_mdata")
+ if not peer then pcall(function() peer=xrr_peer_mdata end) end
+ if peer then peer.register("cs_civilian") end
+ local item=rawget(_G,"xrr_item_mdata")
+ if not item then pcall(function() item=xrr_item_mdata end) end
+ if item then item.declare("cs_clothing_wet") end
+ RegisterScriptCallback("load_state",lifecycle)
+ RegisterScriptCallback("actor_on_update",actor_on_update)
+ RegisterScriptCallback("server_entity_on_register",server_entity_on_register)
+ RegisterScriptCallback("server_entity_on_unregister",server_entity_on_unregister)
+end
+
+local TAG="%c[254,170,171,172]"
+local NL="\\n"
+local function decorate(txt,obj)
+ if type(txt)~="string" or type(obj)=="string" or not outfit(obj) then return txt end
+ local lines={}
+ for l in (txt..NL):gmatch("(.-)"..NL) do
+  if not l:find(TAG,1,true) then lines[#lines+1]=l end
+ end
+ local key,color=label(get(obj))
+ if not key then return table.concat(lines,NL) end
+ -- v1.66: the wetness state goes right after the item's tags (or after
+ -- "Headgear:"), on its own line; v1.65 put it after the PROPERTIES heading,
+ -- where GAMMA's details view drew it on the same row as "Faction:".
+ local at
+ local mark=rawget(cold_system_waterproof or {},"TAG_MARK") or "%c[253,1,2,3]"
+ for i,l in ipairs(lines) do if l:find(mark,1,true) then at=i end end
+ if not at then
+  local helm=game.translate_string("st_itm_desc_outfit_heardgear")
+  for i,l in ipairs(lines) do if helm~="" and l:find(helm,1,true) then at=i;break end end
+ end
+ if not at then
+  local heading=game.translate_string("st_itm_desc_properties")
+  for i,l in ipairs(lines) do
+   if l:find(heading,1,true) or l:lower():find("properties:",1,true) then at=i;break end
+  end
+ end
+ local prop=TAG..color.."  "..string.char(149).." "..game.translate_string(key).."%c[default]"
+ if at then table.insert(lines,at+1,prop)
+ else lines[#lines+1]=NL..heading..":";lines[#lines+1]=prop end
+ return table.concat(lines,NL)
+end
+function install_tooltip()
+ if not (ui_item and ui_item.get_obj_desc) then return end
+ if ui_item.get_obj_desc==_G.cs_wet_description_wrapper then return end
+ local base=ui_item.get_obj_desc
+ local wrapper=function(obj,...)
+  local txt=base(obj,...)
+  local ok,v=pcall(decorate,txt,obj)
+  return ok and v or txt
+ end
+ _G.cs_wet_description_wrapper=wrapper;ui_item.get_obj_desc=wrapper
+end
+local start=on_game_start
+local ui_started=false
+function on_game_start()
+ if ui_started then return end
+ ui_started=true
+ start();install_tooltip()
+ RegisterScriptCallback("actor_on_first_update",install_tooltip)
+end

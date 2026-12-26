@@ -1,0 +1,164 @@
+-- Optional armor-only mitigation; the original mode does not modify hits.
+local enabled = false
+local registered = false
+local visual_sections = {}
+local visual_count = 0
+local warned = {}
+
+local MAX_VISUALS = 1024
+local ARMOR_REFERENCE = 0.60
+local MAX_REDUCTION = 0.20
+local INVALID_BULLET = 4294967295
+local max = math.max
+local min = math.min
+
+local function warn_once(key, message)
+    if warned[key] then return end
+    warned[key] = true
+    if printf then
+        printf("[RAK BLC modes] %s; keeping original damage.", message)
+    end
+end
+
+local function finite(value)
+    local n = tonumber(value)
+    if n and n == n and n > -math.huge and n < math.huge then
+        return n
+    end
+    return nil
+end
+
+function refresh_options()
+    enabled = false
+    if not (ui_mcm and type(ui_mcm.get) == "function") then return end
+
+    local ok, value = pcall(ui_mcm.get, "rak_blc_ballistics/mode")
+    if not ok then
+        warn_once("mcm", "Cannot read the selected mode")
+        return
+    end
+    if tonumber(value) ~= 1 then return end
+    if not (game and type(game.get_visual_userdata) == "function") then
+        warn_once("userdata_api", "The engine lacks game.get_visual_userdata")
+        return
+    end
+    enabled = true
+end
+
+function is_gentle_enabled()
+    return enabled
+end
+
+function damage_multiplier(armor)
+    armor = finite(armor)
+    if not armor or armor <= 0 then return 1 end
+    return 1 - MAX_REDUCTION * min(armor / ARMOR_REFERENCE, 1)
+end
+
+local function item_armor(item, bone_id, helmet)
+    if not item then return 0 end
+    local native
+    if helmet then
+        native = item:cast_Helmet()
+    else
+        native = item:cast_CustomOutfit()
+    end
+    if not native then return 0 end
+    local armor = finite(native:GetBoneArmor(bone_id))
+    local condition = finite(item:condition())
+    if not armor or not condition then return 0 end
+    return max(0, armor) * max(0, min(condition, 1))
+end
+
+local function visual_section(visual)
+    local key = visual:lower():gsub("/", "\\")
+    local cached = visual_sections[key]
+    if cached ~= nil then return cached or nil end
+    if visual_count >= MAX_VISUALS then
+        warn_once("visual_limit", "NPC visual cache limit reached")
+        return nil
+    end
+
+    -- Read the OGF's actual section, not an armor guess based on its filename.
+    visual_count = visual_count + 1
+    visual_sections[key] = false
+    local data = game.get_visual_userdata(visual)
+    if not data then return nil end
+    if not data:section_exist("bone_protection")
+        or not data:line_exist("bone_protection", "bones_protection_sect") then
+        return nil
+    end
+    local section = data:r_string("bone_protection", "bones_protection_sect")
+    if section and ini_sys:section_exist(section) then
+        visual_sections[key] = section
+        return section
+    end
+    return nil
+end
+
+local function npc_model_armor(target, bone_id)
+    local visual = target:get_visual_name()
+    if type(visual) ~= "string" or visual == "" or #visual >= 240 then
+        return 0
+    end
+    local section = visual_section(visual)
+    if not section then return 0 end
+    local bone = target:bone_name(bone_id)
+    if not bone or bone == "" then return 0 end
+    local key = ini_sys:line_exist(section, bone) and bone or "default"
+    if not ini_sys:line_exist(section, key) then return 0 end
+    local fields = str_explode(ini_sys:r_string(section, key), ",")
+    return max(0, finite(fields[2]) or 0)
+end
+
+local function protection(target, bone_id, is_actor)
+    local armor = max(
+        item_armor(target:item_in_slot(7), bone_id, false),
+        item_armor(target:item_in_slot(12), bone_id, true)
+    )
+    if not is_actor then
+        armor = max(armor, npc_model_armor(target, bone_id))
+    end
+    -- Overlapping outfit/helmet protection must not stack the extra bonus.
+    return armor
+end
+
+function on_before_hit_after_calcs(s_hit, target, bone_id)
+    if not enabled or not s_hit or not target then return end
+    if not hit or s_hit.type ~= hit.fire_wound then return end
+
+    local bullet = finite(s_hit.bullet_id)
+    local power = finite(s_hit.power)
+    bone_id = finite(bone_id)
+    if not bullet or bullet < 0 or bullet >= INVALID_BULLET
+        or not power or power <= 0 or not bone_id
+        or bone_id < 0 or bone_id >= 65535 or bone_id % 1 ~= 0 then
+        return
+    end
+
+    local is_actor = db and db.actor and target:id() == db.actor:id()
+    if not is_actor and not (IsStalker and IsStalker(target)) then return end
+    if not target:alive() then return end
+
+    local ok, armor = pcall(protection, target, bone_id, is_actor)
+    if not ok then
+        warn_once("protection", "Cannot read bone protection: " .. tostring(armor))
+        return
+    end
+    local multiplier = damage_multiplier(armor)
+    if multiplier < 1 then
+        s_hit.power = power * multiplier
+    end
+end
+
+function on_game_load()
+    refresh_options()
+end
+
+function on_game_start()
+    if registered then return end
+    RegisterScriptCallback("on_before_hit_after_calcs", on_before_hit_after_calcs)
+    RegisterScriptCallback("actor_on_first_update", refresh_options)
+    RegisterScriptCallback("on_option_change", refresh_options)
+    registered = true
+end

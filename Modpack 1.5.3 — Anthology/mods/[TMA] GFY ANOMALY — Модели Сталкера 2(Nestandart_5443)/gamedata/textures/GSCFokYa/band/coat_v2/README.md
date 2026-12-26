@@ -1,12 +1,8 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# coat_v2
 
-# coat&#95;v2
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 4 · 5.59 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [hood&#95;brn.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/band/coat_v2/hood_brn.dds) | 2.80 МБ | `16cabfe9aba5` |
-| [hood&#95;brn.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/band/coat_v2/hood_brn.thm) | 170 Б | `b6faa02c77df` |
-| [tor&#95;brn.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/band/coat_v2/tor_brn.dds) | 2.80 МБ | `a1f4001239e3` |
-| [tor&#95;brn.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/band/coat_v2/tor_brn.thm) | 169 Б | `9f2190ef696a` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>hood_brn.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>16cabfe9aba52f38f20737eef0603e506082478775577ffbd00aafaecfbc7f72</code> |
+| <code>tor_brn.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>a1f4001239e376b80dbe538485c04cdbc373aa4457537ef0f8e9cff5a6a8be66</code> |

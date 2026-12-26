@@ -1,15 +1,9 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # clock
 
-**2.2.8** · Файлов с подпапками — 7 · 29.36 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [clock.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/clock.dds) | 5.59 МБ | `6a1931b93678` |
-| [clock.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/clock.thm) | 164 Б | `28eff91fd2be` |
-| [clock&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/clock_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [clock&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/clock_bump.dds) | 22.37 МБ | `aaf2cd4c3682` |
-| [clock&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/clock_bump.thm) | 139 Б | `0d645f8b714f` |
-| [ui&#95;clock.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/ui_clock.dds) | 1.40 МБ | `ecf41c2d05b4` |
-| [ui&#95;clock.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20Expansion%20%E2%80%94%20%D0%A0%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BC%D0%B5%D0%B1%D0%B5%D0%BB%D0%B8%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/item/efp/clock/ui_clock.thm) | 139 Б | `5c4bf40308c2` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>clock.dds</code> | 5592560 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>6a1931b93678a1c350c1b00a6d12c594153923c692c76a5fcac931a7321c9c12</code> |
+| <code>clock_bump.dds</code> | 22369748 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>aaf2cd4c36823cd995f6bd265b953cf4a24643b1399ba9aaf2ae41562012287c</code> |
+| <code>ui_clock.dds</code> | 1398256 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>ecf41c2d05b4167fdf5bb2c5ee471ebb65484e2a7f478581cd4449c1b639c2b0</code> |

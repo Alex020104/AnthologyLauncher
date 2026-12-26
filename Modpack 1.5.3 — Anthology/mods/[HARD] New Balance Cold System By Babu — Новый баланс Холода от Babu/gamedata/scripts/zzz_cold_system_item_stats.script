@@ -1,0 +1,763 @@
+--[[
+  GENESIS Cold System Overhaul - GAMMA-style item stats
+
+  Moves Cold System's numbers out of the top of the item tooltip and into
+  GAMMA's own layout:
+    - the "(Cold: -x%)" / "Fever: -x%" header lines are removed
+      (cooked food keeps its "Very Hot" / "Hot" / "Warm" label)
+    - "slight/moderate/significant cold reduction" and "... fever reduction"
+      lines go into the item's existing PROPERTIES list, right under the
+      item type lines (Drink, Alcohol, Food...)
+    - the stats list gets two rows, Cold (snowflake icon) and Fever (virus
+      icon), placed with the positive effects right after Satiety
+    - the same on the character creation (loadout) screen
+
+  Works on the finished tooltip text, so it doesn't matter which other mods
+  add lines to it or in which order they load.
+
+  Values: for real items they are read from the line Cold System writes, so
+  they always match its MCM sliders and hot meals. Without an item (loadout
+  screen) they come from cold_system_balance. Smokes and Drugs, if
+  installed, adds its warming or chilling effect.
+
+  v1.47: effects work over time. The rows show the TOTAL over the item's
+  Effect Duration (GAMMA rounds its stats to whole numbers, so a per-second
+  rate would read 0 or 1); the PROPERTIES lines say how long, e.g.
+  "Significant cold reduction over 90 s", smokes "while lit, 30 s".
+
+  UI only: no gameplay values change. In xrRazom co-op each player sees
+  numbers from their own Cold System state, the same as before.
+
+  Author: GENESIS
+]]
+
+---------------------------------------------------------------------------
+-- Tuning: thresholds for the PROPERTIES wording (same units as the rows)
+---------------------------------------------------------------------------
+COLD_MODERATE      = 7     -- % of max cold removed (totals, v1.47)
+COLD_SIGNIFICANT   = 14
+FEVER_MODERATE     = 5     -- fever points removed
+FEVER_SIGNIFICANT  = 15
+
+local gc     = game.translate_string
+local NL     = "\\n"        -- the engine's line break inside item text
+local BULLET = "\149"       -- GAMMA's bullet character (cp1252)
+local COLOR  = "%%c%[[^%]]*%]"
+
+-- Invisible tags (a colour code at the very start of the line, overridden
+-- by the next one) so our own lines can be found again and the text can be
+-- processed any number of times. At the start, not the end: a colour code
+-- at the end of a line makes the engine glue the next line onto it.
+local TAG_LINE = "%c[254,170,170,170]"
+local TAG_HEAD = "%c[254,170,170,171]"
+
+-- v1.47: every number comes from cold_system_balance (pure data, safe to
+-- load at the main menu), so menu, tooltip and gameplay always agree.
+local function BAL() return cold_system_balance end
+
+local function esc(s)
+	return (s:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
+end
+
+local function visible(s)
+	return ((s:gsub(COLOR, "")):gsub("%s", ""))
+end
+
+local function ends_with(s, tail)
+	return #s >= #tail and s:sub(-#tail) == tail
+end
+
+local function starts_with(s, head)
+	return #s >= #head and s:sub(1, #head) == head
+end
+
+local function is_own(l)
+	return starts_with(l, TAG_LINE) or starts_with(l, TAG_HEAD)
+		or ends_with(l, TAG_LINE) or ends_with(l, TAG_HEAD) -- v1.38 lines
+end
+
+local function split(s)
+	local t, i = {}, 1
+	while true do
+		local a, b = s:find(NL, i, true)
+		if not a then t[#t + 1] = s:sub(i) break end
+		t[#t + 1] = s:sub(i, a - 1)
+		i = b + 1
+	end
+	return t
+end
+
+-- Script modules that are already loaded. Never loads one: referencing a
+-- script name in X-Ray loads it, and Cold System must not start at the menu.
+local function loaded(name)
+	return rawget(_G, name)
+end
+
+local function mcm(key)
+	local m = loaded("cold_system_mcm")
+	if not (m and m.get_config) then
+		if ui_mcm and ui_mcm.get then
+			local ok, v = pcall(ui_mcm.get, "cold_system/" .. key)
+			if ok and type(v) == "number" then return v end
+		end
+		return 1
+	end
+	local ok, v = pcall(m.get_config, key)
+	return (ok and type(v) == "number") and v or 1
+end
+
+---------------------------------------------------------------------------
+-- Values without an item (loadout screen, trader lists by section)
+---------------------------------------------------------------------------
+local function cold_system_lists()
+	local B = BAL()
+	return { alcohol = B.ALCOHOL, medicine = B.MEDICINE, hot = B.hot_drinks() }
+end
+
+local function med_cure_value(sec)
+	return BAL().med_fever_total(sec)
+end
+
+local function consumables_module()
+	local m = loaded("cold_system_consumables")
+	if not m then
+		local ok, exists = pcall(function() return getFS():exist("$game_scripts$", "cold_system_consumables.script") end)
+		if ok and exists then m = cold_system_consumables end
+	end
+	return m
+end
+
+-- Smokes and Drugs effect in % of max cold: > 0 warms, < 0 chills.
+local function timed_cold(sec)
+	local m = consumables_module()
+	if not (m and m.get_cold_effect) then return 0 end
+	local ok, v = pcall(m.get_cold_effect, sec)
+	return (ok and type(v) == "number") and v * 100 * mcm("consumables") or 0
+end
+
+local function section_values(sec)
+	local lists = cold_system_lists()
+	local cold, fever = 0, 0
+	local a = BAL().alcohol_total(sec)
+	if type(a) == "number" then cold = cold + a * 100 * mcm("consumables") end
+	if lists.medicine[sec] then
+		fever = fever + math.ceil(med_cure_value(sec) * mcm("medicine"))
+	end
+	local hot = lists.hot and lists.hot[sec]
+	if hot then
+		-- by section the drink isn't hot: only its fever cure counts
+		fever = fever + math.ceil((hot.fever or 0) * mcm("medicine"))
+	end
+	return cold, fever
+end
+
+-- v1.47: seconds an effect works for; smokes = true when "while lit".
+local function effect_time(sec, what)
+	local B = BAL()
+	if not sec then return nil end
+	local hot = B.hot_drinks()[sec]
+	if what == "fever" then
+		if hot then return B.duration(sec, hot.time or B.HOT_FOOD_TIME) end
+		if B.MEDICINE[sec] then return B.duration(sec, B.MED_TIME) end
+		return nil
+	end
+	if B.ALCOHOL[sec] then return B.duration(sec, B.ALCOHOL_TIME) end
+	if hot then return B.duration(sec, hot.time or B.HOT_FOOD_TIME) end
+	local m = consumables_module()
+	if m and m.get_cold_effect and m.get_effect_time then
+		local ok, v = pcall(m.get_cold_effect, sec)
+		if ok and type(v) == "number" and v ~= 0 then
+			local ok2, t = pcall(m.get_effect_time, sec)
+			if ok2 and t then return t, v > 0 end
+		end
+	end
+	return B.duration(sec, B.HOT_FOOD_TIME) -- hot cooked food
+end
+
+local function with_time(text, sec, what)
+	local t, lit = effect_time(sec, what)
+	if not t then return text end
+	local fmt = gc(lit and "st_cs_while_lit" or "st_cs_over_time")
+	if not fmt:find("%s", 1, true) then return text end
+	return text .. " " .. string.format(fmt, tostring(math.floor(t + 0.5)))
+end
+
+---------------------------------------------------------------------------
+-- Text processing
+---------------------------------------------------------------------------
+local function qualifier(v, moderate, significant)
+	if v >= significant then return gc("st_itm_desc_state_significant") end
+	if v >= moderate then return gc("st_itm_desc_state_moderate") end
+	return gc("st_itm_desc_state_slight")
+end
+
+local function prop_line(text, bad)
+	return TAG_LINE .. utils_xml.get_color(bad and "d_red" or "d_green") .. "  " .. BULLET .. " " .. utils_xml.get_color("ui_gray_2") .. " " .. text
+end
+
+-- Removes Cold System's stat fragments from the lines at the top and returns
+-- the cold % and fever points they held.
+local function strip_stats(lines)
+	local cold_word, fever_word = gc("st_cold_cold"), gc("st_cold_fever")
+	-- v1.47 adds " / 90 s" after the value: "(Cold: -14% / 90 s)"
+	local over = " / %d+ " .. esc(gc("st_cold_sec"))
+	local cold_full = "%(" .. esc(cold_word) .. ": %-([%d%.]+)%%" .. over .. "%)"
+	local fever_full = esc(fever_word) .. ": %-([%d%.]+)%%" .. over
+	local cold_pat  = "%(?" .. esc(cold_word) .. ": %-([%d%.]+)%%%)?"
+	local fever_pat = esc(fever_word) .. ": %-([%d%.]+)%%"
+	local cold, fever
+	local i, seen = 1, 0
+	while lines[i] and seen < 10 do
+		local l = lines[i]
+		local c, f = l:match(cold_pat), l:match(fever_pat)
+		if c or f then
+			if c then cold  = (cold  or 0) + (tonumber(c) or 0) end
+			if f then fever = (fever or 0) + (tonumber(f) or 0) end
+			l = l:gsub(" ?" .. cold_full, ""):gsub(" ?" .. fever_full, "")
+			l = l:gsub(" ?" .. cold_pat, ""):gsub(" ?" .. fever_pat, "")
+			if visible(l) == "" then
+				table.remove(lines, i)
+				-- and the blank line Cold System puts after it
+				if lines[i] and visible(lines[i]) == "" then table.remove(lines, i) end
+			else
+				lines[i] = l -- e.g. the "Very Hot" label of cooked food
+				i = i + 1
+			end
+		else
+			i = i + 1
+		end
+		seen = seen + 1
+	end
+	return cold, fever
+end
+
+local function is_heading(l)
+	local v = visible(l)
+	if v == "" then return false end
+	local own = visible(gc("st_itm_desc_properties") .. ":")
+	return v == own or v:lower():find("properties:", 1, true) ~= nil
+end
+
+-- Item type lines (Drink, Alcohol, Food...) have a cyan/blue bullet.
+local function is_type_line(l)
+	if not l:find(BULLET, 1, true) then return false end
+	local code = l:match("^%s*%%c%[([^%]]*)%]")
+	if not code then return false end
+	local a, r, g, b = code:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+	if a then
+		r, g, b = tonumber(r), tonumber(g), tonumber(b)
+		return g >= 120 and b >= 120 and r < 0.75 * math.min(g, b)
+	end
+	code = code:lower()
+	return code:find("cyan", 1, true) ~= nil or code:find("blue", 1, true) ~= nil
+end
+
+-- Negative effects have a red bullet.
+function is_bad_line(l)
+	if not l:find(BULLET, 1, true) then return false end
+	local code = l:gsub("^" .. esc(TAG_LINE), ""):match("^%s*%%c%[([^%]]*)%]")
+	if not code then return false end
+	local a, r, g, b = code:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+	if a then
+		r, g, b = tonumber(r), tonumber(g), tonumber(b)
+		return r >= 120 and g < 0.6 * r and b < 0.6 * r
+	end
+	code = code:lower()
+	return code:find("red", 1, true) ~= nil
+end
+
+local cache_obj, cache_sec = {}, {}
+local cache_time={}
+
+-- The whole job, on a finished description. Safe to run more than once.
+local function process(text, obj, sec)
+	if type(text) ~= "string" or text == "" then return text end
+	local lines = split(text)
+
+	-- our own lines from an earlier pass, and leftovers from older versions
+	local kept, had_tags = {}, false
+	for _, l in ipairs(lines) do
+		local v = visible(l):lower()
+		if is_own(l) then
+			had_tags = true
+		elseif not (v:find("coldreduction", 1, true) or v:find("feverreduction", 1, true)) then
+			kept[#kept + 1] = l
+		end
+	end
+	lines = kept
+
+	local cold, fever = strip_stats(lines)
+	local key_tbl, key = (obj and cache_obj or cache_sec), (obj and obj:id() or sec)
+	if had_tags and not (cold or fever) and key and key_tbl[key] then
+		-- An inner pass already did the work (another mod wraps between us).
+		cold, fever = key_tbl[key].cold, key_tbl[key].fever
+	else
+		if obj then
+			local sc,sf=0,0
+			if sec then sc,sf=section_values(sec) end
+			cold=(cold~=nil and cold or sc)+timed_cold(sec)
+			fever=fever~=nil and fever or sf
+		elseif sec then
+			local c, f = section_values(sec)
+			cold  = (cold or 0) + c + timed_cold(sec)
+			fever = (fever or 0) + f
+		end
+		cold  = cold  and math.abs(cold) > 1e-9 and cold or nil
+		fever = fever and fever > 0 and fever or nil
+		if key then key_tbl[key] = { cold = cold, fever = fever } end
+	end
+
+	local new = {}
+	local bad = {}
+	local decrease = gc("st_itm_desc_state_decrease")
+	local increase = gc("st_itm_desc_state_increase")
+	if cold and cold > 0 then
+		new[#new + 1] = prop_line(with_time(string.format(gc("st_itm_desc_eat_cs_cold"), qualifier(cold, COLD_MODERATE, COLD_SIGNIFICANT), decrease), sec, "cold"))
+	end
+	if fever then
+		new[#new + 1] = prop_line(with_time(string.format(gc("st_itm_desc_eat_cs_fever"), qualifier(fever, FEVER_MODERATE, FEVER_SIGNIFICANT), decrease), sec, "fever"))
+	end
+	if cold and cold < 0 then
+		bad[#bad + 1] = prop_line(with_time(string.format(gc("st_itm_desc_eat_cs_cold"), qualifier(-cold, COLD_MODERATE, COLD_SIGNIFICANT), increase), sec, "cold"), true)
+	end
+	if #new == 0 and #bad == 0 then return table.concat(lines, NL) end
+
+	-- Under the existing PROPERTIES heading, after the item type lines.
+	local at
+	for i, l in ipairs(lines) do
+		if is_heading(l) then
+			at = i
+			while lines[at + 1] and is_type_line(lines[at + 1]) do at = at + 1 end
+			break
+		end
+	end
+	if not at then
+		-- No PROPERTIES list: start one after the last line with text.
+		at = 0
+		for i = #lines, 1, -1 do
+			if visible(lines[i]) ~= "" then at = i break end
+		end
+		table.insert(new, 1, TAG_HEAD .. utils_xml.get_color("ui_gray_1") .. " " .. gc("st_itm_desc_properties") .. ":")
+		if at > 0 and not lines[at]:find(BULLET, 1, true) then
+			table.insert(new, 1, TAG_HEAD .. " ") -- blank line after the description
+		end
+		for _, l in ipairs(bad) do new[#new + 1] = l end
+		bad = {}
+	end
+	for k, l in ipairs(new) do
+		table.insert(lines, at + k, l)
+	end
+	at = at + #new
+	if #bad > 0 then
+		-- with the negative effects: after the last good (green) line
+		local i = at
+		while lines[i + 1] and lines[i + 1]:find(BULLET, 1, true) and not is_bad_line(lines[i + 1]) do
+			i = i + 1
+		end
+		for k, l in ipairs(bad) do
+			table.insert(lines, i + k, l)
+		end
+	end
+	return table.concat(lines, NL)
+end
+
+local function safe_process(text, obj, sec)
+	local ok, res = pcall(process, text, obj, sec)
+	if ok then return res end
+	printf("![GENESIS Cold System Overhaul] item stats: %s", tostring(res))
+	return text
+end
+
+---------------------------------------------------------------------------
+-- Values for the stats rows
+---------------------------------------------------------------------------
+-- Cold % and fever points for an item or a section, or nil.
+function get_values(obj, sec)
+	if type(obj)=="string" then sec=obj;obj=nil end
+	if obj then
+		local now=time_global()
+		if not cache_time[obj:id()] or now-cache_time[obj:id()]>=1000 then
+			cache_obj[obj:id()]=nil;cache_time[obj:id()]=now
+		end
+		local c = cache_obj[obj:id()]
+		if not c and ui_item and ui_item.get_obj_desc then
+			pcall(ui_item.get_obj_desc, obj)
+			c = cache_obj[obj:id()]
+		end
+		if c then return c.cold, c.fever end
+		sec=sec or obj:section()
+	end
+	if not sec then return end
+	local c = cache_sec[sec]
+	if not c then
+		local cold, fever = section_values(sec)
+		cold = cold + timed_cold(sec)
+		c = { cold = math.abs(cold) > 1e-9 and cold or nil, fever = fever > 0 and fever or nil }
+		cache_sec[sec] = c
+	end
+	return c.cold, c.fever
+end
+
+-- value_functors for utils_ui. Positive = reduction; shown as "-8 %" in
+-- GAMMA's positive colour (same trick as the Radiation row); a negative value
+-- (drugs that chill) shows as a red "+5 %". The tiny offset
+-- keeps the engine's math.ceil from turning 8.000000001 into 9.
+function ui_cold_value(obj, sec)
+	local ok, cold = pcall(get_values, obj, sec)
+	return ok and cold and (cold - 1e-6) / 100 or nil
+end
+
+function ui_fever_value(obj, sec)
+	local ok, _, fever = pcall(get_values, obj, sec)
+	return ok and fever and (fever - 1e-6) or nil
+end
+
+---------------------------------------------------------------------------
+-- Cell icons (Dynamic Icon Indicators). DII caches by section and shows an
+-- icon when the value is > 0, so only lasting benefits count: alcohol,
+-- warming smokes and drugs, Mate drinks, and hot drinks sold by traders.
+---------------------------------------------------------------------------
+function dii_cold_value(sec)
+	local ok, cold = pcall(get_values, nil, sec)
+	cold = ok and cold or 0
+	local hot = cold_system_lists().hot
+	hot = hot and hot[sec]
+	if hot then cold = cold + (hot.cold or 0) * 100 end
+	return cold
+end
+
+function dii_fever_value(sec)
+	local ok, _, fever = pcall(get_values, nil, sec)
+	return ok and fever and fever > 0 and fever or 0
+end
+
+---------------------------------------------------------------------------
+-- Stats rows: right after Satiety, with the positive effects
+---------------------------------------------------------------------------
+local COLD_STAT, FEVER_STAT = "cs_cold_reduction", "cs_fever_reduction"
+
+local function row(index, name, icon, functor, magnitude)
+	return { index = index, typ = "float", name = name, icon_p = icon, icon_n = icon .. "_negative",
+		track = false, magnitude = magnitude, unit = "st_perc", compare = false, sign = true,
+		show_always = false, sign_inverse_txt = true, value_functor = { "zzz_cold_system_item_stats", functor } }
+end
+
+function inject_stats()
+	local t = utils_ui and utils_ui.stats_table
+	local b = t and t.booster
+	if not b then return end
+	local sat = b.eat_satiety and b.eat_satiety.index
+	local cold_i, fever_i
+	if sat then
+		local nxt
+		for key, r in pairs(b) do
+			if key ~= COLD_STAT and key ~= FEVER_STAT and type(r) == "table" and type(r.index) == "number"
+				and r.index > sat and (not nxt or r.index < nxt) then
+				nxt = r.index
+			end
+		end
+		local d = (nxt or sat + 1) - sat
+		cold_i, fever_i = sat + d / 3, sat + 2 * d / 3
+	else
+		local last = 0
+		for key, r in pairs(b) do
+			if key ~= COLD_STAT and key ~= FEVER_STAT and type(r) == "table" and type(r.index) == "number" then
+				last = math.max(last, r.index)
+			end
+		end
+		cold_i, fever_i = last + 1, last + 2
+	end
+	local rc, rf = b[COLD_STAT], b[FEVER_STAT]
+	if rc and rf and rc.index == cold_i and rf.index == fever_i then return end
+	b[COLD_STAT]  = row(cold_i,  "ui_inv_cs_cold",  "ui_am_prop_cs_cold",  "ui_cold_value",  100)
+	b[FEVER_STAT] = row(fever_i, "ui_inv_cs_fever", "ui_am_prop_cs_fever", "ui_fever_value", 1)
+end
+
+function install_stats()
+	if not (utils_ui and utils_ui.prepare_stats_table) then return end
+	if utils_ui.prepare_stats_table ~= _G.cs_item_stats_prepare_wrapper then
+		local base_prepare = utils_ui.prepare_stats_table
+		local wrapper = function(...)
+			local r = base_prepare(...)
+			inject_stats()
+			return r
+		end
+		_G.cs_item_stats_prepare_wrapper = wrapper
+		utils_ui.prepare_stats_table = wrapper
+	end
+	-- GAMMA Accurate Stats rebuilds the table on game start / language change.
+	-- rawget: only hook it once it's loaded; never load it early.
+	local ish = rawget(_G, "ish_item_stats")
+	if ish and ish.override_stats_table and ish.override_stats_table ~= _G.cs_item_stats_ish_wrapper then
+		local base_override = ish.override_stats_table
+		local wrapper = function(...)
+			local r = base_override(...)
+			inject_stats()
+			return r
+		end
+		_G.cs_item_stats_ish_wrapper = wrapper
+		ish.override_stats_table = wrapper
+	end
+	pcall(utils_ui.prepare_stats_table)
+	inject_stats()
+end
+
+---------------------------------------------------------------------------
+-- Tooltip text: wrap the finished description, outermost
+---------------------------------------------------------------------------
+function install_tooltip()
+	if not (ui_item and utils_xml) then return end
+
+	if ui_item.item_description and ui_item.item_description ~= _G.cs_item_stats_desc_wrapper then
+		local base = ui_item.item_description
+		local wrapper = function(obj, str)
+			local out = base(obj, str)
+			if not obj then return out end
+			return safe_process(out, obj, obj:section())
+		end
+		_G.cs_item_stats_desc_wrapper = wrapper
+		ui_item.item_description = wrapper
+	end
+
+	if ui_item.get_sec_desc and ui_item.get_sec_desc ~= _G.cs_item_stats_sec_wrapper then
+		local base = ui_item.get_sec_desc
+		local wrapper = function(sec)
+			local out = base(sec)
+			if not sec then return out end
+			return safe_process(out, nil, sec)
+		end
+		_G.cs_item_stats_sec_wrapper = wrapper
+		ui_item.get_sec_desc = wrapper
+	end
+end
+
+-- Cold System installed at all? Checked by file so it isn't loaded early.
+function cold_system_present()
+	if loaded("cold_system") then return true end
+	local ok, exists = pcall(function() return getFS():exist("$game_scripts$", "cold_system.script") end)
+	return ok and exists and true or false
+end
+
+---------------------------------------------------------------------------
+-- Final-stage cell rendering (v1.46).
+-- GAMMA paints its consumable badges (drop, radiation, heart, chevrons ...)
+-- straight into the item artwork, bottom-right. Those are pixels, not
+-- windows, so no collision test can see them. Cold System's snowflake /
+-- virus therefore live in their own lane: the TOP-RIGHT corner of the icon,
+-- right to left. Real indicator windows (DII, RAX/stock layers, upgrade
+-- mark, stack counter) are still avoided. Full-icon composite layers are
+-- ignored as obstacles. An icon is never dropped for lack of room.
+-- DII positions layer windows by CENTER; showcase Set() passes a section.
+local function module_dii()
+ local ok,v=pcall(function() return icon_overlayer_mcm end)
+ return ok and v or nil
+end
+local function cell_values(cell,obj,sec)
+ if type(obj)=="string" or cell.showcase~=0 then obj=nil end
+ if not obj and cell.showcase==0 and cell.ID and level and level.object_by_id then
+  local ok,o=pcall(level.object_by_id,cell.ID);obj=ok and o or nil
+ end
+ if obj then return get_values(obj,sec) end
+ return dii_cold_value(sec),dii_fever_value(sec)
+end
+-- Exposed for tests: pure placement in icon-local coordinates.
+function place_icons(W,H,w,h,gap,occupied,count)
+ local big=W*H*0.5
+ local obs={}
+ for _,q in ipairs(occupied) do
+  if q.w>0 and q.h>0 and q.w*q.h<big then obs[#obs+1]=q end
+ end
+ local function free(x,y)
+  for _,q in ipairs(obs) do
+   if x<q.x+q.w+gap and x+w+gap>q.x and y<q.y+q.h+gap and y+h+gap>q.y then return false end
+  end
+  return true
+ end
+ local step=math.max(1,w/13)
+ local out={}
+ for i=1,count do
+  local fx,fy
+  -- top-right lane first, then work down the icon, right to left
+  local y=0
+  while not fx and y+h<=H+0.01 do
+   local x=W-w
+   while x>=-0.01 do
+    if free(x,y) then fx,fy=x,y;break end
+    x=x-step
+   end
+   y=y+h+gap
+  end
+  if not fx then -- crowded: stay visible in the lane rather than vanish
+   fx=math.max(0,W-w*i-gap*(i-1));fy=0
+  end
+  out[i]={x=fx,y=fy}
+  obs[#obs+1]={x=fx,y=fy,w=w,h=h}
+ end
+ return out
+end
+-- v1.64: the snowflake / virus fade with the item picture, so a greyed-out
+-- cell (hotkey placeholders, items you cannot use, a dragged item) greys
+-- them out too. Only the picture's transparency is copied, not its colour,
+-- so a hot meal's red/yellow tint never recolours the snowflake.
+local function alpha_of(c)
+ c=tonumber(c) or 4294967295
+ if c<0 then c=c+4294967296 end
+ return math.floor(c/16777216)%256
+end
+function tint_layers(cell)
+ if not (cell and cell.cs_layer) then return end
+ local a=255
+ pcall(function() a=alpha_of(cell.ico:GetTextureColor()) end)
+ for n,ele in ipairs(cell.cs_layer) do
+  if cell.cs_bad and cell.cs_bad[n] then
+   ele:SetTextureColor(GetARGB(a,255,90,90))
+  else
+   ele:SetTextureColor(GetARGB(a,255,255,255))
+  end
+ end
+end
+local function cell_layers(cell,obj)
+ if cell.cs_layer then for _,ele in ipairs(cell.cs_layer) do ele:Show(false) end end
+ local sec=cell.section
+ if not (sec and cell.ico) then return end
+ local cold,fever=cell_values(cell,obj,sec)
+ local want={}
+ if type(cold)=="number" and math.abs(cold)>1e-9 then want[#want+1]={tex="ui_buffdebuff_icon_cs_cold",bad=cold<0} end
+ if type(fever)=="number" and fever>0 then want[#want+1]={tex="ui_buffdebuff_icon_cs_fever"} end
+ if #want==0 then return end
+ local d=module_dii()
+ local xml=cell:GetXML()
+ local ratio=utils_xml.screen_ratio()
+ local sc=(cell.grid_size or 50)/50
+ local W,H=cell.ico:GetWidth(),cell.ico:GetHeight()
+ if W<=0 or H<=0 then return end
+ local scale=1.1
+ if d and d.get_config then
+  local okc,v=pcall(d.get_config,d.main_settings_path,"scale",1.1)
+  v=okc and tonumber(v) or nil
+  if v and v>0 then scale=v end
+ end
+ local w,h,gap=13*scale*ratio*sc,19*scale*sc,1*sc
+ local occupied={}
+ local function obstacle(ele,centered,dx,dy)
+  if not ele or not ele:IsShown() then return end
+  local p=ele:GetWndPos();local ww,hh=ele:GetWidth(),ele:GetHeight()
+  if ww<=0 or hh<=0 then return end
+  local x,y=p.x-(dx or 0),p.y-(dy or 0)
+  if centered then x=x-ww/2;y=y-hh/2 end
+  occupied[#occupied+1]={x=x,y=y,w=ww,h=hh}
+ end
+ for _,arr in ipairs({cell.property_layer or {},cell.layer or {}}) do
+  for _,ele in pairs(arr) do pcall(obstacle,ele,true) end
+ end
+ pcall(obstacle,cell.upgr,false)
+ -- stack counter sits on the cell, not the icon: shift into icon space
+ pcall(function()
+  local ip=cell.ico:GetWndPos()
+  obstacle(cell.cnt,false,ip.x,ip.y)
+ end)
+ if d and d.get_all_layers then
+  local ok,ls=pcall(d.get_all_layers,sec,cell,xml)
+  if ok and type(ls)=="table" then
+   for _,l in ipairs(ls) do
+    if type(l.x)=="number" and type(l.w)=="number" then
+     occupied[#occupied+1]={x=l.x*ratio*sc,y=l.y*sc,w=l.w*ratio*sc,h=l.h*sc}
+    end
+   end
+  end
+ end
+ local pos=place_icons(W,H,w,h,gap,occupied,#want)
+ cell.cs_layer=cell.cs_layer or {}
+ cell.cs_bad={}
+ for n,ic in ipairs(want) do
+  local x,y=pos[n].x,pos[n].y
+  local ele=cell.cs_layer[n]
+  if not ele then ele=xml:InitStatic(cell.path..":"..cell.cx..":pic",cell.ico);cell.cs_layer[n]=ele end
+  ele:InitTexture(ic.tex);ele:SetStretchTexture(true)
+  ele:SetWndSize(vector2():set(w,h))
+  ele:SetWndPos(vector2():set(x+w/2,y+h/2))
+  cell.cs_bad[n]=ic.bad and true or false
+  ele:Show(true)
+ end
+ tint_layers(cell)
+ if not _G.cs_icon_logged then
+  _G.cs_icon_logged=true
+  printf("[GENESIS Cold] cell icons drawing (%s, showcase=%s)",tostring(sec),tostring(cell.showcase))
+ end
+end
+local function install_menu_icons()
+ module_dii()
+ local okc,C=pcall(function() return utils_ui and utils_ui.UICellItem end)
+ C=okc and C or nil
+ if not (C and C.Update) then
+  printf("![GENESIS Cold] cell icons: utils_ui.UICellItem not available")
+  return
+ end
+ if C.Update==_G.cs_final_cell_wrapper then return end
+ local base=C.Update
+ local wrapper=function(self,obj,...)
+  local ret=base(self,obj,...)
+  if ret~=false then
+   local ok,err=pcall(cell_layers,self,obj)
+   if not ok and not _G.cs_icon_warned then
+    _G.cs_icon_warned=true;printf("![GENESIS Cold] final cell icons: %s",tostring(err))
+   end
+  end
+  return ret
+ end
+ _G.cs_final_cell_wrapper=wrapper;C.Update=wrapper
+ -- v1.64: other menus grey a cell out after Update (Colorize "hide" etc.)
+ if C.Colorize and C.Colorize~=_G.cs_colorize_wrapper then
+  local base_c=C.Colorize
+  local wrap_c=function(self,...)
+   local r=base_c(self,...)
+   pcall(tint_layers,self)
+   return r
+  end
+  _G.cs_colorize_wrapper=wrap_c;C.Colorize=wrap_c
+ end
+ printf("[GENESIS Cold] cell icon hook installed (greys out with the item)")
+end
+
+-- Main menu (loadout screen): called by zzz_cold_system_item_stats_mcm.
+function install_menu()
+	-- v1.46: icons first and ungated; their values come from Cold System's
+	-- lists (or the built-in fallback) before a game is running.
+	local ok, err = pcall(install_menu_icons)
+	if not ok then printf("![GENESIS Cold] menu cell icons: %s", tostring(err)) end
+	if not cold_system_present() then
+		printf("[GENESIS Cold] main menu: cold_system.script not found, tooltip lines skipped")
+		return
+	end
+	install_tooltip()
+	install_stats()
+end
+
+local function late_install()
+	install_menu_icons()
+	install_tooltip() -- again, so we sit outside wrappers added after game start
+	install_stats()
+	cache_obj = {}
+end
+
+local next_rehook=0
+local function rehook()
+ local now=time_global()
+ if now<next_rehook then return end
+ next_rehook=now+3000
+ install_menu_icons()
+end
+
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	if not cold_system then return end -- Cold System absent
+	install_menu_icons()
+	install_tooltip()
+	install_stats()
+	RegisterScriptCallback("actor_on_first_update", late_install)
+	RegisterScriptCallback("actor_on_update",rehook)
+	printf("[GENESIS Cold System Overhaul] GAMMA-style item stats installed")
+end

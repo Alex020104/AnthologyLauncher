@@ -1,0 +1,65 @@
+local function finite(v) return type(v)=="number" and v==v and v~=math.huge and v~=-math.huge end
+local function tr(id,fallback)
+ if game and game.translate_string then
+  local s=game.translate_string(id)
+  if type(s)=="string" and s~="" and s~=id then return s end
+ end
+ return fallback
+end
+function bonus(chill,strength)
+ if not finite(chill) then return 0 end
+ chill=math.max(0,math.min(1,chill))
+ strength=finite(strength) and math.max(0,math.min(1,strength)) or 1
+ local b=0
+ if chill>0.75 then b=0.125+(chill-0.75)*0.5
+ elseif chill>0.50 then b=0.05+(chill-0.50)*0.3
+ elseif chill>0.25 then b=(chill-0.25)*0.2 end
+ return math.min(0.25,b*strength)
+end
+function extra_increment(normal,elapsed)
+ if not finite(normal) or normal<=0 or not finite(elapsed) or elapsed<300 or elapsed>600 then return 0 end
+ local ok,result=pcall(function()
+  if not db.actor or not db.actor:alive() or db.actor:has_info("actor_is_sleeping") then return 0 end
+  if cold_system_mcm.get_config("cold_fatigue")==false then return 0 end
+  local cs=cold_system
+  if not cs or not cs.cold or not finite(cs.cold.val) or not finite(cs.max_cold) or cs.max_cold<=0 then return 0 end
+  return normal*bonus(cs.cold.val/cs.max_cold,cold_system_mcm.get_config("cold_fatigue_strength"))
+ end)
+ return ok and finite(result) and result or 0
+end
+
+function sleep_entry_blocked()
+ local ok,value,maximum=pcall(function() return cold_system.cold.val,cold_system.max_cold end)
+ if not ok or not finite(value) or not finite(maximum) or maximum<=0 then return nil,"cold_state_unavailable" end
+ return value/maximum>=0.75
+end
+function allow_sleep_entry()
+ local blocked,reason=sleep_entry_blocked()
+ return not blocked and reason==nil
+end
+local entry_hooks={}
+local function install_entry_hooks()
+ if not ui_sleep_dialog or not ui_sleep_dialog.UISleep then return end
+ local class=ui_sleep_dialog.UISleep
+ for _,name in ipairs({"TestAndShow","OnButtonSleep"}) do
+  local current=class[name]
+  local old=entry_hooks[name]
+  if type(current)=="function" and (not old or current~=old.wrapper) then
+   local original=current
+   local method_name=name
+   local wrapper=function(self,...)
+    local blocked,reason=sleep_entry_blocked()
+    if blocked or reason then
+     local text=reason and tr("st_cs_sleep_cold_unavail","Sleep unavailable: body chill state could not be read.")
+      or tr("st_cs_sleep_cold_blocked","You are too cold to sleep. Warm up below 75% body chill.")
+     actor_menu.set_msg(1,text,5)
+     if method_name=="TestAndShow" and db.actor then disable_info("sleep_active") end
+     return
+    end
+    return original(self,...)
+   end
+   entry_hooks[name]={wrapper=wrapper};class[name]=wrapper
+  end
+ end
+end
+function on_game_start() RegisterScriptCallback("actor_on_first_update",install_entry_hooks) end

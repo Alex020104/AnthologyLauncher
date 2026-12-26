@@ -1,0 +1,824 @@
+--[[
+  GENESIS Cold System Overhaul - Cold Resistance for clothing and mutant pelts
+
+  Cold Resistance is the share of environmental cold (wind, rain, night) your
+  gear keeps out. It comes from:
+    - the outfit, by tier: Light < Medium < Heavy < Sci < Exo < Nosorog < Exoseva
+    - the helmet, by tier: Light < Medium < Heavy < Sci (screen) < Exo
+    - the mutant pelt on the belt, by fur thickness
+    - thermal artefacts on the belt: hot ones add, cold ones subtract
+  Every source scales with the item's condition, like GAMMA's other stats.
+  v1.48: the total is no longer capped at 80 %. It is only held to 100 %, so the
+  best gear can keep the cold out entirely but never turns into a heater.
+
+  Replaces Cold System's flat outfit bonus and its flat per-hide warmth: hides
+  now insulate instead of producing heat. Hot/cold artefacts still add or remove
+  heat (scaled by condition, with a double-count fix for Fireball).
+
+  Shows a "Cold Res:" row right under Burn Res in the stats of outfits, helmets,
+  pelts and thermal artefacts, including the character creation screen. Any outfit, helmet or
+  pelt section can override its value with a `cold_resistance = 0.35` line.
+
+  Author: GENESIS
+]]
+
+---------------------------------------------------------------------------
+-- Tuning (fractions: 0.40 = 40%)
+---------------------------------------------------------------------------
+-- v1.48: no 80 % / 90 % total cap any more. The total may pass 80 %; it is only
+-- held to 100 % (EFFECTIVE_CAP), because cold resistance keeps cold OUT - above
+-- 100 % it would turn wind and rain into heat. Real heat comes only from heat
+-- sources (fires, artefacts, emissions, drinks), never from insulation.
+EFFECTIVE_CAP = 1.00
+TOTAL_CAP = EFFECTIVE_CAP   -- kept for other scripts that read it
+BUFF = 1.4                  -- v1.47 pelt/artefact +40 % (already in the tables below)
+
+-- Default/full-condition budget: body 33.2 + combined headgear ceiling 26
+-- + ONE pelt 12 + artifacts 8.8 = 80 percent (v1.47: pelt 16.8 + artifacts
+-- 12.32 with the +40 %, which may exceed the cap: about 88 percent).
+CLOTHING_FACTOR = 0.83
+CLOTHING_CAP = 0.332
+CIVILIAN_RESISTANCE = 0.05 -- baseline civilian clothing, only with empty outfit slot
+OUTFIT_TIERS = {
+	light   = 0.20,
+	medium  = 0.30,
+	heavy   = 0.38,
+	sci     = 0.45,       -- sealed scientific suits (SEVAs get -10% for being waterproof)
+	exo     = 0.50,       -- exoskeletons (-10%, see EXO_PENALTY)
+	nosorog = 0.50,
+	exoseva = 0.60,       -- exo (-10%) and waterproof (-10%)
+}
+EXO_PENALTY = 0.10          -- every exoskeleton-type armour (exos, exolights, proto exos, Nosorogs, Exosevas)
+WATERPROOF_PENALTY = 0.10   -- waterproof suits (Exosevas, SSP-99 suits, SEVA suits)
+
+-- Fixed values for named suits (lowercase name words; first match wins).
+-- These replace the tier value; exo/waterproof penalties do not apply.
+NAMED_OUTFITS = {
+	{ "military service outfit", 0.15 },
+	{ "leather jacket", 0.15 },
+	{ "predator stalker suit", 0.25 },
+	{ "hunter stalker suit", 0.25 },
+	{ "ps5-m hunter suit", 0.25 },
+	{ "cs-2a body armo", 0.18 },
+	{ "cs-2b body armo", 0.26 },
+	{ "load-bearing sunset tactical suit", 0.35 },
+	{ "ghillie suit", 0.38 },
+	{ "=overcoat", 0.10 },        -- the plain Overcoat
+	{ "overcoat", 0.35 },         -- every other overcoat
+}
+-- v1.48 explicit targets: the outfit's whole Cold Resistance, exactly as listed.
+-- They skip CLOTHING_FACTOR (x0.83) and CLOTHING_CAP (33.2 %).
+-- Matched by section first, then by English name (variants with the same name).
+EXPLICIT_SECTIONS = {
+	csky_light_outfit = 0.16, -- v1.52 CS-2a whole-outfit target
+	novice_outfit = 0.15, -- v1.52 leather-jacket family
+	novice_outfit_camo = 0.15, -- v1.52 leather-jacket family
+	novice_outfit_tourist = 0.15, -- v1.52 leather-jacket family
+	csky_novice_outfit = 0.15, -- v1.52 leather-jacket family
+	dolg_novice_outfit = 0.15, -- v1.52 leather-jacket family
+	bandit_novice_outfit = 0.15, -- v1.52 leather-jacket family
+	bandit_novice_alt_outfit = 0.15, -- v1.52 leather-jacket family
+	redline_novice_outfit = 0.15, -- v1.52 leather-jacket family
+	svoboda_novice_outfit = 0.15, -- v1.52 leather-jacket family
+
+	stalker_drought_outfit_1_a_pack  = 0.20,  -- "Arid" Stalker Suit (New Loner Outfits)
+	stalker_graphite_outfit_1_a_pack = 0.23,  -- "Carbon" Stalker Suit (New Loner Outfits)
+	stalker_outfit_1_a_pack          = 0.24,  -- "Daybreak" Stalker Suit (New Loner Outfits)
+	stalker_bear_outfit              = 0.31,  -- "Bear" Stalker Suit
+	stalker_autumn_outfit            = 0.30,  -- "Autumn" Stalker Suit
+	travel_outfit                    = 0.38,  -- "Voyager" Stalker Suit
+
+	-- v1.58 balance targets (whole suit value; looted variants match)
+	wastelander_outfit               = 0.42,  -- Wastelander Stalker Suit
+	exoseva_outfit                   = 0.48,  -- CBSE suit
+	looted_exoseva_outfit            = 0.48,  -- Looted CBSE suit
+	dolg_exoseva_outfit              = 0.48,  -- PSZ-12b
+	looted_dolg_exoseva_outfit       = 0.48,  -- Looted PSZ-12b
+	merc_exoseva_outfit              = 0.48,  -- Mercenary CBSE suit
+	looted_merc_exoseva_outfit       = 0.48,  -- Looted Mercenary CBSE suit
+	military_exoseva_outfit          = 0.48,  -- Military CBSE suit
+	looted_military_exoseva_outfit   = 0.48,  -- Looted Military CBSE suit
+	svoboda_exoseva_outfit           = 0.48,  -- Exemplar of Freedom
+	looted_svoboda_exoseva_outfit    = 0.48,  -- Looted Exemplar of Freedom
+}
+EXPLICIT_NAMES = {
+	["arid stalker suit"] = 0.20, ["carbon stalker suit"] = 0.23, ["daybreak stalker suit"] = 0.24,
+	["bear stalker suit"] = 0.31, ["autumn stalker suit"] = 0.30, ["voyager stalker suit"] = 0.38,
+	-- v1.58
+	["wastelander stalker suit"] = 0.42,
+	["cbse suit"] = 0.48, ["looted cbse suit"] = 0.48,
+	["psz-12b"] = 0.48, ["looted psz-12b"] = 0.48,
+	["mercenary cbse suit"] = 0.48, ["looted mercenary cbse suit"] = 0.48,
+	["military cbse suit"] = 0.48, ["looted military cbse suit"] = 0.48,
+	["exemplar of freedom"] = 0.48, ["looted exemplar of freedom"] = 0.48,
+}
+
+-- v1.48 Pathfinders: current value x (1.05 .. 1.15) by base weight, lightest
+-- x1.05, heaviest x1.15, linear in between. The weight range is read from the
+-- installed configs (GAMMA balance: 19.8 kg .. 28 kg); PATHFINDER_W_* are the
+-- fallback when none of the listed sections exist.
+PATHFINDER_SECTIONS = {
+	cs_scientific_outfit_good = true,       -- CS-4a Pathfinder        28 kg
+	merc_combat_scientific_outfit = true,   -- Mercenary Pathfinder    28 kg
+	dolg_scientific_wood_outfit = true,     -- PS5-9Md Light Pathfinder 19.8 kg
+}
+PATHFINDER_MIN_BONUS = 0.05
+PATHFINDER_MAX_BONUS = 0.15
+PATHFINDER_W_MIN = 19.8
+PATHFINDER_W_MAX = 28
+
+-- v1.58 science suits (every SEVA variant, every SSP-99 colour, the
+-- Pathfinders and the other scientific suits; NOT Exosevas or the SSP-99M
+-- Exoskeleton): value x0.82, then + 0.5 .. 5 percentage points by fire
+-- (burn) protection, lowest fire +0.5, highest +5, linear in between. The
+-- fire range is read from the installed configs of the listed sections;
+-- SCIENCE_BURN_* are the fallback (GAMMA balance: 0.14 .. 0.96). Applied once
+-- per suit, after the Pathfinder bonus. Values are at full condition.
+SCIENCE_FACTOR = 0.82
+SCIENCE_FIRE_BONUS_MIN = 0.005
+SCIENCE_FIRE_BONUS_MAX = 0.05
+SCIENCE_BURN_MIN = 0.14
+SCIENCE_BURN_MAX = 0.96
+SCIENCE_SECTIONS = {
+	scientific_outfit = true, bandit_scientific_dark_outfit = true, bandit_scientific_outfit = true,
+	cs_scientific_outfit = true, cs_scientific_outfit_good = true, dolg_scientific_outfit = true,
+	dolg_scientific_red_outfit = true, dolg_scientific_wood_outfit = true, isg_scientific_outfit = true,
+	merc_ace_outfit = true, merc_combat_scientific_outfit = true, merc_scientific_armored_outfit = true,
+	merc_scientific_outfit = true, monolith_scientific_light_outfit = true, monolith_scientific_outfit = true,
+	renegade_scientific_outfit = true, svoboda_scientific_outfit = true, hybrid_outfit = true,
+	helmetless_scientific_outfit_a_pack = true,   -- "Breeze" Helmetless SEVA
+	ecolog_outfit_orange = true, ecolog_outfit_white = true, ecolog_outfit_yello = true,
+	ecolog_outfit_green = true, ecolog_outfit_blue = true, ecolog_outfit_red = true,
+}
+
+-- v1.58 Nosorogs: whole-suit ceiling, 3 points under the 48 % Exosevas.
+NOSOROG_CAP = 0.45
+
+-- v1.48 exosuits (GAMMA's light-exo class, NOT exoskeletons, Exosevas or
+-- Nosorogs): current value x1.15.
+EXOSUIT_FACTOR = 1.15
+EXOSUIT_SECTIONS = {
+	exolight_outfit = true, merc_exolight_outfit = true, bandit_exolight_outfit = true,
+	monolith_exolight_outfit = true, military_exolight_outfit = true, cs_exolight_outfit = true,
+	isg_exolight_outfit = true, dolg_exolight_outfit = true, svoboda_exolight_outfit = true,
+	exo_wood_outfit = true, bandit_exo_earth_outfit = true, freedom_exo_vineleaf_outfit = true,
+	exo_dolg_outfit = true, exo_dolg_red_outfit = true, exo_dolg_wood_outfit = true,
+	exo_dolg_urban_outfit = true, exo_merc_outfit = true, exo_merc_urban_outfit = true,
+	exo_merc_wood_outfit = true, exo_merc_grass_outfit = true,
+	exolight_outfit_1_a_pack = true, exolight_outfit_2_a_pack = true, -- "Tactical" / "Aero" Exosuit
+}
+
+-- Same, by section, when the name doesn't match (other languages).
+NAMED_SECTIONS = {
+	army_outfit = 0.15, novice_outfit = 0.15, novice_outfit_camo = 0.15, novice_outfit_tourist = 0.15,
+	csky_novice_outfit = 0.15, dolg_novice_outfit = 0.15, bandit_novice_outfit = 0.15,
+	bandit_novice_alt_outfit = 0.15, redline_novice_outfit = 0.15, svoboda_novice_outfit = 0.15,
+	stalker_predator_outfit = 0.25, dolg_red_outfit = 0.25, csky_light_outfit = 0.18,
+	cs_stalker_outfit = 0.26, bandit_nbc_outfit = 0.35, ghillie_outfit = 0.38, trenchcoat_outfit = 0.10,
+	monolith_trenchcoat_outfit = 0.35, trenchcoat_freedom_brown_outfit = 0.35, trenchcoat_dolg_brown_outfit = 0.35,
+	trenchcoat_brown_outfit = 0.35, trenchcoat_green_outfit = 0.35, greh_trenchcoat_outfit = 0.35,
+}
+
+HELMET_TIERS = {
+	light  = 0.05,        -- respirators, hard hats, bandanas
+	medium = 0.08,        -- gas masks, ACH-7
+	heavy  = 0.11,        -- Sphere helmets, Metro, M50
+	sci    = 0.14,        -- screen helmet (helm_protective)
+	exo    = 0.16,        -- exo helmet, Spartan
+}
+GASMASK_FACTOR = 1.10       -- relative bonus, not percentage points
+HELMET_FACTOR = 0.80        -- headgear that takes no filter: 20% less
+HEADGEAR_CAP = 0.26         -- no headgear (single or combined) goes above this
+BALACLAVA = { helm_rp_bala = 0.10 }
+
+-- Pelts: one at a time, thinnest to thickest fur (v1.47: x1.4).
+PELTS = {
+	hide_psysucker   = 0.021,
+	hide_bloodsucker = 0.021,
+	hide_controller  = 0.042,
+	hide_burer       = 0.042,
+	hide_flesh       = 0.063,
+	hide_psy_dog     = 0.084,
+	hide_pseudodog   = 0.084,
+	hide_lurker      = 0.105,
+	hide_pseudogiant = 0.126,
+	hide_boar        = 0.147,
+	hide_chimera     = 0.168,
+}
+
+-- Thermal artefacts (Cold System's hot/cold lists): Cold Resistance per artefact
+-- tier, positive for hot ones, a third of that for electric ones, negative for
+-- cold ones. All artefacts together
+-- are held to -8% / +12.32%; only positive warmth/insulation get x1.10.
+ARTEFACT_PER_TIER = 0.02
+ARTEFACT_CAP = 0.1232       -- v1.47: 8.8 % x1.4
+ARTEFACT_COLD_CAP = 0.08
+ARTEFACT_WARMTH_FACTOR = 1.10
+
+-- Same lists as Cold System 0.72; used when Cold System isn't loaded yet (main menu).
+local HOT_ARTEFACTS = { "af_itcher", "af_pin", "af_cristall", "af_fireball", "af_dummy_glassbeads", "af_eye", "af_fire", "af_lobster_eyes" }
+local COLD_ARTEFACTS = { "af_electra_sparkler", "af_sponge", "af_ring", "af_electra_flash", "af_dummy_battery", "af_dummy_dummy", "af_ice", "af_electra_moonlight" }
+
+-- Electric artefacts: Cold System counts them as cold; here they give a little
+-- warmth instead (ELECTRIC_FACTOR of a hot artefact of the same tier).
+ELECTRIC_FACTOR = 1/3
+local ELECTRIC_ARTEFACTS = { "af_electra_sparkler", "af_electra_flash", "af_electra_moonlight", "af_dummy_battery" }
+
+local HELMET_SLOT = 12
+local OUTFIT_SLOT = 7
+local ARTEFACT_HEAT = 0.05  -- Cold System's per-tier artefact heat
+
+local SCREEN_HELMETS = { helm_protective = true }
+
+local OUTFIT_KIND_TIER = { o_light = "light", o_medium = "medium", o_heavy = "heavy", o_sci = "sci" }
+local REPAIR_TIER = {
+	outfit_novice = "light", outfit_light = "light", outfit_medium = "medium", outfit_heavy = "heavy", outfit_exo = "exo",
+	helmet_light = "light", helmet_medium = "medium", helmet_heavy = "heavy", helmet_exo = "exo",
+}
+
+---------------------------------------------------------------------------
+-- Tiers
+---------------------------------------------------------------------------
+local function override(sec)
+	local v = ini_sys:r_float_ex(sec, "cold_resistance")
+	return v and clamp(v, 0, 1)
+end
+
+local function repair_tier(sec)
+	local rt = ini_sys:r_string_ex(sec, "repair_type")
+	return rt and REPAIR_TIER[rt]
+end
+
+function get_outfit_tier(sec)
+	if sec:find("exoseva", 1, true) then return "exoseva" end
+	if sec:find("nosorog", 1, true) then return "nosorog" end
+	-- GAMMA's "EXO EXOSKELETON" group (not proto exos or exolights)
+	if (sec == "exo_outfit" or sec:find("_exo_outfit$")) and not sec:find("proto", 1, true) then return "exo" end
+	local kind = ini_sys:r_string_ex(sec, "kind")
+	return OUTFIT_KIND_TIER[kind] or repair_tier(sec) or "medium"
+end
+
+local name_cache = {}
+function display_name(sec)
+	local v = name_cache[sec]
+	if v then return v end
+	local key = ini_sys:r_string_ex(sec, "inv_name")
+	local ok, txt = pcall(game.translate_string, key or "")
+	v = ((ok and txt) or key or ""):lower():gsub("[\"'\171\187]", ""):gsub("armour", "armor"):gsub("%s+", " ")
+	v = v:gsub("^%s+", ""):gsub("%s+$", "")
+	name_cache[sec] = v
+	return v
+end
+
+function is_exo_type(sec)
+	if sec:find("exo", 1, true) or sec:find("nosorog", 1, true) then return true end
+	local n = display_name(sec)
+	return n:find("exoskeleton", 1, true) or n:find("exosuit", 1, true) or n:find("nosorog", 1, true)
+		or n:find("exoseva", 1, true) or n:find("power armor", 1, true) and true or false
+end
+
+function is_waterproof(sec)
+	local wp = rawget(_G, "cold_system_waterproof")
+	if not wp then
+		local ok, m = pcall(function() return cold_system_waterproof end)
+		wp = ok and m or nil
+	end
+	if wp and wp.is_waterproof then return wp.is_waterproof(sec) end
+	local n = display_name(sec)
+	return sec:find("exoseva", 1, true) or n:find("exoseva", 1, true) or n:find("%f[%a]seva%f[%A]")
+		or n:find("ssp%-?%s?99") and true or false
+end
+
+local function named_outfit(sec)
+	local n = display_name(sec)
+	for i = 1, #NAMED_OUTFITS do
+		local key, v = NAMED_OUTFITS[i][1], NAMED_OUTFITS[i][2]
+		if key:sub(1, 1) == "=" then
+			if n == key:sub(2) then return v end
+		elseif n:find(key, 1, true) and not n:find("proto", 1, true) then
+			return v
+		end
+	end
+	return NAMED_SECTIONS[sec]
+end
+
+local function explicit_outfit(sec)
+ local value = EXPLICIT_SECTIONS[sec] or EXPLICIT_NAMES[display_name(sec)]
+ if value then return value end
+ local name = display_name(sec)
+ if name:find("cs-2a body armo", 1, true) then return 0.16 end
+ if name:find("leather jacket", 1, true) then return 0.15 end
+end
+
+function is_pathfinder(sec)
+	if PATHFINDER_SECTIONS[sec] then return true end
+	return display_name(sec):find("pathfinder", 1, true) ~= nil
+end
+
+function is_exosuit(sec)
+	if is_pathfinder(sec) then return false end   -- never both bonuses
+	local n = display_name(sec)
+	if sec:find("exoseva", 1, true) or sec:find("nosorog", 1, true) or sec:find("proto", 1, true)
+		or n:find("exoskeleton", 1, true) or n:find("exoseva", 1, true) or n:find("nosorog", 1, true) then
+		return false
+	end
+	if EXOSUIT_SECTIONS[sec] then return true end
+	return n:find("exosuit", 1, true) ~= nil
+end
+
+function is_science_suit(sec)
+	if SCIENCE_SECTIONS[sec] then return true end
+	if is_exo_type(sec) then return false end   -- Exosevas, SSP-99M Exoskeleton
+	local n = display_name(sec)
+	return n:find("%f[%a]seva%f[%A]") or n:find("ssp%-?%s?99") or n:find("pathfinder", 1, true) and true or false
+end
+
+local sci_range
+local function science_burn_range()
+	if sci_range then return sci_range[1], sci_range[2] end
+	local lo, hi
+	for s in pairs(SCIENCE_SECTIONS) do
+		local ok, b = pcall(function() return ini_sys:section_exist(s) and ini_sys:r_float_ex(s, "burn_protection") end)
+		if ok and type(b) == "number" then
+			lo = lo and math.min(lo, b) or b
+			hi = hi and math.max(hi, b) or b
+		end
+	end
+	if not (lo and hi) then lo, hi = SCIENCE_BURN_MIN, SCIENCE_BURN_MAX end
+	sci_range = { lo, hi }
+	return lo, hi
+end
+
+-- absolute bonus for one science suit (0.005 .. 0.05)
+function science_fire_bonus(sec)
+	local lo, hi = science_burn_range()
+	local ok, b = pcall(function() return ini_sys:r_float_ex(sec, "burn_protection") end)
+	b = (ok and type(b) == "number") and b or lo
+	local t = (hi > lo) and clamp((b - lo) / (hi - lo), 0, 1) or 1
+	return SCIENCE_FIRE_BONUS_MIN + (SCIENCE_FIRE_BONUS_MAX - SCIENCE_FIRE_BONUS_MIN) * t
+end
+
+local pf_range
+local function pathfinder_range()
+	if pf_range then return pf_range[1], pf_range[2] end
+	local lo, hi
+	for s in pairs(PATHFINDER_SECTIONS) do
+		local ok, w = pcall(function() return ini_sys:section_exist(s) and ini_sys:r_float_ex(s, "inv_weight") end)
+		if ok and type(w) == "number" and w > 0 then
+			lo = lo and math.min(lo, w) or w
+			hi = hi and math.max(hi, w) or w
+		end
+	end
+	if not (lo and hi) then lo, hi = PATHFINDER_W_MIN, PATHFINDER_W_MAX end
+	pf_range = { lo, hi }
+	return lo, hi
+end
+
+-- relative bonus for one Pathfinder (0.05 .. 0.15)
+function pathfinder_bonus(sec)
+	local lo, hi = pathfinder_range()
+	local ok, w = pcall(function() return ini_sys:r_float_ex(sec, "inv_weight") end)
+	w = (ok and type(w) == "number") and w or lo
+	local t = (hi > lo) and clamp((w - lo) / (hi - lo), 0, 1) or 1
+	return PATHFINDER_MIN_BONUS + (PATHFINDER_MAX_BONUS - PATHFINDER_MIN_BONUS) * t
+end
+
+-- the -10 % waterproof penalty: only suits waterproof under the original rules
+-- (or a config line); the v1.48 waterproof additions keep their insulation
+local function waterproof_penalised(sec)
+	local wp = rawget(_G, "cold_system_waterproof")
+	if not wp then
+		local ok, m = pcall(function() return cold_system_waterproof end)
+		wp = ok and m or nil
+	end
+	if wp and wp.is_added and wp.is_added(sec) then
+		local ok, has = pcall(function() return ini_sys:line_exist(sec, "waterproof") end)
+		if not (ok and has) then return false end
+	end
+	return is_waterproof(sec)
+end
+
+-- Headgear --------------------------------------------------------------------
+-- Takes a filter: the same rule as the xrRazom GAMMA patch (gas masks,
+-- respirators, helmets combined with one, Exohelm, Apocalypse, Spartan,
+-- ACH-7EX). The SSP-99 screen helmet counts as a gas mask here.
+local FILTER_ALLOW = { helm_exo = true, helm_metro = true, helm_spartan = true, helm_ach7ex = true, helm_protective = true }
+local FILTER_DENY = { helm_tactic = true, helm_ach7 = true }
+local FILTER_WORDS = { "gas mask", "gasmask", "respirator", "repirator" }
+
+function takes_filter(sec)
+	if FILTER_ALLOW[sec] then return true end
+	local ok, o = pcall(SYS_GetParam, 0, "xrr_gamma_filter_headgear", sec)
+	if ok and o ~= nil then
+		o = tostring(o):lower()
+		return o == "true" or o == "1" or o == "yes"
+	end
+	if FILTER_DENY[sec] then return false end
+	local n = display_name(sec)
+	for _, w in ipairs(FILTER_WORDS) do
+		if n:find(w, 1, true) then return true end
+	end
+	return false
+end
+
+function get_helmet_tier(sec)
+	if SCREEN_HELMETS[sec] then return "sci" end
+	return repair_tier(sec) or "light"
+end
+
+-- A single piece of headgear (no combination)
+local function single_headgear(sec)
+	local v = override(sec)
+	if v then return v end
+	if BALACLAVA[sec] then return BALACLAVA[sec] end
+	v = HELMET_TIERS[get_helmet_tier(sec)] or HELMET_TIERS.light
+	if takes_filter(sec) then
+		v = v * GASMASK_FACTOR
+	else
+		v = v * HELMET_FACTOR
+	end
+	return v
+end
+
+-- Falcon's Combined Helmets: "mask:helmet = combined" lines. A combination gets
+-- the Cold Res of its two parts, scaled the same way as its other stats
+-- (its protections compared with the sum of its parts' protections).
+local combos
+local function load_combos()
+	if combos then return combos end
+	combos = {}
+	local ok, ini = pcall(ini_file, "items\\settings\\mod_craft_combined_helmets.ltx")
+	if not (ok and ini) then return combos end
+	pcall(function()
+		ini:section_for_each(function(section)
+			local n = ini:line_count(section)
+			for i = 0, n - 1 do
+				local _, key, val = ini:r_line_ex(section, i, "", "")
+				if key and val and key:find(":", 1, true) then
+					local a, b = key:match("^%s*([^:%s]+)%s*:%s*([^:%s]+)%s*$")
+					val = val:match("^%s*([^,%s]+)")
+					if a and b and val and not combos[val] then combos[val] = { a, b } end
+				end
+			end
+		end)
+	end)
+	return combos
+end
+
+local PROT_KEYS = { "burn", "shock", "radiation", "chemical_burn", "telepatic", "strike", "explosion", "wound", "fire_wound" }
+local function protection_sum(sec)
+	local t = 0
+	for _, k in ipairs(PROT_KEYS) do
+		t = t + (ini_sys:r_float_ex(sec, k .. "_protection") or ini_sys:r_float_ex(sec, k .. "_immunity") or 0)
+	end
+	return t
+end
+
+function combo_parts(sec)
+	local c = load_combos()[sec]
+	if c then return c[1], c[2] end
+end
+
+local function helmet_base(sec)
+	local v = override(sec)
+	if v then return v end
+	local a, b = combo_parts(sec)
+	if a and b and ini_sys:section_exist(a) and ini_sys:section_exist(b) then
+		local va, vb = single_headgear(a), single_headgear(b)
+		local scale = 1
+		local pa, pb, pc = protection_sum(a), protection_sum(b), protection_sum(sec)
+		if pa + pb > 0 and pc > 0 then scale = clamp(pc / (pa + pb), 0.5, 1) end
+		return math.min((va + vb) * scale, HEADGEAR_CAP)
+	end
+	return math.min(single_headgear(sec), HEADGEAR_CAP)
+end
+
+-- A suit with a built-in helmet also covers the head, at its own tier. Built-in
+-- helmets are sealed (they take filters), so they get the gas mask bonus.
+local SUIT_HEAD = { light = "light", medium = "medium", heavy = "heavy", sci = "sci", exo = "exo", nosorog = "exo", exoseva = "exo" }
+
+-- v1.47 value of a suit (before the v1.48 Pathfinder/exosuit bonuses)
+local function outfit_current(sec)
+	local tier = get_outfit_tier(sec)
+	local v = named_outfit(sec)
+	if not v then
+		v = OUTFIT_TIERS[tier] or OUTFIT_TIERS.medium
+		if is_exo_type(sec) then v = v - EXO_PENALTY end
+		if waterproof_penalised(sec) then v = v - WATERPROOF_PENALTY end
+		v = math.max(v, 0.05)
+	end
+	v = math.min(v * CLOTHING_FACTOR, CLOTHING_CAP)
+	if ini_sys:r_bool_ex(sec, "helmet_avaliable", true) == false then
+		v = v + math.min((HELMET_TIERS[SUIT_HEAD[tier]] or 0) * GASMASK_FACTOR, HEADGEAR_CAP)
+	end
+	return v
+end
+
+local function outfit_base(sec)
+	local v = override(sec)
+	if v then return v end
+	v = explicit_outfit(sec)
+	if v then return v end
+	v = outfit_current(sec)
+	-- v1.48 relative bonuses; the result may pass the 33.2 % body cap
+	if is_pathfinder(sec) then
+		v = v * (1 + pathfinder_bonus(sec))
+	elseif is_exosuit(sec) then
+		v = v * EXOSUIT_FACTOR
+	end
+	-- v1.58 balance
+	if is_science_suit(sec) then
+		v = v * SCIENCE_FACTOR + science_fire_bonus(sec)
+	elseif get_outfit_tier(sec) == "nosorog" then
+		v = math.min(v, NOSOROG_CAP)
+	end
+	return v
+end
+
+local function pelt_base(sec)
+	return override(sec) or PELTS[sec]
+end
+
+-- Thermal artefacts ---------------------------------------------------------
+local function matches(sec, name)
+	return sec == name or sec:sub(1, #name + 1) == name .. "_"
+end
+
+local function first_match(sec, list)
+	for i = 1, #(list or {}) do
+		if matches(sec, list[i]) then return list[i] end
+	end
+end
+
+local function thermal_lists()
+	local cs = rawget(_G, "cold_system")
+	return (cs and cs.hot_artefacts) or HOT_ARTEFACTS, (cs and cs.cold_artefacts) or COLD_ARTEFACTS
+end
+
+-- Returns the list entry it matched and its sign: +1 hot, +ELECTRIC_FACTOR
+-- electric, -1 cold; or nil.
+local function thermal_artefact(sec)
+	local electric = first_match(sec, ELECTRIC_ARTEFACTS)
+	if electric then return electric, ELECTRIC_FACTOR end
+	local hot_list, cold_list = thermal_lists()
+	local hot = first_match(sec, hot_list)
+	if hot then return hot, 1 end
+	local cold = first_match(sec, cold_list)
+	if cold then return cold, -1 end
+end
+
+local function artefact_base(sec)
+	local raw = ini_sys:r_float_ex(sec, "cold_resistance")
+	if raw then return clamp(raw, -1, 1) end
+	local base, sign = thermal_artefact(sec)
+	if not base then return nil end
+	local tier = ini_sys:r_float_ex(base, "tier") or 1
+	return sign * tier * ARTEFACT_PER_TIER * (sign > 0 and ARTEFACT_WARMTH_FACTOR * BUFF or 1)
+end
+
+-- Condition scaling, the same as GAMMA's other stats (value x condition).
+local function cond(obj)
+	local c = obj and obj.condition and obj:condition()
+	return c and clamp(c, 0, 1) or 1
+end
+
+local function is_helmet(obj, sec)
+	if obj and IsHeadgear and IsHeadgear(obj) then return true end
+	return IsItem and IsItem("helmet", sec) and true or false
+end
+
+local function is_outfit(obj, sec)
+	if obj and IsOutfit and IsOutfit(obj) then return true end
+	return IsItem and IsItem("outfit", sec) and true or false
+end
+
+-- Cold resistance of one item (fraction), condition applied, before MCM scaling and cap.
+-- No object (trader preview, character creation): full-condition value.
+-- Full-condition value of one item (what a new item gives).
+function get_item_base_resistance(obj, sec)
+	sec = sec or (obj and obj:section())
+	if not sec then return 0 end
+	local base = pelt_base(sec)
+	if not base then
+		if is_helmet(obj, sec) then
+			base = helmet_base(sec)
+		elseif is_outfit(obj, sec) then
+			base = outfit_base(sec)
+		else
+			base = artefact_base(sec) -- thermal artefacts (can be negative)
+		end
+	end
+	return base or 0
+end
+
+-- What the item gives right now: full value x condition.
+function get_item_resistance(obj, sec)
+	return get_item_base_resistance(obj, sec) * cond(obj)
+end
+
+local function mcm_slider(key)
+	local v = cold_system_mcm and cold_system_mcm.get_config(key)
+	return type(v) == "number" and v or 1
+end
+
+-- Total resistance currently worn: total, outfit, helmet, pelt, artefacts
+function get_worn_resistance()
+	local actor = db.actor
+	if not actor then return 0, 0, 0, 0, 0 end
+	local outfit = actor:item_in_slot(OUTFIT_SLOT)
+	local helmet = actor:item_in_slot(HELMET_SLOT)
+	local r_outfit = outfit and get_item_resistance(outfit) or CIVILIAN_RESISTANCE
+	local r_helmet = helmet and get_item_resistance(helmet) or 0
+	local r_pelt, r_art = 0, 0
+	actor:iterate_belt(function(_, item)
+		local sec = item:section()
+		if pelt_base(sec) then
+			r_pelt = math.max(r_pelt, get_item_resistance(item)) -- best pelt counts
+		elseif artefact_base(sec) then
+			r_art = r_art + get_item_resistance(item)
+		end
+	end)
+	r_art = clamp(r_art, -ARTEFACT_COLD_CAP, ARTEFACT_CAP)
+	local m_out, m_art = mcm_slider("outfit"), mcm_slider("artefact")
+	local gear = (r_outfit + r_helmet + r_pelt) * m_out
+	local full = gear + r_art * m_art
+	-- v1.48: no 80 % cap; held to 100 % so insulation can never act as heat
+	local total = clamp(full, 0, EFFECTIVE_CAP)
+	return total, r_outfit, r_helmet, r_pelt, r_art
+end
+
+---------------------------------------------------------------------------
+-- Artefact heat (hot artefacts warm, cold ones chill; pelts excluded)
+---------------------------------------------------------------------------
+function get_artefact_heat()
+	local actor = db.actor
+	if not actor then return 0 end
+	local heat = 0
+	actor:iterate_belt(function(_, item)
+		local base, sign = thermal_artefact(item:section())
+		if base then
+			local tier = ini_sys:r_float_ex(base, "tier") or 1
+			heat = heat + sign * tier * cond(item) * (sign > 0 and ARTEFACT_WARMTH_FACTOR or 1)
+		end
+	end)
+	return heat * ARTEFACT_HEAT
+end
+
+---------------------------------------------------------------------------
+-- Replacement for cold_system.calc_freeze
+---------------------------------------------------------------------------
+local function mcm(key)
+	local v = cold_system_mcm.get_config(key)
+	return (type(v) == "number" and v > 0) and v or 0
+end
+
+local function r2(v) return string.format("%.2f", v) end
+
+function calc_freeze()
+	local cs, cu = cold_system, cold_system_utils
+
+	-- Environment (cold sources)
+	local wind = cu.calc_wind() * mcm("wind")
+	local rain = cu.calc_rain() * mcm("rain")
+	local time = cu.calc_time() * mcm("time")
+	local exposure = wind + rain + time
+	local sun = -cu.calc_sun() * mcm("sun")
+	-- GENESIS v1.46: regular-emission heat at the local player's own exposure
+	-- (psi-storms give none; slider applied inside cold_system_emission)
+	local okh, eh = pcall(function() return cold_system_emission.actor_heat() end)
+	local emission = -((okh and type(eh) == "number") and eh or 0)
+	-- GENESIS v1.75: the season's mild air warms like sunshine (winter 0, summer 0.5)
+	local season = -cu.calc_season_warmth()
+
+	-- Protection
+	local resist = get_worn_resistance()
+	local kept_out = exposure * resist
+	local fire = (cu.calc_campfire() + (cu.calc_anomaly_heat and cu.calc_anomaly_heat() or 0)) * mcm("campfire")
+	local move = cu.calc_movement() * mcm("move")
+	local art = get_artefact_heat() * mcm("artefact")
+
+	-- HUD globals (same meaning as Cold System's)
+	local env = exposure + sun + emission + season
+	cs.hud_env_temp_blue = env
+	cs.hud_env_temp_red = -env
+	local prot = -kept_out - fire - move - art
+	cs.hud_prot_temp_offset = -prot / 5
+	cs.hud_prot_temp = prot
+
+	local step = env + prot
+	cs.hud_freeze_step = step / cs.tmr_delta
+	cs.hud_cold_resistance = resist
+
+	if cold_system_mcm.get_config("debugx") then
+		actor_menu.set_msg(1, "Wind: +" .. r2(wind) .. " | Rain: +" .. r2(rain) .. " | Time: +" .. r2(time)
+			.. " | Sun: " .. r2(sun) .. " | Resist: " .. math.floor(resist * 100 + 0.5) .. "% (-" .. r2(kept_out) .. ")"
+			.. " | Campfire: -" .. r2(fire) .. " | Move: -" .. r2(move) .. " | Artefacts: " .. r2(-art)
+			.. " | Emission: " .. r2(emission)
+			.. " | Season: " .. r2(season) .. " (" .. tostring(cold_system_season.get_id()) .. ")"
+			.. " || TOTAL: " .. r2(step))
+	end
+	return step
+end
+
+---------------------------------------------------------------------------
+-- Item stats row (placed right under Burn Res)
+---------------------------------------------------------------------------
+local ICON = "ui_am_prop_cold"
+local ICON_NEGATIVE = "ui_am_prop_cold_negative" -- red tile, like GAMMA's other negative stats
+local STAT = "cold_resistance"
+
+-- value_functor for utils_ui: fraction, shown x100 as %
+-- Returns the full-condition value; the row is flagged condition = true so the
+-- stats screen applies the item's condition itself, exactly like GAMMA's other
+-- defence rows (and the full-stats preview can show the undamaged value).
+function ui_value(obj, sec)
+	local v = get_item_base_resistance(obj, sec)
+	return (v and v ~= 0) and v or nil -- cold artefacts show a negative value
+end
+
+local function stat_row(index)
+	return { index = index, typ = "float", name = "ui_inv_cold_resistance", icon_p = ICON, icon_n = ICON_NEGATIVE,
+		track = false, magnitude = 100, unit = "st_perc", condition = true, compare = false,
+		sign = true, show_always = false, value_functor = { "zzz_cold_system_resistance", "ui_value" } }
+end
+
+-- Match the Burn Res row's style: GAMMA's base table draws bars (character
+-- creation screen), Accurate Defense Values switches them to percentages in game.
+local function match_style(row, burn)
+	if burn and burn.track then
+		row.track, row.magnitude = true, 1      -- bar: 30% resistance fills 30%
+	else
+		row.track, row.magnitude = false, 100   -- text: "+30 %"
+	end
+end
+
+-- Index halfway between the burn row and the row after it
+local function index_after(group, burn_key, fallback)
+	local burn = group[burn_key]
+	if not (burn and burn.index) then return fallback end
+	local next_idx
+	for key, row in pairs(group) do
+		if key ~= STAT and type(row) == "table" and row.index and row.index > burn.index then
+			next_idx = next_idx and math.min(next_idx, row.index) or row.index
+		end
+	end
+	return next_idx and (burn.index + next_idx) / 2 or burn.index + 0.5
+end
+
+function inject_stats()
+	local t = utils_ui and utils_ui.stats_table
+	if not (t and t.outfit) then return end -- not prepared yet: never seed an empty table
+	if not t.outfit[STAT] then
+		t.outfit[STAT] = stat_row(index_after(t.outfit, "burn_protection", 95))
+	end
+	match_style(t.outfit[STAT], t.outfit.burn_protection)
+	if t.artefact then
+		if not t.artefact[STAT] then
+			t.artefact[STAT] = stat_row(index_after(t.artefact, "burn_immunity", 7.5))
+		end
+		match_style(t.artefact[STAT], t.artefact.burn_immunity)
+	end
+end
+
+-- Safe to call from the main menu (character creation) and again at game start.
+function install_stats()
+	if not (utils_ui and utils_ui.prepare_stats_table) then return end
+	-- (Re)wrap whenever another mod has replaced the function since we last
+	-- wrapped it (GAMMA's monke_patch_ui redefines it when it loads).
+	if utils_ui.prepare_stats_table ~= _G.cold_resistance_prepare_wrapper then
+		local base_prepare = utils_ui.prepare_stats_table
+		local wrapper = function(...)
+			local r = base_prepare(...)
+			inject_stats()
+			return r
+		end
+		_G.cold_resistance_prepare_wrapper = wrapper
+		utils_ui.prepare_stats_table = wrapper
+	end
+	-- GAMMA Accurate Defense Values rebuilds the whole table (game start, language change).
+	-- rawget: only hook it once it's loaded; never load it early from the main menu.
+	local ish = rawget(_G, "ish_item_stats")
+	if ish and ish.override_stats_table and not _G.cold_resistance_ish_hooked then
+		_G.cold_resistance_ish_hooked = true
+		local base_override = ish.override_stats_table
+		ish.override_stats_table = function(...)
+			local r = base_override(...)
+			inject_stats()
+			return r
+		end
+	end
+	utils_ui.prepare_stats_table()
+	inject_stats()
+end
+
+---------------------------------------------------------------------------
+local _installed = false
+
+function on_game_start()
+	if _installed then return end
+	_installed = true
+	install_stats()
+	if not (cold_system and cold_system_utils and cold_system_mcm) then return end
+	cold_system.calc_freeze = calc_freeze
+	printf("[GENESIS Cold System Overhaul] cold resistance installed: CS-2a 16 percent; leather jackets 15 percent; total limit 100 percent")
+end

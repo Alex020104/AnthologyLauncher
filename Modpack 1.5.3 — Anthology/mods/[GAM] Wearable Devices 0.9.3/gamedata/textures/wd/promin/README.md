@@ -1,44 +1,18 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # promin
 
-**2.2.8** · Файлов с подпапками — 36 · 36.01 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [promin&#95;metalparts.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_metalparts.dds) | 2.80 МБ | `382402f6a0f0` |
-| [promin&#95;metalparts.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_metalparts.thm) | 139 Б | `73609b442d46` |
-| [promin&#95;metalparts&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_metalparts_bump.dds) | 5.59 МБ | `d09b52c31808` |
-| [promin&#95;metalparts&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_metalparts_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [promin&#95;screen&#95;bg.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_bg.dds) | 699.2 КБ | `79c2dd4e487f` |
-| [promin&#95;screen&#95;bg.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_bg.thm) | 138 Б | `3c099369f354` |
-| [promin&#95;screen&#95;bg&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_bg_bump.dds) | 1.40 МБ | `77dad9d86269` |
-| [promin&#95;screen&#95;bg&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_bg_bump.thm) | 107 Б | `ddeec144e79d` |
-| [promin&#95;screen&#95;glass.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass.dds) | 1.40 МБ | `eb7670821940` |
-| [promin&#95;screen&#95;glass.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass.thm) | 141 Б | `dbe47b04550d` |
-| [promin&#95;screen&#95;glass&#95;broken.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_broken.dds) | 1.40 МБ | `d204efcb3485` |
-| [promin&#95;screen&#95;glass&#95;broken.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_broken.thm) | 148 Б | `6014b21cc0c8` |
-| [promin&#95;screen&#95;glass&#95;broken&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_broken_bump.dds) | 1.40 МБ | `6615d8714eff` |
-| [promin&#95;screen&#95;glass&#95;broken&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_broken_bump.thm) | 107 Б | `ddeec144e79d` |
-| [promin&#95;screen&#95;glass&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_bump.dds) | 1.40 МБ | `e94ea06b7ccb` |
-| [promin&#95;screen&#95;glass&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_screen_glass_bump.thm) | 107 Б | `ddeec144e79d` |
-| [promin&#95;s&#95;m&#95;map.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_map.dds) | 699.2 КБ | `30d427d48736` |
-| [promin&#95;s&#95;m&#95;map.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_map.thm) | 136 Б | `5001d5b05bca` |
-| [promin&#95;s&#95;m&#95;map&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_map_bump.dds) | 1.40 МБ | `8065c0ef5fcf` |
-| [promin&#95;s&#95;m&#95;map&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_map_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [promin&#95;s&#95;m&#95;port.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_port.dds) | 174.9 КБ | `dd41cbb86a73` |
-| [promin&#95;s&#95;m&#95;port.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_port.thm) | 137 Б | `8a2701ff5b12` |
-| [promin&#95;s&#95;m&#95;port&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_port_bump.dds) | 349.7 КБ | `a701e9521288` |
-| [promin&#95;s&#95;m&#95;port&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_s_m_port_bump.thm) | 107 Б | `ddeec144e79d` |
-| [promin&#95;t1&#95;chassis.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t1_chassis.dds) | 2.80 МБ | `db7bb08aaf13` |
-| [promin&#95;t1&#95;chassis.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t1_chassis.thm) | 139 Б | `c6eb147d60fd` |
-| [promin&#95;t1&#95;chassis&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t1_chassis_bump.dds) | 5.59 МБ | `f507a4910e13` |
-| [promin&#95;t1&#95;chassis&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t1_chassis_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [promin&#95;t2&#95;chassis.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_chassis.dds) | 2.80 МБ | `a0e4aa6b9174` |
-| [promin&#95;t2&#95;chassis.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_chassis.thm) | 139 Б | `5f714dadb575` |
-| [promin&#95;t2&#95;chassis&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_chassis_bump.dds) | 5.59 МБ | `99da8f45b187` |
-| [promin&#95;t2&#95;chassis&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_chassis_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [promin&#95;t2&#95;m.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_m.dds) | 174.9 КБ | `45771e44ab81` |
-| [promin&#95;t2&#95;m.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_m.thm) | 133 Б | `9678be926c1c` |
-| [promin&#95;t2&#95;m&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_m_bump.dds) | 349.7 КБ | `3e195800b38d` |
-| [promin&#95;t2&#95;m&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Wearable%20Devices%200.9.3/gamedata/textures/wd/promin/promin_t2_m_bump.thm) | 107 Б | `ddeec144e79d` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>promin_metalparts.dds</code> | 2796344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>382402f6a0f07fe5c4654b8b8ae168d67f374a2d7aa67822fd49428133f134f6</code> |
+| <code>promin_metalparts_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d09b52c3180833207a3860c7d9c524b9736b451faa8cdd43b268382ea46e140d</code> |
+| <code>promin_s_m_map_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>8065c0ef5fcff819a4795e1f23d3a20a924eb5797d8b7ba3a816bc5fed837229</code> |
+| <code>promin_screen_bg_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>77dad9d86269ea4dd4aa2fc25e5c41146223e1d97c41fdc68e0026597c8bc455</code> |
+| <code>promin_screen_glass.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>eb7670821940af73b05349627660fb5a271407ab4101cc2a5e36116c1409f353</code> |
+| <code>promin_screen_glass_broken.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d204efcb3485a62d7df4dad49014bbcbaa8bda8c6a87a9cc6945f389cd27b724</code> |
+| <code>promin_screen_glass_broken_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>6615d8714eff3e5b7b830b823ac9071dc710482e763915e564daff5c4b517be7</code> |
+| <code>promin_screen_glass_bump.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>e94ea06b7ccbfdd34f3bc5fd1db9299e377adaf14f50d2933da4a5e79ddd1109</code> |
+| <code>promin_t1_chassis.dds</code> | 2796344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>db7bb08aaf13c8c7c58fc8e5e69ec9fe0a6a1e64581bbe42f3a30f515b6197d1</code> |
+| <code>promin_t1_chassis_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>f507a4910e13a57ed2f41fb037e9810786d8e8eac7be85ce5d943cf2e0020ddf</code> |
+| <code>promin_t2_chassis.dds</code> | 2796344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>a0e4aa6b9174b4c0edac50328eedd2206791b0b352d92aebc87d53fc5f16a3c4</code> |
+| <code>promin_t2_chassis_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>99da8f45b1873042f1fdb8cc63cd70f83e3eca5bf539668373f7f8cc26637620</code> |

@@ -1,0 +1,152 @@
+--[[
+
+	Blackgrowl, Script made by RavenAscendant
+	2021/5/2
+	
+	AltIcons Script - Made so it's perfectly compatible with all other mods that use "actor_status.script"
+	
+--]]
+
+size_adjust = 0.5
+bg_size_adjust = 0.72
+
+local hunger_icon_satiety_threshold = 0.5
+local thirst_icon_deprivation_threshold = 0.5
+
+function get_hunger_icon_state(visual)
+	local satiety = actor_status.get_satienty(false)
+	if (not satiety) or satiety > hunger_icon_satiety_threshold then
+		return 0
+	end
+
+	if visual then
+		if satiety > 0.4 then return 1
+		elseif satiety > 0.3 then return 2
+		elseif satiety > 0.2 then return 3
+		else return 4
+		end
+	end
+
+	return actor_status.get_satienty(visual)
+end
+
+function get_thirst_icon_state(visual)
+	local deprivation = actor_status_thirst.get_water_deprivation(false)
+	if (not deprivation) or deprivation < thirst_icon_deprivation_threshold then
+		return 0
+	end
+
+	if visual then
+		if deprivation < 0.6 then return 1
+		elseif deprivation < 0.7 then return 2
+		elseif deprivation < 0.8 then return 3
+		else return 4
+		end
+	end
+
+	return actor_status_thirst.get_water_deprivation(visual)
+end
+
+basethrst = actor_status_thirst.create
+	function actor_status_thirst.create()
+		basethrst()
+		actor_status.indicators["Thirst"]                 = { index= 3 	,typ= "state"	,functor= {"alticons","get_thirst_icon_state",true}	                    ,icon= "ui_status_thirst"      ,background= "ui_status_bg"	,anim_icon= false	,anim_bk= false  }
+		
+	end 
+
+	basesleep = actor_status_sleep.create
+	function actor_status_sleep.create()
+		basesleep()
+		actor_status.indicators["Sleep"]                  = { index= 4 	,typ= "state"	,functor= {"actor_status_sleep","get_sleep_deprivation",true}	                    ,icon= "ui_status_sleep"      ,background= "ui_status_bg"	,anim_icon= false	,anim_bk= false  }
+	
+	end 
+    
+	-- functor must return number [1-4] if it's a state (to indicate the color), boosters will always use one color
+
+function on_game_start()
+		actor_status.indicators["Radiation"]       	   	 = { index= 1 	,typ= "state"	,functor= {"actor_status","get_radiation",true}	                    ,icon= "ui_status_radiation"           ,background= "ui_status_bg"	,anim_icon= true	,anim_bk= false  }
+		actor_status.indicators["Hunger"]                 = { index= 2 	,typ= "state"	,functor= {"alticons","get_hunger_icon_state",true}	                    ,icon= "ui_status_hunger"      ,background= "ui_status_bg"	,anim_icon= false	,anim_bk= false  }
+		actor_status.indicators["Overweight"]             = { index= 5 	,typ= "state"	,functor= {"actor_status","get_overweight",true}	                ,icon= "ui_status_overweight"  ,background= "ui_status_bg"	,anim_icon= false	,anim_bk= false  }
+		actor_status.indicators["HpRestore"]              = { index= 6 	,typ= "booster"	,functor= {"actor_status","get_boost","HpRestore",true}             ,icon= "ui_booster_hp_restore"        ,background= "ui_restore_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["BleedingRestore"]        = { index= 7 	,typ= "booster"	,functor= {"actor_status","get_boost","BleedingRestore",true}       ,icon= "ui_booster_bleeding_restore"         ,background= "ui_restore_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["RadiationRestore"]       = { index= 8 	,typ= "booster"	,functor= {"actor_status","get_boost","RadiationRestore",true}      ,icon= "ui_booster_radiation_restore"           ,background= "ui_restore_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["MaxWeight"]              = { index= 9 	,typ= "booster"	,functor= {"actor_status","get_boost","MaxWeight",true}             ,icon= "ui_booster_max_weight"  ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["PowerRestore"]           = { index= 10	,typ= "booster"	,functor= {"actor_status","get_boost","PowerRestore",true}          ,icon= "ui_booster_power_restore"         ,background= "ui_restore_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["RadiationProtection"]    = { index= 11	,typ= "booster"	,functor= {"actor_status","get_boost","RadiationProtection",true}   ,icon= "ui_booster_radiation_protection"       ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["TelepaticProtection"]    = { index= 12	,typ= "booster"	,functor= {"actor_status","get_boost","TelepaticProtection",true}   ,icon= "ui_booster_telepatic_protection"           ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["ChemicalBurnProtection"] = { index= 13	,typ= "booster"	,functor= {"actor_status","get_boost","ChemicalBurnProtection",true},icon= "ui_booster_chemical_burn_protection"          ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["FireWoundImmunity"]      = { index= 14	,typ= "booster"	,functor= {"actor_status","get_boost","FireWoundImmunity",true}     ,icon= "ui_imun_firewound"      ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["WoundImmunity"]          = { index= 15	,typ= "booster"	,functor= {"actor_status","get_boost","WoundImmunity",true}         ,icon= "ui_imun_wound"          ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["ExplImmunity"]           = { index= 16	,typ= "booster"	,functor= {"actor_status","get_boost","ExplImmunity",true}          ,icon= "ui_imun_explosive"      ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["StrikeImmunity"]         = { index= 17	,typ= "booster"	,functor= {"actor_status","get_boost","StrikeImmunity",true}        ,icon= "ui_imun_impact"         ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["BurnImmunity"]           = { index= 18	,typ= "booster"	,functor= {"actor_status","get_boost","BurnImmunity",true}          ,icon= "ui_imun_burn"           ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+		actor_status.indicators["ShockImmunity"]          = { index= 19	,typ= "booster"	,functor= {"actor_status","get_boost","ShockImmunity",true}         ,icon= "ui_imun_electric"       ,background= "ui_booster_bg"	,anim_icon= false	,anim_bk= false  ,anim_period= 5 }
+end
+
+
+
+function actor_status.UIIndicators:InitControls()
+	ratio = (device().height / device().width) / (768 / 1024)
+	self.W = 33 * bg_size_adjust * ratio -- slot width follows larger background plate
+	self.offset = 6 * ratio -- controls the spacing between icon plates
+	
+	local xml = utils_xml.get_hud_xml()
+	
+	local time_xml = CScriptXmlInit()
+	time_xml:ParseFile("actor_menu.xml")
+	
+	self.dialog = xml:InitStatic("indicators", self)
+	pos = self.dialog:GetWndPos()
+	self.dialog:SetWndPos(vector2():set(pos.x + 410, pos.y - 8))
+	--utils_xml.correct_ratio(self.dialog)
+	self.dialog:Show(false)
+	
+	local t_size = size_table(actor_status.indicators)
+	for i=1,t_size do
+		local x = (i-1)*(self.W + self.offset)
+		if self.mirrored then
+			x = (1-i)*(self.W + self.offset)
+		end
+		
+		self.slot[i] = {}
+		self.slot[i].back_s = xml:InitStatic("indicators:static", self.dialog)
+		self.slot[i].back_f = xml:InitStatic("indicators:flashing", self.dialog)
+		self.slot[i].icon_s = xml:InitStatic("indicators:static", self.dialog)
+		self.slot[i].icon_f = xml:InitStatic("indicators:flashing", self.dialog)
+		
+		-- xcvb boost time
+		self.slot[i].xcvb_time = time_xml:InitTextWnd("quick_slot3_text", self)
+		local dialog_pos = self.dialog:GetWndPos()
+		--------------------
+		local bg_w = self.slot[i].back_s:GetWidth() * ratio * bg_size_adjust
+		local bg_h = self.slot[i].back_s:GetHeight() * bg_size_adjust
+		local icon_w = self.slot[i].icon_s:GetWidth() * ratio * size_adjust
+		local icon_h = self.slot[i].icon_s:GetHeight() * size_adjust
+		local icon_x = x + ((bg_w - icon_w) / 2)
+		local icon_y = 0 - self.slot[i].icon_s:GetHeight() * (size_adjust - 1)
+		local bg_y = icon_y - ((bg_h - icon_h) / 2)
+
+		self.slot[i].back_s:SetWndPos(vector2():set(x, bg_y))
+		self.slot[i].back_f:SetWndPos(vector2():set(x, bg_y))
+		self.slot[i].back_s:SetWndSize(vector2():set(bg_w, bg_h))
+		self.slot[i].back_f:SetWndSize(vector2():set(bg_w, bg_h))
+
+		self.slot[i].icon_s:SetWndPos(vector2():set(icon_x, icon_y))
+		self.slot[i].icon_f:SetWndPos(vector2():set(icon_x, icon_y))
+		self.slot[i].icon_s:SetWndSize(vector2():set(icon_w, icon_h))
+		self.slot[i].icon_f:SetWndSize(vector2():set(icon_w, icon_h))
+		-- xcvb boost time
+		if self.slot[i].xcvb_time then
+			local icon_pos = self.slot[i].icon_f:GetWndPos()
+			local text_x_pos = dialog_pos.x + icon_pos.x + 5
+			local text_y_pos = dialog_pos.y + icon_pos.y - 5
+			self.slot[i].xcvb_time:SetWndPos(vector2():set(text_x_pos, text_y_pos))
+
+			local icon_width = self.slot[i].icon_f:GetWidth() * 0.72
+			local self_height = self.slot[i].xcvb_time:GetHeight() * 0.72
+			self.slot[i].xcvb_time:SetWndSize(vector2():set(icon_width, self_height))
+			self.slot[i].xcvb_time:SetText("")
+		end
+		---------------------
+	end
+end

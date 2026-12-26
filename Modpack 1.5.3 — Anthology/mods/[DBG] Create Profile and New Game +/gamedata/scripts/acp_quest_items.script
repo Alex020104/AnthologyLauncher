@@ -1,0 +1,237 @@
+-- World quest items belong to character progress, never to New Game + cargo.
+local MAX_ITEMS=2048
+
+local function patrol_anchor(section,location)
+    if type(level.patrol_path_exists)~="function" then return end
+    for i,anchor in ipairs((acp_story_catalog.spawn_points or {})[section] or {}) do
+        if i>128 then break end
+        if level.patrol_path_exists(anchor.name) then
+            local path=patrol(anchor.name)
+            if anchor.point<path:count() and acp_codec.distance2(location.position,acp_world.position(path:point(anchor.point)))<=100 then
+                location.patrol={name=anchor.name,point=anchor.point}
+                return
+            end
+        end
+    end
+end
+
+local function sections()
+    local result={}
+    local tm=task_manager.get_task_manager()
+    local ini=task_manager.task_ini
+    for id in pairs(tm.task_info or {}) do
+        if ini:section_exist(id) and ini:line_exist(id,"on_init") then
+            for section in ini:r_string(id,"on_init"):gmatch("=spawn_object%(([%w_]+):") do
+                if acp_world.item_section(section) then result[section]=true end
+            end
+        end
+    end
+    if tm.task_info.western_goods_act_2_task_1 then result.af_fuzz_kolobok=true end
+    return result
+end
+
+local function interesting(section,selected)
+    return acp_world.item_section(section) and (selected[section] or ini_sys:r_bool_ex(section,"quest_item",false))
+end
+
+function capture()
+    local actor,sim=acp_world.context()
+    if not actor then return {} end
+    local result,selected,corpse_keys,corpse_count={},sections(),{},0
+    acp_world.objects(function(se)
+        if se.parent_id~=actor:id() and interesting(se:section_name(),selected) then
+            local parent=se.parent_id and se.parent_id~=65535 and sim:object(se.parent_id)
+            -- Marked stash contents are exported by the cargo path; unmarked stashes stay opt-in.
+            if parent and IsInvbox(nil,parent:clsid()) then return end
+            assert(#result<MAX_ITEMS,"world quest item limit exceeded")
+            local item=acp_world.capture_item(se,#result+1)
+            if not item then return end
+            local row={item=item,location=acp_world.descriptor(se),sid=story_objects.story_id_by_object_id[se.id]}
+            patrol_anchor(item.section,row.location)
+            if parent then
+                local sid=story_objects.story_id_by_object_id[parent.id]
+                -- This addon's guard names embed the old native ID; they are not stable identities.
+                if sid and sid:match("^fairy_mono_guard_%d+$") then sid=nil end
+                if not sid and acp_world.method(parent,"alive")==false and acp_world.ini_string(parent:section_name(),"class")=="AI_STL_S" then
+                    if not corpse_keys[parent.id] then corpse_count=corpse_count+1; corpse_keys[parent.id]=corpse_count end
+                    local location=acp_world.descriptor(parent)
+                    patrol_anchor(parent:section_name(),location)
+                    row.corpse={key=corpse_keys[parent.id],section=parent:section_name(),class="AI_STL_S",location=location}
+                else row.parent={sid=sid,section=parent:section_name(),unmapped=not sid or nil} end
+            elseif se.parent_id and se.parent_id~=65535 then
+                row.parent={unmapped=true}
+            end
+            result[#result+1]=row
+        end
+    end)
+    table.sort(result,function(a,b) return a.location.name<b.location.name end)
+    return result
+end
+
+function index()
+    local result={by_section={},bodies={},used={},graph={}}
+    local actor,sim=acp_world.context()
+    if not actor then return result end
+    acp_world.objects(function(se)
+        if acp_world.item_section(se:section_name()) then
+            local bucket=result.by_section[se:section_name()] or {}
+            result.by_section[se:section_name()]=bucket
+            bucket[#bucket+1]=se.id
+        elseif acp_world.ini_string(se:section_name(),"class")=="AI_STL_S" and acp_world.method(se,"alive")==false then
+            result.bodies[#result.bodies+1]=se.id
+        end
+    end)
+    local gg=game_graph()
+    for gid=0,65534 do
+        if not gg:valid_vertex_id(gid) then break end
+        local vertex=gg:vertex(gid)
+        local name=sim:level_name(vertex:level_id())
+        local bucket=result.graph[name] or {}
+        result.graph[name]=bucket
+        bucket[#bucket+1]={gid=gid,position=vertex:level_point(),lid=vertex:level_vertex_id()}
+    end
+    return result
+end
+
+local function location_parent(saved,cache)
+    if type(saved)~="table" or acp_codec.distance2(saved.position,saved.position)~=0 then return nil end
+    if saved.patrol and type(level.patrol_path_exists)=="function" and type(saved.patrol.name)=="string"
+        and level.patrol_path_exists(saved.patrol.name) then
+        local path=patrol(saved.patrol.name)
+        local index=saved.patrol.point
+        if acp_codec.finite(index) and index>=0 and index==math.floor(index) and index<path:count() then
+            local pos,gid,lid=path:point(index),path:game_vertex_id(index),path:level_vertex_id(index)
+            local gg=game_graph()
+            if gg:valid_vertex_id(gid) and alife():level_name(gg:vertex(gid):level_id())==saved.level
+                and acp_codec.distance2(saved.position,acp_world.position(pos))<=100 then
+                return {id=65535,position=pos,m_level_vertex_id=lid,m_game_vertex_id=gid},0
+            end
+        end
+    end
+    local best,distance
+    for _,vertex in ipairs(cache.graph[saved.level] or {}) do
+        local d=acp_codec.distance2(saved.position,acp_world.position(vertex.position))
+        if not distance or d<distance then best,distance=vertex,d end
+    end
+    if not best then return nil end
+    local pos,lvid=best.position,best.lid
+    if level.name()==saved.level then
+        local candidate=vector():set(saved.position.x,saved.position.y,saved.position.z)
+        local lid=level.vertex_id(candidate)
+        if lid and lid>=0 and lid<4294967295 then
+            local valid=level.vertex_position(lid)
+            if acp_codec.distance2(saved.position,acp_world.position(valid))<=4 then
+                pos,lvid=candidate,lid
+                distance=0
+            end
+        end
+    end
+    -- An offline level exposes only game-graph anchors, not its full navigation mesh.
+    if distance>100 then return nil end
+    return {id=65535,position=pos,m_level_vertex_id=lvid,m_game_vertex_id=best.gid},distance
+end
+
+local function corpse_parent(row,cache,report)
+    if type(row.key)~="number" or row.key<1 or row.key>MAX_ITEMS or row.class~="AI_STL_S"
+        or acp_world.ini_string(row.section,"class")~=row.class or acp_world.section_story_id(row.section) then
+        report("changed_quest_corpse",row.section); return
+    end
+    local run=acp_profile and acp_profile.current_state().import
+    cache.created_bodies=run and (run.created_quest_bodies or {}) or (cache.created_bodies or {})
+    if run then run.created_quest_bodies=cache.created_bodies end
+    local saved=cache.created_bodies[row.key]
+    local existing=saved and alife():object(saved.id)
+    if existing and existing:name()==saved.name and existing:section_name()==row.section
+        and acp_world.method(existing,"alive")==false then return existing end
+    local parent=location_parent(row.location,cache)
+    if not parent then report("missing_quest_corpse_location",row.section); return end
+    for _,id in ipairs(cache.bodies) do
+        local body=not cache.used[id] and alife():object(id)
+        if body and body:section_name()==row.section and acp_world.level_name(body)==row.location.level
+            and acp_codec.distance2(acp_world.position(body.position),row.location.position)<=4 then
+            cache.used[id]=true
+            cache.created_bodies[row.key]={id=id,name=body:name()}
+            return body
+        end
+    end
+    local body=alife_create(row.section,parent.position,parent.m_level_vertex_id,parent.m_game_vertex_id)
+    if not body then report("quest_corpse_failed",row.section); return end
+    -- Same server-side death operation used by xr_effects.spawn_corpse.
+    body:kill()
+    cache.created_bodies[row.key]={id=body.id,name=body:name()}
+    cache.used[body.id]=true
+    report("restored_quest_corpse",row.section)
+    return body
+end
+
+function restore(row,cache,report)
+    local original_report=report
+    report=function(reason,detail)
+        if reason~="existing_world_quest_item" and reason~="restored_world_quest_item" and reason~="quest_item_nearby_anchor" and reason~="restored_quest_corpse" then
+            local run=acp_profile and acp_profile.current_state().import
+            if run and row.item and row.item.section then
+                run.world_item_failures=run.world_item_failures or {}
+                run.world_item_failures[row.item.section]=true
+                if row.corpse then
+                    run.corpse_failures=run.corpse_failures or {}
+                    run.corpse_failures[row.corpse.section]=true
+                end
+            end
+        end
+        original_report(reason,detail)
+    end
+    local actor,sim=acp_world.context()
+    if not actor or type(row.item)~="table" or not acp_world.available_item(row.item.section) then
+        report("missing_world_quest_item",row.item and row.item.section); return
+    end
+    if row.sid then
+        local id=story_objects.object_id_by_story_id[row.sid]
+        if id then
+            local existing=sim:object(id)
+            if existing and existing:section_name()==row.item.section then
+                report("existing_world_quest_item",row.sid); return
+            end
+            report("changed_world_quest_item",row.sid); return
+        end
+        local current_sid=acp_world.section_story_id(row.item.section)
+        if current_sid~=row.sid then report("changed_world_quest_item",row.sid); return end
+    end
+    local parent,distance
+    if row.corpse then
+        parent=corpse_parent(row.corpse,cache,report)
+        if not parent then return end
+    elseif row.parent then
+        local id=row.parent.sid and story_objects.object_id_by_story_id[row.parent.sid]
+        parent=id and sim:object(id)
+        if not parent or parent:section_name()~=row.parent.section then report("missing_quest_item_holder",row.item.section); return end
+    else parent,distance=location_parent(row.location,cache) end
+    if not parent then report("missing_quest_item_location",row.item.section); return end
+    for _,id in ipairs(cache.by_section[row.item.section] or {}) do
+        local existing=not cache.used[id] and sim:object(id)
+        if existing and existing.parent_id==parent.id and
+            (parent.id~=65535 or (acp_world.level_name(existing)==row.location.level and
+                acp_codec.distance2(acp_world.position(existing.position),row.location.position)<=4)) then
+            cache.used[id]=true
+            report("existing_world_quest_item",row.item.section)
+            return
+        end
+    end
+    local id,err=acp_world.spawn_item(row.item,parent)
+    if not id then report(err or "world_quest_item_failed",row.item.section); return end
+    cache.used[id]=true
+    if distance and distance>0 then report("quest_item_nearby_anchor",row.item.section) end
+    report("restored_world_quest_item",row.item.section)
+end
+
+function supported_corpse(section,context)
+    local run=acp_profile and acp_profile.current_state().import
+    return context and context.corpse_sections and context.corpse_sections[section]==true
+        and acp_world.ini_string(section,"class")=="AI_STL_S"
+        and not (run and run.corpse_failures and run.corpse_failures[section])
+end
+
+function supported_spawn(section,context)
+    local run=acp_profile and acp_profile.current_state().import
+    return context and context.world_items==true and acp_world.item_section(section)
+        and not (run and run.world_item_failures and run.world_item_failures[section])
+end

@@ -1,0 +1,137 @@
+-- Read identifiers only. Native XML loading can abort the game on legacy typos.
+local MAX_FILE,MAX_TOTAL,MAX_FILES,MAX_IDS=4194304,33554432,512,100000
+
+local function identifier(value)
+    return type(value)=="string" and #value>0 and #value<=256 and not value:find("[%c%s<>\"'=&]")
+end
+
+local function relative(value)
+    if type(value)~="string" or #value>260 then return nil end
+    value=value:gsub("/","\\")
+    if value=="" or value:find("..",1,true) or value:find("[%c:*?]") or value:sub(1,1)=="\\" then return nil end
+    return value
+end
+
+local function tag(text,start)
+    local first,last,name=text:find("([%a_:][%w_.:%-]*)",start+1)
+    local ending=text:find(">",start+1,true)
+    if not ending then return #text+1,nil,true end
+    if first~=start+1 then return ending+1 end
+    local pos,id,bad=last+1,nil,false
+    local function failed() return ending+1,nil,true end
+    while pos<=#text and pos-start<=16384 do
+        local _,space=text:find("%s*",pos)
+        pos=(space or pos-1)+1
+        local char=text:sub(pos,pos)
+        if char==">" then return pos+1,name=="info_portion" and id or nil,bad end
+        if text:sub(pos,pos+1)=="/>" then return pos+2,name=="info_portion" and id or nil,bad end
+        -- Legacy Spatial Anomaly definition omits '>' before its closing tag.
+        if name=="info_portion" and id and text:sub(pos,ending):match("^</info_portion%s*>$") then
+            return ending+1,id,true
+        end
+        -- info_jupiter.xml ships one extra quote after an otherwise complete id.
+        if name=="info_portion" and id and (char=='"' or char=="'") then
+            local tail=text:sub(pos+1,ending)
+            if tail:match("^%s*/?>$") then return ending+1,id,true end
+        end
+        local a,b,key=text:find("([%a_:][%w_.:%-]*)%s*=%s*",pos)
+        if a~=pos then return failed() end
+        local quote=text:sub(b+1,b+1)
+        if quote~='"' and quote~="'" then return failed() end
+        local close=text:find(quote,b+2,true)
+        if not close or close-start>16384 then return failed() end
+        local value=text:sub(b+2,close-1)
+        if value:find("<",1,true) then return failed() end
+        if name=="info_portion" and key=="id" then
+            if id or not identifier(value) then return failed() end
+            id=value
+        end
+        pos=close+1
+    end
+    return failed()
+end
+
+function scan(text)
+    assert(type(text)=="string" and #text<=MAX_FILE,"info catalog file limit")
+    local ids,includes,warnings,pos={},{},0,1
+    while pos<=#text do
+        local start=text:find("<",pos,true) or #text+1
+        local plain="\n"..text:sub(pos,start-1)
+        for file in plain:gmatch("[\r\n]%s*#include%s+\"([^\"]+)\"") do
+            assert(#includes<MAX_FILES,"info include limit")
+            includes[#includes+1]=file
+        end
+        if start>#text then break end
+        local marker,skip
+        if text:sub(start,start+3)=="<!--" then marker,skip="-->",4
+        elseif text:sub(start,start+8)=="<![CDATA[" then marker,skip="]]>",9
+        elseif text:sub(start,start+1)=="<?" then marker,skip="?>",2
+        elseif text:sub(start,start+1)=="<!" then error("unsupported info XML declaration") end
+        if marker then
+            local ending=text:find(marker,start+skip,true)
+            if not ending then warnings=warnings+1; break end
+            pos=ending+#marker
+        else
+            local id,bad
+            pos,id,bad=tag(text,start)
+            if bad then warnings=warnings+1 end
+            if id then
+                assert(#ids<MAX_IDS,"info identifier limit")
+                ids[#ids+1]=id
+            end
+        end
+    end
+    return ids,includes,warnings
+end
+
+local function read_config(file)
+    assert(type(r_file_as_string)=="function","VFS text reader unavailable")
+    local fs=getFS()
+    local entry=fs:exist("$game_config$",file)
+    assert(entry,"missing info file")
+    assert(type(entry.size_real)=="number" and entry.size_real<=MAX_FILE,"info catalog file limit")
+    local text=r_file_as_string(fs:update_path("$game_config$",file))
+    assert(type(text)=="string" and #text<=MAX_FILE,"info catalog file limit")
+    return text
+end
+
+function load(files,reader)
+    local out,issues,visited={},{},{}
+    local total,count,ids=0,0,0
+    reader=reader or read_config
+    local function issue(file,reason)
+        if #issues>=MAX_FILES then return end
+        issues[#issues+1]={file=tostring(file),reason=tostring(reason)}
+        if acp_world and acp_world.log then acp_world.log("info catalog: "..tostring(file)..": "..tostring(reason)) end
+    end
+    local function visit(file,depth)
+        local clean=relative(file)
+        if not clean then issue(file,"unsupported_info_path"); return end
+        if visited[clean] then return end
+        if count>=MAX_FILES or depth>16 or total>=MAX_TOTAL then issue(clean,"info_catalog_limit"); return end
+        visited[clean]=true
+        count=count+1
+        local ok,text=pcall(reader,clean)
+        if not ok then issue(clean,text); return end
+        if type(text)~="string" or #text>MAX_FILE or total+#text>MAX_TOTAL then issue(clean,"info_catalog_limit"); return end
+        total=total+#text
+        local parsed,names,includes,warnings=pcall(scan,text)
+        if not parsed then issue(clean,names); return end
+        if warnings>0 then issue(clean,"legacy_xml_attributes_or_truncated_text: "..warnings) end
+        for _,id in ipairs(names) do
+            if not out[id] then
+                if ids>=MAX_IDS then issue(clean,"info_identifier_limit"); return end
+                out[id]=true; ids=ids+1
+            end
+        end
+        for _,included in ipairs(includes) do visit(included,depth+1) end
+    end
+    for i,file in ipairs(files or {}) do
+        if i>MAX_FILES then issue("files","info_catalog_limit"); break end
+        if type(file)=="string" then
+            if not file:match("%.xml$") then file=file..".xml" end
+            visit("gameplay\\"..file,0)
+        else issue(file,"unsupported_info_path") end
+    end
+    return out,issues
+end

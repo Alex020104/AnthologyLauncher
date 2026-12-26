@@ -1,0 +1,14 @@
+--[[
+  GENESIS Cold System Overhaul - main menu loader
+
+  MCM loads every *_mcm script at the main menu, before a game starts. The
+  character creation screen shows item stats from there, so the Cold Res row
+  is added here too. No MCM page of its own.
+]]
+
+if zzz_cold_system_resistance and zzz_cold_system_resistance.install_stats then
+	local ok, err = pcall(zzz_cold_system_resistance.install_stats)
+	if not ok then
+		printf("![GENESIS Cold System Overhaul] main menu stats hook failed: " .. tostring(err))
+	end
+end

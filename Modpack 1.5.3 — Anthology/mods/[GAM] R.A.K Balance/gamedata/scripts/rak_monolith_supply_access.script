@@ -1,0 +1,183 @@
+-- Free Monolith workshops and mission-driven discovery of existing transitions.
+local checked = setmetatable({}, {__mode = "k"})
+local graph, access_wrapper, task_wrapper, target_wrapper
+local last_error
+
+local function report(err)
+    local now = time_global and time_global() or 0
+    if not last_error or now < last_error or now - last_error >= 60000 then
+        last_error = now
+        if printf then printf("[RAK access] %s", tostring(err)) end
+    end
+end
+
+local function guarded(fn, ...)
+    local ok, result = pcall(fn, ...)
+    if not ok then report(result); return nil end
+    return result
+end
+
+local function enabled(key)
+    local s, actor = rak_monolith_supply, db and db.actor
+    if not (s and s.enabled() and s.option(key, true) and actor and actor:alive()) then return false end
+    local faction = get_actor_true_community and get_actor_true_community() or actor:character_community()
+    return type(faction) == "string" and faction:gsub("^actor_", "") == "monolith"
+end
+
+function free_workbench(obj)
+    if not enabled("free_monolith_workbench") or not obj or not obj.name then return false end
+    local ini = itms_manager and itms_manager.ini_manager
+    local name = obj:name()
+    if not (ini and ini:section_exist("workshop_angles") and ini:line_exist("workshop_angles", name)) then return false end
+    local owner = rak_monolith_supply.split(ini:r_string_ex("workshop_angles", name))[1]
+    local npc = owner and get_story_object and get_story_object(owner)
+    -- The workshop's own owner mapping is authoritative; no NPC name list or nearby-NPC scan.
+    return npc and rak_monolith_supply.eligible(npc) or false
+end
+
+local function route_graph(routes)
+    if graph then return graph end
+    if type(routes.list_map) ~= "function" then return nil end
+    local source = routes.list_map(false, true, false)
+    if type(source) ~= "table" then return nil end
+    local result, count = {}, 0
+    for from, neighbors in pairs(source) do
+        count = count + 1
+        if count > 256 then report("Route graph exceeds 256 locations"); return nil end
+        if type(from) == "string" and type(neighbors) == "table" then
+            result[from] = {}
+            for i = 1, math.min(#neighbors, 256) do
+                if type(neighbors[i]) == "string" then
+                    result[from][#result[from] + 1] = neighbors[i]
+                end
+            end
+            table.sort(result[from])
+        end
+    end
+    graph = result
+    return graph
+end
+
+function find_path(routes, from, destination)
+    if not from or from == "" or not destination or destination == "" then return nil end
+    if from == destination then return {from} end
+    local network = route_graph(routes)
+    if not network then return nil end
+    local queue, parent, cursor = {from}, {[from] = false}, 1
+    while cursor <= #queue and cursor <= 256 do
+        local current = queue[cursor]
+        cursor = cursor + 1
+        for _, neighbor in ipairs(network[current] or {}) do
+            if parent[neighbor] == nil then
+                parent[neighbor] = current
+                if neighbor == destination then
+                    local path, step = {}, neighbor
+                    while step do
+                        table.insert(path, 1, step)
+                        step = parent[step]
+                    end
+                    return path
+                end
+                queue[#queue + 1] = neighbor
+            end
+        end
+    end
+end
+
+local function monolith_assignment(tsk)
+    local id = tonumber(tsk.task_giver_id)
+    if id and id ~= 65535 then
+        local giver = alife_object and alife_object(id)
+        if giver and giver.community then return giver:community() == "monolith" end
+        local npc = level and level.object_by_id and level.object_by_id(id)
+        if npc and npc.character_community then return npc:character_community() == "monolith" end
+        return false
+    end
+    -- Winter Sniper also assigns secondary tasks without a giver or storyline flag.
+    local id_text = tostring(tsk.id or "")
+    local prefixes = rak_monolith_supply.value("settings", "monolith_task_prefixes", "ws_, wsc_, wse_, wsp_")
+    for _, prefix in ipairs(rak_monolith_supply.split(prefixes)) do
+        if prefix ~= "" and id_text:sub(1, #prefix) == prefix then return true end
+    end
+    -- Scripted story stages may have no NPC giver. They belong to the actor's current campaign.
+    return tsk.storyline == true
+end
+
+local function target_level(target)
+    local id = tonumber(target)
+    if not id or id == 65535 then return nil end
+    local obj = alife_object and alife_object(id)
+    local sim, gg = alife and alife(), game_graph and game_graph()
+    local vertex_id = obj and obj.m_game_vertex_id
+    if not (sim and gg and vertex_id and vertex_id ~= 65535 and vertex_id ~= 4294967295) then return nil end
+    local vertex = gg:vertex(vertex_id)
+    return vertex and sim:level_name(vertex:level_id())
+end
+
+local function discover(tsk, target)
+    if not (tsk and enabled("monolith_task_routes") and level and level.name) then return end
+    if tsk.status ~= "selected" and tsk.status ~= "normal" then return end
+    if tsk.stage == 255 or tsk.forced_status == "fail" or tsk.forced_status == "complete" then return end
+    if not monolith_assignment(tsk) then return end
+    local routes = txr_routes
+    if not (routes and type(routes.get_map) == "function" and type(routes.open_route) == "function") then return end
+    local destination = target_level(target)
+    if not destination or checked[tsk] == destination then return end
+    local path = find_path(routes, routes.get_map(level.name()), routes.get_map(destination))
+    if not path then return end
+    for i = 1, #path - 1 do
+        -- Native API persists discovery and adds the normal transition markers to the PDA.
+        routes.open_route(path[i], path[i + 1])
+    end
+    checked[tsk] = destination
+end
+
+function discover_task(tsk, target)
+    return guarded(discover, tsk, target)
+end
+
+function install_hooks()
+    if bind_awr and type(bind_awr.access) == "function" and bind_awr.access ~= access_wrapper then
+        local original = bind_awr.access
+        access_wrapper = function(obj, ...)
+            if guarded(free_workbench, obj) then return true end
+            return original(obj, ...)
+        end
+        bind_awr.access = access_wrapper
+    end
+    local manager = task_manager and task_manager.CRandomTask
+    if manager and type(manager.give_task) == "function" and manager.give_task ~= task_wrapper then
+        local original = manager.give_task
+        task_wrapper = function(self, id, ...)
+            local result = original(self, id, ...)
+            local tsk = self.task_info and self.task_info[id]
+            if tsk then discover_task(tsk, tsk.current_target) end
+            return result
+        end
+        manager.give_task = task_wrapper
+    end
+    local tasks = task_objects and task_objects.CGeneralTask
+    if tasks and type(tasks.check_level) == "function" and tasks.check_level ~= target_wrapper then
+        local original = tasks.check_level
+        target_wrapper = function(self, target, ...)
+            discover_task(self, target)
+            return original(self, target, ...)
+        end
+        tasks.check_level = target_wrapper
+    end
+end
+
+function reset()
+    checked = setmetatable({}, {__mode = "k"})
+    graph, last_error = nil, nil
+end
+
+function on_game_start()
+    install_hooks()
+    RegisterScriptCallback("load_state", reset)
+    RegisterScriptCallback("actor_on_first_update", function()
+        reset()
+        install_hooks()
+        -- Existing tasks pass through check_level during the next normal task update.
+    end)
+end

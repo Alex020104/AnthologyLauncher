@@ -1,0 +1,21 @@
+-- Medik localisation helper.
+-- tr(id, default) returns the translation of a string id if the active game language provides it
+-- (configs\text\<language>\st_medik.xml), otherwise the English default that is shipped in the scripts.
+-- English (and any language without a Medik string table) therefore keeps the original texts.
+
+function tr(id, default)
+    local text = game.translate_string(id)
+    if text == nil or text == "" or text == id then
+        return default
+    end
+    return text
+end
+
+-- "Ecologists Yellow" -> "ecologists_yellow" (used to build string ids from English labels)
+function slug(text)
+    local s = string.lower(tostring(text or ""))
+    s = string.gsub(s, "[^%w]+", "_")
+    s = string.gsub(s, "^_+", "")
+    s = string.gsub(s, "_+$", "")
+    return s
+end

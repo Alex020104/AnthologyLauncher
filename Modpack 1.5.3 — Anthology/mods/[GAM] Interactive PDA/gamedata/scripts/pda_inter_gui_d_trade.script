@@ -1,0 +1,904 @@
+pmain = pda_inter_gui
+local gt = game.translate_string
+local CustomPDAX = pda_inter_gui.CustomPDAX
+local pr = pda_inter_gui.pr
+
+function CustomPDAX:BuildTradeUpperMenu()
+	local xml = self.xml
+	local market_xml = CScriptXmlInit()
+	market_xml:ParseFile("pda_market.xml")
+    self.trade_search_label=market_xml:InitTextWnd("search_label",self.pda_t[4].mid_cont)
+    self.trade_search=market_xml:InitEditBox("search",self.pda_t[4].mid_cont)
+    self.trade_search_clear=market_xml:Init3tButton("search_clear",self.pda_t[4].mid_cont)
+    self:Register(self.trade_search,"pda_trade_search")
+    self:Register(self.trade_search_clear,"pda_trade_search_clear")
+    self:AddCallback("pda_trade_search_clear",ui_events.BUTTON_CLICKED,function(owner)
+        owner.trade_search:SetText("");owner:ApplyTradeSearch()
+    end,self)
+    local skin=CScriptXmlInit();skin:ParseFile("pda_cart.xml")
+    self.trade_panel=skin:InitStatic("panel",self.pda_t[4].mid_cont)
+
+	self.trade_selected_category = nil
+	self.trade_selected_item_sec = nil
+	self.trade_selected_item_name = nil
+
+	-- categories
+	self.trade_category_scrollbar = market_xml:InitScrollView("category_scrollbar", self.pda_t[4].mid_cont)
+	self.trade_category_cont = xml:InitStatic("mid_container_4:category_cont", self.trade_category_scrollbar)
+	self.trade_categories = {}
+	local cur_category_row = 0
+	self.trade_category_order = {}
+	for _,group in ipairs(pda_inter_market.category_order) do self.trade_category_order[#self.trade_category_order+1]=group end
+	self.trade_category_order[#self.trade_category_order+1]="black_market"
+	self.trade_category_order[#self.trade_category_order+1]="search_results"
+	pda_inter_x_trade.categorized_items.black_market = {}
+	for _,group in ipairs(self.trade_category_order) do
+		self.trade_categories[group] = {}
+		self.trade_categories[group].btn = market_xml:Init3tButton("category_btn", self.trade_category_cont)
+		self:Register(self.trade_categories[group].btn, group .. "_btn")
+
+		self.trade_categories[group].item_btns = {}
+
+		-- btn text and pos
+		local trader = pda_inter_market.trader_key(group)
+		self.trade_categories[group].btn:TextControl():SetText(gt(trader and "pda_market_trader_"..trader or "trade_category_"..group))
+
+		local el = self.trade_categories[group].btn
+		local w, h = el:GetWidth(), el:GetHeight()
+		local gap_y = 5
+		local new_pos_y = (h + gap_y) * cur_category_row
+		self.trade_categories[group].btn:SetWndPos(vector2():set(0, new_pos_y))
+		local scroll_width = self.trade_category_cont:GetWidth()
+		local def_scroll_height = self.trade_category_cont:GetHeight()
+		local cont_height = h
+		local new_scroll_height = new_pos_y + cont_height
+		if new_scroll_height < def_scroll_height then
+			new_scroll_height = def_scroll_height
+		end
+		self.trade_category_cont:SetWndSize(vector2():set(scroll_width, new_scroll_height))
+
+		-- scrollbar
+		self.trade_categories[group].trade_scrollbar = group == "black_market"
+			and market_xml:InitScrollView("market_scrollbar",self.pda_t[4].mid_cont)
+			or xml:InitScrollView("mid_container_4:trade_scrollbar", self.pda_t[4].mid_cont)
+		self.trade_categories[group].trade_scrollbar:Show(false)
+		self.trade_categories[group].trade_scrollbar:SetWndPos(vector2():set(group == "black_market" and 0 or 120,36))
+        self.trade_categories[group].trade_scrollbar:SetWndSize(vector2():set(group == "black_market" and 374 or 258,group == "black_market" and 184 or 216))
+
+		-- scroll cont
+		self.trade_categories[group].trade_scroll_cont = xml:InitStatic("mid_container_4:trade_scroll_cont", self.trade_categories[group].trade_scrollbar)
+		self.trade_categories[group].trade_scroll_cont:SetAutoDelete(false)
+
+		cur_category_row = cur_category_row + 1
+	end
+
+	-- Item controls are created on demand by BuildTradeCategoryStep.
+
+	-- choosen item text
+	self.choosen_item_header = xml:InitTextWnd("mid_container_4:choosen_item_header", self.pda_t[4].mid_cont)
+	self.choosen_item = xml:InitTextWnd("mid_container_4:choosen_item", self.pda_t[4].mid_cont)
+
+	-- quantity
+	self.trade_quantity = nil
+	self.trade_quan_header = xml:InitTextWnd("mid_container_4:quantity_item_header", self.pda_t[4].mid_cont)
+	self.trade_quan_input = xml:InitEditBox("mid_container_4:quantity_item_input", self.pda_t[4].mid_cont)
+	self:Register(self.trade_quan_input, "quantity_item_input")
+
+	-- location
+	self.trade_level_table = {}
+	self.trade_selected_level = nil
+	self.trade_level_header = xml:InitTextWnd("mid_container_4:level_item_header", self.pda_t[4].mid_cont)
+	self.trade_level_list = xml:InitListBox("mid_container_4:level_item_list", self.pda_t[4].mid_cont)
+	self.trade_level_list:SetAutoDelete(true)
+	self:Register(self.trade_level_list, "level_item_list")
+	self.trade_level_img = xml:InitStatic("mid_container_4:level_item_img", self.pda_t[4].mid_cont)
+	self.trade_level_img:Show(false)
+
+	self.trade_level_table = pmain.t_to_ar_by_val(pmain.pdax_level_list, true, "k")
+
+	-- remove blacklisted levels from trade_level_table array
+	for lname, _ in pairs(pda_inter_x_trade.Delivery_blacklisted_levels) do
+		for idx, lname2 in pairs(self.trade_level_table) do
+			if lname == lname2 then
+				table.remove(self.trade_level_table, idx)
+			end
+		end
+	end
+
+	-- logo
+	self.trade_logo = xml:InitStatic("mid_container_4:trade_logo", self.pda_t[4].mid_cont)
+
+	-- tooltip
+	self.trade_tooltip = xml:InitStatic("mid_container_4:trade_tooltip", self.pda_t[4].mid_cont)
+	self.trade_tooltip:Show(false)
+    self.trade_tooltip:SetWndPos(vector2():set(120,254))
+    self.trade_tooltip:SetWndSize(vector2():set(258,46))
+    self.trade_status=xml:InitTextWnd("mid_container_4:choosen_item",self.pda_t[4].mid_cont)
+    self.trade_status:SetWndPos(vector2():set(120,254))
+    self.trade_status:SetWndSize(vector2():set(258,46))
+    self.trade_status:SetTextAlignment(0);self.trade_status:SetVTextAlignment(0)
+    self.trade_category_scrollbar:SetWndPos(vector2():set(0,36))
+    self.trade_category_scrollbar:SetWndSize(vector2():set(112,226))
+    self.choosen_item:SetTextAlignment(0);self.choosen_item:SetVTextAlignment(0)
+    self.choosen_item_header:SetTextAlignment(0)
+    self.trade_quan_header:SetTextAlignment(0);self.trade_level_header:SetTextAlignment(0)
+    for _,wnd in ipairs({self.choosen_item_header,self.trade_quan_header,self.trade_level_header}) do
+        wnd:SetFont(GetFontLetterica16Russian())
+    end
+	self:BuildCartControls()
+	self:SetTradeMode(false)
+
+end
+
+function CustomPDAX:SetTradeMode(black)
+	if self.cart_view then self:ToggleCart() end
+	self.trade_search:SetText("");self.trade_search_query="";self.trade_search_previous=nil
+	self.trade_black_mode = black
+	self.trade_category_scrollbar:Show(not black)
+	local row = 0
+	for _,group in ipairs(self.trade_category_order) do
+		local show = not black and group ~= "black_market" and group ~= "search_results"
+		local btn = self.trade_categories[group].btn
+		btn:Show(show)
+		if show then
+			btn:SetWndPos(vector2():set(0,row*35))
+			btn:SetWndSize(vector2():set(102,31))
+			self:CenterTextControl(btn,102,31)
+			row = row+1
+		end
+	end
+	self.trade_category_cont:SetWndSize(vector2():set(102,math.max(262,row*35)))
+	self.trade_category_scrollbar:ScrollToBegin()
+	self.trade_logo:Show(false)
+	self.trade_status:SetWndPos(vector2():set(black and 0 or 120,black and 224 or 254))
+	self.trade_status:SetWndSize(vector2():set(black and 374 or 258,black and 76 or 46))
+	self.trade_tooltip:SetWndPos(vector2():set(black and 0 or 120,black and 224 or 254))
+	self.trade_tooltip:SetWndSize(vector2():set(black and 374 or 258,black and 76 or 46))
+	self.trade_status:SetText(gt("pda_market_choose_category"))
+	if black then self:OnSelectTradeCategory("black_market") end
+end
+
+function CustomPDAX:ApplyTradeSearch()
+    local query=pda_inter_item_list.normalize(self.trade_search:GetText())
+    if query==(self.trade_search_query or "") then return end
+    self.trade_search_query=query;self.trade_status_until=0
+    if self.trade_black_mode then
+        self.trade_categories.black_market.signature=nil
+        self:OnSelectTradeCategory("black_market")
+        return
+    end
+    if query=="" then
+        self:OnSelectTradeCategory(self.trade_search_previous or self.trade_category_order[1])
+        return
+    end
+    if self.trade_selected_category~="search_results" then self.trade_search_previous=self.trade_selected_category end
+    local source,seen={},{}
+    for _,group in ipairs(pda_inter_market.category_order) do
+        for _,section in ipairs(pda_inter_x_trade.categorized_items[group] or {}) do
+            if not seen[section] then seen[section]=true;source[#source+1]=section end
+        end
+    end
+    local category=self.trade_categories.search_results
+    category.search_items=pda_inter_item_list.filter(source,query)
+    category.items_ready=false;category.bind_cursor=1
+    for _,card in ipairs(category.item_btns) do card.cont:Show(false) end
+    self:OnSelectTradeCategory("search_results")
+    category.trade_scrollbar:ScrollToBegin()
+end
+
+function CustomPDAX:TradeItemAllowed(sec,quantity,fresh)
+	if self.trade_black_mode then return #pda_inter_stock.sellers(sec,quantity,fresh)>0 end
+	return pda_inter_market.can_buy(nil,sec,quantity)
+end
+
+function CustomPDAX:RefreshTradeContext()
+	if self.cart_view then return end
+    if time_global() < (self.trade_status_until or 0) then return end
+	self.trade_context_after = time_global()+500
+	local group = self.trade_selected_category
+	if self.trade_black_mode then
+		local ar = pda_inter_stock.catalogue()
+		local signature = (self.trade_search_query or "")..":"..table.concat(ar,";")
+		local category = self.trade_categories.black_market
+		if category.signature ~= signature then
+			category.signature,category.items_ready,category.bind_cursor = signature,false,1
+			pda_inter_x_trade.categorized_items.black_market = ar
+            category.search_items=pda_inter_item_list.filter(ar,self.trade_search_query or "")
+			for _,card in ipairs(category.item_btns) do card.cont:Show(false) end
+			self.trade_hovered = nil
+			category.trade_scrollbar:ScrollToBegin()
+		end
+		local names = {}
+		for _,seller in ipairs(pda_inter_stock.sellers(self.trade_selected_item_sec,1)) do
+			names[#names+1] = gt("pda_market_trader_"..seller.key)
+		end
+		self.trade_status:SetText(#category.search_items==0 and gt(self.trade_search_query~="" and "pda_item_search_empty" or "pda_market_empty") or
+			(#names>0 and gt("pda_market_sellers").." "..table.concat(names,", ") or gt("pda_market_select_lot")))
+	else
+		local category=self.trade_categories[group]
+		local ar = category and category.search_items or pda_inter_x_trade.categorized_items[group] or {}
+		self.trade_status:SetText(#ar==0 and gt(group=="search_results" and "pda_item_search_empty" or "pda_market_empty") or "")
+	end
+end
+
+function CustomPDAX:ShowMarketSellers(sec)
+	if not self.trade_black_mode or pmain.pda_msg_states[4].state==5 then return end
+	self:ResetLowerMenus()
+	self.trade_seller_preview = true
+	for i,seller in ipairs(pda_inter_stock.sellers(sec,1)) do
+		local card,ctx = self.bottom[i],seller.ctx
+		card.big:Show(true)
+		card.icon:InitTexture(ctx.se:character_icon())
+		local price = pda_inter_market.item_price(seller.key,sec,ctx)
+		local text = gt("pda_market_trader_"..seller.key).."\\n"..
+			string.format(gt("pda_market_rating"),ctx.goodwill,ctx.supply).."\\n"..
+			string.format(gt("pda_market_remaining"),seller.remaining).." | "..
+			pda_inter_payment.price_text({market=seller.key,price=price})
+		card.descr:SetText(text)
+		card.btn:TextControl():SetText(gt("pda_market_choose_delivery"))
+		card.btn:Enable(false)
+	end
+end
+
+function CustomPDAX:BuildTradeCategoryStep(group)
+    local category=self.trade_categories[group]
+    local ar=category and category.search_items or pda_inter_x_trade.categorized_items[group]
+    if not category or not ar or category.items_ready then return end
+    local xml=self.xml
+    local first=category.bind_cursor or (#category.item_btns+1)
+    local last=math.min(#ar,first+7)
+    local black=group=="black_market"
+    local columns=black and 4 or 3
+    local content_width=category.trade_scrollbar:GetWidth()-16
+    local w=math.floor((content_width-(columns-1)*8)/columns)
+    for i=first,last do
+        local sec=ar[i]
+        local card=category.item_btns[i]
+        if not card then
+            card={};category.item_btns[i]=card
+            card.cont=xml:InitStatic("mid_container_4:item_main_cont",category.trade_scroll_cont)
+            card.icon=xml:InitStatic("mid_container_4:item_main_cont:icon",card.cont)
+            card.name=xml:InitTextWnd("mid_container_4:item_main_cont:name",card.cont)
+            card.name:SetTextComplexMode(false);card.name:SetEllipsis(true)
+            card.btn=self.cart_xml:Init3tButton(black and "market_btn" or "catalogue_btn",card.cont)
+            local callback_id="trade_item_"..group.."_"..i
+            self:Register(card.btn,callback_id)
+            self:AddCallback(callback_id,ui_events.BUTTON_CLICKED,function(owner) owner:OnSelectTradeItem(card.section) end,self)
+        end
+        card.section=sec;card.str_name=ini_sys:r_string_ex(sec,"inv_name") or sec
+        card.cont:SetWndPos(vector2():set(((i-1)%columns)*(w+8),math.floor((i-1)/columns)*112))
+        card.cont:SetWndSize(vector2():set(w,104))
+        -- Reset the icon frame before reusing a card: set_icon shrinks its target.
+        card.icon:SetWndPos(vector2():set(0,0));card.icon:SetWndSize(vector2():set(w,60))
+        utils_xml.set_icon(sec,nil,card.icon,card.icon)
+        card.name:SetWndPos(vector2():set(0,62));card.name:SetWndSize(vector2():set(w,18))
+        card.name:SetText(gt(card.str_name))
+        card.btn:SetWndPos(vector2():set(0,84));card.btn:SetWndSize(vector2():set(w,20))
+        self:CenterTextControl(card.btn,w,20)
+        card.btn:TextControl():SetText(gt("pda_shop_select"))
+        card.btn:Enable(self:TradeItemAllowed(sec,1)==true);card.cont:Show(true)
+    end
+    category.trade_scroll_cont:SetWndPos(vector2():set(0,0))
+    category.trade_scroll_cont:SetWndSize(vector2():set(content_width,math.max(category.trade_scrollbar:GetHeight(),math.ceil(#ar/columns)*112-8)))
+    category.trade_scroll_cont:SetAutoDelete(false)
+    category.trade_scrollbar:Clear();category.trade_scrollbar:AddWindow(category.trade_scroll_cont,false)
+    category.items_ready=last>=#ar;category.bind_cursor=last+1
+end
+
+function CustomPDAX:InitTradeCallbacks()
+	for _,group in ipairs(self.trade_category_order) do
+		CustomPDAX["OnSelectTradeCategory_" .. group] = function(self)
+			self:OnSelectTradeCategory(group)
+		end
+		self:AddCallback(group .. "_btn", ui_events.BUTTON_CLICKED, self["OnSelectTradeCategory_" .. group], self)
+	end
+
+
+	self:AddCallback("level_item_list", ui_events.LIST_ITEM_SELECT, self.OnSelectTradeLevel, self)
+end
+
+class "list_item" (CUIListBoxItem)
+function list_item:__init(di) super(di)
+	self:SetTextColor(GetARGB(255, 170, 170, 170))
+	self.fn = self:GetTextItem()
+	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetEllipsis(true)
+	self:SetWndSize		(vector2():set(201,21))
+
+	self.fn:SetWndPos(vector2():set(0,0))
+	self.fn:SetWndSize	(vector2():set(201,21))
+	--self.fn:SetText		(gt(GUI.table_map_raid[di]))
+	--self.map_id = GUI.table_map_raid[di]
+end
+
+function list_item:__finalize()
+end
+
+function CustomPDAX:ResetTradeMenu()
+	if self.cart_view then self:ToggleCart() end
+    self.trade_search:SetText("");self.trade_search_query="";self.trade_search_previous=nil
+	if self.trade_seller_preview then self:ResetLowerMenus();self.trade_seller_preview=false end
+	-- reset vars and choosen text
+	self.trade_selected_category = nil
+	self.trade_selected_item_sec = nil
+	self.trade_selected_item_name = nil
+	self.trade_context,self.trade_context_after,self.trade_hover_cursor,self.trade_hovered = nil,0,0,nil
+	if self.trade_status then self.trade_status:SetText("") end
+
+	-- hide all item lists
+	for group, t in pairs(self.trade_categories) do
+		self.trade_categories[group].trade_scrollbar:Show(false)
+	end
+
+	-- reset choosen text
+	self.choosen_item:SetText("")
+
+	-- reset quantity input
+	self.trade_quantity = nil
+	self.trade_quan_input:SetText("")
+
+	-- reset level list and image
+	self.trade_selected_level = nil
+	self.trade_level_list:RemoveAll()
+
+	for i = 1, #self.trade_level_table do
+		local _itm = list_item(i)
+		_itm.fn:SetText		(gt(self.trade_level_table[i]))
+		_itm.trade_id = self.trade_level_table[i]
+        _itm:SetWndSize(vector2():set(174,21));_itm.fn:SetWndSize(vector2():set(174,21))
+        _itm.fn:SetFont(GetFontLetterica16Russian())
+		self.trade_level_list:AddExistingItem(_itm)
+	end
+
+	--self.trade_level_list:SetText("")
+	self.trade_level_img:Show(false)
+
+end
+
+function CustomPDAX:OnClickSendTrade()
+	local key = self.trade_black_mode and "all" or nil
+	local allowed,reason = self:TradeItemAllowed(self.trade_selected_item_sec,self.trade_quantity,true)
+	if not allowed then self.active_text:SetText(gt(reason or "pda_market_sold_out"));return false end
+	pr("trade conditions__ sec: %s || name: %s || level: %s || amount: %s", self.trade_selected_item_sec, self.trade_selected_item_name, self.trade_selected_level, self.trade_quantity)
+
+	pmain.pda_msg_states[4].state = 5
+
+	-- store everything
+	pmain.pda_msg_states[4].name = self.trade_selected_item_name
+	pmain.pda_msg_states[4].section = self.trade_selected_item_sec
+	pmain.pda_msg_states[4].quantity = self.trade_quantity
+	pmain.pda_msg_states[4].level = self.trade_selected_level
+	pmain.pda_msg_states[4].market = key
+
+	-- set active message
+	local item_name = self.trade_selected_item_name
+	self.active_text:SetText(gt("pda_cur_active") .. "    " .. gt("pda_delivery_ordering") .. " " .. (gt(item_name)))
+
+	-- disable buttons of ALL big menus till cancelled/failed
+	self:UpdMenuButtons()
+
+	-- find and store potential traders
+	self:ResetLowerMenus()
+	pda_inter_x_trade.find_traders()
+end
+
+function CustomPDAX:OnClickExecTrade(num)
+	local traders_t = pda_inter_x_trade.Trade_available_messages
+
+	local offer = traders_t[num]
+	if not (offer and db and db.actor) then return end
+
+	-- hide bottom containers
+	self:ResetLowerMenus()
+
+	-- set state to 0
+	pmain.pda_msg_states[4].state = 0
+
+	-- Accept only a still-valid delivery before charging the actor.
+	local accepted,reason = pda_inter_x_trade.setup_order(num)
+	if not accepted then
+		pmain.pda_msg_states[4].state = 5
+		self:UpdTradeLowerMenu()
+		self.active_text:SetText(gt(reason or "pda_market_unavailable"))
+		return
+	end
+
+	-- update money text
+	self:UpdMoneyText()
+
+	-- reset active message
+	self.active_text:SetText(gt("pda_cur_active") .. "    " .. gt("pda_cur_active_none"))
+
+	-- send message with accepted order and save stash+item+time
+
+	-- clear tables
+	pda_inter_x_trade.clear_trade_tables()
+
+end
+
+function CustomPDAX:OnSelectTradeCategory(group)
+    if group~="search_results" and group~="black_market" then
+        self.trade_search:SetText("");self.trade_search_query="";self.trade_search_previous=group
+    end
+	-- reset vars and choosen text
+	self.trade_selected_category = nil
+	self.trade_selected_item_sec = nil
+	self.trade_selected_item_name = nil
+
+	-- hide all item lists
+	for gr, t in pairs(self.trade_categories) do
+		self.trade_categories[gr].trade_scrollbar:Show(false)
+	end
+
+	-- reset choosen item text
+	self.choosen_item:SetText("")
+
+	-- set new selected category
+	self.trade_selected_category = group
+	self.trade_hover_cursor = 0
+	self.trade_hovered = nil
+	self:RefreshTradeContext()
+	self:BuildTradeCategoryStep(group)
+
+	-- show group's item list
+	self.trade_categories[group].trade_scrollbar:Show(true)
+
+end
+
+function CustomPDAX:OnSelectTradeItem(item_sec)
+	local allowed,reason = self:TradeItemAllowed(item_sec,1,true)
+	if not allowed then self.trade_status:SetText(gt(reason or "pda_market_sold_out"));return end
+	self.trade_selected_item_name = ini_sys:r_string_ex(item_sec, "inv_name")
+	self.trade_selected_item_sec = item_sec
+
+	-- set choosen item text
+	self.choosen_item:SetText(gt(self.trade_selected_item_name))
+	self:RefreshTradeContext()
+	self:ShowMarketSellers(item_sec)
+end
+
+function CustomPDAX:OnSelectTradeLevel()
+	--self.trade_selected_level = self.trade_level_table[self.trade_level_list:CurrentID()] OLD
+	local selected = self.trade_level_list:GetSelectedItem()
+	if not selected then return end
+	self.trade_selected_level = selected.trade_id
+	if self.cart_view and not self.cart_setting_level then
+        pda_inter_cart.set_destination(self.cart_selected or 1,self.trade_selected_level)
+        self:RefreshCartView(false)
+    end
+
+	--local level_map = pmain.pdax_level_list[self.trade_selected_level] OLD
+	local level_map = pmain.pdax_level_list[self.trade_selected_level]
+
+	-- map
+	if level_map and level_map[2] then self.trade_level_img:InitTexture("encyclopedia_locations_" .. level_map[2] .. "_image") end
+	self.trade_level_img:Show(false) -- was true
+
+end
+
+function CustomPDAX:UpdTradeLowerMenu()
+	local trade_t = pda_inter_x_trade.Trade_available_messages
+
+	-- reset menu first
+	self:ResetLowerMenus()
+
+	for i = 1, #trade_t do
+
+		-- show character container
+		if not (self.bottom[i].big:IsShown()) then
+			self.bottom[i].big:Show(true)
+		end
+
+		-- update icon
+		self.bottom[i].icon:InitTexture(trade_t[i].icon)
+
+		-- update description
+		local def_clr = strformat("%c[%s,%s,%s,%s]", 255, 190, 190, 190)
+		local name_clr = trade_t[i].name_color and strformat("%c[%s,%s,%s,%s]", 255, 0, 255, 0) or def_clr
+		local name = gt("st_mm_new_game_name")
+		local reputation = gt("ui_st_reputation")
+		local rep_clr = pmain.val_to_clr(trade_t[i].reputation, "red_to_green", -2000, 2000)
+		local rep_to_name = gt(utils_obj.get_reputation_name(trade_t[i].reputation))
+		local dist_clr = pmain.val_to_clr(trade_t[i].distance, "red_to_green", 9600, 1)
+		local dist = round_idp(trade_t[i].distance / 1000, 1)
+
+		local name_str = name .. " " .. name_clr .. trade_t[i].name .. "\\n"
+		local reputation_str = reputation .. ": " .. rep_clr .. rep_to_name .. "\\n"
+		local delivery_str = def_clr .. gt("pda_delivery_time") .. ": " .. math.ceil(trade_t[i].delivery_time / 3600) .. gt("pda_delivery_h") .. "\\n" .. "(" .. dist_clr .. dist .. def_clr .. gt("pda_delivery_km") .. ")"
+
+		local currency_str = pda_inter_payment.is_foreign(trade_t[i])
+			and ("\\n"..gt("pda_market_currency_bills")) or ""
+		self.bottom[i].descr:SetText(name_str .. (trade_t[i].name_color and "" or reputation_str) .. delivery_str .. currency_str)
+
+		-- update button
+		self.bottom[i].btn:TextControl():SetText(gt("pda_order_btn_text") .. " " .. pda_inter_payment.describe(trade_t[i]))
+
+	end
+
+end
+
+function CustomPDAX:TradeUpdate()
+    if self.cur_tree ~= 4 and self.cur_tree ~= 8 then return end
+    if self.cart_view then
+        pda_inter_cart.step()
+        if self.cart_revision~=pda_inter_cart.version() then self:RefreshCartView(false) end
+        self:BuildCartCardsStep()
+        self:BuildSellerCardsStep()
+        self.send_btn:Enable(false)
+        return
+    end
+    if time_global()>=(self.trade_search_after or 0) then
+        self.trade_search_after=time_global()+200;self:ApplyTradeSearch()
+    end
+    local cart_quantity=tonumber(self.trade_quan_input:GetText()) or 1
+    self.cart_action:Enable(self.trade_selected_item_sec and self:TradeItemAllowed(self.trade_selected_item_sec,cart_quantity)==true or false)
+    self.cart_toggle:TextControl():SetText(gt("pda_cart_title").." ("..pda_inter_cart.count()..")")
+    local group = self.trade_selected_category
+    local key = pda_inter_market.trader_key(group)
+    if group then
+        if time_global() >= (self.trade_context_after or 0) then self:RefreshTradeContext() end
+        self:BuildTradeCategoryStep(group)
+    end
+    local quantity = tonumber(self.trade_quan_input:GetText())
+    local allowed = self.trade_selected_item_sec and self.trade_selected_item_name and self.trade_selected_level
+        and self:TradeItemAllowed(self.trade_selected_item_sec,quantity)
+    self.trade_quantity = allowed and quantity or nil
+    self.send_btn:Enable(allowed == true)
+    self.trade_tooltip:Show(false)
+    self.trade_status:Show(true)
+    local category = group and self.trade_categories[group]
+    if not category or #category.item_btns == 0 then return end
+    -- Bound hover/availability work independently of a user-expanded catalogue.
+    local count = #category.item_btns
+    for i=1,math.min(16,count) do
+        self.trade_hover_cursor = (self.trade_hover_cursor or 0)%count+1
+        local t = category.item_btns[self.trade_hover_cursor]
+        t.btn:Enable(self:TradeItemAllowed(t.section,1) == true)
+        if t.cont:IsShown() and t.icon and t.icon:IsCursorOverWindow() then self.trade_hovered = t end
+    end
+    local hovered = self.trade_hovered
+    if hovered and category.trade_scrollbar:IsCursorOverWindow() and hovered.cont:IsShown() and hovered.icon:IsCursorOverWindow() then
+        self.trade_tooltip:Show(true)
+        self.trade_status:Show(false)
+        local suffix = ""
+        self.trade_tooltip:TextControl():SetText(gt(hovered.str_name)..suffix)
+    else self.trade_hovered = nil end
+end
+
+function CustomPDAX:BuildCartControls()
+    local xml=CScriptXmlInit();xml:ParseFile("pda_cart.xml")
+    self.cart_xml=xml
+    local parent=self.pda_t[4].mid_cont
+    self.cart_action=xml:Init3tButton("button",parent)
+    self.cart_toggle=xml:Init3tButton("toggle",parent)
+    self.cart_apply=xml:Init3tButton("apply",parent)
+    self.cart_seller=xml:Init3tButton("seller",parent)
+    self.cart_find=xml:Init3tButton("find_all",parent)
+    self.cart_offer_back=xml:Init3tButton("offer_back",parent)
+    self.cart_offer_retry=xml:Init3tButton("offer_retry",parent)
+    self.cart_offer_heading=xml:InitTextWnd("offer_heading",parent)
+    self.cart_offer_list=xml:InitScrollView("list",parent)
+    self.cart_offer_content=xml:InitStatic("list_content",nil)
+    self.cart_offer_content:SetAutoDelete(false)
+    self.cart_offer_list:AddWindow(self.cart_offer_content,false)
+    self.cart_offer_cards={}
+    self.cart_offer_empty=xml:InitTextWnd("empty",parent)
+    self.cart_heading=xml:InitTextWnd("heading",parent)
+    self.cart_list=xml:InitScrollView("list",parent)
+    self.cart_content=xml:InitStatic("list_content",nil)
+    self.cart_content:SetAutoDelete(false)
+    self.cart_list:AddWindow(self.cart_content,false)
+    self.cart_cards={}
+    self.cart_details=xml:InitTextWnd("details",parent)
+    self.cart_summary=xml:InitTextWnd("summary",parent)
+    self.cart_notice=xml:InitTextWnd("notice",parent)
+    self.cart_empty=xml:InitTextWnd("empty",parent)
+    for name,method in pairs({cart_action="CartAction",cart_toggle="ToggleCart",cart_apply="CartApplyQuantity",
+        cart_seller="CartToggleOffers",cart_offer_back="CartToggleOffers",cart_offer_retry="CartFindRow",cart_find="CartFindAll"}) do
+        self:Register(self[name],name)
+        self:AddCallback(name,ui_events.BUTTON_CLICKED,self[method],self)
+    end
+    self.cart_apply:TextControl():SetText(gt("pda_cart_apply"))
+    self.cart_seller:TextControl():SetText(gt("pda_cart_seller"))
+    self:SetCartLayout(false)
+end
+
+local function place(wnd,x,y,w,h)
+    wnd:SetWndPos(vector2():set(x,y));wnd:SetWndSize(vector2():set(w,h))
+end
+
+function CustomPDAX:SetCartLayout(open)
+    for _,wnd in ipairs({self.trade_search,self.trade_search_label,self.trade_search_clear}) do wnd:Show(not open) end
+    for _,wnd in ipairs({self.cart_list,self.cart_details,self.cart_summary,self.cart_apply,self.cart_seller,
+        self.cart_heading,self.cart_notice,self.cart_empty,self.cart_find}) do wnd:Show(open) end
+    place(self.pda_t[4].mid_cont,174,12,580,open and 576 or 300)
+    place(self.trade_panel,380,open and 38 or 0,200,open and 496 or 300)
+    place(self.cart_toggle,open and 466 or 0,open and 0 or 270,110,30)
+    place(self.choosen_item_header,386,open and 38 or 0,190,20)
+    place(self.choosen_item,386,open and 60 or 22,190,open and 70 or 58)
+    place(self.trade_quan_header,386,open and 136 or 82,190,18)
+    place(self.trade_quan_input,386,open and 158 or 104,60,26)
+    place(self.cart_apply,452,158,124,26)
+    place(self.cart_seller,386,304,190,28)
+    place(self.trade_level_header,386,open and 340 or 138,190,20)
+    self.trade_level_header:SetText(gt(open and "pda_sellers_delivery" or "pda_trade_menu_delivery"))
+    place(self.trade_level_list,386,open and 364 or 160,190,open and 68 or 98)
+    place(self.cart_action,386,open and 492 or 270,190,30)
+    self.cart_action:TextControl():SetText(gt(open and "pda_cart_find" or "pda_cart_add"))
+    for _,wnd in ipairs({self.cart_toggle,self.cart_apply,self.cart_seller,self.cart_action}) do
+        self:CenterTextControl(wnd,wnd:GetWidth(),wnd:GetHeight())
+    end
+    self.cart_action:Enable(true)
+    if not open then self.trade_quan_input:Enable(true) end
+    self:SetCommerceFooter(open)
+    self:SetSellerView(false)
+end
+
+function CustomPDAX:ToggleCart()
+    self.cart_view=not self.cart_view
+    self:SetCartLayout(self.cart_view)
+    if self.cart_view then
+        self:ResetLowerMenus();self.trade_seller_preview=false
+        self.trade_category_scrollbar:Show(false);self.trade_logo:Show(false)
+        self.trade_status:Show(false);self.trade_tooltip:Show(false)
+        for _,category in pairs(self.trade_categories) do category.trade_scrollbar:Show(false) end
+        self.cart_selected=math.min(self.cart_selected or 1,math.max(1,pda_inter_cart.count()))
+        self:RefreshCartView(true)
+    else
+        pda_inter_cart.stop()
+        self.trade_category_scrollbar:Show(not self.trade_black_mode)
+        self.trade_logo:Show(false)
+        self.trade_status:Show(true)
+        if self.trade_selected_category then self.trade_categories[self.trade_selected_category].trade_scrollbar:Show(true) end
+        self.choosen_item:SetText(self.trade_selected_item_name and gt(self.trade_selected_item_name) or "")
+        self.trade_quan_input:SetText("")
+    end
+end
+
+function CustomPDAX:RefreshCartView(update_quantity)
+    if not self.cart_view then return end
+    self.cart_selected=math.min(self.cart_selected or 1,math.max(1,pda_inter_cart.count()))
+    self.cart_revision=pda_inter_cart.version()
+    self.cart_bind_cursor=1
+    for _,card in ipairs(self.cart_cards) do card.cont:Show(false) end
+    local count=pda_inter_cart.count()
+    if count~=self.cart_layout_count then
+        local scroll=self.cart_list:GetCurrentScrollPos()
+        self.cart_content:SetWndSize(vector2():set(358,math.max(412,count*112-8)))
+        -- Retain controls; refresh only the scroll pad's geometry after a size change.
+        self.cart_list:Clear();self.cart_list:AddWindow(self.cart_content,false)
+        self.cart_list:SetScrollPos(math.min(scroll,self.cart_list:GetMaxScrollPos()))
+        self.cart_layout_count=count
+    end
+    self:SetSellerView(self.cart_offers_open)
+    self.cart_heading:SetText(gt("pda_cart_title").."  /  "..tostring(count))
+    self.cart_toggle:TextControl():SetText(gt("pda_cart_back"))
+    local searching=pda_inter_cart.state()=="searching"
+    local chosen=pda_inter_cart.selected_count()
+    self.cart_action:TextControl():SetText(string.format(gt("pda_sellers_buy"),chosen))
+    self.cart_action:Enable(pda_inter_cart.offers_ready())
+    self.cart_find:TextControl():SetText(gt(searching and "pda_cart_stop" or "pda_sellers_find_all"))
+    self.cart_find:Enable(count>0)
+    local summary=searching and gt("pda_cart_searching") or string.format(gt("pda_sellers_summary"),chosen,count)
+    local total=pda_inter_cart.total_text()
+    if total~="" then summary=summary.."\\n"..gt("pda_sellers_total").." "..total end
+    self.cart_summary:SetText(count==0 and "" or summary)
+    self:CartShowDetails(update_quantity)
+end
+
+function CustomPDAX:BuildCartCardsStep()
+    if not self.cart_bind_cursor then return end
+    local rows=pda_inter_cart.items()
+    local first=self.cart_bind_cursor
+    local last=math.min(#rows,first+3) -- Four controls per frame; maximum 32 retained cards.
+    local xml=self.cart_xml
+    for i=first,last do
+        local card=self.cart_cards[i]
+        if not card then
+            card={};self.cart_cards[i]=card
+            card.cont=xml:InitStatic("card",self.cart_content)
+            card.select=xml:Init3tButton("card:select",card.cont)
+            card.mark=xml:InitStatic("card:mark",card.cont)
+            card.icon=xml:InitStatic("card:icon",card.cont)
+            card.overlay=xml:InitStatic("card:overlay",card.cont)
+            card.name=xml:InitTextWnd("card:name",card.cont)
+            card.meta=xml:InitTextWnd("card:meta",card.cont)
+            card.status=xml:InitTextWnd("card:status",card.cont)
+            card.remove=xml:Init3tButton("card:remove",card.cont)
+            card.name:SetEllipsis(true);card.meta:SetEllipsis(true)
+            local select_id,remove_id="cart_select_"..i,"cart_remove_"..i
+            self:Register(card.select,select_id);self:Register(card.remove,remove_id)
+            self:AddCallback(select_id,ui_events.BUTTON_CLICKED,function(owner) owner:CartSelectCard(card,false) end,self)
+            self:AddCallback(remove_id,ui_events.BUTTON_CLICKED,function(owner) owner:CartSelectCard(card,true) end,self)
+        end
+        local row=rows[i]
+        card.row=row;card.index=i
+        card.cont:SetWndPos(vector2():set(0,(i-1)*112))
+        card.name:SetText(gt(ini_sys:r_string_ex(row.section,"inv_name") or row.section))
+        card.meta:SetText(tostring(row.quantity).." x | "..gt(row.level or "pda_sellers_location_none")..(row.black and " | "..gt("trade_category_black_market") or ""))
+        place(card.icon,8,12,60,72);card.overlay:Show(false)
+        if ini_sys:section_exist(row.section) then
+            utils_xml.set_icon(row.section,nil,card.icon,card.icon,card.overlay)
+        else card.icon:Show(false) end
+        local status,why=pda_inter_cart.row_status(i)
+        local offer=pda_inter_cart.selected(i)
+        local label=gt(status=="blocked" and "pda_shop_blocked" or why)
+        if status=="found" and offer then label=(offer.name or label).."\\n"..pda_inter_payment.price_text(offer) end
+        card.status:SetText(label)
+        card.status:SetTextColor((status=="missing" or status=="blocked") and GetARGB(255,215,139,119) or
+            GetARGB(255,174,193,160))
+        card.mark:Show(i==self.cart_selected)
+        card.cont:Show(true)
+    end
+    self.cart_bind_cursor=last<#rows and last+1 or nil
+end
+
+function CustomPDAX:CartSelectCard(card,remove)
+    -- Bind to the row object, not a stale numeric index after another deletion.
+    local index
+    for i,row in ipairs(pda_inter_cart.items()) do if row==card.row then index=i;break end end
+    if not index then return end
+    self.cart_selected=index
+    if remove then self:CartRemoveItem();return end
+    for _,item in ipairs(self.cart_cards) do item.mark:Show(item.row==card.row) end
+    self:SetSellerView(true)
+    self:CartShowDetails(true)
+end
+
+function CustomPDAX:CartShowDetails(update_quantity)
+    local index=self.cart_selected or 1
+    local row=pda_inter_cart.items()[index]
+    local offer=pda_inter_cart.selected(index)
+    self.cart_apply:Enable(row~=nil)
+    self.cart_seller:Enable(row~=nil)
+    self.cart_seller:TextControl():SetText(string.format(gt("pda_sellers_offers"),#pda_inter_cart.offers(index)))
+    self.cart_setting_level=true
+    self.trade_selected_level=row and row.level or nil
+    local selected_level=-1
+    for i,name in ipairs(self.trade_level_table) do if name==self.trade_selected_level then selected_level=i-1;break end end
+    self.trade_level_list:SetSelectedIndex(selected_level)
+    if self.cart_delivery_row~=row or update_quantity then
+        self.trade_level_list:SetScrollPos(math.max(0,(selected_level-1)*21))
+        self.cart_delivery_row=row
+    end
+    self.cart_setting_level=false
+    self:RefreshSellerList()
+    self.trade_quan_input:Enable(row~=nil)
+    if not row then
+        self.cart_details:SetText("");self.choosen_item:SetText("");self.trade_quan_input:SetText("");return
+    end
+    self.choosen_item:SetText(gt(ini_sys:r_string_ex(row.section,"inv_name") or row.section))
+    if update_quantity then self.trade_quan_input:SetText(tostring(row.quantity)) end
+    local status,why=pda_inter_cart.row_status(index)
+    local text=gt(why)
+    if offer and status=="found" then
+        local unit={id=offer.id,market=offer.market,price=offer.unit_price}
+        text=gt("pda_shop_seller").." "..offer.name.."\\n"..
+            gt("pda_shop_unit_price").." "..pda_inter_payment.price_text(unit).."\\n"..
+            gt("pda_shop_row_total").." "..pda_inter_payment.price_text(offer).."\\n"..
+            gt("pda_delivery_time")..": "..tostring(math.ceil(offer.delivery_time/3600))..gt("pda_delivery_h")
+    end
+    self.cart_details:SetText(text)
+    local reason=pda_inter_cart.reason()
+    local notice=offer and not offer.name_color and gt("pda_cart_stalker") or gt("pda_sellers_hint")
+    if reason then notice=notice..(notice~="" and "\\n" or "")..gt(reason) end
+    self.cart_notice:SetText(notice)
+end
+
+function CustomPDAX:CartApplyQuantity()
+    local ok,reason=pda_inter_cart.set_quantity(self.cart_selected or 1,tonumber(self.trade_quan_input:GetText()))
+    if ok then self:RefreshCartView(true) else self.cart_notice:SetText(gt(reason)) end
+end
+function CustomPDAX:CartRemoveItem()
+    self:SetSellerView(false)
+    pda_inter_cart.remove(self.cart_selected or 1)
+    self:RefreshCartView(true)
+end
+function CustomPDAX:CartNextSeller()
+    pda_inter_cart.next_seller(self.cart_selected or 1);self:RefreshCartView(false)
+end
+function CustomPDAX:CartAction()
+    if not self.cart_view then
+        local ok,reason=pda_inter_cart.add(self.trade_selected_item_sec,tonumber(self.trade_quan_input:GetText()) or 1,self.trade_black_mode,self.trade_selected_level)
+        self.trade_status:SetText(gt(ok and "pda_cart_added" or reason or "pda_market_unavailable"))
+        self.trade_status_until=time_global()+2000
+        return
+    end
+    local ok,reason,index=pda_inter_cart.checkout()
+    if ok then self:UpdMoneyText();self:SetSellerView(false)
+    elseif index then self.cart_selected=index;self:SetSellerView(true) end
+    self:RefreshCartView(ok or index~=nil)
+    if not ok then self.cart_notice:SetText(gt(reason or "pda_market_unavailable"))
+    else self.cart_notice:SetText(gt("pda_sellers_ordered")) end
+end
+
+function CustomPDAX:SetSellerView(open)
+    self.cart_offers_open=open and self.cart_view or false
+    local visible=self.cart_offers_open
+    for _,wnd in ipairs({self.cart_offer_list,self.cart_offer_heading,self.cart_offer_back,self.cart_offer_retry}) do wnd:Show(visible) end
+    self.cart_list:Show(self.cart_view and not visible)
+    self.cart_heading:Show(self.cart_view and not visible)
+    self.cart_empty:Show(self.cart_view and not visible and pda_inter_cart.count()==0)
+    self.cart_offer_empty:Show(visible and #pda_inter_cart.offers(self.cart_selected or 1)==0)
+end
+function CustomPDAX:CartToggleOffers()
+    self:SetSellerView(not self.cart_offers_open)
+    self:CartShowDetails(false)
+end
+function CustomPDAX:RefreshSellerList()
+    local index=self.cart_selected or 1
+    local row=pda_inter_cart.items()[index]
+    local list=pda_inter_cart.offers(index)
+    self.cart_offer_heading:SetText(string.format(gt("pda_sellers_offers"),#list))
+    self.cart_offer_retry:Enable(row~=nil and pda_inter_cart.state()~="searching")
+    self.cart_offer_empty:SetText(gt(pda_inter_cart.row_status(index)=="searching" and "pda_cart_searching" or "pda_sellers_no_offers"))
+    self.cart_offer_empty:Show(self.cart_offers_open and #list==0)
+    for _,card in ipairs(self.cart_offer_cards) do card.cont:Show(false) end
+    self.cart_offer_cursor=1
+    local scroll=self.cart_offer_row==row and self.cart_offer_list:GetCurrentScrollPos() or 0
+    self.cart_offer_row=row
+    self.cart_offer_content:SetWndSize(vector2():set(358,math.max(412,#list*116-8)))
+    self.cart_offer_list:Clear();self.cart_offer_list:AddWindow(self.cart_offer_content,false)
+    self.cart_offer_list:SetScrollPos(scroll)
+end
+function CustomPDAX:BuildSellerCardsStep()
+    if not self.cart_offers_open or not self.cart_offer_cursor then return end
+    local index=self.cart_selected or 1
+    local list=pda_inter_cart.offers(index)
+    local xml=self.cart_xml
+    local last=math.min(#list,self.cart_offer_cursor+3)
+    for i=self.cart_offer_cursor,last do
+        local card=self.cart_offer_cards[i]
+        if not card then
+            card={};self.cart_offer_cards[i]=card
+            card.cont=xml:InitStatic("offer_card",self.cart_offer_content)
+            card.icon=xml:InitStatic("offer_card:portrait",card.cont)
+            card.name=xml:InitTextWnd("offer_card:name",card.cont)
+            card.info=xml:InitTextWnd("offer_card:info",card.cont)
+            card.status=xml:InitTextWnd("offer_card:status",card.cont)
+            card.choose=xml:Init3tButton("offer_card:choose",card.cont)
+            local id="cart_choose_seller_"..i
+            self:Register(card.choose,id)
+            self:AddCallback(id,ui_events.BUTTON_CLICKED,function(owner) owner:CartChooseSeller(card) end,self)
+        end
+        local offer=list[i]
+        card.row=pda_inter_cart.items()[index];card.offer=offer
+        card.cont:SetWndPos(vector2():set(0,(i-1)*116))
+        card.name:SetText(offer.name or "")
+        card.icon:Show(type(offer.icon)=="string" and offer.icon~="")
+        if type(offer.icon)=="string" and offer.icon~="" then card.icon:InitTexture(offer.icon) end
+        local trust=gt(offer.name_color and "pda_sellers_trusted" or "pda_sellers_stalker")
+        if not offer.name_color and offer.reputation and utils_obj and utils_obj.get_reputation_name then
+            trust=trust..": "..gt(utils_obj.get_reputation_name(offer.reputation))
+        end
+        card.info:SetText(offer.error and gt(offer.error) or pda_inter_payment.price_text(offer).."\\n"..
+            tostring(math.ceil((offer.delivery_time or 0)/3600))..gt("pda_delivery_h").." | "..trust)
+        local chosen=pda_inter_cart.selected(index)==offer
+        card.status:SetText(gt(offer.error and "pda_sellers_invalid" or chosen and "pda_sellers_chosen" or "pda_sellers_available"))
+        card.choose:TextControl():SetText(gt(chosen and "pda_sellers_defer" or "pda_shop_select"))
+        card.choose:Enable(not offer.error and pda_inter_cart.row_status(index)~="searching")
+        card.cont:Show(true)
+    end
+    self.cart_offer_cursor=last<#list and last+1 or nil
+end
+function CustomPDAX:CartChooseSeller(card)
+    local index=self.cart_selected or 1
+    if pda_inter_cart.items()[index]~=card.row then return end
+    local offer=card.offer
+    if pda_inter_cart.selected(index)==offer then offer=nil end
+    if pda_inter_cart.choose_seller(index,offer) then
+        self:SetSellerView(false);self:RefreshCartView(false)
+    end
+end
+function CustomPDAX:CartFindAll()
+    local ok,why
+    if pda_inter_cart.state()=="searching" then pda_inter_cart.stop();ok=true
+    else ok,why=pda_inter_cart.start(nil) end
+    self:RefreshCartView(false)
+    if not ok then self.cart_notice:SetText(gt(why)) end
+end
+function CustomPDAX:CartFindRow()
+    local ok,why=pda_inter_cart.start(nil,self.cart_selected or 1)
+    self:RefreshCartView(false)
+    if not ok then self.cart_notice:SetText(gt(why)) end
+end

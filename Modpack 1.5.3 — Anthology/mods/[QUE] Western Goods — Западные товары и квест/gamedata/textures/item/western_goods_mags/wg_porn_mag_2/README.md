@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# wg_porn_mag_2
 
-# wg&#95;porn&#95;mag&#95;2
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 1 · 1.05 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wg&#95;porn&#95;mag&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20Western%20Goods%20%E2%80%94%20%D0%97%D0%B0%D0%BF%D0%B0%D0%B4%D0%BD%D1%8B%D0%B5%20%D1%82%D0%BE%D0%B2%D0%B0%D1%80%D1%8B%20%D0%B8%20%D0%BA%D0%B2%D0%B5%D1%81%D1%82/gamedata/textures/item/western_goods_mags/wg_porn_mag_2/wg_porn_mag_2.dds) | 1.05 МБ | `9e6d7e550136` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wg_porn_mag_2.dds</code> | 1048704 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>9e6d7e55013605fb251398787e40001fc2e22669094c7aec9edd21d598fabad5</code> |

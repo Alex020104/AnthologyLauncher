@@ -1,0 +1,213 @@
+#include "common.h"
+float4 ant25_position(float2 uv)
+{
+#ifdef USE_MSAA
+    uint w, h, count;
+    s_position.GetDimensions(w, h, count);
+    int2 px = clamp(int2(uv * float2(w, h)), 0, int2(w, h) - 1);
+    return s_position.Load(px, 0);
+#else
+    return s_position.SampleLevel(smp_nofilter, uv, 0);
+#endif
+}
+
+#include "dlss_contract.h"
+#include "anomaly_shaders.h"
+#include "check_screenspace.h"
+
+#ifdef SSFX_BEEFS_NVG
+#include "night_vision.h"
+#endif
+
+#ifdef SSFX_DEBAND
+#include "screenspace_debanding.h"
+#endif
+
+uniform float4 fakescope_params3;
+uniform float4 anthology_core_res; // xy: core dimensions, zw: reciprocal dimensions
+
+#ifdef SSFX_LUT_INUSE
+#include "screenspace_lut.h"
+#endif
+
+#ifdef SSFX_BLOOM
+Texture2D s_ssfx_bloom;
+#endif
+
+Texture2D s_distort;
+
+#include "atmos_features.h"
+#include "atmos_dither.h"
+#include "tonemapping.h"
+#include "img_corrections.h"
+float3 atmos_bloom_add(float3 img, float4 bloom)
+{
+#if defined(SSFX_BLOOM) && ATMOS_BLOOM_PHYS
+    float3 lin = tonemap_sRGB_inv(SRGBToLinear(img), PBRN_WHITE);
+    return tonemap_sRGB_delta(img, lin, lin * (1.0f - bloom.a) + bloom.rgb, PBRN_WHITE);
+#else
+    return tonemap_add_sRGB(img, bloom.xyz*bloom.w, PBRN_WHITE);
+#endif
+}
+//////////////////////////////////////////////////////////////////////////////////////////
+
+float safe_dither_hash(float2 p)
+{
+    float3 p3  = frac(float3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+
+#define ANT24_CLARITY_ONLY
+#include "combine_2_naa.ps"
+#undef ANT24_CLARITY_ONLY
+
+// r_End binds the signed current-frame texture on this pass too.
+Texture2D<float4> s_pip_main_effects;
+float4 ant_unpack_tap(float4 s)
+{
+    if (s.a < -3.5f) return 0;
+    return float4(s.rgb * saturate(s.a),max(-s.a-1.5f,0.0f));
+}
+float4 ant_spray(float4 s)
+{
+    if (s.a >= -3.5f) return 0;
+    return float4(s.rgb, saturate(-s.a - (s.a < -5.5f ? 6.0f : 4.0f)));
+}
+float3 ant_current_fx(float2 uv, float3 resolved)
+{
+    float2 dim = max(dlss_params.yz, 1.0f);
+    float2 pos = clamp(dlss_raster_uv(uv) * dim - 0.5f, 0.0f, dim - 1.0f);
+    int2 a = int2(pos);
+    int2 b = min(a + 1, int2(dim) - 1);
+    float2 f = frac(pos);
+    float2 t = f;
+    float4 s0=s_pip_main_effects.Load(int3(a,0));
+    float4 s1=s_pip_main_effects.Load(int3(b.x,a.y,0));
+    float4 s2=s_pip_main_effects.Load(int3(a.x,b.y,0));
+    float4 s3=s_pip_main_effects.Load(int3(b,0));
+    float4 tl=ant_unpack_tap(s0), tr=ant_unpack_tap(s1);
+    float4 bl=ant_unpack_tap(s2), br=ant_unpack_tap(s3);
+    // Decode before interpolation. Only the impact MRT has stable
+    // screen coordinates. Ordinary forward effects retain their jitter.
+    float2 stable=clamp(uv*dim-0.5f,0.0f,dim-1.0f);
+    int2 p=int2(stable), q=min(p+1,int2(dim)-1);
+    float2 k=frac(stable);
+    [branch] if (any(p!=a))
+    {
+        // The two grids differ by at most one texel. Share the common row or column.
+        float4 v0=s0, v1=s1, v2=s2, v3=s3;
+        [branch] if (p.y==a.y && abs(p.x-a.x)==1)
+        {
+            int col = p.x>a.x ? q.x : p.x;
+            float4 hi=s_pip_main_effects.Load(int3(col,p.y,0));
+            float4 lo=s_pip_main_effects.Load(int3(col,q.y,0));
+            s0=p.x>a.x?v1:hi; s1=p.x>a.x?hi:v0;
+            s2=p.x>a.x?v3:lo; s3=p.x>a.x?lo:v2;
+        }
+        else if (p.x==a.x && abs(p.y-a.y)==1)
+        {
+            int row = p.y>a.y ? q.y : p.y;
+            float4 left=s_pip_main_effects.Load(int3(p.x,row,0));
+            float4 right=s_pip_main_effects.Load(int3(q.x,row,0));
+            s0=p.y>a.y?v2:left; s1=p.y>a.y?v3:right;
+            s2=p.y>a.y?left:v0; s3=p.y>a.y?right:v1;
+        }
+        else
+        {
+            s0=s_pip_main_effects.Load(int3(p,0));
+            s1=s_pip_main_effects.Load(int3(q.x,p.y,0));
+            s2=s_pip_main_effects.Load(int3(p.x,q.y,0));
+            s3=s_pip_main_effects.Load(int3(q,0));
+        }
+    }
+    float4 spray=lerp(lerp(ant_spray(s0),ant_spray(s1),k.x),
+                      lerp(ant_spray(s2),ant_spray(s3),k.x),k.y);
+    float4 mix = lerp(lerp(tl,tr,t.x), lerp(bl,br,t.x), t.y);
+    // Each marked tap stores current Y + 0.5. Remove the resolved Y only
+    // under those same taps. Do not copy the bed or cancel water outside.
+    float4 weights = float4(1-t.x,t.x,1-t.x,t.x) * float4(1-t.y,1-t.y,t.y,t.y);
+    float coverage = dot(weights,step(0.25f,float4(tl.a,tr.a,bl.a,br.a)));
+    float oldY = dot(resolved,float3(0.2126f,0.7152f,0.0722f));
+    // Do not reapply a full-resolution, unfiltered luma residual every frame.
+    // Impacts are independent premultiplied samples and do not need this residual.
+    float limit = coverage * (0.025f + 0.065f * saturate(oldY));
+    float correction = clamp(mix.a - coverage * (oldY + 0.5f), -limit, limit) * (1.0f-spray.a);
+    return spray.rgb - resolved*spray.a + mix.rgb + correction;
+}
+
+float4 main(v2p_aa_AA I) : SV_Target
+{
+	float2 center = I.Tex0;
+    float4 display = s_image.SampleLevel(smp_nofilter, center, 0.0f);
+    [branch] if (display.a > 3.5f && display.a < 4.5f)
+    {
+        float3 lens = img_corrections(max(display.rgb, 0.0f));
+#ifdef SSFX_LUT_INUSE
+        lens = ssfx_lut_pp(lens);
+#endif
+        return float4(lens, 1.0f);
+    }
+	float2 raster = dlss_raster_uv(I.Tex0);
+	float depth = ant25_position(raster).z;
+
+#ifdef USE_DISTORT
+	// The distortion buffer is rendered at the input resolution.
+    // Reconstruct its continuous displacement before offsetting display UV.
+    float4 distort = s_distort.SampleLevel(smp_rtlinear, raster, 0.0f);
+	float2 offset = (distort.xy - (127.0f / 255.0f)) * def_distort;
+	center += offset;
+	float depthOffset = ant25_position(dlss_raster_uv(center)).z;
+	float tol = clamp(abs(depth) * 0.012f, 0.025f, 0.28f);
+    center = lerp(center,I.Tex0,smoothstep(tol*0.25f,tol,depth-depthOffset));
+    if (s_image.SampleLevel(smp_nofilter, center, 0).a > 3.5f)
+		center = I.Tex0;
+#endif
+
+	// Vendor output and every helper sample remain in the same display-referred
+	// domain. Legacy XRay mblur is intentionally not repeated here: SSS motion
+	// blur already ran before this boundary, while packed gbuffer positions are
+	// not valid view-space inputs at display resolution.
+	float3 img = max(s_image.SampleLevel(smp_rtlinear, center, 0.0f).rgb, 0.0f);
+#ifdef SSFX_BLOOM
+	float4 bloom = s_ssfx_bloom.Sample(smp_rtlinear, center);
+#else
+	float4 bloom = s_bloom.Sample(smp_rtlinear, center);
+#endif
+
+#ifdef SSFX_DEBAND
+	img = lerp(img, ssfx_debanding(img, I.Tex0.xy), depth <= SKY_EPS);
+#endif
+
+#if ATMOS_CLARITY
+    [branch] if (ant24_world_view())
+        img = apply_smart_clarity(img, dlss_raster_uv(center), depth);
+#endif
+
+    // This final pass runs even with DLSS sharpness at zero.
+    [branch] if (dlss_params.x > 0.5f)
+        img = max(img + ant_current_fx(center, img), 0.0f);
+
+#ifdef SSFX_BEEFS_NVG
+	float nvgGeneration = floor(shader_param_8.x);
+	float nvgTubes = frac(shader_param_8.x) * 10.0f;
+	if (nvgGeneration < 0.01f &&
+		compute_lens_mask(aspect_ratio_correction(I.Tex0), nvgTubes) == 0.0f)
+		img = atmos_bloom_add(img, bloom);
+#else
+	img = atmos_bloom_add(img, bloom);
+#endif
+
+	img = img_corrections(img);
+
+#ifdef SSFX_LUT_INUSE
+	img = ssfx_lut_pp(img);
+#endif
+
+#ifdef USE_DISTORT
+	img = lerp(img, bloom.xyz * def_hdr, distort.z);
+#endif
+
+	return float4(img, 1.0f);
+}

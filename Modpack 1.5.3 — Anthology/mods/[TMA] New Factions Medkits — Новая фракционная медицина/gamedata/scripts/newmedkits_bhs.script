@@ -1,0 +1,31 @@
+-- Legacy BHS stores per-item timers; BHS Reworked iterates limb keys only.
+if type(zzz_player_injuries) == "table"
+  and type(zzz_player_injuries.medkits) == "table"
+  and type(zzz_player_injuries.healhelp) == "table" then
+  local base_medkit = zzz_player_injuries.medkits.medkit
+  local legacy_timer = type(base_medkit) == "table" and tonumber(base_medkit.timeregen)
+  local function medicine_timer(value)
+    return legacy_timer and value or nil
+  end
+  zzz_player_injuries.medkits.civmedkit = {head=3,torso=3,rightleg=1,leftleg=1,rightarm=1,leftarm=1,timeregen=medicine_timer(25000)}
+  zzz_player_injuries.medkits.tacmedkit = {head=8,torso=9,rightleg=4,leftleg=4,rightarm=4,leftarm=4,timeregen=medicine_timer(50000)}
+  zzz_player_injuries.medkits.commedkit = {head=1,torso=1,rightleg=1,leftleg=1,rightarm=1,leftarm=1,timeregen=medicine_timer(15000)}
+  
+  zzz_player_injuries.medkits.banditmedkit = {head=2,torso=3,rightleg=2,leftleg=2,rightarm=1,leftarm=1,timeregen=medicine_timer(20000)}
+  zzz_player_injuries.medkits.dutymedkit = {head=8,torso=9,rightleg=4,leftleg=4,rightarm=4,leftarm=4,timeregen=medicine_timer(40000)}
+  zzz_player_injuries.medkits.freedommedkit = {head=5,torso=6,rightleg=3,leftleg=3,rightarm=3,leftarm=3,timeregen=medicine_timer(35000)}
+  zzz_player_injuries.medkits.isgmedkit = {head=10,torso=10,rightleg=8,leftleg=8,rightarm=9,leftarm=9,timeregen=medicine_timer(50000)}
+  zzz_player_injuries.medkits.monolithmedkit = {head=5,torso=7,rightleg=4,leftleg=4,rightarm=4,leftarm=4,timeregen=medicine_timer(35000)}
+  zzz_player_injuries.medkits.mercmedkit = {head=7,torso=8,rightleg=4,leftleg=4,rightarm=4,leftarm=4,timeregen=medicine_timer(40000)}
+  zzz_player_injuries.medkits.clearskymedkit = {head=5,torso=6,rightleg=2,leftleg=2,rightarm=2,leftarm=2,timeregen=medicine_timer(35000)}
+  zzz_player_injuries.medkits.sinmedkit = {head=2,torso=3,rightleg=2,leftleg=2,rightarm=1,leftarm=1,timeregen=medicine_timer(15000)}
+  zzz_player_injuries.medkits.renegademedkit = {head=2,torso=3,rightleg=2,leftleg=2,rightarm=1,leftarm=1,timeregen=medicine_timer(20000)}
+  zzz_player_injuries.medkits.spongebobmedkit = {head=10,torso=10,rightleg=10,leftleg=10,rightarm=10,leftarm=10,timeregen=medicine_timer(50000)}
+  
+  zzz_player_injuries.healhelp.tacmedkit = {rightleg=1,leftleg=1,rightarm=1,leftarm=1}
+  zzz_player_injuries.healhelp.dutymedkit = {rightleg=1,leftleg=1,rightarm=1,leftarm=1}
+  zzz_player_injuries.healhelp.monolithmedkit = {rightleg=1,leftleg=1,rightarm=2,leftarm=2}
+  zzz_player_injuries.healhelp.isgmedkit = {rightleg=2,leftleg=2,rightarm=3,leftarm=3}
+  zzz_player_injuries.healhelp.freedommedkit = {rightleg=1,leftleg=1,rightarm=1,leftarm=1}
+  zzz_player_injuries.medkits.spongebobmedkit = {rightleg=5,leftleg=5,rightarm=5,leftarm=5}
+end

@@ -1,22 +1,13 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # cdf
 
-**2.2.8** · Файлов с подпапками — 14 · 20.30 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [around.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/around.dds) | 5.59 МБ | `0f1b395503f6` |
-| [bitsleaves01anim&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/bitsleaves01anim_d.dds) | 349.7 КБ | `69c41f40b74a` |
-| [bushtrimmings&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/bushtrimmings_d.dds) | 22.0 КБ | `a5b4ff5f8fd3` |
-| [cumulus&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/cumulus_02.dds) | 1.40 МБ | `18306458279c` |
-| [distort&#95;anomaly&#95;01.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/distort_anomaly_01.dds) | 1.40 МБ | `5f80c50173d7` |
-| [electricblast3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/electricblast3.dds) | 5.59 МБ | `44db32133a49` |
-| [pfx&#95;dist2inv.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/pfx_dist2inv.dds) | 87.5 КБ | `5ba26409664c` |
-| [pfx&#95;dist2inv.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/pfx_dist2inv.thm) | 138 Б | `a700df415135` |
-| [pfx&#95;dist3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/pfx_dist3.dds) | 87.5 КБ | `2c6df99a4367` |
-| [pfx&#95;dist3.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/pfx_dist3.thm) | 138 Б | `a700df415135` |
-| [puffcolorsplashflicker2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/puffcolorsplashflicker2.dds) | 1.40 МБ | `b03079355d9d` |
-| [smokecloud4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/smokecloud4.dds) | 1.05 МБ | `fddb1e20fcf4` |
-| [smoke&#95;burst&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/smoke_burst_02.dds) | 2.80 МБ | `c718d0f97c62` |
-| [white&#95;flare.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/cdf/white_flare.dds) | 524.4 КБ | `61ff08f803ed` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>around.dds</code> | 5592656 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>0f1b395503f6795cc6416eb603e1925fea8fefcf7366ae122b0b427873483017</code> |
+| <code>cumulus_02.dds</code> | 1398352 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>18306458279c1e6e63f41d43c0aec563fdb6d6593abf3cd801a15a40ec3f2bd3</code> |
+| <code>distort_anomaly_01.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569</code> |
+| <code>electricblast3.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>44db32133a49387e2a3c2df0b451a031088662eafd7444d6031f86345be4b613</code> |
+| <code>puffcolorsplashflicker2.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>b03079355d9dbfe3069d3c6f9a68896a4279b49121b402d395f0240dbd52e161</code> |
+| <code>smoke_burst_02.dds</code> | 2796368 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>c718d0f97c627b935b0eea3aae5bf6d0bad947c150e77a2356b76abb92c2e34a</code> |
+| <code>smokecloud4.dds</code> | 1048704 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>fddb1e20fcf4bec8835a55f9973afa5c6c4450e270eb28d4cb566e94e86e977c</code> |

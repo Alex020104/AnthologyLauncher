@@ -1,0 +1,107 @@
+-- The installed map list is authoritative; vanilla PDA maps only provide previews/difficulty.
+local names, map_set, by_level, cursor, ready, after = {}, {}, {}, nil, false, 0
+local stash_config
+local pending={}
+local special_maps={fake_start=true,puzir=true,prostranstvenniy_puzir=true,office=true,niichaz=true}
+
+local function surface_map(ini,name)
+    if type(name)~="string" or special_maps[name] then return false end
+    local weather=ini:r_string_ex(name,"weathers") or ""
+    local music=ini:r_string_ex(name,"music_tracks") or ""
+    return weather~="indoor" and not music:find("underground",1,true)
+        and not name:find("^lab") and not name:find("^l%d+u_") and not name:find("_und",1,true)
+end
+
+function maps()
+    if #names > 0 then return names end
+    local ini = ini_file("game_maps_single.ltx")
+    if ini:section_exist("level_maps_single") then
+        for i=0,ini:line_count("level_maps_single")-1 do
+            local ok,name = ini:r_line_ex("level_maps_single",i,"","")
+            if ok and surface_map(ini,name) then names[#names+1]=name;map_set[name]=true end
+        end
+    end
+    table.sort(names,function(a,b) return game.translate_string(a)<game.translate_string(b) end)
+    return names
+end
+
+function extend(existing)
+    maps()
+    -- Remove underground entries already supplied by the old vanilla PDA list, too.
+    for name in pairs(existing) do if not map_set[name] then existing[name]=nil end end
+    for _,name in ipairs(names) do
+        -- New maps need no invented encyclopedia artwork.
+        existing[name]=existing[name] or {0.5,false}
+    end
+    return existing
+end
+
+function level_name(se)
+    if not se or not se.m_game_vertex_id then return end
+    local graph=game_graph()
+    if not graph or not graph:valid_vertex_id(se.m_game_vertex_id) then return end
+    local vertex=graph:vertex(se.m_game_vertex_id)
+    return vertex and alife():level_name(vertex:level_id())
+end
+
+function valid(name)
+    maps()
+    return type(name)=="string" and map_set[name]==true
+end
+
+local function index_step()
+    local caches=treasure_manager and treasure_manager.caches
+    if not caches then ResetTimeEvent("pda_locations","index",1);return false end
+    -- false marks an empty stash and is a valid entry, not a deleted cursor.
+    if cursor and caches[cursor]==nil then cursor=nil;pending={} end
+    for i=1,128 do
+        cursor=next(caches,cursor)
+        if not cursor then by_level=pending;pending={};ready=true;after=time_global()+60000;return true end
+        local se=alife_object(cursor)
+        local name=level_name(se)
+        if name and valid(name) then
+            pending[name]=pending[name] or {}
+            pending[name][#pending[name]+1]=se.id
+        end
+    end
+    ResetTimeEvent("pda_locations","index",0.05)
+    return false
+end
+
+function refresh()
+    if not ready or time_global()<after then return end
+    pending={};cursor=nil;ready=false
+    CreateTimeEvent("pda_locations","index",0.05,index_step)
+end
+
+function pick(name,excluded_id)
+    if not valid(name) then return nil,"pda_biz_no_stash" end
+    refresh()
+    local all,preferred={},{}
+    stash_config=stash_config or ini_file("plugins\\pda_trade_stashes.ltx")
+    for _,id in ipairs(by_level[name] or {}) do
+        local se=alife_object(id)
+        if se and se.id~=excluded_id and level_name(se)==name then
+            all[#all+1]=se
+            if stash_config:section_exist(name) and stash_config:line_exist(name,se:name()) then
+                preferred[#preferred+1]=se
+            end
+        end
+    end
+    local list=#preferred>0 and preferred or all
+    if #list==0 then return nil,ready and "pda_biz_no_stash" or "pda_biz_indexing" end
+    return list[math.random(#list)]
+end
+
+function actor_on_first_update()
+    maps();by_level={};pending={};cursor=nil;ready=false;after=0
+    CreateTimeEvent("pda_locations","index",0.05,index_step)
+end
+function load_state()
+    RemoveTimeEvent("pda_locations","index")
+    by_level={};pending={};cursor=nil;ready=false;after=0
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("load_state",load_state)
+end

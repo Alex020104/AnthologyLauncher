@@ -1,0 +1,108 @@
+;===============================================================================
+;  Camp Specialists Hire -- accuracy patch for GT Emplacement guns
+;
+;  WHY THIS FILE EXISTS
+;  GT Emplacement ships its machine guns with
+;      fire_dispersion_base = 1.0   (1 whole degree)
+;      fire_dispersion_owner_scale = 0.5
+;  i.e. 0.5 deg of spread while a stalker is firing it -- about 0.9 m at 100 m,
+;  while a standing stalker is ~0.6 m wide. The gunner hits the ground around
+;  the target, not the target.
+;
+;  HOW IT WORKS
+;  This is a normal DLTX patch file. It does NOT touch anything inside
+;  mods\GT_emplacement -- it only re-opens the same sections and overrides a
+;  couple of numbers. Load order does the rest: mod_system_zzzzzz_* sorts after
+;  mod_system_emplacement.ltx, so our values win.
+;
+;  Values are safe to tune: 0.15 = tight, 0.05 = pinpoint, 1.0 = GT stock.
+;===============================================================================
+
+![emplacement_m2a1]
+; M2A1 (esc, agr, bar, cit, mil) and anything inheriting from it
+fire_dispersion_base        = 0.15
+fire_dispersion_owner_scale = 0.5
+
+![emplacement_m2a1_tripod]
+; tripod variant inherits from m2a1, but the spread is repeated here so the
+; intent is visible without reading the other mod's file
+fire_dispersion_base        = 0.15
+fire_dispersion_owner_scale = 0.5
+
+![emplacement_m240]
+; 7.62 mm (yan, jup)
+fire_dispersion_base        = 0.15
+fire_dispersion_owner_scale = 0.5
+
+![emplacement_m45]
+; quad .50 (ae1) -- stock is 2.0 deg, the worst of the lot
+fire_dispersion_base        = 0.20
+fire_dispersion_owner_scale = 0.5
+
+;-------------------------------------------------------------------------------
+;  DEPLOY ITEMS FOR THE OTHER TWO GUNS
+;
+;  GT Emplacement only ships a deploy item for the M2A1 (see [stm] in
+;  items\settings\deploy_stm.ltx: a single "emplacement_m2a1_itm = ..." line).
+;  The M240 and M45 exist as placeable objects but have NO item to deploy them
+;  with, so the player can never obtain one.
+;
+;  We add the two missing items here, modelled exactly on GT's own
+;  emplacement_m2a1_itm, plus the [stm] lines that register them with GT's
+;  manager (STM_MGR reads that table to map item -> object). Still no file
+;  inside mods\GT_emplacement is touched -- this is our own patch file, and if
+;  GT is absent these sections simply never resolve to anything spawnable.
+;-------------------------------------------------------------------------------
+
+[emplacement_m240_wpn]:emplacement_m240
+inv_name                    = ui_csp_empl_m240_name
+inv_name_short              = ui_csp_empl_m240_name
+description                 = ui_csp_empl_m240_desc
+
+[emplacement_m240_itm]:emplacement_m240_wpn,stmgun_item
+script_binding              = bind_item.bind
+visual                      = dynamics\equipments\weapon_case.ogf
+icons_texture               = ui\actor_items\ui_stm_m2a1
+inv_grid_width              = 6
+inv_grid_height             = 2
+inv_grid_x                  = 0
+inv_grid_y                  = 0
+inv_weight                  = 52.00
+inv_name                    = ui_csp_empl_m240_name
+inv_name_short              = ui_csp_empl_m240_name
+description                 = ui_csp_empl_m240_desc
+can_trade                   = true
+cost                        = 70000
+snd_on_take                 = weapon
+use1_functor                = emplacement_items.deploy_desc
+use1_action_functor         = emplacement_items.deploy_func
+
+[emplacement_m45_wpn]:emplacement_m45
+inv_name                    = ui_csp_empl_m45_name
+inv_name_short              = ui_csp_empl_m45_name
+description                 = ui_csp_empl_m45_desc
+
+[emplacement_m45_itm]:emplacement_m45_wpn,stmgun_item
+script_binding              = bind_item.bind
+visual                      = dynamics\equipments\weapon_case.ogf
+icons_texture               = ui\actor_items\ui_stm_m2a1
+inv_grid_width              = 6
+inv_grid_height             = 2
+inv_grid_x                  = 0
+inv_grid_y                  = 0
+inv_weight                  = 95.00
+inv_name                    = ui_csp_empl_m45_name
+inv_name_short              = ui_csp_empl_m45_name
+description                 = ui_csp_empl_m45_desc
+can_trade                   = true
+cost                        = 140000
+snd_on_take                 = weapon
+use1_functor                = emplacement_items.deploy_desc
+use1_action_functor         = emplacement_items.deploy_func
+
+; Register both items with GT's manager. STM_MGR:__init() walks [stm] and keeps
+; only the pairs where BOTH sections exist and the object side IsStm() -- so the
+; lines above must exist for these to be accepted.
+![stm]
+emplacement_m240_itm = emplacement_m240_wpn
+emplacement_m45_itm  = emplacement_m45_wpn

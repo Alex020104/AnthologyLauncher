@@ -1,0 +1,167 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: AO - Blur Phase (Zero-spill optimized)
+ * @ Author: https://www.moddb.com/members/ascii1457
+ */
+
+#include "screenspace_common.h"
+#include "settings_screenspace_AO.h"
+
+uniform float4 blur_setup;
+uniform float4 ao_setup;   // Res | Intensity | - | Radius
+
+Texture2D ao_image;
+
+#define AO_BLUR_PLANE_TOL 2.0f
+
+#define AO_UP_TOL 0.10f
+#define AO_DEPTH_LOG_MIN   (-4.321928f)
+#define AO_DEPTH_LOG_RANGE 12.550747f
+
+float2 ao_blur_encode_depth(float z)
+{
+    float e  = 1.0f + 65534.0f * saturate((log2(max(z, 1e-4f)) - AO_DEPTH_LOG_MIN) / AO_DEPTH_LOG_RANGE);
+    float hi = floor(e / 256.0f);
+    return float2(hi, e - hi * 256.0f) / 255.0f;
+}
+
+float ao_sample(float2 tc, float z)
+{
+    float2 uv = tc / blur_setup.x;
+    int2 lastAO = max(int2(ceil(screen_res.xy / blur_setup.x - 0.5f)),1)-1;
+    float2 st = clamp(uv * screen_res.xy - 0.5f,0.0f,float2(lastAO));
+    int2   t  = int2(floor(st));
+    float2 f  = st - floor(st);
+
+    float4 s00 = ao_image.Load(int3(min(t,lastAO), 0));
+    float4 s10 = ao_image.Load(int3(min(t + int2(1, 0),lastAO), 0));
+    float4 s01 = ao_image.Load(int3(min(t + int2(0, 1),lastAO), 0));
+    float4 s11 = ao_image.Load(int3(min(t + int2(1, 1),lastAO), 0));
+
+    float4 a   = float4(s00.w, s10.w, s01.w, s11.w);
+    float4 hi  = float4(s00.r, s10.r, s01.r, s11.r);
+    float4 lo  = float4(s00.g, s10.g, s01.g, s11.g);
+    float4 tlz = (round(hi * 255.0f) * 256.0f + round(lo * 255.0f) - 1.0f) * (AO_DEPTH_LOG_RANGE / 65534.0f) + AO_DEPTH_LOG_MIN;
+
+    float4 wb = float4((1.0f - f.x) * (1.0f - f.y), f.x * (1.0f - f.y), (1.0f - f.x) * f.y, f.x * f.y);
+    float4 dz = abs(tlz - log2(max(z, 1e-4f)));
+    float4 wd = ((hi + lo) > 0.0f) ? exp2(-dz / AO_UP_TOL) : 0.0f;
+    float4 w  = wb * wd;
+
+    if (dot(w, 1.0f) < 1e-4f)
+    {
+        float m = max(max(wd.x, wd.y), max(wd.z, wd.w));
+        w = (wd >= m && m > 0.0f) ? 1.0f : 0.0f;
+    }
+    float ws = dot(w, 1.0f);
+    return (ws > 0.0f) ? dot(a, w) / ws : dot(a, wb);
+}
+
+float4 main(p_screen I) : SV_Target
+{
+	float2 tc   = I.tc0.xy;
+	float4 Pc4  = s_position.SampleLevel(smp_nofilter, tc, 0);
+	[branch]
+	if (Pc4.z <= SKY_EPS)
+		return float4(0, 0, 0, 1.0f);
+
+	bool   half_res = (blur_setup.x > 1.0f);
+	float  ao_c     = half_res ? ao_sample(tc, Pc4.z)
+	                           : ao_image.SampleLevel(smp_rtlinear, tc / blur_setup.x, 0).w;
+
+	float3 Pc = Pc4.z * float3((tc * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+	float3 Nc = gbuf_unpack_normal(Pc4.xy);
+
+	float  stride = round(blur_setup.y * 4.0f);
+	float2 stepTc = stride / blur_setup.zw;
+	float  stepPx = stride * screen_res.x / blur_setup.z;
+	float  tol    = AO_BLUR_PLANE_TOL * stepPx * Pc.z * abs(pos_decompression_params.z) + 1e-4f;
+
+	float sum  = ao_c * 3.0f;
+	float wsum = 3.0f;
+	bool  diag = (((int)stride & 1) == 0);
+	float invTol = rcp(diag ? (tol * 1.41421356f) : tol);
+	float invScale = rcp(blur_setup.x);
+
+	[branch]
+	if (!half_res)
+	{
+		float2 d0 = diag ? float2(-1.0f, -1.0f) : float2(-1.0f,  0.0f);
+		float2 d1 = diag ? float2( 1.0f, -1.0f) : float2( 1.0f,  0.0f);
+		float2 d2 = diag ? float2(-1.0f,  1.0f) : float2( 0.0f, -1.0f);
+		float2 d3 = diag ? float2( 1.0f,  1.0f) : float2( 0.0f,  1.0f);
+
+		float2 stc0 = tc + d0 * stepTc;
+		float2 stc1 = tc + d1 * stepTc;
+		float2 stc2 = tc + d2 * stepTc;
+		float2 stc3 = tc + d3 * stepTc;
+
+		float  nz0 = s_position.SampleLevel(smp_nofilter, stc0, 0).z;
+		float  nz1 = s_position.SampleLevel(smp_nofilter, stc1, 0).z;
+		float  nz2 = s_position.SampleLevel(smp_nofilter, stc2, 0).z;
+		float  nz3 = s_position.SampleLevel(smp_nofilter, stc3, 0).z;
+
+		float  na0 = ao_image.SampleLevel(smp_rtlinear, stc0 * invScale, 0).w;
+		float  na1 = ao_image.SampleLevel(smp_rtlinear, stc1 * invScale, 0).w;
+		float  na2 = ao_image.SampleLevel(smp_rtlinear, stc2 * invScale, 0).w;
+		float  na3 = ao_image.SampleLevel(smp_rtlinear, stc3 * invScale, 0).w;
+
+		if (nz0 > SKY_EPS)
+		{
+			float3 Ps = nz0 * float3((stc0 * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+			float  w  = 2.0f * saturate(1.0f - abs(dot(Nc, Ps - Pc)) * invTol);
+			sum  += na0 * w;
+			wsum += w;
+		}
+		if (nz1 > SKY_EPS)
+		{
+			float3 Ps = nz1 * float3((stc1 * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+			float  w  = 2.0f * saturate(1.0f - abs(dot(Nc, Ps - Pc)) * invTol);
+			sum  += na1 * w;
+			wsum += w;
+		}
+		if (nz2 > SKY_EPS)
+		{
+			float3 Ps = nz2 * float3((stc2 * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+			float  w  = 2.0f * saturate(1.0f - abs(dot(Nc, Ps - Pc)) * invTol);
+			sum  += na2 * w;
+			wsum += w;
+		}
+		if (nz3 > SKY_EPS)
+		{
+			float3 Ps = nz3 * float3((stc3 * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+			float  w  = 2.0f * saturate(1.0f - abs(dot(Nc, Ps - Pc)) * invTol);
+			sum  += na3 * w;
+			wsum += w;
+		}
+	}
+	else
+	{
+		int2 maxTi = max(int2(floor(screen_res.xy * invScale)) - 1, int2(0, 0));
+		[unroll]
+		for (int i = 0; i < 4; i++)
+		{
+			float2 d = diag ? float2((i & 1) ? 1.0f : -1.0f, (i & 2) ? 1.0f : -1.0f)
+			                : ((i == 0) ? float2(-1.0f, 0.0f) : (i == 1) ? float2(1.0f, 0.0f) : (i == 2) ? float2(0.0f, -1.0f) : float2(0.0f, 1.0f));
+			float2 stc = tc + d * stepTc;
+			float  zs  = s_position.SampleLevel(smp_nofilter, stc, 0).z;
+			if (zs > SKY_EPS)
+			{
+				float3 Ps = zs * float3((stc * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+				float  w  = 2.0f * saturate(1.0f - abs(dot(Nc, Ps - Pc)) * invTol);
+				if (w > 0.0f)
+				{
+					int2   ti  = clamp(int2(floor((saturate(stc) * invScale) * screen_res.xy)), int2(0, 0), maxTi);
+					float4 s   = ao_image.Load(int3(ti, 0));
+					float  tlz = (round(s.r * 255.0f) * 256.0f + round(s.g * 255.0f) - 1.0f) * (AO_DEPTH_LOG_RANGE / 65534.0f) + AO_DEPTH_LOG_MIN;
+					float  wd  = ((s.r + s.g) > 0.0f) ? exp2(-abs(tlz - log2(max(zs, 1e-4f))) / AO_UP_TOL) : 0.0f;
+					float  wn  = w * wd;
+					sum  += s.w * wn;
+					wsum += wn;
+				}
+			}
+		}
+	}
+
+	return float4(ao_blur_encode_depth(Pc4.z), 0.0f, sum / wsum);
+}

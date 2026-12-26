@@ -1,0 +1,156 @@
+local S=pda_inter_monolith
+local B=pda_inter_business
+local tr=game.translate_string
+local function caption(w,id) w:TextControl():SetText(tr(id)) end
+local function bind(ui,control,id,fn)
+    ui:Register(control,id);ui:AddCallback(id,ui_events.BUTTON_CLICKED,fn,ui)
+end
+function build(ui)
+    local xml,parent=ui.monolith_xml,ui.pda_t[13].mid_cont
+    ui.ms_view=2;ui.ms_page=1;ui.ms_cards={};ui.ms_tabs={};ui.ms_query_locations=false
+    for i,key in ipairs({"orders","supply","penance","contact"}) do
+        local tab=xml:Init3tButton("tab",parent);tab:SetWndPos(vector2():set((i-1)*146,0))
+        caption(tab,"pda_ms_"..key);ui.ms_tabs[i]=tab
+        local index=i
+        bind(ui,tab,"pda_ms_tab_"..i,function(owner)
+            if S.tab_enabled(index) then owner.ms_view=index;owner.ms_selected=nil;owner.ms_page=1;refresh(owner) end
+        end)
+    end
+    ui.ms_status=xml:InitTextWnd("status",parent)
+    ui.ms_prev=xml:Init3tButton("previous",parent)
+    ui.ms_next=xml:Init3tButton("next",parent)
+    ui.ms_page_text=xml:InitTextWnd("page",parent)
+    bind(ui,ui.ms_prev,"pda_ms_prev",function(owner) owner.ms_page=math.max(1,owner.ms_page-1);refresh(owner) end)
+    bind(ui,ui.ms_next,"pda_ms_next",function(owner) owner.ms_page=owner.ms_page+1;refresh(owner) end)
+    for i=1,5 do
+        local card={};ui.ms_cards[i]=card
+        card.cont=xml:InitStatic("row",parent);card.cont:SetWndPos(vector2():set(0,130+(i-1)*72))
+        card.button=xml:Init3tButton("row:button",card.cont)
+        card.name=xml:InitTextWnd("row:name",card.cont);card.info=xml:InitTextWnd("row:info",card.cont)
+        card.mark=xml:InitStatic("row:mark",card.cont)
+        bind(ui,card.button,"pda_ms_row_"..i,function(owner) owner.ms_selected=card.index;owner.ms_scroll:ScrollToBegin();refresh(owner) end)
+    end
+    ui.ms_detail_panel=xml:InitStatic("detail_panel",parent)
+    ui.ms_scroll=xml:InitScrollView("details_scroll",parent)
+    ui.ms_details=xml:InitTextWnd("details",nil);ui.ms_details:SetAutoDelete(false)
+    ui.ms_scroll:AddWindow(ui.ms_details,false)
+    ui.ms_primary=xml:Init3tButton("primary",parent)
+    ui.ms_secondary=xml:Init3tButton("secondary",parent)
+    bind(ui,ui.ms_primary,"pda_ms_primary",primary)
+    bind(ui,ui.ms_secondary,"pda_ms_secondary",secondary)
+    ui.ms_query=xml:InitEditBox("query",parent);ui:Register(ui.ms_query,"pda_ms_query")
+    ui.ms_query_kind=xml:Init3tButton("query_kind",parent)
+    bind(ui,ui.ms_query_kind,"pda_ms_query_kind",function(owner)
+        owner.ms_query_locations=not owner.ms_query_locations;refresh(owner)
+    end)
+    ui.ms_notice=xml:InitTextWnd("notice",parent)
+    ui.ms_empty=xml:InitTextWnd("empty",parent)
+    pda_inter_gui_l_supply.build(ui)
+end
+function open(ui)
+    S.tick();ui:SetCommerceFooter(true)
+    ui.pda_t[13].mid_cont:SetWndSize(vector2():set(580,576))
+    ui.ms_view=S.tab_enabled(1) and 1 or S.tab_enabled(2) and 2 or 3
+    ui.ms_selected=nil;ui.ms_page=1;ui.ms_notice:SetText("");refresh(ui)
+end
+function refresh(ui)
+    local state=S.snapshot();local view=ui.ms_view
+    if not S.tab_enabled(view) then
+        view=S.tab_enabled(2) and 2 or S.tab_enabled(3) and 3 or 4
+        ui.ms_view=view;ui.ms_selected=nil
+    end
+    for i,tab in ipairs(ui.ms_tabs) do
+        local enabled=S.tab_enabled(i)
+        tab:Enable(enabled and i~=view)
+        tab:TextControl():SetTextColor(GetARGB(255,enabled and 218 or 110,enabled and 222 or 110,enabled and 217 or 110))
+    end
+    local status=S.story_active() and tr("pda_ms_story_wait") or B.text("pda_ms_status",tr("pda_ms_phase_"..state.phase),math.ceil(state.remaining/3600))
+    ui.ms_status:SetText(status)
+    local supply=view==2
+    pda_inter_gui_l_supply.show(ui,supply)
+    for _,wnd in ipairs({ui.ms_prev,ui.ms_next,ui.ms_page_text,ui.ms_detail_panel,ui.ms_scroll,
+        ui.ms_primary,ui.ms_secondary,ui.ms_notice,ui.ms_empty}) do wnd:Show(not supply) end
+    if supply then
+        for _,card in ipairs(ui.ms_cards) do card.cont:Show(false) end
+        ui.ms_query:Show(false);ui.ms_query_kind:Show(false)
+        return
+    end
+    local data={}
+    if view==1 then data=state.orders
+    elseif view==3 then data=state.trials or {}
+    else data=S.query_results() end
+    ui.ms_data=data
+    local pages=math.max(1,math.ceil(#data/5));ui.ms_page=math.max(1,math.min(pages,ui.ms_page or 1))
+    ui.ms_page_text:SetText(B.text("pda_ms_page",ui.ms_page,pages))
+    ui.ms_prev:Enable(ui.ms_page>1);ui.ms_next:Enable(ui.ms_page<pages)
+    local row=ui.ms_selected and data[ui.ms_selected]
+    for i,card in ipairs(ui.ms_cards) do
+        local index=(ui.ms_page-1)*5+i;local entry=data[index];card.index=index;card.cont:Show(entry~=nil)
+        if entry then
+            card.name:SetText(entry.kind and tr("pda_ms_kind_"..entry.kind) or entry.name)
+            card.info:SetText(entry.kind and B.text("pda_ms_row",entry.difficulty,tr("pda_ms_job_"..entry.state),entry.selected and tr("pda_ms_selected") or "") or entry.detail)
+            card.mark:Show(index==ui.ms_selected)
+        end
+    end
+    ui.ms_query:Show(view==4);ui.ms_query_kind:Show(view==4)
+    caption(ui.ms_query_kind,ui.ms_query_locations and "pda_ms_locations" or "pda_ms_npcs")
+    local lines={}
+    ui.ms_primary:Enable(false);ui.ms_secondary:Enable(false)
+    caption(ui.ms_primary,"pda_ms_select");caption(ui.ms_secondary,"pda_ms_refresh")
+    if view==1 or view==3 then
+        if row then
+            lines[#lines+1]=tr("pda_ms_kind_"..row.kind)
+            lines[#lines+1]=tr("pda_ms_desc_"..row.kind)
+            if row.kind=="artifact" then lines[#lines+1]=B.name(row.section or "").." x"..row.count end
+            if row.kind=="defend" then lines[#lines+1]=B.text("pda_ms_defence_time",math.ceil(row.duration/60)) end
+            if row.kind=="assault" then lines[#lines+1]=B.text("pda_ms_squads",row.count) end
+            if row.world and row.world.level then lines[#lines+1]=tr(row.world.level) end
+            if row.world and row.world.frequency then lines[#lines+1]=B.text("pda_ms_frequency",row.world.frequency) end
+            if row.progress then lines[#lines+1]=B.text("pda_ms_progress",tostring(row.progress)) end
+            if row.problem then lines[#lines+1]=tr(row.problem) end
+            local offering=row.state=="offer"
+            caption(ui.ms_primary,offering and (view==1 and (row.selected and "pda_ms_unselect" or "pda_ms_select") or "pda_ms_trial_start") or "pda_ms_complete")
+            ui.ms_primary:Enable(offering and (view==1 or not state.trial_index) or row.state=="ready")
+        end
+        if view==1 then
+            caption(ui.ms_secondary,"pda_ms_accept_three");ui.ms_secondary:Enable(state.phase=="choosing")
+        end
+    else
+        lines={tr("pda_ms_contact_free"),row and row.name or "",row and row.detail or ""}
+        caption(ui.ms_primary,"pda_ms_search");ui.ms_primary:Enable(not S.querying())
+        if S.querying() then lines[#lines+1]=tr("pda_ms_searching") end
+    end
+    local text=table.concat(lines,"\\n"):gsub("\n","\\n")
+    if text~=ui.ms_last_details then
+        ui.ms_last_details=text;ui.ms_details:SetText(text);ui.ms_details:AdjustHeightToText()
+    end
+    ui.ms_empty:Show(#data==0);ui.ms_empty:SetText(tr(view==4 and S.querying() and "pda_ms_searching" or "pda_ms_empty"))
+    ui.ms_stamp=S.version()
+end
+local function feedback(ui,ok,reason)
+    ui.ms_notice:SetText(tr(ok and "pda_ms_ok" or reason or "pda_ms_unavailable"));refresh(ui)
+end
+function primary(ui)
+    local view=ui.ms_view;local row=ui.ms_selected and ui.ms_data[ui.ms_selected]
+    if not S.tab_enabled(view) then return end
+    local ok,reason
+    if view==1 and row then
+        if row.state=="offer" then ok,reason=S.choose(ui.ms_selected) else ok,reason=S.complete(ui.ms_selected,false) end
+    elseif view==3 and row then
+        if row.state=="offer" then ok,reason=S.start_trial(ui.ms_selected) else ok,reason=S.complete(ui.ms_selected,true) end
+    elseif view==4 then
+        ui.ms_page=1;ui.ms_selected=nil;ok=S.query(ui.ms_query:GetText(),ui.ms_query_locations)
+    end
+    feedback(ui,ok,reason)
+end
+function secondary(ui)
+    if not S.tab_enabled(ui.ms_view) then return end
+    local ok,reason
+    if ui.ms_view==1 then ok,reason=S.accept()
+    end
+    feedback(ui,ok,reason)
+end
+function update(ui)
+    if ui.cur_tree~=13 or time_global()<(ui.ms_after or 0) then return end
+    ui.ms_after=time_global()+500;refresh(ui)
+end

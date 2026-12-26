@@ -1,0 +1,32 @@
+[pb_main_quest]
+icon = ui_inGame2_PD_Lider
+prior = 2
+storyline = true
+target_functor = pb_target
+
+; Динамический заголовок задачи в зависимости от текущей стадии (stage)
+title = {=pb_stage(0)} st_pb_task_0, {=pb_stage(1)} st_pb_task_1, {=pb_stage(2)} st_pb_task_2, {=pb_stage(3)} st_pb_task_3, {=pb_stage(4)} st_pb_task_4, {=pb_stage(5)} st_pb_task_5a, {=pb_stage(6)} st_pb_task_5b, {=pb_stage(7)} st_pb_task_6b, {=pb_stage(8)} st_pb_task_7b, {=pb_stage(9)} st_pb_task_8b, st_pb_task_0
+
+; Описание задачи в ПДА (совпадает с текущим этапом)
+descr = {=pb_stage(0)} st_pb_task_descr_0, {=pb_stage(1)} st_pb_task_descr_1, {=pb_stage(2)} st_pb_task_descr_2, {=pb_stage(3)} st_pb_task_descr_3, {=pb_stage(4)} st_pb_task_descr_4, {=pb_stage(5)} st_pb_task_descr_5a, {=pb_stage(6)} st_pb_task_descr_5b, {=pb_stage(7)} st_pb_task_descr_6b, {=pb_stage(8)} st_pb_task_descr_7b, {=pb_stage(9)} st_pb_task_descr_8b, st_pb_task_descr_0
+
+; Целевая метка на карте в зависимости от стадии:
+; stage 0, 2, 4 -> Сидорович (esc_m_trader)
+; stage 1       -> Кофр на юго-восточном ППД (функция вернёт ID кофра или смарта ППД)
+; stage 3, 5, 7 -> Ожидание по таймеру (метка скрыта, nil)
+; stage 6, 8    -> Сахаров на Янтаре (yan_stalker_sakharov)
+; stage 9       -> Сахаров (метка появляется только когда собраны артефакты/деньги)
+target = {=pb_stage(0)} esc_m_trader, {=pb_stage(1)} esc_m_trader, {=pb_stage(2)} esc_m_trader, {=pb_stage(4)} esc_m_trader, {=pb_stage(6)} yan_stalker_sakharov, {=pb_stage(8)} yan_stalker_sakharov, {=pb_stage(9) =pb_can_complete_50k} yan_stalker_sakharov, nil
+
+; Логика переключения стадий квеста
+condlist_0 = {+pb_quest_complete} complete
+condlist_1 = {+pb_50k_quest_start} %=pb_set_stage(9)%
+condlist_2 = {+pb_sakh_25k_ready -pb_25k_done} %=pb_set_stage(8)%
+condlist_3 = {+pb_10k_done -pb_sakh_25k_ready} %=pb_set_stage(7)%
+condlist_4 = {+pb_branch_science -pb_10k_done} %=pb_set_stage(6)%
+condlist_5 = {+pb_courier_returned -pb_quest_complete} %=pb_set_stage(4)%
+condlist_6 = {+pb_branch_sidor -pb_courier_returned} %=pb_set_stage(5)%
+condlist_7 = {+pb_case_opened -pb_branch_sidor -pb_branch_science} %=pb_set_stage(4)%
+condlist_8 = {+pb_case_found -pb_case_delivered} %=pb_set_stage(2)%
+condlist_9 = {+pb_case_delivered -pb_case_opened} %=pb_set_stage(3)%
+condlist_10 = {+pb_quest_start -pb_case_found} %=pb_set_stage(1)%

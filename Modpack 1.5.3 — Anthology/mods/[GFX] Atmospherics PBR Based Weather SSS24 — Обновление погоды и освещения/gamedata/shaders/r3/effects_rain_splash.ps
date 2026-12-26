@@ -1,0 +1,85 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 17
+ * @ Description: Rain Shader - VS
+ * @ Modified time: 2026-04-06 23:20:51
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "screenspace_common.h"
+
+Texture2D ssfx_color_buffer;
+
+// Pixel Struct
+struct p_Rain
+{
+	float2 Tex0	 : TEXCOORD0;
+	float4 tc	 : TEXCOORD1;
+	float3 rel	 : TEXCOORD2;
+};
+
+#define ATMOS_SPLASH_MESH  1.6f
+#define ATMOS_SPLASH_LIFE  0.6f
+#define ATMOS_SPLASH_GLINT 35.0f
+
+float2 atmos_splash_slope(float f, float2 uv)
+{
+	float2 dx  = ddx(uv);
+	float2 dy  = ddy(uv);
+	float  det = dx.x * dy.y - dx.y * dy.x;
+	float2 g   = float2(ddx(f) * dy.y - dx.y * ddy(f), dx.x * ddy(f) - dy.x * ddx(f));
+	return (abs(det) > 1e-12f) ? g / det : 0.0f;
+}
+
+float atmos_splash_size(float2 uv, float3 rel)
+{
+	float2 gx = atmos_splash_slope(rel.x, uv);
+	float2 gy = atmos_splash_slope(rel.y, uv);
+	float2 gz = atmos_splash_slope(rel.z, uv);
+	float  tall = 0.5f * length(gy);
+	float  wide = sqrt((dot(gx, gx) + dot(gz, gz)) * 0.125f);
+	float  q    = wide / max(tall, 1e-6f);
+	float  cup  = (q < 0.25f) ? 0.22f : ((q < 1.25f) ? 0.09f : 0.04f);
+	return saturate(tall / (cup * ATMOS_SPLASH_MESH));
+}
+
+float4 ssfx_rain_setup;
+
+float4 main ( p_Rain I ) : SV_Target
+{
+	// Screen Space
+	float2 PosTc = I.tc.xy / I.tc.w;
+
+	float  size  = atmos_splash_size(I.Tex0, I.rel);
+	float  t     = saturate((1.0f - size) / ATMOS_SPLASH_LIFE);
+	float  grow  = lerp(0.22f, 1.0f - ATMOS_SPLASH_LIFE, 1.0f - (1.0f - t) * (1.0f - t));
+	float  dense = min((1.0f - ATMOS_SPLASH_LIFE) / grow, 2.5f);
+	float2 c     = (I.Tex0 - 0.5f) * (size / grow);
+	float  show  = (max(abs(c.x), abs(c.y)) < 0.5f) ? 1.0f - smoothstep(0.35f, 1.0f, t) : 0.0f;
+
+	// Normal Setup
+	float4 N0 = s_base.Sample( smp_base, c + 0.5f );
+	float  alpha = saturate(N0.w * dense) * ssfx_rain_setup.x * show;
+	float4 result = 0.0f;
+
+	[branch]
+	if (alpha > 0.0f)
+	{
+		float glint = saturate(N0.z * dense);
+		N0.xy = N0.xy * 2.0f - 1.0f; // Convert to -1.0f ~ 1.0f
+
+		// Adjust "refraction" Intensity
+		N0.xy = normalize(float3(N0.xy * 0.05f * ssfx_rain_setup.y, 1.0f));
+
+		// Screen Buffer
+		float3 Screen = ssfx_color_buffer.SampleLevel(smp_rtlinear, saturate(PosTc + N0.xy), 0).rgb;
+
+		float3 light = calc_model_lq_lighting( float3(0,1,0) );
+		Screen += light * 2;
+		Screen += min(light * (glint * ATMOS_SPLASH_GLINT), 1.0f);
+
+		result = float4( Screen, alpha );
+	}
+
+	return result;
+}

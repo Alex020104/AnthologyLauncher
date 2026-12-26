@@ -1,0 +1,30 @@
+-- Object ids in Anthology may exceed the legacy 16-bit range.
+function valid_object_id(id)
+    return type(id) == "number" and id > 0 and id < 4294967295
+        and id ~= 65535 and id == math.floor(id)
+end
+
+-- Read-only visitors may return true to stop. Release/create objects after the walk.
+function each_server_object(visitor)
+    if type(visitor) ~= "function" then return end
+    local registry = _G.server_objects_registry
+    if type(registry) == "table" then
+        for id, object in pairs(registry) do
+            if object and visitor(id, object) == true then return end
+        end
+        return
+    end
+    local sim = alife()
+    if not sim then return end
+    if type(sim.iterate_objects) == "function" then
+        sim:iterate_objects(function(object)
+            return object and visitor(object.id, object) == true or false
+        end)
+        return
+    end
+    -- Legacy engines have 16-bit ids; never turn this fallback into a 32-bit range scan.
+    for id = 1, 65534 do
+        local object = sim:object(id)
+        if object and visitor(id, object) == true then return end
+    end
+end

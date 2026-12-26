@@ -1,0 +1,182 @@
+local singleton
+local gt = game.translate_string
+
+function get_ui()
+    singleton = singleton or CampfiresAnthologyPDA()
+    singleton:Reset()
+    return singleton
+end
+
+class "CampfiresAnthologyPDA" (CUIScriptWnd)
+function CampfiresAnthologyPDA:__init() super()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    local xml = CScriptXmlInit()
+    xml:ParseFile("pda_campfires_anthology.xml")
+    self.panel = xml:InitFrame("panel", self)
+    self.page_fire = xml:InitStatic("page_fire", self.panel)
+    self.page_staff = xml:InitStatic("page_staff", self.panel)
+    self.page_heli = xml:InitStatic("page_heli", self.panel)
+    self.page_guard = xml:InitStatic("page_guard", self.panel)
+    xml:InitTextWnd("title", self.page_fire)
+    xml:InitTextWnd("help", self.page_fire)
+    xml:InitTextWnd("transition_label", self.page_fire)
+    xml:InitTextWnd("guide_label", self.page_fire)
+    self.status = xml:InitTextWnd("status", self.page_fire)
+    self.notice = xml:InitTextWnd("notice", self.page_fire)
+    self.radius = xml:InitTextWnd("radius", self.page_fire)
+    self.tolerance = xml:InitTextWnd("tolerance", self.page_fire)
+    self.transition = xml:InitCheck("transition", self.page_fire)
+    self.guide = xml:InitCheck("guide", self.page_fire)
+    self:Register(self.transition, "transition")
+    self:Register(self.guide, "guide")
+    self:AddCallback("transition", ui_events.BUTTON_CLICKED, self.OnTransition, self)
+    self:AddCallback("guide", ui_events.BUTTON_CLICKED, self.OnGuide, self)
+    local buttons = {
+        place = self.OnPlace, wood = self.OnWood, refresh = self.OnRefresh,
+        radius_less = self.OnRadiusLess, radius_more = self.OnRadiusMore,
+        tolerance_less = self.OnToleranceLess, tolerance_more = self.OnToleranceMore,
+        cleanup = self.OnCleanup,
+    }
+    self.buttons = {}
+    for name, handler in pairs(buttons) do
+        local button = xml:Init3tButton(name, self.page_fire)
+        self.buttons[name] = button
+        self:Register(button, name)
+        self:AddCallback(name, ui_events.BUTTON_CLICKED, handler, self)
+    end
+    self:InitMenu(xml)
+end
+
+-- left menu: Campfire / Specialists / Helicopter (the last two need Camp Specialists Hire)
+function CampfiresAnthologyPDA:InitMenu(xml)
+    self.csp_ok = false
+    local okc, errc = pcall(function()
+        -- engine scripts are lazily loaded globals (require does not see .script files)
+        local m = _G.csp_camp_pda
+        if not (m and m.create) then
+            printf("[camp_specialists] PDA tab: csp_camp_pda.script not found or has no create() - is the new Camp_Specialists_Hire_Anthology_AllInOne (98.67) installed?")
+            return
+        end
+        self.csp_ok = csp_camp_pda.create(self, self.page_staff, self.page_heli, self.page_guard) == true
+        if not self.csp_ok then printf("[camp_specialists] PDA tab: create() returned false") end
+    end)
+    if not okc then printf("[camp_specialists] PDA tab: error: %s", tostring(errc)) end
+    self.menu = {}
+    self.page = "fire"
+    if not self.csp_ok then
+        self.page_staff:Show(false)
+        self.page_heli:Show(false)
+        self.page_guard:Show(false)
+        pcall(function() self.page_fire:SetWndPos(vector2():set(0, 0)) end)
+        return
+    end
+    local names = { "menu_fire", "menu_staff", "menu_guard", "menu_heli" }
+    local pages = { "fire", "staff", "guard", "heli" }
+    for i = 1, 4 do
+        local b = xml:Init3tButton(names[i], self.panel)
+        self.menu[pages[i]] = b
+        self:Register(b, names[i])
+        local page = pages[i]
+        self:AddCallback(names[i], ui_events.BUTTON_CLICKED, function() self:ShowPage(page) end, self)
+    end
+    self:ShowPage("fire")
+end
+
+function CampfiresAnthologyPDA:ShowPage(page)
+    if not self.csp_ok then page = "fire" end
+    self.page = page
+    self.page_fire:Show(page == "fire")
+    self.page_staff:Show(page == "staff")
+    self.page_heli:Show(page == "heli")
+    self.page_guard:Show(page == "guard")
+    for k, b in pairs(self.menu or {}) do
+        pcall(function() b:Enable(k ~= page) end)
+    end
+    if page ~= "fire" then pcall(csp_camp_pda.refresh) end
+end
+
+function CampfiresAnthologyPDA:Update()
+    CUIScriptWnd.Update(self)
+    if self.csp_ok and self.page ~= "fire" then
+        local t = time_global()
+        if not self.next_upd or t > self.next_upd then
+            self.next_upd = t + 700
+            pcall(csp_camp_pda.refresh)
+        end
+    end
+end
+
+function CampfiresAnthologyPDA:Reset()
+    self.confirm_until = nil
+    self.notice:SetText("")
+    self:Refresh()
+    if self.csp_ok then self:ShowPage("fire") end
+end
+
+function CampfiresAnthologyPDA:Refresh()
+    local state = campfire_placeable.pda_status()
+    self.status:SetText(string.format(gt("st_cf_pda_status"), state.items, state.axes, state.fires))
+    self.buttons.place:Enable(state.items > 0 and not state.busy)
+    self.buttons.wood:Enable(state.axes > 0 and state.can_chop and not state.underground and not state.busy)
+    self.buttons.cleanup:TextControl():SetText(gt("st_cf_pda_cleanup"))
+    self.radius:SetText(string.format(gt("st_cf_pda_radius"), campfire_placeable_mcm.get_config("place_radius")))
+    self.tolerance:SetText(string.format(gt("st_cf_pda_tolerance"), campfire_placeable_mcm.get_config("dot_dist_diff")))
+    self.transition:SetCheck(campfire_placeable_mcm.get_config("transition_delete_items"))
+    self.guide:SetCheck(emplacement_items and emplacement_items.SHOW_GUIDE == true)
+end
+
+function CampfiresAnthologyPDA:OnRefresh()
+    self.confirm_until = nil
+    self.notice:SetText("")
+    self:Refresh()
+end
+
+function CampfiresAnthologyPDA:Change(key, amount)
+    campfire_placeable_mcm.set_config(key, campfire_placeable_mcm.get_config(key) + amount)
+    self:Refresh()
+end
+function CampfiresAnthologyPDA:OnRadiusLess() self:Change("place_radius", -0.25) end
+function CampfiresAnthologyPDA:OnRadiusMore() self:Change("place_radius", 0.25) end
+function CampfiresAnthologyPDA:OnToleranceLess() self:Change("dot_dist_diff", -0.05) end
+function CampfiresAnthologyPDA:OnToleranceMore() self:Change("dot_dist_diff", 0.05) end
+function CampfiresAnthologyPDA:OnTransition()
+    campfire_placeable_mcm.set_config("transition_delete_items", self.transition:GetCheck())
+end
+function CampfiresAnthologyPDA:OnGuide()
+    if not emplacement_items then return end
+    emplacement_items.SHOW_GUIDE = self.guide:GetCheck()
+    if ui_mcm and ui_mcm.set then
+        ui_mcm.set("gt/emplacement/show_guide", emplacement_items.SHOW_GUIDE)
+    elseif axr_main and axr_main.config then
+        axr_main.config:w_value("campfires_anthology", "show_guide", emplacement_items.SHOW_GUIDE)
+        axr_main.config:save()
+    end
+end
+
+local function close_pda()
+    if get_console_cmd(1, "g_3d_pda") and db and db.actor then
+        db.actor:activate_slot(0)
+    else
+        local menu = ActorMenu.get_pda_menu()
+        if menu and menu:IsShown() then menu:HideDialog() end
+    end
+end
+
+function CampfiresAnthologyPDA:Act(kind)
+    if campfire_placeable.request_pda_action(kind) then close_pda() end
+end
+function CampfiresAnthologyPDA:OnPlace() self:Act("place") end
+function CampfiresAnthologyPDA:OnWood() self:Act("wood") end
+function CampfiresAnthologyPDA:OnCleanup()
+    local now = time_global()
+    if not self.confirm_until or now > self.confirm_until then
+        self.confirm_until = now + 5000
+        self.buttons.cleanup:TextControl():SetText(gt("st_cf_pda_confirm"))
+        self.notice:SetText(gt("st_cf_pda_cleanup_warning"))
+        return
+    end
+    self.confirm_until = nil
+    local cleaned = campfire_placeable.cleanup_placed_campfires()
+    self:Refresh()
+    self.notice:SetText(gt(cleaned and "st_cf_pda_cleaned" or "st_cf_pda_unavailable"))
+end

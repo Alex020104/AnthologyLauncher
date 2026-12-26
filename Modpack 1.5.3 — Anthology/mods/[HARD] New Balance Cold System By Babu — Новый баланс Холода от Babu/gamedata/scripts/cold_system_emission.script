@@ -1,0 +1,166 @@
+--[[
+  GENESIS Cold System Overhaul v1.46 - emission heat
+
+  Only a REGULAR emission (surge_manager blowout) produces heat. Psi-storms,
+  psy-emissions and any event this module cannot positively identify as a
+  regular emission produce none. psi_storm_manager is never read for heat.
+
+      H = H_MAX * I(t) * E(p) * MCM
+
+  I(t) - emission intensity [0;1], read from the local machine's own surge
+         manager (xrRazom runs every peer's emission locally from the host's
+         start time, so each player reads their own timeline).
+  E(p) - exposure of the subject at its OWN position [0;1]:
+           fully outdoors, open sky ............ 1.00
+           roof overhead, not emission cover ... 0.55
+           valid emission shelter .............. 0.15
+           level without emissions/underground . 0.00
+         A roof that keeps rain off is NOT treated as emission protection.
+
+  H uses Cold System's own units (cold points per 0.5 s tick, a lit campfire
+  is at most 3). The same value feeds body warming, the Promin ambient
+  temperature/heat source, and clothing drying. It never changes emission
+  damage, cover rules or any surge_manager state: this module only reads.
+]]
+
+H_MAX       = 2.0    -- peak heat, fully exposed (a lit campfire is 3)
+E_OPEN      = 1.00
+E_ROOF      = 0.55
+E_SHELTER   = 0.15
+E_NONE      = 0
+BASE_RUMBLE = 0.25   -- heat once the emission's rumble has begun
+SMOOTH_S    = 6      -- seconds for the heat to build/fade (no instant jumps)
+
+local smoothed, last_tg = 0, nil
+
+local function mcm_mult()
+	local ok, v = pcall(function() return cold_system_mcm.get_config("emission") end)
+	if ok and type(v) == "number" then return math.max(0, v) end
+	return 1
+end
+
+local function surge_mgr()
+	local sm = rawget(_G, "surge_manager")
+	if not sm then
+		local ok, m = pcall(function() return surge_manager end)
+		sm = ok and m or nil
+	end
+	if not (sm and sm.get_surge_manager) then return nil end
+	local ok, m = pcall(sm.get_surge_manager)
+	return ok and m or nil
+end
+
+-- True only for a positively identified, running regular emission.
+function regular_emission_active()
+	local m = surge_mgr()
+	if not (m and m.started == true) then return false, nil end
+	return true, m
+end
+
+-- Psi-storms are explicitly excluded; exposed for tests/debug only.
+function psi_storm_active()
+	local ok, v = pcall(function() return psi_storm_manager and psi_storm_manager.is_started() end)
+	return ok and v == true
+end
+
+-- Unsmoothed intensity [0;1] of the regular emission on this machine.
+function raw_intensity(m)
+	if not m then
+		local active
+		active, m = regular_emission_active()
+		if not active then return 0 end
+	end
+	if m.started ~= true then return 0 end
+	local i = 0
+	local st = type(m.stages) == "table" and m.stages or {}
+	if m.blowout_sound == true or st.rumble == true then i = BASE_RUMBLE end
+	if m.effector_set == true then
+		local hf = tonumber(m.hitFactor) or 0
+		if hf ~= hf then hf = 0 end -- NaN guard
+		i = math.max(i, hf)
+	end
+	return clamp(i, 0, 1)
+end
+
+-- Smoothed intensity, advanced at most every 250 ms (idempotent per frame).
+function intensity()
+	local tg = time_global()
+	if last_tg and tg - last_tg < 250 and tg >= last_tg then return smoothed end
+	local dt = last_tg and math.min(math.max((tg - last_tg) / 1000, 0), 2) or 0
+	last_tg = tg
+	local target = raw_intensity()
+	if dt <= 0 then
+		smoothed = target == 0 and 0 or smoothed
+	else
+		local k = math.min(1, dt / SMOOTH_S)
+		smoothed = smoothed + (target - smoothed) * k
+	end
+	if target == 0 and smoothed < 0.005 then smoothed = 0 end
+	return smoothed
+end
+
+local function emission_level()
+	local ok, v = pcall(function()
+		return level_weathers.valid_levels[level.name()] == true
+	end)
+	-- Unknown level validity: fail closed (no heat).
+	return ok and v or false
+end
+
+local function safe_event(name)
+	local ok, v = pcall(GetEvent, name)
+	return ok and v and true or false
+end
+
+-- Exposure of the LOCAL player, using the same cover the emission damage uses.
+function actor_exposure()
+	if not db.actor or not emission_level() then return E_NONE end
+	if safe_event("current_safe_cover") or safe_event("underground") then return E_SHELTER end
+	local dyn = rawget(_G, "dynamic_emission_cover_mcm")
+	if dyn and dyn.dynamic_is_safe == true then return E_SHELTER end
+	local ok, indoors = pcall(cold_system_utils.actor_rain_indoors)
+	if ok and indoors then return E_ROOF end
+	if not ok then return E_ROOF end -- probe failed: do not assume open sky
+	return E_OPEN
+end
+
+-- Exposure at another position (NPC, corpse, loose outfit). `sky_open` is the
+-- caller's local roof probe: true / false / nil (probe failed).
+function exposure_at(pos, sky_open)
+	if not pos or not emission_level() then return E_NONE end
+	local m = surge_mgr()
+	if m and m.pos_in_cover then
+		local ok, cov = pcall(m.pos_in_cover, m, pos)
+		if ok and cov then return E_SHELTER end
+	end
+	if sky_open == true then return E_OPEN end
+	return E_ROOF
+end
+
+function heat_for(exposure)
+	local active = regular_emission_active()
+	if not active then smoothed, last_tg = 0, nil; return 0 end
+	local i = intensity()
+	if i <= 0 then return 0 end
+	return H_MAX * i * clamp(exposure or 0, 0, 1) * mcm_mult()
+end
+
+-- Local player's emission heat in cold points per tick.
+function actor_heat()
+	if not db.actor then return 0 end
+	if not regular_emission_active() then return heat_for(0) end
+	return heat_for(actor_exposure())
+end
+
+function heat_at(pos, sky_open)
+	if not regular_emission_active() then return heat_for(0) end
+	return heat_for(exposure_at(pos, sky_open))
+end
+
+local function reset()
+	smoothed, last_tg = 0, nil
+end
+
+function on_game_start()
+	RegisterScriptCallback("on_game_load", reset)
+end

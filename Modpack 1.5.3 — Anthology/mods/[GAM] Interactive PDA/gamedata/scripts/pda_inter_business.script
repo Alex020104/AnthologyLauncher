@@ -1,0 +1,327 @@
+-- Shared engine boundary for the auction, outgoing parcels and bounty board.
+local cfg, roster, roster_after, pool_cache = nil, {}, 0, {}
+local MAX_MONEY=1000000000
+local rates={rub=1,eur=68,usd=70}
+local currencies={rub="RU",eur="EUR",usd="USD"}
+local foreign_factions={killer=true,spectrum=true,bandit=true,freedom=true,isg=true}
+local bounty_factions={killer=true,spectrum=true,isg=true,monolith=true}
+local special_ids={heades="stalker_western_goods_trader",hernandez="ds_domik_isg_leader",
+    spectrum="city_sp_leader",milstalk="yan_fort_milstalk_trader"}
+
+function number(value,default,low,high)
+    local n=tonumber(value)
+    if not n or n~=n or n==math.huge or n==-math.huge then return default end
+    if low and n<low or high and n>high then return default end
+    return n
+end
+function integer(value,low,high)
+    local n=number(value,nil,low or 1,high or MAX_MONEY)
+    return n and n==math.floor(n) and n or nil
+end
+function object_id(value)
+    -- ID32 retains 65535 as the legacy invalid sentinel.
+    local id=integer(value,1,4294967294)
+    return id and id~=65535 and id or nil
+end
+function valid_time(t)
+    return type(t)=="table" and integer(t.Y,1900,3000) and integer(t.M,1,12) and integer(t.D,1,31)
+        and integer(t.h,0,23) and integer(t.m,0,59) and integer(t.s,0,59) and integer(t.ms,0,999)
+end
+function valid_npc(who)
+    return type(who)=="table" and object_id(who.id) and type(who.section)=="string"
+        and type(who.object_name)=="string" and type(who.name)=="string" and type(who.comm)=="string"
+end
+function valid_item(row)
+    return type(row)=="table" and object_id(row.id) and type(row.section)=="string"
+        and type(row.object_name)=="string" and number(row.condition,nil,0,1)~=nil
+end
+function config()
+    cfg=cfg or ini_file("plugins\\pda_business.ltx")
+    return cfg
+end
+function setting(key,default,low,high)
+    return number(config():r_string_ex("settings",key),default,low,high)
+end
+function list(section,key)
+    local result={}
+    for value in tostring(config():r_string_ex(section,key) or ""):gmatch("[^,]+") do
+        result[#result+1]=value:match("^%s*(.-)%s*$")
+    end
+    return result
+end
+function stamp() return utils_data.CTime_to_table(game.get_game_time()) end
+function age(time)
+    if not valid_time(time) then return 0 end
+    return math.max(0,game.get_game_time():diffSec(utils_data.CTime_from_table(time)))
+end
+function text(id,...) return string.format(game.translate_string(id),...) end
+function name(sec) return game.translate_string(ini_sys:r_string_ex(sec,"inv_name") or sec) end
+function base(sec) return number(ini_sys:r_string_ex(sec,"cost"),0,0,MAX_MONEY) end
+function rate(currency) return rates[currency] end
+function amount(rubles,currency) return math.ceil(rubles/(rates[currency] or 1)) end
+function money(value,currency) return tostring(math.floor(value or 0)).." "..(currencies[currency] or "RU") end
+function balance(currency)
+    if not db or not db.actor then return 0 end
+    return currency=="rub" and db.actor:money() or pda_inter_wallet.balance(currency)
+end
+function can_credit(currency,value)
+    if not db or not db.actor then return false end
+    if not integer(value,0) then return false end
+    if currency=="rub" then return db.actor and db.actor:money()+value<=MAX_MONEY end
+    return pda_inter_wallet.can_credit(currency,value)
+end
+local function refresh_money()
+    if pda_inter_gui and pda_inter_gui.refresh_ui then pda_inter_gui.refresh_ui("UpdMoneyText") end
+    local ui=ui_inventory and ui_inventory.GUI
+    if ui and ui.IsShown and ui:IsShown() and ui.UpdateCharacter then ui:UpdateCharacter() end
+end
+function credit(currency,value)
+    if not db or not db.actor then return false end
+    if not can_credit(currency,value) then return false end
+    if currency=="rub" then db.actor:give_money(value)
+    elseif not pda_inter_wallet.credit(currency,value) then return false end
+    refresh_money();return true
+end
+function debit(currency,value)
+    if not db or not db.actor then return false end
+    if not integer(value,0) or not rates[currency] or balance(currency)<value then return false end
+    if currency=="rub" then db.actor:give_money(-value)
+    elseif not pda_inter_wallet.debit({eur=currency=="eur" and value or 0,usd=currency=="usd" and value or 0}) then return false end
+    refresh_money();return true
+end
+function alive(se)
+    if not se then return false end
+    local obj=level and level.object_by_id(se.id)
+    if obj and obj.alive then return obj:alive() end
+    return se.alive and se:alive() or (IsTrader and IsTrader(se)) or false
+end
+function identity(se)
+    if not se then return end
+    return {id=se.id,section=se:section_name(),object_name=se:name(),name=se:character_name(),
+        icon=se:character_icon(),comm=se:community(),rank=ranks.get_se_obj_rank_name(se),
+        reputation=se.reputation and se:reputation() or 0}
+end
+function npc(who)
+    if type(who)~="table" then return end
+    local se=alife_object(who.id)
+    if se and se:section_name()==who.section and se:name()==who.object_name and alive(se) then return se end
+end
+function notify(who,message)
+    if dynamic_news_helper and dynamic_news_helper.send_tip then
+        dynamic_news_helper.send_tip(message,who and who.name or game.translate_string("pda_biz_title"),nil,10,
+            who and who.icon or "ui_inGame2_PDA", "news","npc")
+    end
+end
+function allows_currency(who,payment)
+    return rates[payment]~=nil and (payment=="rub" or who and foreign_factions[who.pool or who.comm]==true) or false
+end
+function currency(who)
+    return allows_currency(who,"eur") and "eur" or "rub"
+end
+function rank_at_least(name)
+    if not db or not db.actor or not ranks or not ranks.get_rank_interval then return false end
+    local interval=ranks.get_rank_interval(name)
+    return interval and db.actor:character_rank()>=interval[1] or false
+end
+function auction_unlocked()
+    if not rank_at_least("master") or not game_achievements
+        or not game_achievements.has_achievement("heavy_pockets") or not relation_registry then return false end
+    for comm in pairs(faction_expansions and faction_expansions.faction or {}) do
+        if comm~="trader" and comm~="zombied" and relation_registry.community_goodwill(comm,0)>=2000 then return true end
+    end
+    return false
+end
+function bounty_unlocked()
+    return db and db.actor and bounty_factions[get_actor_true_community()]==true or false
+end
+function tab_unlocked(tab)
+    if tab==13 then return pda_inter_monolith.monolith() end
+    if tab==8 then return rank_at_least("veteran") end
+    if tab==10 then return auction_unlocked() end
+    if tab==11 then return bounty_unlocked() end
+    return true
+end
+
+local function resolved(story)
+    if not story or story=="" then return end
+    local id=get_story_object_id(story)
+    local se=id and alife_object(id)
+    return alive(se) and se or nil
+end
+
+function participants(fresh)
+    if not fresh and time_global()<roster_after then return roster end
+    roster_after=time_global()+10000;roster={}
+    local seen,wanted={},{}
+    local function add(se,leader,trader,comm)
+        if not se or not alive(se) then return end
+        if seen[se.id] then
+            if leader then seen[se.id].leader=true end
+            if trader then seen[se.id].trader=true end
+            if comm then seen[se.id].pool=comm end
+            return
+        end
+        local who=identity(se);who.leader=leader==true;who.trader=trader==true;who.pool=comm
+        seen[se.id]=who;roster[#roster+1]=who
+    end
+    for comm,profile in pairs(faction_expansions and faction_expansions.faction or {}) do
+        for _,role in ipairs({"leader","trader"}) do
+            local story=profile[role]
+            if story and story~="" then
+                wanted[story]={leader=role=="leader" or wanted[story] and wanted[story].leader,comm=comm}
+                add(resolved(story),role=="leader",true,comm)
+            end
+        end
+    end
+    for _,story in pairs(special_ids) do wanted[story]=wanted[story] or {leader=story~=special_ids.heades};add(resolved(story),story~=special_ids.heades,true) end
+    for _,story in ipairs(list("participants","extra_leaders")) do wanted[story]={leader=true};add(resolved(story),true,true) end
+    for _,story in ipairs(list("participants","extra_traders")) do wanted[story]=wanted[story] or {leader=false};add(resolved(story),false,true) end
+    if pda_inter_market and pda_inter_market.trader_order then
+        local market=ini_file("plugins\\pda_market.ltx")
+        for _,key in ipairs(pda_inter_market.trader_order) do
+            for _,field in ipairs({"story_ids","npc_sections"}) do
+                for story in tostring(market:r_string_ex("trader_"..key,field) or ""):gmatch("[^,]+") do
+                    story=story:match("^%s*(.-)%s*$")
+                    wanted[story]=wanted[story] or {leader=false};add(resolved(story),false,true)
+                end
+            end
+        end
+    end
+    -- The shared index is built incrementally by the PDA; scan only when opening/refreshing the board.
+    local random_seen,randoms=0,{}
+    local limit=math.floor(setting("random_sellers",8,0,24))
+    for id in pairs(pda_inter_x_tasks.get_npc_catalog()) do
+        local se=alife_object(id)
+        if se and alive(se) then
+            local sec=se:section_name()
+            if wanted[sec] then add(se,wanted[sec].leader,true,wanted[sec].comm)
+            elseif limit>0 and sec:find("^sim_default_") then
+                local obj=level and level.object_by_id(id)
+                if not obj or not obj:has_info("npcx_is_companion") then
+                    random_seen=random_seen+1
+                    local slot=math.random(random_seen)
+                    if slot<=limit then randoms[slot]=se end
+                end
+            end
+        end
+    end
+    for _,se in pairs(randoms) do add(se,false) end
+    table.sort(roster,function(a,b) return a.id<b.id end)
+    return roster
+end
+
+function kind(sec)
+    local k=ini_sys:r_string_ex(sec,"kind") or ""
+    local class=ini_sys:r_string_ex(sec,"class") or ""
+    if k=="i_arty" or class=="ARTEFACT" or class=="SCRPTART" then return "artefact" end
+    if k:find("^o_") or class=="EQU_STLK" or class=="E_STLK" then return "outfit" end
+    if k=="helmet" or class=="E_HLMET" then return "helmet" end
+    if k:find("^w_") and k~="w_explosive" and k~="w_ammo" and k~="w_misc"
+        or class=="WP_RPG7" or class=="WP_KNIFE" then return "weapon" end
+    if k=="i_device" and (ini_sys:line_exist(sec,"power_consumption") or ini_sys:line_exist(sec,"battery_duration")
+        or ini_sys:line_exist(sec,"power_critical") or ini_sys:r_string_ex(sec,"script_binding")=="item_device.bind"
+        or sec:find("detector") or sec:find("device_pda") or sec:find("powerbank") or sec:find("power_bank")
+        or sec:find("battery") or sec:find("charger")) then return "device" end
+end
+function eligible(sec,condition,player)
+    if not ini_sys:section_exist(sec) or not kind(sec) then return false,"pda_biz_type" end
+    if kind(sec)=="artefact" then return true end
+    if number(condition,0)<0.9999 then return false,"pda_biz_condition" end
+    if player and base(sec)<=setting("player_min_value",50000,0,MAX_MONEY) then return false,"pda_biz_value" end
+    return true
+end
+function item(id)
+    local obj=level and level.object_by_id(id)
+    if not obj or not db.actor or not obj:parent() or obj:parent():id()~=db.actor:id() then return end
+    return obj
+end
+function quest_item(obj)
+    -- Anomaly checks the config flag; game_object has no quest_item() method.
+    return not obj or SYS_GetParam(1,obj:section(),"quest_item")==true
+end
+function item_record(obj)
+    if quest_item(obj) then return nil,"pda_biz_quest" end
+    local sec=obj:section()
+    local se=alife_object(obj:id())
+    if not se then return nil,"pda_biz_missing" end
+    return {id=obj:id(),section=sec,object_name=se:name(),condition=obj:condition(),cost=obj:cost()}
+end
+function same_item(row)
+    local se=alife_object(row.id)
+    return se and se:section_name()==row.section and se:name()==row.object_name and se or nil
+end
+function condition(row)
+    local se=same_item(row)
+    if not se then return end
+    local obj=level and level.object_by_id(row.id)
+    if obj then return obj:condition() end
+    -- All supported inventory entities share the same packet prefix; no packet writes.
+    local data=utils_stpk.get_item_data(se)
+    return data and data.condition
+end
+function inventory(auction)
+    local result={}
+    if not db or not db.actor then return result end
+    db.actor:iterate_inventory(function(_,obj)
+        local row=item_record(obj)
+        if row and not pda_inter_sales.reserved(row.id) and not pda_inter_auction.reserved(row.id)
+            and (not auction or eligible(row.section,row.condition,true)) then result[#result+1]=row end
+    end,db.actor)
+    table.sort(result,function(a,b) return name(a.section)==name(b.section) and a.id<b.id or name(a.section)<name(b.section) end)
+    return result
+end
+function sale_price(row,who,payment_currency)
+    if not npc(who) or not item(row.id) then return end
+    local obj=item(row.id)
+    if obj:section()~=row.section or quest_item(obj) then return end
+    local value=math.max(1,math.floor(obj:cost()*setting("sale_price_factor",0.5,0.01,10)*math.max(0.05,obj:condition())))
+    return amount(value,payment_currency or currency(who))
+end
+function pool(who)
+    local comm=who.pool or who.comm or "stalker"
+    if comm=="trader" then comm="stalker" end
+    local key=comm..((who.leader or who.trader) and ":trader" or ":other")..":"..currency(who)
+    if pool_cache[key] then return pool_cache[key].all,pool_cache[key].preferred end
+    local result,seen,preferred={},{},{}
+    local sections={"pool_"..comm}
+    if who.section==special_ids.heades then sections[#sections+1]="pool_heades" end
+    sections[#sections+1]="pool_common"
+    local minimum=(who.leader or who.trader) and setting("trader_min_value",50000,0,MAX_MONEY) or 0
+    for _,section in ipairs(sections) do
+        if config():section_exist(section) then
+            for i=0,config():line_count(section)-1 do
+                local ok,sec,value=config():r_line_ex(section,i,"","")
+                if ok and value~="false" and not seen[sec] and ini_sys:section_exist(sec) and eligible(sec,1,false)
+                    and ini_sys:r_string_ex(sec,"inv_name") and ini_sys:r_string_ex(sec,"visual")
+                    and (base(sec)>=minimum or kind(sec)=="artefact") then
+                    result[#result+1]=sec;seen[sec]=true
+                    if section~="pool_common" then preferred[#preferred+1]=sec end
+                end
+            end
+        end
+    end
+    table.sort(result);table.sort(preferred);pool_cache[key]={all=result,preferred=preferred}
+    return result,preferred
+end
+function penalize(who)
+    if not db or not db.actor then return end
+    local se=npc(who)
+    if se and relation_registry then
+        local amount=-math.floor(setting("missed_delivery_goodwill",100,0,10000))
+        local obj=level and level.object_by_id(who.id)
+        if obj and obj.change_goodwill then obj:change_goodwill(amount,db.actor)
+        elseif se.force_set_goodwill and relation_registry.get_general_goodwill_between then
+            local sim=alife();local actor=sim and sim:actor()
+            if not actor then return end
+            local actor_comm=actor:community()
+            local personal=relation_registry.get_general_goodwill_between(who.id,0)
+                -relation_registry.community_goodwill(who.comm,0)-relation_registry.community_relation(who.comm,actor_comm)
+            se:force_set_goodwill(personal+amount,0)
+        end
+        relation_registry.change_community_goodwill(who.comm,0,amount)
+    end
+end
+function reset()
+    cfg=nil;roster={};roster_after=0;pool_cache={}
+end
+function on_game_start() RegisterScriptCallback("load_state",reset);RegisterScriptCallback("on_option_change",reset) end

@@ -1,0 +1,12 @@
+-- Injects the Anthology armor exchange dialogue of the hired Trader into gameplay\dialogs.xml.
+-- Only when csp_armor_exchange_anthology.is_active(), the same condition that lists
+-- the dialogue on NPCs (an unregistered dialogue id in a dialog list crashes the talk window).
+function on_xml_read()
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        if xml_file_name == [[gameplay\dialogs.xml]] then
+            if not (csp_armor_exchange_anthology and csp_armor_exchange_anthology.is_active
+                    and csp_armor_exchange_anthology.is_active()) then return end
+            xml_obj:insertFromXMLFile([[plugins\dm_csp_armor_exchange_anthology.xml]])
+        end
+    end)
+end

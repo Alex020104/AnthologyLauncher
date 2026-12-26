@@ -1,0 +1,318 @@
+-- FireModeCheck (1-click Basic default + unified MCM paths + burst detection)
+
+local firing_mode_descriptions = { [1] = "Single", [2] = "Burst", [3] = "Burst", [-1] = "Full-Auto" }
+
+local DISPLAY_TEXT = 1
+local DISPLAY_IMAGE = 2
+
+local _tap_count = 0
+local _hide_gui = true
+local _user_mode_id = 1
+local _display_Mode = DISPLAY_TEXT + DISPLAY_IMAGE
+
+local k_PREV = key_bindings.kWPN_FIREMODE_PREV
+local k_NEXT = key_bindings.kWPN_FIREMODE_NEXT
+
+local modern_mode = false
+local arena_modes = nil
+
+function on_game_start()
+	perform_setup()
+	take_hostages()
+end
+
+function ishy_on_before_key_press(dik, bind, dis, flags)
+	if dis or _user_mode_id == 0 then return end
+	if flags and flags.ret_value == false then return end
+	if not (bind == k_PREV or bind == k_NEXT) then return end
+	if not (wpn_hud_3d and wpn_hud_3d.is_hud_visible()) then return end
+
+	local weapon = db.actor and db.actor:active_item()
+	if not weapon or not IsWeapon(weapon) or IsItem("fake_ammo_wpn", nil, weapon) then
+		return
+	end
+
+	local allow_switch = true
+
+	if _user_mode_id == 1 then
+		allow_switch = true
+	elseif _user_mode_id == 2 then
+		if bind == k_PREV then
+			allow_switch = false
+		else
+			allow_switch = true
+		end
+	elseif _user_mode_id == 3 then
+		_tap_count = (_tap_count or 0) + 1
+		if _tap_count == 1 then
+			allow_switch = false
+			reset_taps()
+		else
+			_tap_count = 0
+			if RemoveTimeEvent then
+				RemoveTimeEvent("firemode_check", "reset_taps_delayed")
+			end
+			allow_switch = true
+		end
+	end
+
+	if flags then
+		flags.ret_value = allow_switch
+	end
+
+	if allow_switch then
+		on_key_press_relay(dik)
+	end
+
+	show_firemode()
+end
+
+function ishy_on_key_press(key)
+	if modern_mode or _user_mode_id == 0 then return end
+	local bind = dik_to_bind(key)
+	if not (bind == k_PREV or bind == k_NEXT) then return end
+
+	local allow_switch = true
+
+	if _user_mode_id == 2 and bind == k_PREV then
+		level.disable_input()
+		allow_switch = false
+	elseif _user_mode_id == 3 then
+		_tap_count = (_tap_count or 0) + 1
+		if _tap_count == 1 then
+			level.disable_input()
+			reset_taps()
+			allow_switch = false
+		else
+			_tap_count = 0
+		end
+	end
+
+	if allow_switch then
+		on_key_press_relay(key)
+	end
+
+	show_firemode()
+end
+
+function show_firemode()
+	CreateTimeEvent("firemode_check", "show_firemode_delayed", 0.0, show_firemode_delayed)
+end
+
+function show_firemode_delayed()
+	if not modern_mode then
+		level.enable_input()
+	end
+
+	local current_mode, selector_type, weapon, root_section, has_burst = get_fire_mode_data()
+	local mode_description = firing_mode_descriptions[current_mode]
+
+	if mode_description and weapon and ish_firemode_hud then
+		ish_firemode_hud.show_firemode(mode_description, selector_type, root_section, has_burst, _display_Mode, weapon)
+	elseif ish_firemode_hud then
+		ish_firemode_hud.hide_all()
+	end
+
+	return true
+end
+
+function reset_taps()
+	CreateTimeEvent("firemode_check", "reset_taps_delayed", 0.5, reset_taps_delayed)
+end
+
+function reset_taps_delayed()
+	_tap_count = 0
+	return true
+end
+
+local function list_has_burst(modes_tbl)
+	if not modes_tbl then return false end
+	for _, m in ipairs(modes_tbl) do
+		local n = tonumber(m)
+		if n == 2 or n == 3 then
+			return true
+		end
+	end
+	return false
+end
+
+function get_multiple_fire_modes_and_upgrade(weapon)
+	local section = weapon:section()
+	local arena = wpn_hud_3d.is_multiplayer()
+	if arena and arena_modes and arena_modes.section == section then
+		return arena_modes.multiple, nil, arena_modes.burst
+	end
+
+	local has_multiple_fire_modes = false
+	local installed_upgrade_section = nil
+	local has_burst = false
+
+	local fire_modes = parse_list(ini_sys, section, "fire_modes")
+
+	if fire_modes and table.getn(fire_modes) > 1 then
+		has_multiple_fire_modes = true
+	end
+	if list_has_burst(fire_modes) then
+		has_burst = true
+	end
+	if arena then
+		-- Arena weapons have no campaign upgrade registry. Cache only static metadata.
+		arena_modes = {section=section, multiple=has_multiple_fire_modes, burst=has_burst}
+		return has_multiple_fire_modes, nil, has_burst
+	end
+
+	weapon:iterate_installed_upgrades(function(upgr_sec)
+		local upgr_prop_sec = ini_sys:r_string_ex(upgr_sec, "section")
+		if upgr_prop_sec then
+			local upgr_fire_modes = parse_list(ini_sys, upgr_prop_sec, "fire_modes")
+			if upgr_fire_modes and table.getn(upgr_fire_modes) > 1 then
+				has_multiple_fire_modes = true
+				installed_upgrade_section = upgr_sec
+				if list_has_burst(upgr_fire_modes) then
+					has_burst = true
+				end
+				return true
+			end
+		end
+	end)
+
+	return has_multiple_fire_modes, installed_upgrade_section, has_burst
+end
+
+function get_live_fire_mode_label(weapon)
+	if not weapon or not IsWeapon(weapon) then return nil, nil, nil, false end
+	local has_multiple_modes, firemode_upgrade, has_burst = get_multiple_fire_modes_and_upgrade(weapon)
+	if not has_multiple_modes then return nil, nil, nil, false end
+
+	local cWeapon = weapon:cast_Weapon()
+	local root_section = weapon:section()
+	root_section = ini_sys:r_string_ex(root_section, "parent_section") or root_section
+
+	local fire_mode = (cWeapon and cWeapon:GetFireMode()) or 0
+	local selector_type = firemode_upgrade and table.concat({ root_section, firemode_upgrade }, "_") or root_section
+	local label = firing_mode_descriptions[fire_mode]
+	return label, selector_type, root_section, has_burst
+end
+
+function get_fire_mode_data()
+	local weapon = db.actor and db.actor:active_item()
+	if weapon == nil or not IsWeapon(weapon) or IsItem("fake_ammo_wpn", nil, weapon) then
+		return
+	end
+
+	local has_multiple_modes, firemode_upgrade, has_burst = get_multiple_fire_modes_and_upgrade(weapon)
+	if not has_multiple_modes then
+		return
+	end
+
+	local cWeapon = weapon:cast_Weapon()
+	local root_section = weapon:section()
+	root_section = ini_sys:r_string_ex(root_section, "parent_section") or root_section
+
+	local fire_mode = (cWeapon and cWeapon:GetFireMode()) or 0
+	local selector_type = firemode_upgrade and table.concat({ root_section, firemode_upgrade }, "_") or root_section
+
+	return fire_mode, selector_type, weapon, root_section, has_burst
+end
+
+function actor_on_first_update()
+	on_option_change()
+	ish_firemode_hud.activate_hud()
+end
+
+function actor_on_net_destroy()
+	_tap_count = 0
+	arena_modes = nil
+	if RemoveTimeEvent then
+		RemoveTimeEvent("firemode_check", "show_firemode_delayed")
+		RemoveTimeEvent("firemode_check", "reset_taps_delayed")
+	end
+	ish_firemode_hud.deactivate_hud()
+end
+
+function actor_on_update()
+	if ish_firemode_hud and not wpn_hud_3d.is_multiplayer() then
+		ish_firemode_hud.update()
+	end
+end
+
+function gui_on_show()
+	if ish_firemode_hud and not wpn_hud_3d.is_hud_visible() then
+		ish_firemode_hud.hide_all()
+	end
+end
+
+function on_option_change()
+	if ui_mcm and ui_mcm.get then
+		local user_mode_id = ui_mcm.get("rax_ammo_check/ac_firemode/fm_user_mode")
+		if user_mode_id == nil then user_mode_id = 1 end
+		_user_mode_id = tonumber(user_mode_id) or 1
+
+		local hg = ui_mcm.get("rax_ammo_check/ac_general/fm_hide_gui")
+		if hg ~= nil then
+			_hide_gui = hg
+		else
+			_hide_gui = true
+		end
+
+		local dm = ui_mcm.get("rax_ammo_check/ac_firemode/fm_display_mode")
+		_display_Mode = dm or (DISPLAY_TEXT + DISPLAY_IMAGE)
+	else
+		_user_mode_id = 1
+		_hide_gui = true
+		_display_Mode = DISPLAY_TEXT + DISPLAY_IMAGE
+	end
+
+	if ish_firemode_hud then
+		ish_firemode_hud.on_option_change()
+	end
+
+	toggle_firemode_gui()
+end
+
+function toggle_firemode_gui()
+	local mg = ActorMenu and ActorMenu.get_maingame and ActorMenu.get_maingame()
+	local st = mg and mg.m_ui_hud_states
+	if st and st.m_fire_mode then
+		local pos = st.m_fire_mode:GetWndPos()
+		pos.x = ((_hide_gui and pos.x > 0) or ((not _hide_gui) and pos.x < 0)) and (-1 * pos.x) or pos.x
+		st.m_fire_mode:SetWndPos(pos)
+	end
+end
+
+--------------------------------------------------------------------------------------------------------------
+------ Compatibility section for General Fire Mode Switcher Sound (GFMSS) by TheVoidPancake + HarukaSai ------
+--------------------------------------------------------------------------------------------------------------
+
+function take_hostages()
+	if void_fmode_sound and void_fmode_sound.on_key_press then
+		on_key_press_relay = void_fmode_sound.on_key_press
+		void_fmode_sound.on_key_press = on_key_press_gatekeeper
+	end
+end
+
+function on_key_press_relay(key)
+end
+
+function on_key_press_gatekeeper(key)
+end
+
+--------------------------------------------------------------------------------------------------------------
+------                            Compatibility section for 1.5.1 and 1.5.2+                            ------
+--------------------------------------------------------------------------------------------------------------
+
+function perform_setup()
+	modern_mode = wpn_hud_3d.is_multiplayer() or (axr_main and axr_main.callback_add ~= nil)
+
+	if modern_mode then
+		RegisterScriptCallback("on_before_key_press", ishy_on_before_key_press)
+	else
+		RegisterScriptCallback("on_key_press", ishy_on_key_press)
+	end
+
+	RegisterScriptCallback("on_option_change", on_option_change)
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_on_net_destroy", actor_on_net_destroy)
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("GUI_on_show", gui_on_show)
+end

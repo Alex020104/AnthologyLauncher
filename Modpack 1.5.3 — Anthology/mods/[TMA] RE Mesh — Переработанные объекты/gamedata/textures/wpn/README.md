@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # wpn
 
-**2.2.8** · Файлов с подпапками — 1 · 22.37 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [wpn&#95;bolt.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20RE%20Mesh%20%E2%80%94%20%D0%9F%D0%B5%D1%80%D0%B5%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B/gamedata/textures/wpn/wpn_bolt.dds) | 22.37 МБ | `896c0007d916` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>wpn_bolt.dds</code> | 22369796 | <code>mo2-mods-053-d35daf1191e0ba8b.zip</code> | <code>896c0007d9163e15cec82d77bc292003327bda00339e06ef3627c4f5aba3a9bc</code> |

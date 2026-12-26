@@ -1,0 +1,82 @@
+-- Reuse the main menu's staged edits, cancellation and single vid_restart.
+local attached = false
+local function list(id, cmd, choices, numeric)
+    local values = {}
+    for i, choice in ipairs(choices) do
+        values[i] = {choice[1], "ant24_" .. choice[2]}
+    end
+    return {id=id, cmd=cmd, type="list", content=values, val=numeric and 2 or 0, vid=not numeric}
+end
+
+local function group()
+    return {id="ant24", sh=true, gr={
+        {id="about",type="desc",text="ui_mm_video_ant24_about"},
+        list("mode", "r4_upscaler", {{"off","off"},{"fsr3","fsr3"},{"dlss","dlss"}}),
+        list("quality","r4_upscaler_quality",{
+            {"native","native"},{"ultra_quality","ultra_quality"},{"quality","quality"},
+            {"balanced","balanced"},{"performance","performance"},
+            {"ultra_performance","ultra"},{"custom","custom"}}),
+        {id="scale",type="track",cmd="r4_upscaler_custom_scale",val=2,
+            min=0.33,max=1,step=0.01,prec=2,vid=true},
+        list("dlss_preset","r4_dlss_preset",{
+            {"default","default"},{"j","j"},{"k","k"},{"l","l"},{"m","m"}}),
+        {id="sharpness",type="track",cmd="r4_upscaler_sharpness",val=2,
+            min=0,max=1,step=0.05,prec=2},
+        {id="pip_effects",type="check",cmd="scope_lense_live_effects",val=1,bool_to_num=true},
+        list("pip_mode","scope_lense_temporal_mode",{{2,"live"},{1,"sparse"},{0,"legacy"}},true),
+    }}
+end
+
+-- With an already built tree, only this page needs a numeric path.
+-- A full re-index here would append the radio playlists a second time.
+local function insert_page(menu)
+    for _, item in ipairs(menu.options or {}) do
+        if item.id == "video" and type(item.gr) == "table" then
+            for _, page in ipairs(item.gr) do
+                if page.id == "ant24" then return end
+            end
+            local page = group()
+            local at = #item.gr + 1
+            item.gr[at] = page
+            return page
+        end
+    end
+end
+
+function on_game_start()
+    if attached then return end
+    local menu = ui_options
+    if not menu or type(menu.init_opt_coder) ~= "function" then return end
+    local original = menu.init_opt_coder
+    local initial_tree
+    menu.init_opt_coder = function(...)
+        insert_page(menu)
+        initial_tree = nil
+        return original(...)
+    end
+    attached = true
+    if type(menu.options) ~= "table" or #menu.options == 0 then return end
+    local page = insert_page(menu)
+    if not page then return end
+    initial_tree = menu.options
+    local added = {}
+    for _, entry in ipairs(page.gr) do
+        if entry.cmd then added["video/ant24/" .. entry.id] = entry end
+    end
+    -- Only resolve our seven commands until the next regular index build.
+    -- Leave str_opt_explode intact for mods which index existing options.
+    local lookup, exists = menu.get_opt_table, menu.check_opt_table
+    if type(lookup) == "function" then
+        menu.get_opt_table = function(id, ...)
+            if initial_tree and menu.options == initial_tree and added[id] then return added[id] end
+            return lookup(id, ...)
+        end
+    end
+    if type(exists) == "function" then
+        menu.check_opt_table = function(id, ...)
+            if initial_tree and menu.options == initial_tree and added[id] then return true end
+            return exists(id, ...)
+        end
+    end
+    printf("* [ANT25-HF2] DLSS / FSR attached to existing video menu")
+end

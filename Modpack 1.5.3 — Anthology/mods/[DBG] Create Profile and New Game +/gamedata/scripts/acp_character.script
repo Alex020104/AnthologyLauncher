@@ -1,0 +1,259 @@
+local info_catalog,info_issues
+local TRANSIENT={sleep_active=true,actor_is_sleeping=true,tutorial_sleep=true}
+
+function persistent_info(id)
+    return type(id)=="string" and not TRANSIENT[id] and not id:find("^ui_") and not id:find("^npcx_")
+end
+
+function communities()
+    local ini = ini_file("creatures\\game_relations.ltx")
+    local out = {}
+    if ini:line_exist("game_relations","communities") then
+        local values = acp_world.csv(ini:r_string("game_relations","communities"))
+        for i=1,#values,2 do out[values[i]]=true end
+    end
+    return out
+end
+
+function known_infos()
+    if info_catalog then return info_catalog end
+    local files = acp_world.csv(acp_world.ini_string("info_portions","files"))
+    info_catalog,info_issues=acp_info_catalog.load(files)
+    return info_catalog
+end
+
+function reset() info_catalog,info_issues=nil,nil end
+
+local function story_id(id)
+    return story_objects and story_objects.story_id_by_object_id[id]
+end
+
+local function task_record(id, runtime, state)
+    return {id=id,status=state,stage=runtime and runtime.stage or 0,
+        title=runtime and runtime.current_title or nil,
+        description=runtime and runtime.current_descr or nil,
+        giver=runtime and story_id(runtime.task_giver_id) or nil,
+        storyline=task_manager.task_ini:r_bool_ex(id,"storyline",false),
+        context=runtime and state=="active" and acp_story.task_context(id) or nil,
+        clocks=runtime and state=="active" and acp_compat and {inited_time=acp_compat.age(runtime.inited_time),timeout=acp_compat.age(runtime.timeout)} or nil}
+end
+
+function capture(history)
+    local actor,sim=acp_world.context()
+    assert(actor,"acp_need_loaded")
+    local faction=actor:character_community()
+    if type(get_actor_true_community)=="function" then
+        local real=acp_world.try("true faction",get_actor_true_community)
+        if type(real)=="string" and communities()["actor_"..real] then faction="actor_"..real end
+    end
+    local result = {exporter_version="0.7.5",name=actor:character_name(),faction=faction,
+        rank=actor:character_rank(),reputation=actor:character_reputation(),money=actor:money(),
+        location={level=level.name(),position=acp_world.position(actor:position())},
+        infos={},info_definitions=acp_codec.copy(known_infos()),goodwill={},relations={},tasks={},deaths=acp_codec.copy(history.deaths or {}),
+        info_definition_issues=acp_codec.copy(info_issues or {}),
+        tracked_since=history.tracked_since,addons=acp_adapters.capture_character(),
+        story={version=1,squads=acp_story.capture_squads(),counters=acp_story.capture_counters(),references=acp_story.capture_references(),
+            progress=acp_compat.capture_progress(),items=acp_quest_items.capture(),
+            scenes=acp_scenes and acp_scenes.capture() or nil}}
+    sim:iterate_info(actor:id(),function(_,id) result.infos[#result.infos+1]=id end)
+    table.sort(result.infos)
+    local factions = communities()
+    for a in pairs(factions) do
+        result.goodwill[a]=relation_registry.community_goodwill(a,actor:id())
+        result.relations[a]={}
+        for b in pairs(factions) do result.relations[a][b]=relation_registry.community_relation(a,b) end
+    end
+    for id,record in pairs(history.tasks or {}) do result.tasks[id]=acp_codec.copy(record) end
+    local tm, ini = task_manager.get_task_manager(),task_manager.task_ini
+    for _,id in ipairs(acp_world.ini_sections(ini)) do
+        local engine_task = actor:get_task(id,true)
+        local runtime = tm.task_info[id]
+        if engine_task then
+            local state = actor:get_task_state(id)
+            result.tasks[id]=task_record(id,runtime,
+                state==task.completed and "completed" or state==task.fail and "fail" or "active")
+        elseif runtime then
+            result.tasks[id]=task_record(id,runtime,runtime.status=="completed" and "completed" or runtime.status=="fail" and "fail" or "active")
+        end
+    end
+    for sid,id in pairs(story_objects.object_id_by_story_id) do
+        local se=sim:object(id)
+        if se and acp_world.method(se,"alive")==false then
+            result.deaths[sid]={section=se:section_name()}
+        end
+    end
+    local corpse_sections={}
+    for _,row in ipairs(result.story.items or {}) do
+        if row.corpse then corpse_sections[row.corpse.section]=true end
+    end
+    for _,record in pairs(result.tasks) do
+        if record.status=="active" and record.context then record.context.corpse_sections=acp_codec.copy(corpse_sections) end
+    end
+    if acp_wtf then
+        result.story.wtf=acp_wtf.capture()
+        if result.story.wtf.available then result.story.progress.unsupported_tasks={} end
+        for _,row in ipairs(result.story.wtf.skipped or {}) do
+            result.story.progress.unsupported_tasks[#result.story.progress.unsupported_tasks+1]=row.id..": "..row.reason
+        end
+    end
+    return result
+end
+
+function restore_basics(data,report)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local factions=communities()
+    if type(data.name)=="string" then sim:actor():set_character_name(data.name) end
+    if factions[data.faction] then actor:set_character_community(data.faction,0,0)
+    else report("missing_faction",data.faction) end
+    if acp_codec.finite(data.rank) then actor:set_character_rank(data.rank) end
+    if acp_codec.finite(data.reputation) then actor:change_character_reputation(data.reputation-actor:character_reputation()) end
+    if acp_codec.finite(data.money) and data.money>=0 and data.money<=2000000000 and data.money==math.floor(data.money) then
+        actor:give_money(data.money-actor:money())
+        report("restored_rubles",data.money)
+    else report("invalid_rubles",tostring(data.money)) end
+    for faction,value in pairs(data.goodwill or {}) do
+        if factions[faction] and acp_codec.finite(value) then relation_registry.set_community_goodwill(faction,actor:id(),value) end
+    end
+    for a, values in pairs(data.relations or {}) do
+        if factions[a] then
+            for b,value in pairs(values) do
+                if factions[b] and acp_codec.finite(value) then
+                    game_relations.set_factions_community_num(a,b,value)
+                    save_var(actor,"drx_df_"..a.."_"..b.."_relations",value)
+                end
+            end
+        end
+    end
+end
+
+function restore_info(id,report)
+    local actor,sim=acp_world.context()
+    if not actor then return false end
+    if type(id)~="string" or #id==0 or #id>256 or id:find("[%c%s<>\"'=&]") then
+        report("invalid_info",tostring(id)); return false
+    end
+    if not persistent_info(id) then report("transient_info",id); return false end
+    -- ALife's registry accepts script-created flags without XML definitions.
+    -- This API only stores the string: it never loads XML or executes effects.
+    sim:give_info(actor:id(),id)
+    return true
+end
+
+function restore_info_state(data)
+    local actor,sim=acp_world.context()
+    if not actor or type(data.info_definitions)~="table" then return end
+    local wanted,remove={},{}
+    for _,id in ipairs(data.infos or {}) do wanted[id]=true end
+    sim:iterate_info(actor:id(),function(_,id)
+        if data.info_definitions[id] and not wanted[id] and persistent_info(id) and known_infos()[id] then
+            remove[#remove+1]=id
+        end
+    end)
+    -- Never mutate the native registry while iterate_info is walking its vector.
+    for _,id in ipairs(remove) do sim:disable_info(actor:id(),id) end
+end
+
+function restore_infos(data,report)
+    -- One event: quest polling must not see an alphabetically half-restored flag set.
+    restore_info_state(data)
+    for _,id in ipairs(data.infos or {}) do restore_info(id,report) end
+end
+
+function restore_task(record,report)
+    local actor=acp_world.context()
+    if not actor then return end
+    local id=record.id
+    if type(id)~="string" or not task_manager.task_ini:section_exist(id) then report("missing_task",id); return end
+    local tm=task_manager.get_task_manager()
+    if record.status=="completed" or record.status=="fail" then
+        -- A journal entry has no reward/functor callbacks from the previous world.
+        -- Remove a starting-world copy before setting its archived state.
+        tm.task_info[id]=nil
+        local existing=actor:get_task(id,true) or actor:get_task(id,false)
+        local journal=existing or CGameTask()
+        journal:set_id(id)
+        journal:set_type(record.storyline and task.storyline or task.additional)
+        -- Native PDA task rows require a texture when give_task refreshes the UI.
+        journal:set_icon_name(task_manager.task_ini:r_string_ex(id,"icon") or "ui_pda2_mtask_overlay")
+        journal:set_title(record.title or id)
+        journal:set_description(record.description or record.title or id)
+        -- Keep the lookup result: archived entries are absent from active-only
+        -- queries, and native give_task cannot safely adopt an existing task.
+        if not existing then actor:give_task(journal,0,false,0) end
+        actor:set_task_state(record.status=="completed" and task.completed or task.fail,id)
+        return
+    end
+    -- Procedurally generated targets cannot be reconstructed from a previous world's IDs.
+    local addon_static=record.context and record.context.compat and (
+        id:match("^western_goods_") or (id:match("^passinc_task_") and acp_compat.passive_task(id)))
+    if not record.storyline and not acp_story.static_task(id) and not addon_static then report("dynamic_task",id); return end
+    local giver=record.giver and story_objects.object_id_by_story_id[record.giver]
+    if record.giver and not giver then report("missing_task_giver",record.giver); return end
+    if not acp_story.prepare_task(record,report) then return end
+    local current=tm.task_info[id]
+    if not current then
+        current=task_objects.CGeneralTask(id)
+        local init=current.on_init
+        current.on_init=nil
+        tm.task_info[id]=current
+        local existing=actor:get_task(id,true)
+        local ok,err=true,nil
+        if existing then
+            current.t=existing
+            current.status="selected"
+            current.inited_time=game.get_game_time()
+        else ok,err=pcall(current.give_task,current) end
+        current.on_init=init
+        if not ok then tm.task_info[id]=nil; error(err) end
+    end
+    current.task_giver_id=giver
+    if acp_codec.finite(record.stage) then current.stage=math.max(0,math.min(255,math.floor(record.stage))) end
+    -- Native target IDs are recomputed by the destination task functor on its next update.
+    current.last_check_task=nil
+    current.forced_status=nil
+    if acp_compat then acp_compat.restore_task_clock(record,current) end
+end
+
+function restore_death(sid,record,report)
+    local actor,sim=acp_world.context()
+    if not actor then return end
+    local id=story_objects.object_id_by_story_id[sid]
+    local se=id and sim:object(id)
+    if not se or se:section_name()~=record.section then report("missing_npc",sid); return end
+    if acp_world.method(se,"alive")==false then return end
+    local obj=level.object_by_id(id)
+    if obj then
+        if not obj:alive() then return end
+        obj:kill(obj)
+    elseif acp_world.method(se,"alive")==true and type(se.kill)=="function" then
+        -- The combat-manager API requires detached inventory and asserts for
+        -- equipped NPCs. This is the server death path used by xr_effects.
+        se:kill()
+    else report("unsupported_npc",sid) end
+end
+
+function record_task(tsk,state,history)
+    local id=tsk:get_id()
+    if not task_manager.task_ini:section_exist(id) then return end
+    if state~=task.completed and state~=task.fail then return end
+    history.tasks[id]=task_record(id,task_manager.get_task_manager().task_info[id],state==task.completed and "completed" or "fail")
+end
+
+function record_death(obj,history)
+    local sid=story_id(obj:id())
+    if not sid then return end
+    if not history.deaths[sid] then
+        local count=0
+        for _ in pairs(history.deaths) do count=count+1 end
+        if count>=12000 then acp_world.log("unique NPC history limit reached"); return end
+    end
+    history.deaths[sid]={section=obj:section()}
+end
+
+function record_server_death(se,history)
+    if not se then return end
+    local sid=story_id(se.id)
+    if not sid then return end
+    record_death({id=function() return se.id end,section=function() return se:section_name() end},history)
+end

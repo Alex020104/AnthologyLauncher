@@ -1,0 +1,173 @@
+#if ( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1) ) 
+#define EXTEND_F_DEFFER
+#endif
+
+#include "common.h"
+#include "sload.h"
+#include "screenspace_hud_raindrops.h"
+#include "atmos_hud_drops.h"
+#include "atmos_hud_mtl.h"
+#include "check_screenspace.h"
+#include "screenspace_mvectors.h"
+
+float3 get_blended_norm(float3 n0, float3 n1)
+{
+    float3 tmp0 = n0 + float3(0.0, 0.0, 1.0);
+    float  tmp1 = -dot(n0.xy, n1.xy) + tmp0.z;
+    float3 tmp2 = tmp0 * (tmp1 / max(tmp0.z, 1e-6)) - float3(-n1.xy, 1.0);
+    return normalize(tmp2);
+}
+
+#ifdef	ATOC
+
+float4 	main	( p_bumped I ) : SV_Target
+{
+	surface_bumped 	S 		= sload(I);
+	S.base.w = (S.base.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	return S.base;
+}
+
+#else	//	ATOC
+
+#ifdef	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_bumped I, float4 pos2d : SV_Position )
+#else	//	MSAA_ALPHATEST_DX10_1_ATOC
+f_deffer 	main	( p_bumped I, float4 pos2d : SV_Position )
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+{
+	f_deffer		O;
+
+#if !defined(MSAA_ALPHATEST_DX10_1)
+	surface_bumped 	S 		= sload 	(I);
+
+#if	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_0_ATOC) )
+	clip					(S.base.w-def_aref);
+#endif	//	!( defined(MSAA_ALPHATEST_DX10_1_ATOC) || defined(MSAA_ALPHATEST_DX10_1_ATOC) )
+#ifdef 	MSAA_ALPHATEST_DX10_1_ATOC
+	float alpha = (S.base.w-def_aref*0.5f)/(1-def_aref*0.5f);
+	uint mask = alpha_to_coverage ( alpha, pos2d );
+#endif	//	MSAA_ALPHATEST_DX10_1_ATOC
+
+#else	//	!defined(MSAA_ALPHATEST_DX10_1)
+	uint mask = 0x0;
+	
+	surface_bumped 	S 		= sload 	(I,MSAAOffsets[0]*(1.0/16.0));
+	
+	if( S.base.w-def_aref >= 0 ) mask |= 0x1;
+	
+	[unroll] for( int i = 1; i < MSAA_SAMPLES; ++i )
+	{
+		surface_bumped 	SI 		= sload 	(I,MSAAOffsets[i]*(1.0/16.0));
+		if( SI.base.w-def_aref >= 0 ) mask |= ( uint(0x1) << i );
+	}
+	
+	if( mask == 0x0 )
+		discard;
+#endif	//	!defined(MSAA_ALPHATEST_DX10_1)
+
+	// HUD Rain drops - SSS Update 17
+
+	float4 drops = 0; // xy = Normal | z = Overall str | w = reflection str
+	float2 drop_dx = 0.0f, drop_dy = 0.0f;
+
+	if (ssfx_hud_drops_1.y > 0)
+	{
+		// Calc droplets
+		drops.xyz = atmos_hud_raindrops(s_hud_rain, I.RDrops.xyz, drop_dx, drop_dy);
+
+		// Only apply to facing up surfaces [ World Y+ ]
+		drops.xyz *= saturate(I.RDrops.w);
+
+		// Intensity from script ( Cover + Rain intensity )
+		drops.xyz *= ssfx_hud_drops_1.y;
+
+		// Refraction
+		I.tcdh.xy = I.tcdh.xy + drops.xy * ssfx_hud_drops_1.w;
+
+		// Reflection adjustments
+#ifdef SSFX_SSS
+		drops.w = ssfx_hud_drops_1.z;
+#else
+		drops.w = ssfx_hud_drops_1.z * dot(L_hemi_color, SSFX_HUD_LIGHTVECTOR);
+#endif
+		drops.w = max(drops.w, 3.0f);
+	}
+
+	// Sample normal, rotate it by matrix, encode position 
+	float cloth_w = atmos_hud_pbr() ? atmos_cloth_w(S.cloth) : 0.0f;
+  	float3 Ne = normalize(mul(float3x3(I.M1, I.M2, I.M3), S.normal));
+	if (ssfx_hud_drops_1.y > 0.0f)
+		Ne = atmos_hud_drop_normal(Ne, normalize(float3(I.M1.z, I.M2.z, I.M3.z)), I.position.xyz, drop_dx, drop_dy, drops.xy, drops.w * HUD_DROPS_NORMAL_SCALE * (1.0f - cloth_w));
+	{
+		uint3 vz_u = asuint(Ne.xyz) & 0x7FFFFFFF;
+		if (any(vz_u >= 0x7F800000)) { Ne.xyz = normalize(float3(I.M1.z, I.M2.z, I.M3.z)); }
+		else if (vz_u.x == 0 && vz_u.y == 0) { Ne.x = 1e-4; Ne.xyz = normalize(Ne.xyz); }
+	}
+
+	float ms;
+	float wet       = ssfx_hud_drops_1.y * ssfx_hud_drops_2.z + drops.z * ssfx_hud_drops_2.w;
+	float gloss_dry = S.gloss;
+	float film = atmos_hud_film(I.RDrops.w);
+	atmos_hud_wet(gloss_dry, wet + film, drops.z, S.gloss, ms);
+	if (atmos_hud_pbr())
+	{
+		float w_hud  = wet + film / 0.2f;
+		float r_dry  = 1.0f - saturate(gloss_dry);
+		float r_film = lerp(0.24f, max(r_dry * 0.80f, 0.32f), saturate(S.metal));
+		float r_wmin = lerp(r_film, 0.15f, saturate(drops.z * 2.0f));
+		S.gloss      = 1.0f - lerp(r_dry, min(r_dry, r_wmin), saturate(w_hud * (1.0f - cloth_w)));
+		if (cloth_w > 0.0f)
+		{
+			float  cw_amt = cloth_w * saturate(w_hud) * 0.60f;
+			float3 c_lin  = SRGBToLinear(saturate(S.base.xyz));
+			float3 c_wet  = (1.0f - 0.0659f) * (1.0f - 0.4719f) * c_lin / (1.0f - 0.4719f * c_lin);
+			S.base.xyz    = LinearTosRGB(lerp(c_lin, c_wet, cw_amt));
+		}
+	}
+#ifdef USE_LM_HEMI
+//	float4	lm 	= tex2D			(s_hemi, I.lmh);
+	float4	lm 	= s_hemi.Sample( smp_rtlinear, I.lmh);
+	//float 	h  	= dot			(lm.rgb,1.h/3.h);
+	float 	h  	= get_hemi(lm);
+# ifdef USE_R2_STATIC_SUN
+//		 	ms 	= lm.w;
+			ms 	= get_sun(lm);
+# endif
+#else
+	float 	h	= I.position.w	;
+# ifdef USE_R2_STATIC_SUN
+		 	ms	= I.tcdh.w		;
+# endif
+#endif
+	h *= S.ao;
+	h = atmos_hemi_dither(h, pos2d.xy);
+
+#if !defined(USE_R2_STATIC_SUN)
+	if (atmos_hud_pbr())
+		atmos_hud_encode_pbr(S.base.xyz, atmos_px(I.position.xyz), S.metal, atmos_mat_sss() ? S.sss : 0.0f, 1.0f - S.thick, atmos_cloth_w(S.cloth), ms);
+	else
+		atmos_hud_encode(S.base.xyz, pos2d.xy, ms);
+#ifndef USE_MSAA
+	atmos_hud_hs_tag(S.gloss, pos2d.xy);
+#endif
+#endif
+#ifndef EXTEND_F_DEFFER
+	O = pack_gbuffer(
+		float4	(Ne, h),
+		float4 	(I.position.xyz + Ne*S.height*def_virtualh, ms),
+		float4	(S.base.xyz, S.gloss));
+#else
+	O = pack_gbuffer(
+		float4	(Ne, h),
+		float4 	(I.position.xyz + Ne*S.height*def_virtualh, ms),
+		float4	(S.base.xyz, S.gloss),
+		mask );
+#endif
+
+	// Motion vectors
+	O.velocity = ssfx_mv_calc(I.vel_curr, I.vel_prev, 1, 0);
+
+	return O;
+}
+
+#endif //	ATOC

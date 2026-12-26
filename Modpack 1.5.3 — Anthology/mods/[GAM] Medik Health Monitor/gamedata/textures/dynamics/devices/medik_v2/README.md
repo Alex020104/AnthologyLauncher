@@ -1,98 +1,59 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# medik_v2
 
-# medik&#95;v2
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 146 · 497.75 МБ
-
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [altcolors](./altcolors/) | 60 | 201.34 МБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [btnmain.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnmain.dds) | 5.59 МБ | `41083139eecc` |
-| [btnmain.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnmain.thm) | 145 Б | `4ab13f6d1b14` |
-| [btnmain&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnmain_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [btnmain&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnmain_bump.dds) | 5.59 МБ | `45f07d4e2c10` |
-| [btnmain&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnmain_bump.thm) | 107 Б | `2f63981b768c` |
-| [btnpower.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnpower.dds) | 5.59 МБ | `03b1f72fb15f` |
-| [btnpower.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnpower.thm) | 146 Б | `a4efe28d11ca` |
-| [btnpower&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnpower_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [btnpower&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnpower_bump.dds) | 5.59 МБ | `7cd1a4f5e1b9` |
-| [btnpower&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnpower_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [btnside.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnside.dds) | 5.59 МБ | `4068409b43b9` |
-| [btnside.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnside.thm) | 145 Б | `90d4c0255a41` |
-| [btnside&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnside_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [btnside&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnside_bump.dds) | 5.59 МБ | `b0e9a2f742e1` |
-| [btnside&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/btnside_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case.dds) | 5.59 МБ | `97cc04120a2f` |
-| [case.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case.thm) | 142 Б | `274c9b570d90` |
-| [case&#95;black&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_black_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;black&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_black_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;black&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_black_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_bump.dds) | 5.59 МБ | `16a219e52564` |
-| [case&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_bump.thm) | 107 Б | `2f63981b768c` |
-| [case&#95;ecoyellow&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_ecoyellow_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;ecoyellow&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_ecoyellow_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;ecoyellow&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_ecoyellow_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;fde&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_fde_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;fde&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_fde_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;fde&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_fde_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;grey&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_grey_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;grey&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_grey_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;grey&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_grey_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;gucp&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_gucp_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;gucp&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_gucp_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;gucp&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_gucp_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;jucp&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_jucp_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;jucp&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_jucp_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;jucp&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_jucp_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [case&#95;olivegrey&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_olivegrey_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [case&#95;olivegrey&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_olivegrey_bump.dds) | 5.59 МБ | `5df6fe3d047f` |
-| [case&#95;olivegrey&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/case_olivegrey_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [charger.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/charger.dds) | 5.59 МБ | `3c026bc6dab3` |
-| [charger.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/charger.thm) | 145 Б | `234e54f573e7` |
-| [charger&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/charger_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [charger&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/charger_bump.dds) | 5.59 МБ | `cb7f76026390` |
-| [charger&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/charger_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [chassis.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/chassis.dds) | 5.59 МБ | `8b87dae59bc2` |
-| [chassis.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/chassis.thm) | 145 Б | `08984b9da410` |
-| [chassis&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/chassis_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [chassis&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/chassis_bump.dds) | 5.59 МБ | `325bf913568d` |
-| [chassis&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/chassis_bump.thm) | 107 Б | `82998c18c118` |
-| [knob.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/knob.dds) | 5.59 МБ | `cd0c9fb6dd75` |
-| [knob.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/knob.thm) | 142 Б | `81c9a070deac` |
-| [knob&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/knob_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [knob&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/knob_bump.dds) | 5.59 МБ | `d4709b096c1b` |
-| [knob&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/knob_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [pcap.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcap.dds) | 5.59 МБ | `502ff93754e1` |
-| [pcap.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcap.thm) | 142 Б | `48c1030380e4` |
-| [pcap&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcap_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [pcap&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcap_bump.dds) | 5.59 МБ | `123042201bce` |
-| [pcap&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcap_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [pcband.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcband.dds) | 5.59 МБ | `d1a2afcaa198` |
-| [pcband.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcband.thm) | 144 Б | `e90ca820c9df` |
-| [pcband&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcband_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [pcband&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcband_bump.dds) | 5.59 МБ | `3c40da626f4a` |
-| [pcband&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcband_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [pcbstud1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud1.dds) | 5.59 МБ | `3d1864366822` |
-| [pcbstud1.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud1.thm) | 146 Б | `4b5ba3d150f5` |
-| [pcbstud1&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud1_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [pcbstud1&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud1_bump.dds) | 5.59 МБ | `51ef6d9f7b9d` |
-| [pcbstud1&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud1_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [pcbstud2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud2.dds) | 5.59 МБ | `f00b13102d7a` |
-| [pcbstud2.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud2.thm) | 146 Б | `e8134cf180be` |
-| [pcbstud2&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud2_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [pcbstud2&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud2_bump.dds) | 5.59 МБ | `6feecc93c7b8` |
-| [pcbstud2&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/pcbstud2_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [port.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/port.dds) | 5.59 МБ | `43dc14f1094f` |
-| [port.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/port.thm) | 142 Б | `ac22309a3da7` |
-| [port&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/port_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [port&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/port_bump.dds) | 5.59 МБ | `c2b1f35753d6` |
-| [port&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/port_bump.thm) | 107 Б | `6b73c9abdcc3` |
-| [screen.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/screen.dds) | 5.59 МБ | `0471bb9120d1` |
-| [screen.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/screen.thm) | 144 Б | `6ea365bdba7e` |
-| [screen&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/screen_bump%23.dds) | 5.59 МБ | `618cc63564e9` |
-| [screen&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/screen_bump.dds) | 5.59 МБ | `94a9804ebe51` |
-| [screen&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGAM%5D%20Medik%20Health%20Monitor/gamedata/textures/dynamics/devices/medik_v2/screen_bump.thm) | 107 Б | `2f63981b768c` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>btnmain.dds</code> | 5592560 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>41083139eecc1786eaee5a972b651e05403dddc0a318bc2dd59417b981b252c9</code> |
+| <code>btnmain_bump#.dds</code> | 5592560 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>btnmain_bump.dds</code> | 5592560 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>45f07d4e2c109112ad62da420cc0e8b572b414d7c4242db672da2b91c027daad</code> |
+| <code>btnpower.dds</code> | 5592560 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>03b1f72fb15f5f6388279f8c52ac1ef1631fd0eba5cbe4a07a689bebc4a71205</code> |
+| <code>btnpower_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>btnpower_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>7cd1a4f5e1b9fd9decb55913725913ec66596479159337ad682f810de510daf9</code> |
+| <code>btnside.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>4068409b43b94ab6b2a20527981e02527e677266f7c5d9c6b34b456690de33bf</code> |
+| <code>btnside_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>btnside_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>b0e9a2f742e1404fa17a29f84df1f72928b8c3d5480b414ddfddab353061376f</code> |
+| <code>case.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>97cc04120a2f84b1ac3cb0eee1a76864dd61305e3a8ec403537e05cd397a2bb4</code> |
+| <code>case_black_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_black_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>16a219e52564e2a21ba7569d2bc72f203b3f1490ff2be7c8ac202867098b0f10</code> |
+| <code>case_ecoyellow_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_ecoyellow_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_fde_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_fde_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_grey_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_grey_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_gucp_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_gucp_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_jucp_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_jucp_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>case_olivegrey_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>case_olivegrey_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5df6fe3d047fe4ca5068989ce5a7d22f358bb1fe08d611d6c31c07ba3ca428ea</code> |
+| <code>charger.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>3c026bc6dab31992925c3070d3e687deb4b3562106b26de123c256e8c636e4aa</code> |
+| <code>charger_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>charger_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>cb7f76026390df0c1518149098221df035d039f7cfc11c71f90fc57ae8d1c243</code> |
+| <code>chassis.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>8b87dae59bc29dccd3f61090aec5bee4b18dc19a701455d1716e232420853e64</code> |
+| <code>chassis_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>chassis_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>325bf913568d92278419b4e692c7c87a60f0c4bf8fede04ba70a5d44a838f016</code> |
+| <code>knob.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>cd0c9fb6dd75c1a14e993ba131011f7f537ac55604ae4e37239adee27bc5dcb7</code> |
+| <code>knob_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>knob_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d4709b096c1b16818fe5106fecdc9178eb5e273867207bcc1dc937a3a799b77f</code> |
+| <code>pcap.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>502ff93754e103e84cf41cbc476185a58ff2bed25213f9b646ec823b2458f3b8</code> |
+| <code>pcap_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>pcap_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>123042201bce139d1d7beaeb3e34de787b6154fd0ebe5a6708eb8aedc9cfdbbd</code> |
+| <code>pcband.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d1a2afcaa1982584c778074362a41ecabcf3c81082ef0a909b4b67bed1a0adaa</code> |
+| <code>pcband_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>pcband_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>3c40da626f4a9654b10052d79e0dab11aceeddd7c41cb1be6d7f1882334cfac1</code> |
+| <code>pcbstud1.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>3d1864366822f234926cffbda914878095ee9ebf98b06005d92a725aa801dbf8</code> |
+| <code>pcbstud1_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>pcbstud1_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>51ef6d9f7b9d57bc13858df6194caf519e1f6404753a14331d3ceee674938f74</code> |
+| <code>pcbstud2.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>f00b13102d7a65d13ff843f89cb0ab928c6c9fddda21323e36980f1a5c6390b8</code> |
+| <code>pcbstud2_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>pcbstud2_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>6feecc93c7b8eff72ab7653535ca27b310aa5f59e14009131e7a8b2e25d55e97</code> |
+| <code>port.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>43dc14f1094f1bbc5182c92210095b08ecc964708c377259b1b352d709d284b9</code> |
+| <code>port_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>port_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>c2b1f35753d6e284f0a39d80ac80baaf8200d13b325fce1091100912b643463f</code> |
+| <code>screen.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>0471bb9120d19e3ff15238fb3e16307c18b42b05e2f9fd4c936649c1a7b3e9ba</code> |
+| <code>screen_bump#.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>618cc63564e94f766d852a92e401022b05512f6bb1b8a3d184ca02cda6a9dc1f</code> |
+| <code>screen_bump.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>94a9804ebe5156e136770207e3dcbeb6b8a10a53265f1501665bff7f5862ad5c</code> |

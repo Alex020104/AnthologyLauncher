@@ -1,14 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# item_pda2
 
-# item&#95;pda2
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 6 · 25.17 МБ
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [item&#95;pda&#95;glass.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass.dds) | 4.19 МБ | `ed5336e68a7c` |
-| [item&#95;pda&#95;glass&#95;damage1.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage1.dds) | 4.19 МБ | `5bf9947abdd8` |
-| [item&#95;pda&#95;glass&#95;damage2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage2.dds) | 4.19 МБ | `49aa587277d1` |
-| [item&#95;pda&#95;glass&#95;damage3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage3.dds) | 4.19 МБ | `53bad654066f` |
-| [item&#95;pda&#95;glass&#95;damage4.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage4.dds) | 4.19 МБ | `1c8d648158c9` |
-| [item&#95;pda&#95;glass&#95;damage5.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHARD%5D%20FATAL%20ERROR%20by%20Ncenka%20%E2%80%94%20%D0%92%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BF%D0%BE%D0%BB%D0%BE%D0%BC%D0%BA%D0%B8%20%D1%83%20%D1%83%D1%81%D1%82%D1%80%D0%BE%D0%B9%D1%81%D1%82%D0%B2/gamedata/textures/item/item_pda2/item_pda_glass_damage5.dds) | 4.19 МБ | `e77831e841e2` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>item_pda_glass.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>ed5336e68a7c12e309192da40c423b9e4e87830f44eba69ad47d693eaa418a2a</code> |
+| <code>item_pda_glass_damage1.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>5bf9947abdd84cb4eb2dcd515183d35de4d3ec907388c6069966159f1b2954e7</code> |
+| <code>item_pda_glass_damage2.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>49aa587277d12cc231d09660594266acb752df0bffc465efd70a972a173d3788</code> |
+| <code>item_pda_glass_damage3.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>53bad654066f0cc05519448e8edddda91473daa1a2f2ca1bbbc867f2fcf20618</code> |
+| <code>item_pda_glass_damage4.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>1c8d648158c9c2225f3aa5e66ddafbd188853d0dfb074547b58beddb600515e1</code> |
+| <code>item_pda_glass_damage5.dds</code> | 4194432 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>e77831e841e2bca1d528a07ccd0429961f9c94c587f2b8d82c99f36a5506f3d9</code> |

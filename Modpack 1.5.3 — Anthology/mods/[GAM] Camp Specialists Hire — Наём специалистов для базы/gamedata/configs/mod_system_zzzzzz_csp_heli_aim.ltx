@@ -1,0 +1,122 @@
+;===============================================================================
+; Camp Specialists Hire -- HELICOPTER AIM PATCH (DLTX)
+;===============================================================================
+; This file is a DLTX *patch*, not a copy of creatures\helicopter.ltx. It is a
+; sibling of system.ltx, so the engine merges the lines below on top of the base
+; section at startup (same trick as mod_system_csp_guard_squads.ltx, which this
+; mod already uses). Nothing else in the helicopter config is touched.
+;
+; WHY (the machine gun "did not hit anything"):
+;   creatures\helicopter.ltx ships   fire_dispersion_base = 7.0  (DEGREES).
+;   Every bullet gets that spread applied in CShootingObject::FireBullet ->
+;   random_dir(dir, shot_dir, fire_disp). 7 deg is a ~12 m cone at 100 m while a
+;   stalker is ~0.6 m wide, so almost every bullet flew past no matter how well
+;   the heli was aimed. Bullets are the only damage the script uses, so the
+;   grouping had to be fixed here: 0.15 deg is ~0.12 m at 50 m and ~0.5 m at
+;   200 m -- inside the body at any range the heli actually fights at.
+;
+; barrel_dir_tolerance is the angle at which the engine decides "the barrel is
+; on target" and pulls the trigger (2 degrees stock). With the spread fixed, a
+; tight gate no longer wastes bullets: the ones that ARE fired fly true.
+;
+; fire_time / no_fire_time are the burst length and the pause between bursts
+; (1.5 s / 0.3 s stock = ~17% of the time the gun is idle). 30 s / 0.05 s makes
+; the stream continuous while the barrel is aligned.
+;
+; All keys are per-line overrides -- the children (simulation_<faction>_helicopter
+; _weak / _strong) inherit them, because they do not define these keys.
+;
+; TUNING (change a number, restart the game):
+;   fire_dispersion_base : 0.01 = max accuracy (~0.9cm@50m), 0.08 = fat, 0.40 = spray
+;   barrel_dir_tolerance : 1.0 = precise, 2.0 = stock, 3.0 = fires earlier
+;   bullet_speed         : muzzle speed; 1100 is already flatter than any rifle
+;   fire_time/no_fire    : burst length / pause; raise no_fire_time to make the
+;                          gun pause between bursts (more "cinematic")
+;===============================================================================
+
+![helicopter]
+; bullet_speed is the second accuracy knob: the engine aims at where the target
+; STANDS (no lead), so the bullet's flight time turns straight into a miss for
+; anything that runs -- a dog at 8 m/s moves 0.29 m at 1100 m/s and 0.23 m at
+; 1400 m/s over a 40 m shot. 1400 is still a sane value for the bullet manager.
+;
+; GROUPING: 0.15 was already a big step down from vanilla 7.0, but the machine
+; gun still missed too much against people -- at the ~100 m the fleet often
+; fires from, 0.15 deg is a ~26 cm cone while a standing stalker is ~60 cm, so
+; a shot on the edge of the cone still flies past. 0.05 deg is ~9 cm at 100 m:
+; well inside the body at any range the heli actually fights at.
+fire_dispersion_base = 0.01
+fire_dispersion_null = 0.01
+bullet_speed = 1600
+; Starting value only -- the script re-writes this per target at runtime
+; (SetBarrelDirTolerance, confirmed available): tighter for small mutants,
+; scaled by distance.
+barrel_dir_tolerance = 1.2
+fire_time = 30
+no_fire_time = 0.05
+
+;-------------------------------------------------------------------------------
+; VOLUME. The weak (machine-gun) helicopters override the base rpm with 500
+; (8.3 bullets/s). With the grouping fixed above, those bullets now land, so the
+; rate of fire is what decides how fast a target goes down. 750 = the stock
+; machine-gun rate. Delete these lines to go back to 500.
+;-------------------------------------------------------------------------------
+![simulation_helicopter_weak]
+rpm = 750
+
+![simulation_stalker_helicopter_weak]
+rpm = 750
+
+![simulation_bandit_helicopter_weak]
+rpm = 750
+
+![simulation_csky_helicopter_weak]
+rpm = 750
+
+![simulation_army_helicopter_weak]
+rpm = 750
+
+![simulation_freedom_helicopter_weak]
+rpm = 750
+
+![simulation_dolg_helicopter_weak]
+rpm = 750
+
+![simulation_duty_helicopter_weak]
+rpm = 750
+
+![simulation_ecolog_helicopter_weak]
+rpm = 750
+
+![simulation_killer_helicopter_weak]
+rpm = 750
+
+![simulation_monolith_helicopter_weak]
+rpm = 750
+
+![simulation_mono_helicopter_weak]
+rpm = 750
+
+![simulation_merc_helicopter_weak]
+rpm = 750
+
+![simulation_renegade_helicopter_weak]
+rpm = 750
+
+![simulation_greh_helicopter_weak]
+rpm = 750
+
+![simulation_isg_helicopter_weak]
+rpm = 750
+
+![simulation_spectrum_helicopter_weak]
+rpm = 750
+
+![simulation_milstalk_helicopter_weak]
+rpm = 750
+
+![simulation_atribute_helicopter_weak]
+rpm = 750
+
+![simulation_attribute_helicopter_weak]
+rpm = 750

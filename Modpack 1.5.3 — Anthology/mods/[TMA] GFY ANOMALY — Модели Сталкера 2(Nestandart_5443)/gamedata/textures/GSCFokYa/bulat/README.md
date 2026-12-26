@@ -1,21 +1,13 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # bulat
 
-**2.2.8** · Файлов с подпапками — 13 · 18.18 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [bulat&#95;angas.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_angas.dds) | 2.80 МБ | `94dff83ff75a` |
-| [bulat&#95;angas.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_angas.thm) | 169 Б | `5c6a490badac` |
-| [bulat&#95;detal.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_detal.dds) | 2.80 МБ | `76036f7191d1` |
-| [bulat&#95;detal.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_detal.thm) | 169 Б | `abe65601b04f` |
-| [bulat&#95;pants.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_pants.dds) | 2.80 МБ | `8ab1c2bcb103` |
-| [bulat&#95;pants.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_pants.thm) | 169 Б | `88a614248f90` |
-| [bulat&#95;upper.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_upper.dds) | 2.80 МБ | `0b7cda361c4f` |
-| [bulat&#95;upper.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/bulat_upper.thm) | 169 Б | `87cb65416443` |
-| [skat&#95;lowfacemask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/skat_lowfacemask.dds) | 2.80 МБ | `fb96be371140` |
-| [skat&#95;lowfacemask.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/skat_lowfacemask.thm) | 175 Б | `653e84f9bef8` |
-| [skat&#95;transparent.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/skat_transparent.dds) | 1.40 МБ | `f97802d41ab3` |
-| [T&#95;tor&#95;degtyarev&#95;01&#95;a&#95;D.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/T_tor_degtyarev_01_a_D.dds) | 2.80 МБ | `e9d6b08cbc18` |
-| [T&#95;tor&#95;degtyarev&#95;01&#95;a&#95;D.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20GFY%20ANOMALY%20%E2%80%94%20%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D0%B8%20%D0%A1%D1%82%D0%B0%D0%BB%D0%BA%D0%B5%D1%80%D0%B0%202%28Nestandart_5443%29/gamedata/textures/GSCFokYa/bulat/T_tor_degtyarev_01_a_D.thm) | 181 Б | `24c8939ef1ad` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>T_tor_degtyarev_01_a_D.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>e9d6b08cbc187d22e06130c8f873c616c5aacbc7b0641aa29f835b468ed17a96</code> |
+| <code>bulat_angas.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>94dff83ff75a6c9e0fd1f6b7bbdc5d77979249231a9ff638a6e9adec12735a93</code> |
+| <code>bulat_detal.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>76036f7191d1f58db57c5ce8a8faec68dcfda9d007e71239a2941295c85df6e0</code> |
+| <code>bulat_pants.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>8ab1c2bcb1030ae1924c44d457b2afd3ff0b9f7944e7d798e6b89fd0200b472f</code> |
+| <code>bulat_upper.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>0b7cda361c4f6d4c86781996c625aae579c894872464bdbb2212c8ba98436ed1</code> |
+| <code>skat_lowfacemask.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>fb96be3711405bd70453450839115852fa1b835f963fcc8e15e4bcc94299a8bc</code> |
+| <code>skat_transparent.dds</code> | 1398256 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>f97802d41ab32242ce6ae39b9f0fe295c1a91ab27466305a3e8b9b95388831d0</code> |

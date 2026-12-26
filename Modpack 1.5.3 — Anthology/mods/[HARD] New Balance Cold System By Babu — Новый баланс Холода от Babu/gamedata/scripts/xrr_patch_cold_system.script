@@ -1,0 +1,69 @@
+--[[
+  GENESIS Cold System Overhaul v1.47
+  Co-op compatibility for Cold System 0.72 (Frostfall-style body temperature),
+  which is bundled with this mod (gamedata/scripts/cold_system*.script).
+
+  Cold System already runs per player: every factor reads the local actor and
+  the local world (weather, time and campfire state are synced by xrRazom).
+  This patch only wires its saved state into xrRazom's sync channels:
+
+    - "cold"  (m_data.cold = { val, sickness, v1.47: exposure, incubation,
+      infected, fx = running timed effects }) -> per-peer save data, so a
+      client's cold and fever survive leaving and rejoining the host's game.
+    - "meals" (m_data.meals[item_id] = warmth)  -> per-item data, so cooked
+      food and hot tea keep their warmth when they change hands between
+      players. The bundled cold_system.script keeps m_data.meals and its own
+      table the same object and only forgets an item once it is gone on that
+      machine, so a client without the item's server object keeps it too.
+    - MCM: the host's rates (wind, rain, sickness, food cooling...) apply to
+      everyone; HUD layout, fonts, screen effect and debug stay per player.
+
+  Requires an xrRazom build with xrr_peer_mdata / xrr_item_mdata /
+  xrr_mcm_authority (tested against build 2db542162).
+
+  Author: GENESIS
+]]
+
+local _applied = false
+
+-- Cold System MCM keys that are personal preference, not difficulty.
+-- (key_bind options are always per player; xrRazom skips them itself.)
+local LOCAL_MCM_KEYS = {
+	"legacy_text", "hud",
+	"main_hud_position_x", "main_hud_position_y",
+	"main_bar_text_mode", "main_hud_font", "main_hud_descr_type",
+	"thermo_hud_position_x", "thermo_hud_position_y",
+	"thermo_bar_text_mode", "thermo_hud_font", "thermo_hud_descr_type",
+	"ppe", -- retired compatibility key
+	"frost_enabled", "frost_intensity", "frost_onset",
+	"debugx",
+}
+
+function on_game_start()
+	if _applied then return end
+	_applied = true
+
+	if not cold_system then return end -- Cold System not installed
+
+	if not (xrr_peer_mdata and xrr_item_mdata and xrr_mcm_authority) then
+		printe("![xrRazom][cold_system] xrRazom sync modules missing - this xrRazom build "
+			.. "is too old for the Cold System patch; cold/fever and food warmth will not sync")
+		return
+	end
+
+	-- Per-player cold value and fever, carried in the host's PeerDb for clients.
+	xrr_peer_mdata.register("cold")
+	xrr_peer_mdata.register("cs_civilian")
+
+	-- Food warmth rides inside each item's blob.
+	xrr_item_mdata.declare("meals")
+	xrr_item_mdata.declare("cs_clothing_wet")
+
+	-- Host-authored difficulty, per-player presentation.
+	xrr_mcm_authority.declare("cold_system", "host")
+	for _, key in ipairs(LOCAL_MCM_KEYS) do
+		xrr_mcm_authority.declare("cold_system/" .. key, "local")
+	end
+
+	printf("[xrRazom][cold_system] patch applied (peer: cold, cs_civilian | item: meals, cs_clothing_wet | mcm: cold_system)")
+end

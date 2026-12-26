@@ -1,0 +1,495 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+SHOW_GUIDE = true
+SHOW_GUIDE_KEY_DEF = DIK_keys.DIK_H
+SHOW_GUIDE_KEY = SHOW_GUIDE_KEY_DEF
+
+KEY_PACKUP_DEF = DIK_keys.DIK_B
+KEY_PACKUP = KEY_PACKUP_DEF
+
+KEY_PACKUP = KEY_PACKUP_DEF
+
+CSP_DEPLOY_FALLBACK = {
+	["emplacement_m240_itm"] = "emplacement_m240",
+	["emplacement_m45_itm"]  = "emplacement_m45",
+	["emplacement_m240_wpn"] = "emplacement_m240",
+	["emplacement_m45_wpn"]  = "emplacement_m45",
+}
+
+local function resolve_deploy_object(item_sec)
+	if not item_sec then return nil end
+	local sec = nil
+	if STM_MGR and STM_MGR.ItemToObject then
+		sec = STM_MGR:ItemToObject(item_sec)
+	end
+	if not sec then
+		sec = CSP_DEPLOY_FALLBACK[item_sec]
+	end
+	return sec
+end
+
+
+--[[----------------------------------------------------------------------------------------------------
+	Utilities
+------------------------------------------------------------------------------------------------------]]
+function display_key(dik)
+	if not (ui_mcm and ui_mcm.display_key) then
+		return GT("ui_mcm_warning_emplacement")
+	end
+	return ui_mcm.display_key(dik)
+end
+
+function is_holding_key(key)
+	return not not (tonumber(key) and (key_state(key) ~= 0))
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Items
+------------------------------------------------------------------------------------------------------]]
+function deploy_desc(obj)
+	local sec = resolve_deploy_object(obj:section())
+	if not sec then
+		return "Deploy"
+	end
+	local name = sec
+	pcall(function() name = ui_item.get_sec_name(sec) end)
+	return strformat(GT("st_emplacement_itm_deploy"), name)
+end
+
+function deploy_func(obj)
+	if (deploy_condition()) then
+		if (HUD_DEPLOY) then
+			HUD_DEPLOY:Close()
+		end
+		hud_deploy_active(obj)
+	end
+end
+
+function packup_emplacement_func()
+	if not (db.actor:get_attached_vehicle()) then
+		return
+	end
+	local obj = db.actor:get_attached_vehicle()
+	local sec = obj and STM_MGR:ObjectToItem(obj:section())
+	if (sec) then
+		hud_stmgun_active()
+	end
+end
+
+function deploy_condition()
+	if not (db.actor:alive()) then
+		return false
+	end
+	if (db.actor:get_attached_vehicle()) then
+		return false
+	end
+	if (db.actor:is_talking()) then
+		return false
+	end
+	if (IsMoveState("mcClimb")) then
+		return false
+	end
+	return true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	UIDeploy
+------------------------------------------------------------------------------------------------------]]
+HUD_DEPLOY = nil
+
+function hud_deploy_active(obj)
+	if (HUD_DEPLOY == nil) then
+		HUD_DEPLOY = UIDeploy(obj)
+		get_hud():AddDialogToRender(HUD_DEPLOY)
+		RegisterScriptCallback("on_key_press",on_key_press)
+	end
+end
+
+function hud_deploy_remove()
+	if (HUD_DEPLOY) then
+		get_hud():RemoveDialogToRender(HUD_DEPLOY)
+		HUD_DEPLOY = nil
+		UnregisterScriptCallback("on_key_press",on_key_press)
+	end
+end
+
+function hud_deploy_update()
+	if (HUD_DEPLOY) then
+		HUD_DEPLOY:Update(true)
+	end
+end
+
+function on_key_press(dik)
+	if (HUD_DEPLOY) then
+		HUD_DEPLOY:OnKeyPress(dik)
+	end
+end
+
+class "UIDeploy" (CUIScriptWnd)
+function UIDeploy:__init(obj) super(obj)
+	self:SetWndRect(Frect():set(0,0,1280,768))
+	self:SetAutoDelete(true)
+	
+	self.oid = obj:id()
+	self.sec = obj:section()
+	self.vis = self:GetAttachmentVisual(obj)
+	self.atm_name = "deploy_stm"
+	self.dist_def = 1
+	
+	self.radius_min = 0.5
+	self.radius_max = 1.0
+	self.height_min = -1.8
+	self.height_max = 0.0
+	
+	self.exclusive_radius = 0.4
+	self.exclusive_height = 0.05
+	self.vec_up = vector():set(VEC_Y)
+	self.vec_dw = vector():set(self.vec_up):invert()
+	
+	if (self:FDDA() or self:FDDA_REDONE()) then
+		self.active = nil
+		self.hiding = false
+		
+		if (self:FDDA()) then
+			zzz_ea_addon_backpack.active_slot = nil
+			zzz_ea_addon_backpack.item_after_backpack = nil
+		end
+		
+		if (self:FDDA_REDONE()) then
+			lam2.cur_slot = nil
+		end
+	else
+		self.active = db.actor:active_slot()
+		self.hiding = (self.active ~= 0) and true or false
+	end
+	
+	db.actor:activate_slot(0)
+	hide_hud_inventory()
+end
+
+function UIDeploy:__finalize()
+end
+
+function UIDeploy:Update()
+	CUIScriptWnd.Update(self)
+	
+	if not (main_hud_shown()) then
+		return
+	end
+	
+	if not (deploy_condition()) then
+		return self:Close()
+	end
+	
+	if not (STM_MGR:object_by_id(self.oid)) then
+		return self:Close()
+	end
+	
+	if not (self.vis) then
+		return self:Close()
+	end
+	
+	if (db.actor:active_slot() ~= 0) then
+		db.actor:activate_slot(0)
+	end
+	self.hiding = false
+	
+	self.pos = self:GetDeployPosition()
+	
+	if (self.pos) then
+		if (level.get_attachment(self.atm_name) == nil) then
+			level.add_attachment(self.atm_name,self.vis)
+		end
+		local atm = level.get_attachment(self.atm_name)
+		if (atm) then
+			atm:set_position(self.pos)
+			local h = math.deg(device().cam_dir:getH())
+			atm:set_rotation(h,0,0)
+		end
+	else
+		if (level.get_attachment(self.atm_name)) then
+			level.remove_attachment(self.atm_name)
+		end
+	end
+end
+
+function UIDeploy:FDDA()
+	return zzz_ea_addon_backpack and true or false
+end
+
+function UIDeploy:FDDA_REDONE()
+	return lam2 and true or false
+end
+
+function UIDeploy:Deploy()
+	local atm = level.get_attachment(self.atm_name)
+	local xfm = atm and atm:get_transform()
+	if not (xfm) then
+		return
+	end
+	local obj = STM_MGR:object_by_id(self.oid)
+	if not (obj) then
+		return
+	end
+	local k = {}
+	k.sec = resolve_deploy_object(obj:section())
+	k.pos = vector():set(xfm.c)
+	k.ang = xfm:getHPB()
+	k.vid = nil
+	k.gid = nil
+	if (level.vertex_id) then
+		k.vid = level.vertex_id(k.pos)
+	end
+	if (level.game_vertex_id) then
+		k.gid = level.game_vertex_id(k.pos)
+	end
+	if not (k.vid) or (k.vid == 0) or (k.vid == 65535) then
+		k.vid = db.actor:level_vertex_id()
+	end
+	if not (k.gid) or (k.gid == 0) or (k.gid == 65535) then
+		k.gid = db.actor:game_vertex_id()
+	end
+	local created = STM_MGR:Create(k,true)
+	if not created then
+		local fb = CSP_DEPLOY_FALLBACK[obj:section()]
+		if fb and fb ~= k.sec then
+			k.sec = fb
+			created = STM_MGR:Create(k,true)
+		end
+	end
+	if (created) then
+		itms_manager.play_item_sound(obj,0.7)
+		news_manager.relocate_item(db.actor,"out",obj:section())
+		alife_release(obj)
+	else
+		printf("[csp_gt_deploy_fix] Create FAILED sec=%s vid=%s gid=%s", tostring(k.sec), tostring(k.vid), tostring(k.gid))
+	end
+	self:ResumeActive()
+	return self:Close()
+end
+
+function UIDeploy:GetAttachmentVisual(obj)
+	local sec = obj and resolve_deploy_object(obj:section())
+	return sec and SYS_GetParam(0,sec,"visual")
+end
+
+function UIDeploy:GetDeployPosition()
+	local pos = device().cam_pos
+	local raw = vector():set(device().cam_dir.x,0,device().cam_dir.z)
+	if (raw:magnitude() < 0.001) then
+		return
+	end
+	local dir = raw:normalize()
+	local distances = {1.0, 1.5, 2.0, 2.5, 3.0}
+	for _,dist in ipairs(distances) do
+		local ray = ray_pick(pos,dir,dist,2,db.actor)
+		if not (ray:query()) then
+			local vec = vector():mad(pos,dir,dist)
+			local ray2 = ray_pick(vec,self.vec_dw,4.0,2,db.actor)
+			if (ray2:query()) then
+				return vector():mad(vec,self.vec_dw,ray2:get_distance())
+			end
+		end
+	end
+	local foot = db.actor:position()
+	local above = vector():set(foot.x, foot.y + 1.5, foot.z)
+	local ray3 = ray_pick(above,self.vec_dw,3.0,2,db.actor)
+	if (ray3:query()) then
+		return vector():mad(above,self.vec_dw,ray3:get_distance())
+	end
+	return vector():set(foot.x, foot.y, foot.z)
+end
+
+function UIDeploy:ResumeActive()
+	if (self.active and self.active ~= 0) then
+		db.actor:activate_slot(self.active)
+	end
+end
+
+function UIDeploy:Cancel()
+	self:ResumeActive()
+	return self:Close()
+end
+
+function UIDeploy:Close()
+	if (level.get_attachment(self.atm_name)) then
+		level.remove_attachment(self.atm_name)
+	end
+	hud_deploy_remove()
+end
+
+function UIDeploy:OnKeyPress(dik)
+	if (dik == DIK_keys.MOUSE_1) then
+		return self:Deploy()
+	end
+	if (dik == DIK_keys.MOUSE_2) then
+		return self:Cancel()
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	UIStmgun
+------------------------------------------------------------------------------------------------------]]
+HUD_STMGUN = nil
+
+function hud_stmgun_active()
+	if (HUD_STMGUN == nil) then
+		HUD_STMGUN = UIStmgun()
+		get_hud():AddDialogToRender(HUD_STMGUN)
+		RegisterScriptCallback("on_key_release",on_key_release)
+	end
+end
+
+function hud_stmgun_remove()
+	if (HUD_STMGUN) then
+		get_hud():RemoveDialogToRender(HUD_STMGUN)
+		HUD_STMGUN = nil
+		UnregisterScriptCallback("on_key_release",on_key_release)
+	end
+end
+
+function hud_stmgun_update()
+	if (HUD_STMGUN) then
+		HUD_STMGUN:Update(true)
+	end
+end
+
+function on_key_release(dik)
+	if (HUD_STMGUN) then
+		HUD_STMGUN:OnKeyRelease(dik)
+	end
+end
+
+class "UIStmgun" (CUIScriptWnd)
+function UIStmgun:__init() super()
+	self:SetWndRect(Frect():set(0,0,1280,768))
+	self:SetAutoDelete(true)
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ui_emplacement.xml")
+	
+	self.CLR_G = utils_xml.get_color("d_green",true)
+	self.CLR_O = utils_xml.get_color("d_orange",true)
+	
+	self.guides = self.xml:InitTextWnd("stmgun:guides",self)
+	self.guides:SetTextColor(self.CLR_G)
+	self:ApplyScreenRatio(self.guides)
+	self.prompt = self.xml:InitTextWnd("stmgun:prompt",self)
+	self.prompt:SetTextColor(self.CLR_O)
+	self:ApplyScreenRatio(self.prompt)
+	
+	local k0 = display_key(SHOW_GUIDE_KEY)
+	local k1 = display_key(bind_to_dik(key_bindings.kWPN_FIRE))
+	local k2 = display_key(bind_to_dik(key_bindings.kWPN_ZOOM))
+	local k3 = display_key(bind_to_dik(key_bindings.kWPN_RELOAD))
+	local k4 = display_key(bind_to_dik(key_bindings.kDROP))
+	local k5 = display_key(KEY_PACKUP)
+	local k6 = display_key(bind_to_dik(key_bindings.kWPN_NEXT))
+	self.guides_txt_0 = string.format(GT("ui_emplacement_hud_guides_0"),k0)
+	self.guides_txt_1 = self.guides_txt_0 .. string.format(GT("ui_emplacement_hud_guides_1"),k1,k2,k3,k4,k5,k6)
+end
+
+function UIStmgun:__finalize()
+end
+
+function UIStmgun:Update()
+	CUIScriptWnd.Update(self)
+	
+	local obj = db.actor:get_attached_vehicle()
+	if not (obj and IsStmgun(obj)) then
+		return self:Close()
+	end
+	
+	if not (main_hud_shown()) then
+		self.guides:Show(false)
+		self.prompt:Show(false)
+		return
+	end
+	
+	if (SHOW_GUIDE) then
+		if (is_holding_key(SHOW_GUIDE_KEY)) then
+			self.guides:SetText(self.guides_txt_1)
+		else
+			self.guides:SetText(self.guides_txt_0)
+		end
+		self.guides:Show(true)
+	else
+		self.guides:Show(false)
+	end
+end
+
+function UIStmgun:Packup()
+	local obj = db.actor:get_attached_vehicle()
+	local sec = obj and STM_MGR:ObjectToItem(obj:section())
+	if (sec) then
+		obj:unload_magazine(true)
+		db.actor:detach_vehicle(true)
+		news_manager.relocate_item(db.actor,"in",sec)
+		alife_create_item(sec,db.actor)
+		alife_release(obj)
+	end
+end
+
+function UIStmgun:OnKeyRelease(dik)
+	if (dik == KEY_PACKUP) then
+		return self:Packup()
+	end
+end
+
+function UIStmgun:Close()
+	hud_stmgun_remove()
+end
+
+function UIStmgun:ApplyScreenRatio(ele)
+	local r = (1024/768)/(device().width/device().height)
+	ele:SetWndSize(vector2():set(ele:GetWidth() * r,ele:GetHeight()))
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Callbacks
+------------------------------------------------------------------------------------------------------]]
+function GUI_on_show(name,path)
+	if (name == "UIInventory") then
+		if (HUD_DEPLOY) then
+			HUD_DEPLOY:Close()
+		end
+	end
+	hud_deploy_update()
+	hud_stmgun_update()
+end
+
+function GUI_on_hide(name,path)
+	hud_deploy_update()
+	hud_stmgun_update()
+end
+
+function actor_on_net_destroy()
+	hud_deploy_remove()
+	hud_stmgun_remove()
+end
+
+function actor_on_attach_vehicle(obj)
+	if (obj and IsStmgun(obj)) then
+		hud_stmgun_active()
+	end
+end
+
+function actor_on_detach_vehicle(obj)
+	hud_stmgun_remove()
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Registers
+------------------------------------------------------------------------------------------------------]]
+function on_game_start()
+	RegisterScriptCallback("GUI_on_show",GUI_on_show)
+	RegisterScriptCallback("GUI_on_hide",GUI_on_hide)
+	RegisterScriptCallback("actor_on_net_destroy",actor_on_net_destroy)
+	RegisterScriptCallback("actor_on_attach_vehicle",actor_on_attach_vehicle)
+	RegisterScriptCallback("actor_on_detach_vehicle",actor_on_detach_vehicle)
+end

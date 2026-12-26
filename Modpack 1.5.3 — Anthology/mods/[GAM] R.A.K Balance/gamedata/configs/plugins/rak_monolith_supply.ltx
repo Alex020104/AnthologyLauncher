@@ -1,0 +1,146 @@
+; R.A.K Balance: снабжение Монолита. Изменения применяются после перезапуска игры.
+#include "rak_monolith_supply_pools.ltx"
+
+[settings]
+; Free Monolith workshops; discover mission routes through existing transitions.
+free_monolith_workbench = true
+monolith_task_routes = true
+monolith_task_prefixes = ws_, wsc_, wse_, wsp_
+anti_sleep_farm = true
+enable_upgrades = true
+require_upgrade_kits = true
+consume_upgrade_kits = true
+enable_launchers = true
+enable_grenades = true
+medicine_trader_fallback = true
+enable_consumables = true
+enabled = true
+visual_selection = true
+block_money_services = true
+; Бесплатные услуги для монолитовца у специалистов Монолита, без лимитов по рангу/времени.
+free_medic_services = true
+; Все уровни улучшений доступны сразу: инструменты инженера уже учтены.
+free_engineer_upgrades = true
+bonus_magazines = true
+warfare_squad_commanders = true
+; Радиус базы для сюжетных NPC без smart terrain (метры, одна локация).
+base_radius = 85
+ammo_require_weapon_list = false
+ranks = novice, trainee, experienced, professional, veteran, expert, master, legend
+enable_medicine = true
+enable_parts = true
+enable_ammo = true
+enable_food = true
+enable_weapon = true
+enable_armor = true
+enable_helmet = true
+enable_filters = true
+enable_devices = true
+enable_survival = true
+enable_silencers = true
+enable_scopes = true
+enable_grenade_launchers = true
+
+[selection_limits]
+upgrades = 3
+launchers = 1
+grenades = 3
+consumables = 3
+; Максимум РАЗНЫХ позиций в одной заявке (1–128). Штуки каждой позиции задаются в pools.
+medicine = 5
+parts = 5
+ammo = 3
+food = 5
+filters = 1
+weapon = 3
+armor = 1
+helmet = 1
+devices = 5
+survival = 5
+silencers = 2
+scopes = 3
+grenade_launchers = 1
+
+[cooldowns]
+upgrades = 2
+grenades = 1
+consumables = 0.5
+; Игровые сутки с момента одобрения заявки. Лимиты общие для всех баз.
+medicine = 2
+parts = 3
+ammo = 1
+food = 2
+filters = 3
+silencers = 3
+scopes = 3
+grenade_launchers = 3
+
+[ammo_weapons]
+; Необязательный белый список: включить ammo_require_weapon_list, затем вписать секции.
+; wpn_ak74 = true
+
+[role_words]
+; Автоопределение по профилю, секции, имени и биографии; без списка конкретных NPC.
+commander = leader, lider, commander, chief, командир, глава, предводитель, начальник, лидер
+medic = medic, doctor, healer, медик, лекарь, врач
+mechanic = mechanic, engineer, _tech, техник, механик, инженер, оружейник
+trader = trader, barman, supplier, quartermaster, торговец, снабженец, интендант
+
+[paid_dialogs]
+; true: скрыть у Монолита; false: явное исключение для конкретного диалога.
+dm_init_stalker = true
+dm_init_trader = true
+dm_init_mechanic = true
+dm_init_medic = true
+dm_init_batender = true
+dm_add_trade = true
+dm_add_repair = true
+dm_tech_repair = true
+dm_medic_general = true
+dm_broker_dialog = true
+dm_encrypted_pda = true
+awr_tech_dialog_drink_1 = true
+drx_sl_change_faction_dialog = true
+addon_monolith_health_care = true
+buy_route = true
+buy_extra_items = true
+paid_companion_dialog = true
+paid_companion_dialog_individually = true
+
+[paid_dialog_patterns]
+01 = ^meet_guid_
+02 = ^travel_guid_
+03 = ^buy_
+04 = ^sell_
+05 = health_care
+06 = _repair
+07 = _rent
+08 = ^paid_
+09 = ^dm_broker
+10 = _sleep
+11 = _barter
+12 = _workshop
+
+[paid_action_patterns]
+01 = relocate_money_from_actor
+02 = relocate_cure_money
+03 = %.npc_is_trader
+04 = %.npc_is_tech
+05 = %.take_money
+06 = %.pay_
+07 = %.buy_
+08 = transfer_money
+09 = health_care_actor_transfer
+
+[reward_dialog_patterns]
+; Не прятать выдачу заданий и их наград по совпадению с именами услуг.
+01 = _task
+02 = _quest
+03 = _reward
+04 = _award
+05 = _complete
+06 = _finish
+
+[upgrade_kits]
+; Optional: upgrade effect section = required item section.
+; up_sect_firsta_example = upgr_w_1_recoil

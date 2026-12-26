@@ -1,0 +1,380 @@
+SECTION = "wd_promin"
+LIGHT_OFFSET = { 0.001, 0.016, 0.034 }
+ANIM_SECTION = "anim_promin_hud"
+ANIM_SECTION_EXO = "anim_promin_hud_exo"
+BATTERY_MA = 0.024
+SCREEN_SHADER = "wd\\crt"
+MAP_SHADER = "wd\\crt_map"
+BODY_SHADER = "wd\\crt_body"
+SPRITES_TEXTURE = "wd\\ui\\promin\\sprites"
+SPRITES_LARGE_TEXTURE = "wd\\ui\\promin\\sprites_large"
+SCREEN = { x = 0.001, y = -0.008, w = 0.084, h = 0.0458 }
+ART_W = 1100
+ART_H = 600
+
+EMBLEMS = {
+    { name = "none", label = "None" },
+    { name = "auto", label = "Actor Faction" },
+    { name = "stalker", label = "Loners" },
+    { name = "bandit", label = "Bandits" },
+    { name = "csky", label = "Clear Sky" },
+    { name = "dolg", label = "Duty" },
+    { name = "freedom", label = "Freedom" },
+    { name = "killer", label = "Mercenaries" },
+    { name = "army", label = "Military" },
+    { name = "ecolog", label = "Ecologists" },
+    { name = "monolith", label = "Monolith" },
+    { name = "greh", label = "Sin" },
+    { name = "renegade", label = "Renegades" },
+    { name = "isg", label = "ISG" },
+}
+
+DEFAULT_THEME = "default"
+LARGE_THEME = "large"
+
+THEMES = {
+    { name = DEFAULT_THEME, label = "Default" },
+    { name = LARGE_THEME, label = "Default Large" },
+}
+
+COLOR_GROUPS = {
+    { id = "faction", label = "FACTION ICON", key = "faction_color" },
+}
+
+PANEL_RGB = {
+    fill = { 10, 10, 10 },
+    border = { 45, 45, 45 },
+    text = { 198, 198, 198 },
+    dim = { 61, 61, 61 },
+    track_fill = { 18, 18, 18 },
+    track_border = { 61, 61, 61 },
+    pulse = { 106, 255, 89 },
+    warn = wd_face_tones.WARN,
+    crit = wd_face_tones.CRIT,
+    tracked = { 241, 219, 175 },
+    mid = { 154, 154, 154 },
+    meta = { 122, 122, 122 },
+    focus = { 20, 20, 20 },
+    art = { 255, 255, 255 },
+}
+
+MAP_PAGE = "map_small"
+COMMS_PAGE = "comms"
+HEALTH_PAGE = "health"
+
+HAND_STEP = 0.005
+MAP_ZOOM_MIN = 30
+MAP_ZOOM_MAX = 500
+HAND_RANGE = 0.32
+
+DEFAULTS = {
+    hand_pos = { -0.05, 0.025, -0.005 },
+    hand_rot = { -1, -2.5, 0 },
+    model_pos = { 0, 0.041, 0.0315 },
+    model_rot = { -0.25, -2.425, 0 },
+    model_scale = 1,
+    ui_pos = { -0.0195, -0.0005, -0.0575 },
+    ui_rot = { 0, 90, 90 },
+    ui_scale = 1.3399999713898,
+    emblem = "auto",
+    faction_color = { 255, 255, 255 },
+    brightness = 90,
+    theme = DEFAULT_THEME,
+    map_zoom = 500,
+    map_x = 0,
+    map_y = 0,
+    map_scale = 1,
+}
+
+FONT = "jetbrains_mono"
+DIGITS_FONT = "jetbrains_mono_digits"
+SENSOR_LEVELS = { geiger = 1, artefacts = 2 }
+OFF_TEXT = "OFF"
+UNAVAILABLE_TEXT = "UNAVAILABLE"
+
+TIERS = {
+    {
+        id = "t1",
+        section = SECTION,
+        model = "wd\\promin\\promin_t1",
+        ui = "d_promin_ui",
+        pages = { COMMS_PAGE, HEALTH_PAGE },
+        consumption = BATTERY_MA,
+        sensors = {},
+        bays = { "map" },
+        defaults = {},
+    },
+    {
+        id = "t2",
+        section = "wd_promin_2",
+        model = "wd\\promin\\promin_t2",
+        ui = "d_promin_ui",
+        pages = { COMMS_PAGE, HEALTH_PAGE },
+        consumption = 0.016,
+        sensors = {},
+        bays = { "map", "conn", "side" },
+        defaults = {},
+    },
+}
+
+BAYS = {
+    { id = "map", null_model = "wd\\promin\\promin_s_m_map_null" },
+    { id = "conn", null_model = "wd\\promin\\promin_s_m_conn_null" },
+    { id = "side", null_model = "wd\\promin\\promin_t2_m_null" },
+}
+
+MODULES = {
+    {
+        name = "map",
+        section = "wd_promin_module_map",
+        model = "wd\\promin\\promin_s_m_map",
+        bay = "map",
+        pages = { MAP_PAGE },
+        consumption = 0.004,
+    },
+    {
+        name = "conn",
+        section = "wd_promin_module_conn",
+        model = "wd\\promin\\promin_s_m_conn",
+        bay = "conn",
+    },
+    {
+        name = "side",
+        section = "wd_promin_module_side",
+        bay = "side",
+        sensor_level = SENSOR_LEVELS.geiger,
+    },
+    {
+        name = "side_2",
+        section = "wd_promin_module_side_2",
+        bay = "side",
+        sensor_level = SENSOR_LEVELS.artefacts,
+    },
+}
+
+function get_bay(bay_id)
+    for _, bay in ipairs(BAYS) do
+        if bay.id == bay_id then
+            return bay
+        end
+    end
+    return nil
+end
+
+function get_module(name)
+    for _, module in ipairs(MODULES) do
+        if module.name == name then
+            return module
+        end
+    end
+    return nil
+end
+
+function get_module_of_section(section)
+    for _, module in ipairs(MODULES) do
+        if module.section == section then
+            return module
+        end
+    end
+    return nil
+end
+
+local TIER_FIELDS = {}
+
+local FAMILY_FIELDS = {
+    { "hand_pos", true },
+    { "hand_rot", true },
+    { "model_pos", true },
+    { "model_rot", true },
+    { "model_scale", false },
+    { "ui_pos", true },
+    { "ui_rot", true },
+    { "ui_scale", false },
+    { "emblem", false },
+    { "faction_color", true },
+    { "brightness", false },
+    { "theme", false },
+    { "map_zoom", false },
+    { "map_x", false },
+    { "map_y", false },
+    { "map_scale", false },
+}
+
+local VARIANT_FIELDS = {
+    "hand_pos",
+    "hand_rot",
+    "model_pos",
+    "model_rot",
+    "model_scale",
+    "ui_pos",
+    "ui_rot",
+    "ui_scale",
+}
+
+local USER_FIELDS = {
+    "hand_pos",
+    "hand_rot",
+    "faction_color",
+    "brightness",
+    "theme",
+    "map_zoom",
+}
+
+VARIANT_EXO = "exo"
+
+local VARIANT_DEFAULTS = {
+    exo = {
+        hand_pos = { -0.05, 0.115, -0.015 },
+        hand_rot = { 22, -3, 4 },
+        model_pos = { -0.21400000560284, -0.020000004291534, 0.012999984025955 },
+        model_rot = { -89, 177.75, -34 },
+        model_scale = 0.99999994039536,
+        ui_pos = { -0.0185, 0.0165, -0.071 },
+        ui_rot = { 0, 90, 90 },
+        ui_scale = 1.3,
+    },
+}
+
+local cfg = wd_config.new({
+    section = SECTION,
+    global_key = "promin",
+    tiers = TIERS,
+    tier_fields = TIER_FIELDS,
+    family_fields = FAMILY_FIELDS,
+    variant_fields = VARIANT_FIELDS,
+    variant_defaults = VARIANT_DEFAULTS,
+    user_fields = USER_FIELDS,
+    defaults = DEFAULTS,
+    emblems = EMBLEMS,
+})
+
+transforms = cfg.transforms
+saved = cfg.saved
+snapshot_saved = cfg.snapshot_saved
+load_transforms = cfg.load_transforms
+save_global = cfg.save_global
+set_variant = cfg.set_variant
+get_variant = cfg.get_variant
+get_defaults = cfg.get_defaults
+get_tier_of = cfg.get_tier_of
+set_active_tier = cfg.set_active_tier
+reset_active_tier = cfg.reset_active_tier
+get_ui_module = cfg.get_ui_module
+get_pages = cfg.get_pages
+get_model = cfg.get_model
+get_emblem_index = cfg.get_emblem_index
+get_emblem_faction = cfg.get_emblem_faction
+
+function get_theme_index()
+    return wd_appearance.get_index(cfg.transforms, THEMES, "theme")
+end
+
+function get_theme()
+    return THEMES[get_theme_index()].name
+end
+
+local exo_section_ok = nil
+
+-- Exoskeleton suits use the 0.8.9 hand animations (wd_promin_hands_exo.omf) so that the built-in exo screen
+-- sits where the exo patch expects it; all other outfits use the current animations.
+function get_hand_section()
+    if wd_exo and wd_exo.is_exo and wd_exo.is_exo() then
+        if exo_section_ok == nil then
+            exo_section_ok = system_ini():section_exist(ANIM_SECTION_EXO) and true or false
+        end
+        if exo_section_ok then
+            return ANIM_SECTION_EXO
+        end
+    end
+    return ANIM_SECTION
+end
+
+function set_map_zoom(value)
+    cfg.transforms.map_zoom = value
+end
+
+function get_active_bays()
+    return cfg.get_active_tier().bays or {}
+end
+
+function get_battery_consumption()
+    return cfg.get_active_tier().consumption or BATTERY_MA
+end
+
+local function new_px_space(img_w, img_h)
+    local space = {}
+    function space.x(px)
+        return SCREEN.x + px * SCREEN.w / img_w
+    end
+    function space.y(py)
+        return SCREEN.y + py * SCREEN.h / img_h
+    end
+    function space.w(pw)
+        return pw * SCREEN.w / img_w
+    end
+    function space.h(ph)
+        return ph * SCREEN.h / img_h
+    end
+    function space.box(px, py, pw, ph)
+        return { space.x(px), space.y(py), space.w(pw), space.h(ph) }
+    end
+    function space.place(widget, px, py, pw, ph)
+        wd_screen.place_widget(widget, space.x(px), space.y(py), space.w(pw), space.h(ph))
+    end
+    function space.place_box(box, px, py, pw, ph)
+        box.place(space.x(px), space.y(py), space.w(pw), space.h(ph))
+    end
+    function space.place_soft_fill(slot, px, py, pw, ph)
+        wd_panel.place_soft_fill(slot, space.x(px), space.y(py), space.w(pw), space.h(ph))
+    end
+    return space
+end
+
+local px_space = new_px_space(ART_W, ART_H)
+
+function get_px()
+    return px_space
+end
+
+PANEL_STYLE = {
+    border_w = px_space.h(1.5),
+    text_h = px_space.h(18),
+    pad = px_space.w(10),
+    gap = px_space.w(8),
+    row_h = px_space.h(32),
+}
+
+function new_panel_style(overrides)
+    local style = {}
+    for key, value in pairs(PANEL_STYLE) do
+        style[key] = value
+    end
+    for key, value in pairs(overrides) do
+        style[key] = value
+    end
+    return style
+end
+
+PANEL_STYLE_LARGE = new_panel_style({ text_h = px_space.h(30), row_h = px_space.h(44) })
+
+function get_ui_level()
+    return wd_screen.get_brightness_level(cfg.transforms.brightness)
+end
+
+function get_dimmed_tint(red, green, blue)
+    return wd_screen.get_dimmed_color(get_ui_level(), red, green, blue)
+end
+
+function get_tint(rgb)
+    return get_dimmed_tint(rgb[1], rgb[2], rgb[3])
+end
+
+local STATE_ROLES = { ok = "text", warn = "warn", crit = "crit" }
+
+function get_state_role(value, rising, warn_at, crit_at)
+    return STATE_ROLES[wd_face_tones.get_state(value, rising, warn_at, crit_at)]
+end
+
+function get_group_tint(key)
+    return get_tint(cfg.transforms[key])
+end

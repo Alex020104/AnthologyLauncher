@@ -1,0 +1,142 @@
+-- Integer EUR/USD balances; physical notes are redeemed after pickup callbacks finish.
+local balances={eur=0,usd=0}
+local rates={eur=68,usd=70}
+local notes={
+    wg_euros_10={"eur",10},wg_euros_50={"eur",50},wg_euros_100={"eur",100},
+    wg_dollars_10={"usd",10},wg_dollars_50={"usd",50},wg_dollars_100={"usd",100},
+}
+local pending,redeemed={},{}
+local ready,scheduled,revision=false,false,0
+local MAX_BALANCE=2000000000
+local STATE_VERSION=1
+local function integer(n) return type(n)=="number" and n>=0 and n<=MAX_BALANCE and n==math.floor(n) end
+
+function note(section) return notes[section] end
+function balance(currency) return balances[currency] or 0 end
+function version() return revision end
+function text() return balances.eur.." EUR | "..balances.usd.." USD" end
+function can_credit(currency,amount)
+    return balances[currency]~=nil and integer(amount) and balances[currency]+amount<=MAX_BALANCE
+end
+function credit(currency,amount)
+    if not can_credit(currency,amount) then return false end
+    balances[currency]=balances[currency]+amount;revision=revision+1
+    return true
+end
+function debit(plan)
+    if type(plan)~="table" or not integer(plan.eur) or not integer(plan.usd)
+        or balances.eur<plan.eur or balances.usd<plan.usd then return false end
+    balances.eur=balances.eur-plan.eur;balances.usd=balances.usd-plan.usd;revision=revision+1
+    return true
+end
+function quote(price)
+    if type(price)~="number" or not (price>0 and price<math.huge) then return nil,"pda_market_unavailable" end
+    local eur,usd=math.ceil(price/rates.eur),math.ceil(price/rates.usd)
+    local plan={eur=0,usd=0,notes={},wallet=true}
+    if balances.eur>=eur then plan.eur=eur
+    elseif balances.usd>=usd then plan.usd=usd
+    else
+        plan.eur=balances.eur;plan.usd=math.ceil((price-plan.eur*rates.eur)/rates.usd)
+        if plan.usd>balances.usd then return nil,"pda_market_no_currency" end
+    end
+    local parts={}
+    if plan.eur>0 then parts[#parts+1]=plan.eur.." EUR" end
+    if plan.usd>0 then parts[#parts+1]=plan.usd.." USD" end
+    plan.text=table.concat(parts," + ")
+    return plan
+end
+
+local function update_visible_money()
+    local inventory=ui_inventory and ui_inventory.GUI
+    if inventory and inventory.IsShown and inventory:IsShown() then
+        inventory:On_Item_Update();inventory:UpdateCharacter()
+    end
+    local pda=pda_inter_gui and pda_inter_gui.PDA_GUI
+    if pda then pda:UpdMoneyText() end
+end
+
+function process_pending()
+    local actor=db and db.actor
+    if not ready or not actor then scheduled=false;return true end
+    local count,changed=0,false
+    for id,section in pairs(pending) do
+        count=count+1
+        if count>16 then break end
+        pending[id]=nil
+        local item=alife_object(id)
+        if item and item.parent_id==actor:id() and item:section_name()==section and redeemed[id]==section then
+            -- A save can contain a credited note whose deferred deletion has not run yet.
+            alife_release(item)
+        elseif item and item.parent_id==actor:id() and item:section_name()==section and not redeemed[id] then
+            local def=notes[section]
+            if can_credit(def[1],def[2]) then
+                -- Persist the redemption marker until the engine has removed the object.
+                redeemed[id]=section
+                local ok,released=pcall(alife_release,item)
+                if ok and released then credit(def[1],def[2]);changed=true
+                else
+                    redeemed[id]=nil
+                    printf("[Interactive PDA] Banknote redemption failed: %s",id)
+                end
+            end
+        end
+    end
+    local cleanup=0
+    for id,section in pairs(redeemed) do
+        cleanup=cleanup+1
+        if cleanup>32 then break end
+        local item=alife_object(id)
+        if not item or item:section_name()~=section or item.parent_id~=actor:id() then redeemed[id]=nil end
+    end
+    if changed then update_visible_money() end
+    if next(pending) or next(redeemed) then return false end
+    scheduled=false
+    return true
+end
+local function schedule()
+    if ready and not scheduled then
+        scheduled=true
+        CreateTimeEvent("pda_wallet","redeem",0.05,process_pending)
+    end
+end
+function actor_on_item_take(item)
+    if not item then return end
+    local section=item:section()
+    if not notes[section] then return end
+    pending[item:id()]=section;schedule()
+end
+function inventory_item_moved(_,item)
+    actor_on_item_take(item)
+end
+function actor_on_first_update()
+    ready=true
+    -- One inventory pass migrates existing saves; normal play uses pickup events only.
+    if db and db.actor then db.actor:iterate_inventory(function(_,item) actor_on_item_take(item) end,db.actor) end
+    schedule()
+    pda_inter_wallet_bridge.install()
+end
+function save_state(data)
+    local markers={}
+    for id,section in pairs(redeemed) do markers[id]=section end
+    data.pda_currency_wallet={version=STATE_VERSION,eur=balances.eur,usd=balances.usd,redeemed=markers}
+end
+function load_state(data)
+    RemoveTimeEvent("pda_wallet","redeem")
+    balances={eur=0,usd=0};pending={};redeemed={};ready=false;scheduled=false;revision=revision+1
+    local state=data and data.pda_currency_wallet
+    if type(state)~="table" or state.version~=STATE_VERSION then return end
+    for _,key in ipairs({"eur","usd"}) do if integer(state[key]) then balances[key]=state[key] end end
+    if type(state.redeemed)=="table" then
+        for id,section in pairs(state.redeemed) do
+            if type(id)=="number" and id>=0 and (id ~= 65535 and id <= 4294967294) and notes[section] then redeemed[id]=section end
+        end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_item_take",actor_on_item_take)
+    RegisterScriptCallback("actor_on_item_take_from_box",inventory_item_moved)
+    RegisterScriptCallback("ActorMenu_on_item_after_move",inventory_item_moved)
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("save_state",save_state)
+    RegisterScriptCallback("load_state",load_state)
+end

@@ -1,19 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
+# water_flask
 
-# water&#95;flask
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-**2.2.8** · Файлов с подпапками — 12 · 27.96 МБ
-
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [old](./old/) | 5 | 11.19 МБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [metal&#95;flask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/metal_flask.dds) | 2.80 МБ | `037771dca3c2` |
-| [vodka&#95;flask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/vodka_flask.dds) | 2.80 МБ | `77308de23ca5` |
-| [water&#95;flask.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/water_flask.dds) | 5.59 МБ | `1404f837a4ea` |
-| [water&#95;flask.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/water_flask.thm) | 180 Б | `f684163d7110` |
-| [water&#95;flask&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/water_flask_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [water&#95;flask&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/water_flask_bump.dds) | 5.59 МБ | `4369287805b6` |
-| [water&#95;flask&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20FDDA%20Redone%20%E2%80%94%20%D0%A3%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9%20FDDA%20%2B%20%D0%A0%D0%B0%D0%B7%D0%BD%D1%8B%D0%B5%20%D0%B4%D0%BE%D0%BF%D1%8B/gamedata/textures/usable_items/water_flask/water_flask_bump.thm) | 138 Б | `771949348864` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>metal_flask.dds</code> | 2796344 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>037771dca3c215493434c6e27cdfea206b0c2356b7fc0adc0980be3d167c5137</code> |
+| <code>vodka_flask.dds</code> | 2796344 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>77308de23ca5b2c512bc09a076eba0a087b90dc2a8674353ec4b35147067aafb</code> |
+| <code>water_flask.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>1404f837a4ea9be441398dd188bb997bafa33cfa78c74f01cd80aca7b20b48a0</code> |
+| <code>water_flask_bump.dds</code> | 5592560 | <code>mo2-mods-039-60f7711ae905fc0c.zip</code> | <code>4369287805b6990341a39cc63d1fd988d468c6f0d1fff4a4fd816b248be56371</code> |

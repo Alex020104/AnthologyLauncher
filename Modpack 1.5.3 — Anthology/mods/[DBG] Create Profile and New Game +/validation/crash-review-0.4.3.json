@@ -1,0 +1,24 @@
+{
+  "version": "0.4.3",
+  "game_log_timestamp": "2026-10-15 14:23:32 Europe/Moscow",
+  "fatal": "CXml::Load xrXMLParser.cpp:139, gameplay\\info_jupiter.xml, Error reading Attributes",
+  "lua_stack": "ParseDirFile -> acp_character.known_infos -> capture -> acp_profile.export_profile -> acp_ui.SaveCharacter",
+  "source_defect": "The addon fed gameplay XML into the fatal native UI parser. Base info_jupiter.xml line 209 contains an extra trailing quote after the complete identifier.",
+  "additional_log_error": "acp_scenes.script:50 attempt to call method r_section (a nil value)",
+  "implementation": "Bounded Lua identifier scanner reads through r_file_as_string and the engine VFS. No native XML parser is used for this catalog. Recoverable complete IDs are preserved; missing or ambiguous definitions are diagnosed. Task, squad and scene enumeration now uses section_for_each.",
+  "engine_sources_verified": [
+    "projects/anthology-runtime-seasons-integration/engine-src/src/xrServerEntities/script_ini_file_script.cpp",
+    "projects/anthology-runtime-seasons-integration/engine-src/src/xrServerEntities/script_reader_script.cpp",
+    "projects/anthology-runtime-seasons-integration/engine-src/src/xrGame/fs_registrator_script.cpp"
+  ],
+  "actual_story_xml_files": 31,
+  "identifiers_summed_per_file": 3781,
+  "catalog_and_export_checks": 28,
+  "engine_library_luajit_checks": 28,
+  "native_interfaces_mocked": true,
+  "game_runtime_retested": false,
+  "engine_files_changed": false,
+  "base_xml_files_changed": false,
+  "portable_format_changed": false,
+  "remaining_retest": "Restart through MO2 with 0.4.3; load source save, save character, verify success/file and reopen, then save cargo and test import modes."
+}

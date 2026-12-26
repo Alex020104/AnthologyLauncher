@@ -1,0 +1,76 @@
+// Keep the signed RGB difference for the existing PiP and upscaler consumers.
+// Alpha carries the fraction to composite from this frame at display resolution.
+#include "dlss_contract.h"
+Texture2D<float4> s_pip_opaque;
+Texture2D<float4> s_pip_forward;
+Texture2D<float4> s_ant_impact;
+uniform float4 ant_impact_active;
+uniform float4 heatvision_params1;
+uniform float4 shader_param_8;
+
+bool ant_surface(float a)
+{
+    const float unit = 1.0f / 255.0f;
+    return abs(a - 254.0f * unit) < 0.48f * unit;
+}
+
+// A ring can cover every neighbour in a two-pixel footprint.
+// Use the tag only for surface membership, never for estimating brightness.
+bool ant_water_near(int3 p, int d)
+{
+    return ant_surface(s_pip_forward.Load(p + int3(-d,0,0)).a) ||
+           ant_surface(s_pip_forward.Load(p + int3( d,0,0)).a) ||
+           ant_surface(s_pip_forward.Load(p + int3(0,-d,0)).a) ||
+           ant_surface(s_pip_forward.Load(p + int3(0, d,0)).a);
+}
+
+float4 main(float4 position : SV_Position) : SV_Target
+{
+    int3 p = int3(position.xy,0);
+    float4 a = s_pip_opaque.Load(p);
+    float4 b = s_pip_forward.Load(p);
+    // The impact MRT is composited with independent source-over blending.
+    // Store its signed change, including dark ripples. The main view still
+    // contains the intact water, so no recovery from neighbouring pixels.
+    [branch] if (ant_impact_active.x > 0.5f)
+    {
+        float4 impact = s_ant_impact.Load(p);
+        if (impact.a > 0.0f)
+            // Retain the premultiplied spray and its opacity, not the
+            // difference against a low resolution copy of the water.
+            return float4(impact.rgb, -4.0f - saturate(impact.a));
+    }
+    float3 delta = b.rgb - a.rgb;
+    float peak = max(abs(delta.x), max(abs(delta.y),abs(delta.z)));
+    float fraction = 0.0f;
+    // With SRC_ALPHA/INV_SRC_ALPHA, alpha_out = a* (1-opacity) + opacity^2.
+    // On a clear alpha plane a 4% sprite changes RGB but alpha still rounds
+    // to zero in RGBA8. A saturated additive sprite can also leave alpha intact.
+    // SSS24 tags the water overwrite. Deep SSS23.5 water writes unit alpha.
+    float unit = 1.0f / 255.0f;
+    bool water = ant_surface(b.a);
+    bool overwrite = (b.a >= 0.999f && a.a < 0.999f) ||
+                     (b.a >= 0.74f && a.a < 0.60f) ||
+                     (b.a <= 0.001f && a.a > 0.02f);
+    if (dlss_params.x > 0.5f && heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f &&
+        !water && !overwrite && peak > 0.0005f)
+    {
+        bool thin = abs(a.a - b.a) <= 1.5f * unit;
+        float soft = thin ? 1.0f - smoothstep(0.055f, 0.15f, peak)
+                          : 1.0f - smoothstep(0.15f, 0.29f, peak);
+        fraction = soft * smoothstep(0.0005f, 0.80f * unit, peak);
+    }
+    // Keep the signed RGB for PiP. In RGBA16F -1 marks bare water.
+    // The interval [-3,-2] carries the current mixed luminance of an impact.
+    bool temporal = dlss_params.x > 0.5f && heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f;
+    if (temporal && water) return float4(delta, -1.0f);
+    [branch] if (temporal && a.a < 0.60f && b.a >= 0.74f && b.a < 254.0f * unit)
+    {
+        bool onWater = ant_water_near(p, 2);
+        [branch] if (!onWater) onWater = ant_water_near(p, 6);
+        [branch] if (!onWater) onWater = ant_water_near(p, 18);
+        if (onWater)
+            return float4(delta, -2.0f - saturate(dot(b.rgb, float3(0.2126f,0.7152f,0.0722f))));
+    }
+    return float4(delta, fraction);
+}

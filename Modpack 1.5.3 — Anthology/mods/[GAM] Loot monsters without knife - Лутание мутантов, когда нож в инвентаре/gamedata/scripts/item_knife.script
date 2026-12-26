@@ -1,0 +1,475 @@
+--[[
+	Base by Faustle (2018) \ Modified by Nizrim V2.1 (2026) for Anthology only Version 2.1 (Knife work from slot1 and slot5 and inventory)
+]]--
+
+
+local strong_monster = { 'boar', 'chimera', 'gigant' }
+
+local strong_monster_knifes = {
+    wpn_knife3   = true,
+    wpn_knife4   = true,
+    wpn_knife5   = true,
+    wpn_knife6   = true,
+    wpn_knife7   = true,
+    wpn_knife8   = true,
+    wpn_knife9   = true,
+    wpn_knife12  = true,
+    wpn_knife13  = true,
+    wpn_knife14  = true,
+    wpn_knife15  = true,
+    wpn_knife17  = true,
+    wpn_knife21  = true,
+    wpn_knife22  = true,
+    wpn_knife23  = true,
+    wpn_knife24  = true,
+    wpn_knife25  = true,
+    wpn_knife26  = true,
+    wpn_knife27  = true,
+    wpn_knife28  = true,
+    wpn_knife550 = true,
+    wpn_knife660 = true,
+    wpn_knife880 = true,
+    wpn_knife990 = true,
+    wpn_axe     = true,
+    
+}
+
+
+local knifes = {
+    wpn_knife   = 0.04,
+    wpn_knife1  = 0.04,
+    wpn_knife2  = 0.03,
+    wpn_knife3  = 0.02,
+    wpn_knife4  = 0.015,
+    wpn_knife5  = 0.01,
+    wpn_knife6  = 0.01,
+    wpn_knife7  = 0.01,
+    wpn_knife8  = 0.01,
+    wpn_knife9  = 0.01,
+    wpn_knife10 = 0.01,
+    wpn_knife11 = 0.01,
+    wpn_knife12 = 0.01,
+    wpn_knife13 = 0.01,
+    wpn_knife14 = 0.01,
+    wpn_knife15 = 0.01,
+    wpn_knife16 = 0.01,
+    wpn_knife17 = 0.01,
+    wpn_knife18 = 0.01,
+    wpn_knife19 = 0.01,
+    wpn_knife20 = 0.01,
+    wpn_knife21 = 0.01,
+    wpn_knife22 = 0.01,
+    wpn_knife23 = 0.01,
+    wpn_knife24 = 0.01,
+    wpn_knife25 = 0.01,
+    wpn_knife26 = 0.01,
+    wpn_knife27 = 0.01,
+    wpn_knife28 = 0.01,
+    wpn_knife550 = 0.01,
+    wpn_knife660 = 0.01,
+    wpn_knife880 = 0.01,
+    wpn_knife990 = 0.01,
+    wpn_axe    = 0.01,
+    wpn_axe2   = 0.01,
+    wpn_axe3   = 0.01,
+}
+
+local knifesm = {
+    "wpn_knife",
+    "wpn_knife1",
+    "wpn_knife2",
+    "wpn_knife3",
+    "wpn_knife4",
+    "wpn_knife5",
+    "wpn_knife6",
+    "wpn_knife7",
+    "wpn_knife8",
+    "wpn_knife9",
+    "wpn_knife10",
+    "wpn_knife11",
+    "wpn_knife12",
+    "wpn_knife13",
+    "wpn_knife14",
+    "wpn_knife15",
+    "wpn_knife16",
+    "wpn_knife17",
+    "wpn_knife18",
+    "wpn_knife19",
+    "wpn_knife20",
+    "wpn_knife21",
+    "wpn_knife22",
+    "wpn_knife23",
+    "wpn_knife24",
+    "wpn_knife25",
+    "wpn_knife26",
+    "wpn_knife27",
+    "wpn_knife28",
+    "wpn_knife550",
+    "wpn_knife660",
+    "wpn_knife880",
+    "wpn_knife990",
+    "wpn_axe",
+    "wpn_axe2",
+    "wpn_axe3",
+}
+
+-- Инструмент проверяется в одном из двух взаимозаменяемых ножевых слотов.
+-- Нож не обязан быть активным в руках.
+-- Используются slot 1 и slot 5.
+local KNIFE_SLOTS = { 1, 5 }
+
+-- true: разрешить поиск ножа/топора в инвентаре, если в слотах 1/5 инструмента нет.
+-- false: использовать только слоты 1 и 5.
+local USE_INVENTORY_TOOL = true
+local last_loot_tool = nil
+
+local function find_slot_tool()
+    if not db.actor then
+        return nil
+    end
+
+    for _, slot in ipairs(KNIFE_SLOTS) do
+        local obj = db.actor:item_in_slot(slot)
+        if obj ~= nil then
+            local section = obj:section()
+
+            -- В слоте должен находиться именно наш нож/топор.
+            if knifes[section] then
+                return obj
+            end
+        end
+    end
+
+    return nil
+end
+
+local function find_inventory_tool()
+    if not db.actor then
+        return nil
+    end
+
+    for _, section in ipairs(knifesm) do
+        local obj = db.actor:object(section)
+        if obj ~= nil then
+            return obj
+        end
+    end
+
+    return nil
+end
+
+-- Для сильного монстра ищем подходящий инструмент не только в первом
+-- найденном месте, а последовательно в slot 1, slot 5 и затем в инвентаре.
+-- Если подходящего инструмента нет, возвращаем первый найденный инструмент,
+-- чтобы can_loot мог корректно его запретить.
+local function find_tool_for_monster(monster)
+    if not db.actor then
+        return nil
+    end
+
+    local is_strong = false
+    if monster then
+        for _, strong_name in ipairs(strong_monster) do
+            if monster:match(strong_name) then
+                is_strong = true
+                break
+            end
+        end
+    end
+
+    local first_tool = nil
+
+    -- Сначала всегда проверяем slot 1, затем slot 5.
+    for _, slot in ipairs(KNIFE_SLOTS) do
+        local obj = db.actor:item_in_slot(slot)
+        if obj ~= nil then
+            local section = obj:section()
+            if knifes[section] then
+                if not first_tool then
+                    first_tool = obj
+                end
+
+                if not is_strong or strong_monster_knifes[section] then
+                    return obj
+                end
+            end
+        end
+    end
+
+    -- Если в слотах подходящего инструмента нет, проверяем инвентарь.
+    if USE_INVENTORY_TOOL then
+        for _, section in ipairs(knifesm) do
+            local obj = db.actor:object(section)
+            if obj ~= nil then
+                local obj_section = obj:section()
+                if not first_tool then
+                    first_tool = obj
+                end
+
+                if not is_strong or strong_monster_knifes[obj_section] then
+                    return obj
+                end
+            end
+        end
+    end
+
+    return first_tool
+end
+
+local function find_tool()
+    local obj = find_slot_tool()
+    if obj then
+        return obj
+    end
+
+    if USE_INVENTORY_TOOL then
+        return find_inventory_tool()
+    end
+
+    return nil
+end
+
+function is_equipped()
+    local obj = find_tool()
+
+    if obj then
+        return knifes[obj:section()]
+    end
+
+    return false
+end
+
+function get_condition()
+    local obj = find_tool()
+
+    if obj then
+        return obj:condition()
+    end
+
+    return nil
+end
+
+function can_loot(monster)
+    if not monster then
+        return true
+    end
+
+    local tool = find_tool_for_monster(monster)
+    if not tool then
+        last_loot_tool = nil
+        return true
+    end
+
+    last_loot_tool = tool
+
+    local tool_section = tool:section()
+    local is_strong = false
+
+    -- monster передаётся сюда как строка/секция монстра.
+    for _, strong_name in ipairs(strong_monster) do
+        if monster:match(strong_name) then
+            is_strong = true
+            break
+        end
+    end
+
+    -- Для сильных монстров разрешены только ножи/топоры из белого списка.
+    if is_strong and not strong_monster_knifes[tool_section] then
+        return false
+    end
+
+    return true
+end
+
+function degradate()
+    if not db.actor then
+        return
+    end
+
+    local obj = last_loot_tool or find_tool()
+    last_loot_tool = nil
+
+    if obj ~= nil then
+        local cond = obj:condition()
+        local num = knifes[obj:section()] or 0
+
+        if cond > num then
+            obj:set_condition(cond - num / 4)
+        else
+            obj:set_condition(0.01)
+        end
+    end
+end
+
+-- ============================================================================
+-- Compatibility layer for rak_fdda_knife_harvest.script
+-- The developer script replaces item_knife.can_loot() and checks active_item().
+-- This layer is registered for actor_on_first_update and restores slot-1
+-- authority after the developer patch has been applied.
+-- ============================================================================
+
+local compat_strong_monsters = {
+    boar = true,
+    chimera = true,
+    gigant = true,
+}
+
+local compat_allowed_slot_tools = {
+    wpn_knife3   = true,
+    wpn_knife4   = true,
+    wpn_knife5   = true,
+    wpn_knife6   = true,
+    wpn_knife7   = true,
+    wpn_knife8   = true,
+    wpn_knife9   = true,
+    wpn_knife12  = true,
+    wpn_knife13  = true,
+    wpn_knife14  = true,
+    wpn_knife15  = true,
+    wpn_knife17  = true,
+    wpn_knife21  = true,
+    wpn_knife22  = true,
+    wpn_knife23  = true,
+    wpn_knife24  = true,
+    wpn_knife25  = true,
+    wpn_knife26  = true,
+    wpn_knife27  = true,
+    wpn_knife28  = true,
+    wpn_knife550 = true,
+    wpn_knife660 = true,
+    wpn_knife880 = true,
+    wpn_knife990 = true,
+
+    wpn_axe  = true,
+
+}
+
+local compat_original_can_loot = nil
+local compat_wrapper = nil
+
+local function compat_is_strong_monster(monster)
+    if not monster then
+        return false
+    end
+
+    for name in pairs(compat_strong_monsters) do
+        if monster:match(name) then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- Возвращает первый инструмент в порядке приоритета:
+-- 1) разрешённый инструмент в slot 1
+-- 2) разрешённый инструмент в slot 5
+-- 3) разрешённый инструмент в инвентаре
+--
+-- ВАЖНО: запрещённый инструмент в slot 1/5 не является причиной остановки.
+-- Если разрешённого инструмента нет вообще, возвращаем первый найденный
+-- инструмент, чтобы сохранить запрет на сильном монстре.
+local function compat_find_tool(monster)
+    if not db.actor then
+        return nil
+    end
+
+    local is_strong = compat_is_strong_monster(monster)
+    local first_tool = nil
+
+    -- Сначала оба слота. Каждый слот проверяется независимо.
+    for _, slot in ipairs(KNIFE_SLOTS) do
+        local obj = db.actor:item_in_slot(slot)
+        if obj then
+            local section = obj:section()
+            if knifes[section] then
+                if not first_tool then
+                    first_tool = obj
+                end
+
+                if not is_strong or strong_monster_knifes[section] then
+                    return obj
+                end
+            end
+        end
+    end
+
+    -- Только если в слотах нет подходящего инструмента,
+    -- ищем подходящий инструмент в инвентаре.
+    if USE_INVENTORY_TOOL then
+        for _, section in ipairs(knifesm) do
+            local obj = db.actor:object(section)
+            if obj then
+                local obj_section = obj:section()
+                if not first_tool then
+                    first_tool = obj
+                end
+
+                if not is_strong or strong_monster_knifes[obj_section] then
+                    return obj
+                end
+            end
+        end
+    end
+
+    return first_tool
+end
+
+local function compat_install_patch()
+    if not item_knife or not item_knife.can_loot then
+        return
+    end
+
+    -- Если наша обёртка уже стоит сверху, ничего не делаем.
+    if compat_wrapper and item_knife.can_loot == compat_wrapper then
+        return
+    end
+
+    -- ВАЖНО: каждый раз берём ТЕКУЩУЮ can_loot.
+    -- Так мы становимся внешней обёрткой даже если
+    -- rak_fdda_knife_harvest.script перезаписал can_loot позже.
+    compat_original_can_loot = item_knife.can_loot
+
+    compat_wrapper = function(monster)
+        local tool = compat_find_tool(monster)
+
+        -- Наш собственный результат является главным.
+        -- Если найден разрешённый инструмент, разрешаем разделку,
+        -- независимо от того, что сейчас находится в руках.
+        if tool then
+            local section = tool:section()
+            if not compat_is_strong_monster(monster) then
+                last_loot_tool = tool
+                return true
+            end
+
+            if strong_monster_knifes[section] then
+                last_loot_tool = tool
+                return true
+            end
+
+            -- Есть только запрещённый инструмент — запрещаем.
+            last_loot_tool = nil
+            return false
+        end
+
+        -- Если инструмента вообще нет, сохраняем исходное поведение.
+        last_loot_tool = nil
+        return compat_original_can_loot(monster)
+    end
+
+    item_knife.can_loot = compat_wrapper
+end
+
+-- Устанавливаем патч на первом обновлении и затем периодически проверяем,
+-- не перезаписал ли его rak_fdda_knife_harvest.script.
+local function compat_on_first_update()
+    compat_install_patch()
+    RegisterScriptCallback("actor_on_update", compat_install_patch)
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update", compat_on_first_update)
+    -- Дополнительная попытка после загрузки остальных скриптов.
+    compat_install_patch()
+end

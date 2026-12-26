@@ -1,0 +1,578 @@
+; R.A.K Balance: личное снаряжение уникальных НПС. UTF-8.
+; DXML: modxml_zz_rak_unique_npc_loot.script / on_specific_character_init.
+; Сохранена текущая балансировка. Четыре новых профиля взяты из Downloads/configs.
+; true = заменить supplies этим списком; false = оставить исходный supplies НПС.
+; Пример: medkit = 2, prob=0.5  (два независимых шанса по 50%).
+; Количество 0 или prob=0 отключают предмет. Удаление строки тоже отключает его.
+; cond=0.7 задаёт состояние при спавне; death_manager позднее может его изменить.
+; Для оружия доступны scope, silencer, launcher; патроны здесь считаются коробками.
+; Предметы применяются при создании НПС; уже сохранённый инвентарь не меняется.
+; После правки полностью перезапустить игру. Подробнее: README_UNIQUE_NPCS_RU.txt.
+
+[rak_unique_npcs]
+melisov = true ; Мелис
+hydra_dominatus = true ; Гидра
+kristiano = true ; Науч.Сотрудник Кристиано
+revo = true ; Рево
+ratniy = true ; Ратный
+seven = true ; Седьмой
+sys_sergei = true ; Партизан
+vanta = true ; Ванта
+chimik = true ; Химик
+shura = true ; Шура
+fenix = true ; Феникс
+daynega = true ; Самурай
+eloquent = true ; Красноречивый
+dmitrov_kirill = true ; Журналист
+evkor = true ; Евкор
+wind = true ; Ветер
+star_game = true ; Фармацевт
+jup_a12_bandit_chief = true ; Шишак
+jup_b207_merc_leader = true ; Гриф
+jup_b207_freedom_assault_squad_leader = true ; Кремень
+jup_a10_bandit_leader = true ; Валет
+jup_a10_stalker_vano = true ; Вано
+jup_b4_monolith_squad_leader_monolith_skin = true ; Бродяга
+jup_b4_monolith_squad_leader_duty_skin = true ; Бродяга
+jup_b15_zulus = true ; Зулус
+jup_b202_stalker_snag = true ; Коряга
+jup_b47_merc_04 = true ; Череп
+jup_b219_zulus = true ; Зулус
+pri_a15_zulus = true ; Зулус
+zat_b106_stalker_crab = true ; Краб
+zat_b14_stalker_1 = true ; Вобла
+zat_b38_stalker_cop = true ; Глухарь
+zat_b38_stalker_cop_dead = true ; Глухарь
+zat_b7_duty_illicit_dealer = true ; Морган
+zat_b5_stalker_commander = true ; GENERATE_NAME_stalker
+zat_b103_lost_merc_leader = true ; Тесак
+zat_b7_stalker_raider_leader = true ; Кастет
+zat_b7_stalker_victim_1 = true ; Спартак
+zat_b42_mayron = true ; Майрон
+zat_b28_smoliak = true ; Ст. лейтенант Смоляк
+zat_b18_noah = true ; Ной
+zat_b52_port_bandit_leader = true ; GENERATE_NAME_bandit
+zat_b40_merc_squad_leader_1 = true ; Крюк
+zat_b20_noah_teleport = true ; Ной
+zat_b44_stalker_barge = true ; Баржа
+zat_b53_artefact_hunter_1 = true ; Петруха
+zat_bandit_base_leader = true ; Чапаев
+zat_stalker_elbrus = true ; Эльбрус
+zat_duty_kanevskiy = true ; Каневский
+jup_killer_base_leader = true ; Мольфар
+jup_rasvet_base_leader = true ; Назар
+pri_monolit_base_leader = true ; Киборг
+pri_ecolog_briefing = true ; Профессор Тягнибок
+pri_monolith_library_base_leader = true ; Воланд
+pas_b400_zulus = true ; Зулус
+
+; Ратный | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_ratniy_case
+[ratniy]
+dv_ratniy_case = 1
+wpn_groza_reqiem = 1
+wpn_sr1m = 1
+
+; Седьмой | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_seven_case
+[seven]
+dv_seven_case = 1
+wpn_sr25_pmc_bossxe = 1
+wpn_fn57_alt = 1
+ammo_5.7x28_ss190 = 1
+
+; Партизан | gameplay/character_desc_anthology.xml
+; Личный тайник: в исходном supplies отсутствует
+[sys_sergei]
+wpn_vintorez_nimble = 1
+wpn_sig220_nimble = 1
+ammo_11.43x23_fmj = 1
+
+; Ванта | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_vanta_case
+[vanta]
+dv_vanta_case = 1
+wpn_dp27 = 1
+wpn_p38 = 1
+ammo_9x19_fmj = 1
+
+; Химик | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_chimik_case
+[chimik]
+dv_chimik_case = 1
+wpn_ks23 = 1
+wpn_fort14 = 1
+ammo_9x18_fmj = 1
+
+; Шура | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_shura_case
+[shura]
+dv_shura_case = 1
+wpn_gm6 = 1
+wpn_colt1911_anarchy = 1
+ammo_11.43x23_fmj = 1
+
+; Феникс | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_fenix_case
+[fenix]
+dv_fenix_case = 1
+wpn_pkp = 1
+wpn_aps = 1
+ammo_9x18_fmj = 1
+
+; Самурай | gameplay/character_desc_anthology.xml
+; Личный тайник: в исходном supplies отсутствует
+[daynega]
+wpn_vintorez_nimble = 1
+wpn_sig220_nimble = 1
+ammo_11.43x23_fmj = 1
+
+; Красноречивый | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_eloquent_case
+[eloquent]
+dv_eloquent_case = 1
+wpn_mcx_spear = 1
+wpn_sig220_nimble = 1
+ammo_11.43x23_fmj = 1
+
+; Журналист | gameplay/character_desc_anthology.xml
+; Личный тайник: в исходном supplies отсутствует
+[dmitrov_kirill]
+wpn_vintorez_nimble = 1
+wpn_sig220_nimble = 1
+ammo_11.43x23_fmj = 1
+
+; Евкор | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_evkor_case
+[evkor]
+dv_evkor_case = 1
+wpn_g3sg1 = 1
+wpn_mp7 = 1
+ammo_4.6x30_fmj = 1
+
+; Ветер | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_wind_case
+[wind]
+dv_wind_case = 1
+wpn_vssk_cortex = 1
+wpn_aps = 1
+ammo_9x18_ap = 1
+
+; Фармацевт | gameplay/character_desc_anthology.xml
+; Личный тайник: dv_star_game_case
+[star_game]
+dv_star_game_case = 1
+wpn_m60 = 1
+ammo_7.62x51_ap = 1
+af_full_empty_af_aam = 1
+
+; Шишак | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_bandit_shishak_case
+[jup_a12_bandit_chief]
+wpn_hpsa = 1
+ammo_9x19_pbp = 1
+dv_bandit_shishak_case = 1
+
+; Гриф | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_killer_grif_case
+[jup_b207_merc_leader]
+wpn_abakan = 1, scope
+ammo_5.45x39_ap = 1
+wpn_usp = 1
+ammo_11.43x23_fmj = 1
+grenade_f1 = 1
+dv_killer_grif_case = 1
+
+; Кремень | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_freedom_gaiduk_case
+[jup_b207_freedom_assault_squad_leader]
+wpn_g36 = 1
+ammo_5.56x45_ap = 1
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+grenade_f1 = 3
+dv_freedom_gaiduk_case = 1
+
+; Валет | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_bandit_valet_case
+[jup_a10_bandit_leader]
+wpn_protecta = 1
+ammo_12x76_zhekan = 1
+wpn_desert_eagle = 1
+ammo_11.43x23_fmj = 1
+grenade_f1 = 3
+dv_bandit_valet_case = 1
+
+; Вано | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_stalker_vano_case
+[jup_a10_stalker_vano]
+wpn_binoc = 1
+wpn_wincheaster1300 = 1
+ammo_12x70_buck = 1
+ammo_12x76_zhekan = 1
+wpn_beretta = 1
+ammo_9x19_fmj = 1
+grenade_rgd5 = 3
+detector_elite = 1
+dv_stalker_vano_case = 1
+
+; Бродяга | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_monolit_brodiaga_case
+[jup_b4_monolith_squad_leader_monolith_skin]
+wpn_binoc = 1
+wpn_svu = 1
+ammo_7.62x54_7h1 = 1
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+dv_monolit_brodiaga_case = 1
+
+; Бродяга | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_monolit_brodiaga_case
+[jup_b4_monolith_squad_leader_duty_skin]
+wpn_binoc = 1
+wpn_svu = 1
+ammo_7.62x54_7h1 = 1
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+dv_monolit_brodiaga_case = 1
+
+; Зулус | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_stalker_zulus_case
+[jup_b15_zulus]
+device_torch = 1
+wpn_binoc = 1
+wpn_pkm_zulus = 1
+ammo_pkm_100 = 1
+wpn_usp = 1
+ammo_11.43x23_hydro = 1
+grenade_f1 = 3
+vodka = 1
+dv_stalker_zulus_case = 1
+
+; Коряга | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_stalker_koriaga_case
+[jup_b202_stalker_snag]
+wpn_bm16 = 1
+ammo_12x70_buck = 1
+wpn_pm = 1
+ammo_9x18_fmj = 1
+device_flash_snag = 1
+dv_stalker_koriaga_case = 1
+
+; Череп | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_killer_cherep_case
+[jup_b47_merc_04]
+wpn_spas12 = 1
+ammo_12x76_zhekan = 1
+wpn_walther = 1
+ammo_9x19_pbp = 1
+grenade_rgd5 = 1
+dv_killer_cherep_case = 1
+
+; Зулус | gameplay/character_desc_cop_jupiter.xml
+; Личный тайник: dv_stalker_zulus_case
+[jup_b219_zulus]
+wpn_pkm_zulus = 1
+ammo_pkm_100 = 1
+wpn_usp = 1
+ammo_11.43x23_hydro = 1
+grenade_f1 = 3
+dv_stalker_zulus_case = 1
+
+; Зулус | gameplay/character_desc_cop_pripyat.xml
+; Личный тайник: dv_stalker_zulus_case
+[pri_a15_zulus]
+device_torch = 1
+wpn_pkm_zulus = 1
+ammo_pkm_100 = 1
+dv_stalker_zulus_case = 1
+
+; Краб | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_crab_case
+[zat_b106_stalker_crab]
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_pm = 1
+ammo_9x18_fmj = 1
+dv_stalker_crab_case = 1
+
+; Вобла | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_vobla_case
+[zat_b14_stalker_1]
+wpn_ak74u = 1
+ammo_5.45x39_fmj = 1
+dv_stalker_vobla_case = 1
+
+; Глухарь | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_gluhar_case
+[zat_b38_stalker_cop]
+wpn_ak74u = 1
+ammo_5.45x39_fmj = 1
+wpn_pm = 1
+ammo_9x18_pmm = 1
+dv_stalker_gluhar_case = 1
+
+; Глухарь | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_gluhar_case
+[zat_b38_stalker_cop_dead]
+wpn_ak74u = 1
+ammo_5.45x39_fmj = 1
+wpn_pm = 1
+ammo_9x18_pmm = 1
+dv_stalker_gluhar_case = 1
+
+; Морган | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_dolg_morgan_case
+[zat_b7_duty_illicit_dealer]
+wpn_ak74u = 1
+ammo_5.45x39_ap = 1
+wpn_fort = 1
+ammo_9x18_pmm = 1
+device_pda_zat_b5_dealer = 1
+dv_dolg_morgan_case = 1
+
+; GENERATE_NAME_stalker | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_commander_case
+[zat_b5_stalker_commander]
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+grenade_rgd5 = 1
+dv_stalker_commander_case = 1
+
+; Тесак | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_killer_tesak_case
+[zat_b103_lost_merc_leader]
+wpn_lr300 = 1, scope, silencer
+ammo_5.56x45_ap = 1
+wpn_walther = 1
+ammo_9x19_pbp = 1
+grenade_rgd5 = 3
+dv_killer_tesak_case = 1
+
+; Кастет | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_bandit_kastet_case
+[zat_b7_stalker_raider_leader]
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_beretta = 1
+ammo_9x19_fmj = 1
+grenade_rgd5 = 2
+dv_bandit_kastet_case = 1
+
+; Спартак | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_spartak_case
+[zat_b7_stalker_victim_1]
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+grenade_rgd5 = 1
+dv_stalker_spartak_case = 1
+
+; Майрон | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_mayron_case
+[zat_b42_mayron]
+dv_stalker_mayron_case = 1
+
+; Ст. лейтенант Смоляк | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_army_smoliak_case
+[zat_b28_smoliak]
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_fort = 1
+ammo_9x18_fmj = 1
+grenade_rgd5 = 1
+dv_army_smoliak_case = 1
+
+; Ной | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_noy_case
+[zat_b18_noah]
+wpn_spas12 = 1
+ammo_12x70_buck = 2
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+zat_b20_noah_pda = 1
+dv_stalker_noy_case = 1
+
+; GENERATE_NAME_bandit | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_bandit_port_leader_case
+[zat_b52_port_bandit_leader]
+wpn_mp5 = 1
+ammo_9x19_pbp = 1
+wpn_colt1911 = 1
+ammo_11.43x23_hydro = 1
+grenade_f1 = 2
+device_pda_port_bandit_leader = 1
+dv_bandit_port_leader_case = 1
+
+; Крюк | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_killer_kruk_case
+[zat_b40_merc_squad_leader_1]
+wpn_lr300 = 1, silencer, scope
+ammo_5.56x45_ap = 1
+wpn_walther = 1
+ammo_9x19_pbp = 1
+grenade_f1 = 4
+zat_b40_pda_1 = 1
+dv_killer_kruk_case = 1
+
+; Ной | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_noy_case
+[zat_b20_noah_teleport]
+wpn_spas12 = 1
+ammo_12x70_buck = 2
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+grenade_f1 = 3
+af_compass = 2
+zat_b20_noah_pda = 1
+dv_stalker_noy_case = 1
+
+; Баржа | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_barga_case
+[zat_b44_stalker_barge]
+zat_b44_barge_pda = 1
+stalker_outfit_barge = 1
+wpn_ak74 = 1
+ammo_5.45x39_fmj = 1
+wpn_fort = 1
+ammo_9x18_fmj = 1
+grenade_rgd5 = 1
+dv_stalker_barga_case = 1
+
+; Петруха | gameplay/character_desc_cop_zaton.xml
+; Личный тайник: dv_stalker_petruha_case
+[zat_b53_artefact_hunter_1]
+wpn_binoc = 1
+detector_advanced = 1
+device_torch = 1
+wpn_mp5 = 1
+wpn_beretta = 1
+ammo_9x19_fmj = 1
+af_fireball = 1
+dv_stalker_petruha_case = 1
+
+; Чапаев | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_bandit_chapaev_case
+[zat_bandit_base_leader]
+wpn_ak74_m2 = 1
+ammo_5.45x39_fmj = 1
+wpn_beretta = 1
+ammo_9x19_fmj = 1
+dv_bandit_chapaev_case = 1
+grenade_rgd5 = 1
+
+; Эльбрус | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_stalker_elbrus_case
+[zat_stalker_elbrus]
+device_torch = 1
+wpn_abakan_m3 = 1
+ammo_5.45x39_fmj = 1
+wpn_pb = 1
+ammo_9x18_fmj = 1
+dv_stalker_elbrus_case = 1
+
+; Каневский | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_duty_kanevskiy_case
+[zat_duty_kanevskiy]
+device_torch = 1
+wpn_ak74u_m2 = 1, silencer
+ammo_5.45x39_fmj = 1
+wpn_hpsa = 1
+ammo_9x19_fmj = 1
+dv_duty_kanevskiy_case = 1
+
+; Мольфар | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_killer_molfar_case
+[jup_killer_base_leader]
+device_torch = 1
+wpn_m4a1mk = 1
+ammo_7.62x51_ap = 2
+wpn_oc33 = 1
+ammo_9x18_hpm = 2
+grenade_rgd5 = 1
+dv_killer_molfar_case = 1
+
+; Назар | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_rasvet_nazar_case
+[jup_rasvet_base_leader]
+device_torch = 1
+wpn_g36e = 1
+ammo_5.56x45_ap = 2
+wpn_usp = 1
+ammo_11.43x23_hydro = 1
+dv_rasvet_nazar_case = 1
+
+; Киборг | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_monolit_kiborg_case
+[pri_monolit_base_leader]
+wpn_fnscar = 1
+ammo_5.56x45_ap = 2
+wpn_colt1911 = 1
+ammo_11.43x23_fmj = 1
+grenade_rgd5 = 1
+dv_monolit_kiborg_case = 1
+
+; Профессор Тягнибок | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_ecolog_tagnibok_case
+[pri_ecolog_briefing]
+device_torch = 1
+dv_ecolog_tagnibok_case = 1
+wpn_beretta_m2 = 1
+ammo_9x19_pbp = 1
+
+; Воланд | gameplay/character_desc_sgm_extended.xml
+; Личный тайник: dv_monolit_voland_case
+[pri_monolith_library_base_leader]
+device_torch = 1
+wpn_grom = 1
+ammo_5.45x39_hm = 2
+wpn_colt1911 = 1
+ammo_11.43x23_hydro = 1
+grenade_rgd5 = 2
+wpn_binoc = 1
+dv_monolit_voland_case = 1
+
+; Зулус | gameplay/character_desc_underpass.xml
+; Личный тайник: dv_stalker_zulus_case
+[pas_b400_zulus]
+device_torch = 1
+wpn_binoc = 1
+wpn_pkm_zulus = 1
+ammo_pkm_100 = 1
+wpn_usp = 1
+ammo_11.43x23_hydro = 1
+dv_stalker_zulus_case = 1
+
+; ????????? ?? Downloads/configs/configs_anthology.xdb0.
+
+; Мелис | gameplay/character_desc_anthology.xml
+; ??????????? ?????? ??????? ? ?????????? ?? ??????.
+[melisov]
+wpn_ptrs = 1
+wpn_automav = 1
+ammo_11.43x23_fmj = 1
+
+; Гидра | gameplay/character_desc_anthology.xml
+; ??????????? ?????? ??????? ? ?????????? ?? ??????.
+[hydra_dominatus]
+wpn_gauss_gauss_sight = 1
+wpn_taurus = 1
+ammo_44mag = 1
+
+; Науч.Сотрудник Кристиано | gameplay/character_desc_anthology.xml
+; ??????????? ?????? ??????? ? ?????????? ?? ??????.
+[kristiano]
+wpn_shak12 = 1
+wpn_rsh12 = 1
+ammo_12.7x55_fmj = 1
+
+; Рево | gameplay/character_desc_anthology.xml
+; ??????????? ?????? ??????? ? ?????????? ?? ??????.
+[revo]
+wpn_m60 = 1
+ammo_7.62x51_ap = 1
+wpn_sig220_nimble = 1
+ammo_11.43x23_fmj = 1

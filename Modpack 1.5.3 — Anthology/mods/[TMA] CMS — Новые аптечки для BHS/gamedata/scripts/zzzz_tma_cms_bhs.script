@@ -1,0 +1,51 @@
+-- Fractions of BHS maxhp: permanent head/torso/arms/legs, temporary head.
+local profiles = {
+    cms = {0, 1, 1/3, 1/3, 1/3},
+    cms_army = {0, 1, 2/3, 2/3, 1/3},
+    cms_scientific = {1/2, 1, 2/3, 2/3, 1},
+}
+
+local limbs = {"head", "torso", "leftarm", "rightarm", "leftleg", "rightleg"}
+local groups = {1, 2, 3, 3, 4, 4}
+
+local function register_medicine()
+    local bhs = rawget(_G, "zzz_player_injuries")
+    if type(bhs) ~= "table" or type(bhs.maxhp) ~= "table"
+        or type(bhs.medkits) ~= "table" or type(bhs.healhelp) ~= "table" then
+        return false
+    end
+    for i = 1, #limbs do
+        local maximum = tonumber(bhs.maxhp[limbs[i]])
+        if not maximum or maximum <= 0 or maximum ~= maximum or maximum == math.huge then
+            return false
+        end
+    end
+    for section, profile in pairs(profiles) do
+        local temporary, permanent = {}, {}
+        for i = 1, #limbs do
+            local limb = limbs[i]
+            local maximum = tonumber(bhs.maxhp[limb])
+            temporary[limb] = maximum * (i == 1 and profile[5] or 1)
+            local amount = maximum * profile[groups[i]]
+            if amount > 0 then
+                permanent[limb] = amount
+            end
+        end
+        -- BHS fills temporary health first, then converts it to permanent health.
+        -- Do not add timeregen: BHS Reworked treats every table key as a limb.
+        bhs.medkits[section] = temporary
+        bhs.healhelp[section] = permanent
+    end
+    return true
+end
+
+function actor_on_first_update()
+    if not register_medicine() and type(printf) == "function" then
+        printf("[TMA CMS] BHS tables unavailable; using item engine effects only.")
+    end
+end
+
+function on_game_start()
+    register_medicine()
+    RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+end

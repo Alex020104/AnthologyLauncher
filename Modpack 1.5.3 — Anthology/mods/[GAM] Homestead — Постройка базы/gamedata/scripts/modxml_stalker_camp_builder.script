@@ -1,0 +1,929 @@
+-- DXML Dialog Injector for Stalker Camp Builder Mod
+
+local dialogues = [[
+<dialog id="recruit_to_camp_dialog">
+    <precondition>stalker_camp_builder.can_recruit</precondition>
+    <phrase_list>
+        <phrase id="0">
+            <text>st_recruit_to_camp_ask</text>
+            <next>10</next>
+            <next>20</next>
+            <next>30</next>
+            <next>40</next>
+            <next>50</next>
+        </phrase>
+        <phrase id="10">
+            <text>st_recruit_to_camp_accept</text>
+            <precondition>stalker_camp_builder.recruitment_roll_success</precondition>
+            <next>1</next>
+            <next>2</next>
+            <next>3</next>
+            <next>4</next>
+        </phrase>
+        <phrase id="20">
+            <text>st_recruit_to_camp_reject</text>
+            <precondition>stalker_camp_builder.recruitment_roll_fail</precondition>
+            <next>99</next>
+        </phrase>
+        <phrase id="30">
+            <text>st_recruit_no_camps</text>
+            <precondition>stalker_camp_builder.no_camps_exist</precondition>
+            <next>99</next>
+        </phrase>
+        <phrase id="40">
+            <text>st_recruit_camps_full</text>
+            <precondition>stalker_camp_builder.camps_are_full</precondition>
+            <next>99</next>
+        </phrase>
+        <phrase id="50">
+            <text>st_recruit_camps_refuse</text>
+            <precondition>stalker_camp_builder.camps_refuse_recruit</precondition>
+            <next>99</next>
+        </phrase>
+        <phrase id="99">
+            <text>st_recruit_to_camp_close</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="1">
+            <script_text>stalker_camp_builder.get_camp_slot_1_text</script_text>
+            <precondition>stalker_camp_builder.camp_slot_1_exists</precondition>
+            <action>stalker_camp_builder.recruit_to_camp_slot_1</action>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="2">
+            <script_text>stalker_camp_builder.get_camp_slot_2_text</script_text>
+            <precondition>stalker_camp_builder.camp_slot_2_exists</precondition>
+            <action>stalker_camp_builder.recruit_to_camp_slot_2</action>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="3">
+            <script_text>stalker_camp_builder.get_camp_slot_3_text</script_text>
+            <precondition>stalker_camp_builder.camp_slot_3_exists</precondition>
+            <action>stalker_camp_builder.recruit_to_camp_slot_3</action>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="4">
+            <script_text>stalker_camp_builder.get_camp_slot_4_text</script_text>
+            <precondition>stalker_camp_builder.camp_slot_4_exists</precondition>
+            <action>stalker_camp_builder.recruit_to_camp_slot_4</action>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="manage_camp_dialog">
+    <precondition>stalker_camp_builder.is_camp_survivor</precondition>
+    <phrase_list>
+        <phrase id="0">
+            <text>st_manage_camp_ask</text>
+            <next>100</next>
+        </phrase>
+        <phrase id="100">
+            <text>st_manage_camp_answer</text>
+            <next>1</next>
+            <next>2</next>
+            <next>3</next>
+            <next>4</next>
+            <next>6</next>
+            <next>8</next>
+            <next>9</next>
+            <next>10</next>
+            <next>17</next>
+            <next>18</next>
+            <next>19</next>
+            <next>23</next>
+            <next>26</next>
+            <next>27</next>
+            <next>28</next>
+            <next>29</next>
+            <next>70</next>
+            <next>71</next>
+            <next>72</next>
+            <next>73</next>
+            <next>74</next>
+            <next>75</next>
+            <next>50</next>
+            <next>60</next>
+            <next>62</next>
+            <next>7</next>
+            <next>5</next>
+            <next>999</next>
+        </phrase>
+        <phrase id="1">
+            <text>st_job_scavenge_ask</text>
+            <action>stalker_camp_builder.set_scavenge_job</action>
+            <next>11</next>
+        </phrase>
+        <phrase id="11">
+            <text>st_job_scavenge_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="2">
+            <text>st_job_craft_ask</text>
+            <action>stalker_camp_builder.set_craft_job</action>
+            <next>22</next>
+        </phrase>
+        <phrase id="22">
+            <text>st_job_craft_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="3">
+            <text>st_job_repair_ask</text>
+            <action>stalker_camp_builder.set_repair_job</action>
+            <next>33</next>
+        </phrase>
+        <phrase id="33">
+            <text>st_job_repair_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="4">
+            <text>st_job_idle_ask</text>
+            <action>stalker_camp_builder.set_idle_job</action>
+            <next>44</next>
+        </phrase>
+        <phrase id="44">
+            <text>st_job_idle_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="5">
+            <precondition>stalker_camp_builder.can_recruit_back</precondition>
+            <text>st_recruit_back_ask</text>
+            <action>stalker_camp_builder.recruit_back</action>
+            <next>55</next>
+        </phrase>
+        <phrase id="55">
+            <text>st_recruit_back_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="6">
+            <text>st_job_guard_ask</text>
+            <action>stalker_camp_builder.set_guard_job</action>
+            <next>66</next>
+        </phrase>
+        <phrase id="66">
+            <text>st_job_guard_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="8">
+            <text>st_job_cook_ask</text>
+            <action>stalker_camp_builder.set_cook_job</action>
+            <next>88</next>
+        </phrase>
+        <phrase id="88">
+            <text>st_job_cook_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="9">
+            <text>st_job_medic_ask</text>
+            <action>stalker_camp_builder.set_medic_job</action>
+            <next>99</next>
+        </phrase>
+        <phrase id="99">
+            <text>st_job_medic_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="10">
+            <text>st_job_electrician_ask</text>
+            <action>stalker_camp_builder.set_electrician_job</action>
+            <next>101</next>
+        </phrase>
+        <phrase id="101">
+            <text>st_job_electrician_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="17">
+            <text>st_job_hunter_ask</text>
+            <action>stalker_camp_builder.set_hunter_job</action>
+            <next>171</next>
+        </phrase>
+        <phrase id="171">
+            <text>st_job_hunter_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="15">
+            <text>st_camp_tech_use_workbench</text>
+            <action>stalker_camp_builder.open_technician_workbench</action>
+            <next>16</next>
+        </phrase>
+        <phrase id="16">
+            <text>st_manage_camp_close_reply</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="50">
+            <text>st_dialog_auto_sort_ask</text>
+            <action>stalker_camp_builder.dialog_auto_sort_supplies</action>
+            <next>51</next>
+        </phrase>
+        <phrase id="51">
+            <text>st_dialog_auto_sort_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+                <phrase id="60">
+            <text>st_dialog_hold_position_ask</text>
+            <action>stalker_camp_builder.dialog_set_survivor_position_to_actor</action>
+            <next>61</next>
+        </phrase>
+        <phrase id="61">
+            <text>st_dialog_hold_position_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="62">
+            <precondition>stalker_camp_builder.survivor_has_custom_position</precondition>
+            <text>st_dialog_clear_position_ask</text>
+            <action>stalker_camp_builder.dialog_clear_survivor_position</action>
+            <next>63</next>
+        </phrase>
+        <phrase id="63">
+            <text>st_dialog_clear_position_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="7">
+            <text>st_camp_status_ask</text>
+            <next>77</next>
+        </phrase>
+        <phrase id="77">
+            <script_text>stalker_camp_builder.get_camp_status_text</script_text>
+            <next>771</next>
+        </phrase>
+        <!-- 771: the player's reply. Speakers alternate by phrase, so the menu header (100) must follow a player line -->
+        <phrase id="771">
+            <text>st_camp_status_noted</text>
+            <next>100</next>
+        </phrase>
+        <phrase id="18">
+            <text>st_job_woodcutter_ask</text>
+            <action>stalker_camp_builder.set_woodcutter_job</action>
+            <next>181</next>
+        </phrase>
+        <phrase id="181">
+            <text>st_job_woodcutter_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="19">
+            <text>st_job_brewer_ask</text>
+            <action>stalker_camp_builder.set_brewer_job</action>
+            <next>191</next>
+        </phrase>
+        <phrase id="191">
+            <text>st_job_brewer_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="23">
+            <text>st_job_scrapper_ask</text>
+            <action>stalker_camp_builder.set_scrapper_job</action>
+            <next>231</next>
+        </phrase>
+        <phrase id="231">
+            <text>st_job_scrapper_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="26">
+            <text>st_job_farmer_ask</text>
+            <action>stalker_camp_builder.set_farmer_job</action>
+            <next>261</next>
+        </phrase>
+        <phrase id="261">
+            <text>st_job_farmer_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="27">
+            <text>st_job_trader_ask</text>
+            <action>stalker_camp_builder.set_trader_job</action>
+            <next>271</next>
+        </phrase>
+        <phrase id="271">
+            <text>st_job_trader_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="28">
+            <precondition>stalker_camp_builder.has_trader_takings</precondition>
+            <text>st_trader_collect_ask</text>
+            <action>stalker_camp_builder.collect_trader_takings_dialog</action>
+            <next>281</next>
+        </phrase>
+        <phrase id="281">
+            <text>st_trader_collect_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="29">
+            <text>st_job_chemist_ask</text>
+            <action>stalker_camp_builder.set_chemist_job</action>
+            <next>291</next>
+        </phrase>
+        <phrase id="291">
+            <text>st_job_chemist_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="70">
+            <precondition>stalker_camp_builder.actor_has_woodcutter_axe</precondition>
+            <text>st_camp_woodcutter_axe_ask</text>
+            <action>stalker_camp_builder.give_woodcutter_axe</action>
+            <next>701</next>
+        </phrase>
+        <phrase id="701">
+            <text>st_camp_woodcutter_axe_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="71">
+            <precondition>stalker_camp_builder.actor_has_brewer_drugkit</precondition>
+            <text>st_camp_brewer_kit_ask</text>
+            <action>stalker_camp_builder.give_brewer_drugkit</action>
+            <next>711</next>
+        </phrase>
+        <phrase id="711">
+            <text>st_camp_brewer_kit_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="72">
+            <precondition>stalker_camp_builder.actor_has_scrapper_tools</precondition>
+            <script_text>stalker_camp_builder.get_scrapper_tools_text</script_text>
+            <action>stalker_camp_builder.give_scrapper_tools</action>
+            <next>721</next>
+        </phrase>
+        <phrase id="721">
+            <text>st_camp_scrapper_tools_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="73">
+            <precondition>stalker_camp_builder.is_camp_woodcutter</precondition>
+            <text>st_camp_woodcutter_mode_ask</text>
+            <next>730</next>
+        </phrase>
+        <phrase id="730">
+            <text>st_camp_woodcutter_mode_reply</text>
+            <next>731</next>
+            <next>732</next>
+            <next>733</next>
+        </phrase>
+        <phrase id="731">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_auto</precondition>
+            <text>st_woodcutter_mode_auto_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_auto</action>
+            <next>739</next>
+        </phrase>
+        <phrase id="732">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_timber</precondition>
+            <text>st_woodcutter_mode_timber_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_timber</action>
+            <next>739</next>
+        </phrase>
+        <phrase id="733">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_charcoal</precondition>
+            <text>st_woodcutter_mode_charcoal_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_charcoal</action>
+            <next>739</next>
+        </phrase>
+        <phrase id="739">
+            <text>st_camp_woodcutter_mode_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="74">
+            <precondition>stalker_camp_builder.is_camp_farmer</precondition>
+            <text>st_camp_farmer_mode_ask</text>
+            <next>740</next>
+        </phrase>
+        <phrase id="740">
+            <text>st_camp_farmer_mode_reply</text>
+            <next>741</next>
+            <next>742</next>
+            <next>743</next>
+        </phrase>
+        <phrase id="741">
+            <precondition>stalker_camp_builder.is_not_farmer_mode_auto</precondition>
+            <text>st_farmer_mode_auto_dialog</text>
+            <action>stalker_camp_builder.set_farmer_mode_auto</action>
+            <next>749</next>
+        </phrase>
+        <phrase id="742">
+            <precondition>stalker_camp_builder.is_not_farmer_mode_potato</precondition>
+            <text>st_farmer_mode_potato_dialog</text>
+            <action>stalker_camp_builder.set_farmer_mode_potato</action>
+            <next>749</next>
+        </phrase>
+        <phrase id="743">
+            <precondition>stalker_camp_builder.is_not_farmer_mode_grain</precondition>
+            <text>st_farmer_mode_grain_dialog</text>
+            <action>stalker_camp_builder.set_farmer_mode_grain</action>
+            <next>749</next>
+        </phrase>
+        <phrase id="749">
+            <text>st_camp_farmer_mode_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="75">
+            <precondition>stalker_camp_builder.is_camp_chemist</precondition>
+            <text>st_camp_chemist_mode_ask</text>
+            <next>750</next>
+        </phrase>
+        <phrase id="750">
+            <text>st_camp_chemist_mode_reply</text>
+            <next>751</next>
+            <next>752</next>
+            <next>753</next>
+        </phrase>
+        <phrase id="751">
+            <precondition>stalker_camp_builder.is_not_chemist_mode_auto</precondition>
+            <text>st_chemist_mode_auto_dialog</text>
+            <action>stalker_camp_builder.set_chemist_mode_auto</action>
+            <next>759</next>
+        </phrase>
+        <phrase id="752">
+            <precondition>stalker_camp_builder.is_not_chemist_mode_powder</precondition>
+            <text>st_chemist_mode_powder_dialog</text>
+            <action>stalker_camp_builder.set_chemist_mode_powder</action>
+            <next>759</next>
+        </phrase>
+        <phrase id="753">
+            <precondition>stalker_camp_builder.is_not_chemist_mode_fuel</precondition>
+            <text>st_chemist_mode_fuel_dialog</text>
+            <action>stalker_camp_builder.set_chemist_mode_fuel</action>
+            <next>759</next>
+        </phrase>
+        <phrase id="759">
+            <text>st_camp_chemist_mode_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="999">
+            <text>st_manage_camp_close</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="camp_woodcutter_dialog">
+    <precondition>stalker_camp_builder.is_camp_woodcutter</precondition>
+    <phrase_list>
+        <phrase id="0">
+            <text>st_camp_woodcutter_ask</text>
+            <next>1</next>
+        </phrase>
+        <phrase id="1">
+            <text>st_camp_woodcutter_reply</text>
+            <next>10</next>
+            <next>20</next>
+            <next>99</next>
+        </phrase>
+        <phrase id="10">
+            <precondition>stalker_camp_builder.actor_has_woodcutter_axe</precondition>
+            <text>st_camp_woodcutter_axe_ask</text>
+            <action>stalker_camp_builder.give_woodcutter_axe</action>
+            <next>11</next>
+        </phrase>
+        <phrase id="11">
+            <text>st_camp_woodcutter_axe_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="20">
+            <text>st_camp_woodcutter_mode_ask</text>
+            <next>21</next>
+        </phrase>
+        <phrase id="21">
+            <text>st_camp_woodcutter_mode_reply</text>
+            <next>22</next>
+            <next>23</next>
+            <next>24</next>
+            <next>99</next>
+        </phrase>
+        <phrase id="22">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_auto</precondition>
+            <text>st_woodcutter_mode_auto_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_auto</action>
+            <next>25</next>
+        </phrase>
+        <phrase id="23">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_timber</precondition>
+            <text>st_woodcutter_mode_timber_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_timber</action>
+            <next>25</next>
+        </phrase>
+        <phrase id="24">
+            <precondition>stalker_camp_builder.is_not_woodcutter_mode_charcoal</precondition>
+            <text>st_woodcutter_mode_charcoal_dialog</text>
+            <action>stalker_camp_builder.set_woodcutter_mode_charcoal</action>
+            <next>25</next>
+        </phrase>
+        <phrase id="25">
+            <text>st_camp_woodcutter_mode_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+        <phrase id="99">
+            <text>st_manage_camp_close</text>
+            <next>100</next>
+        </phrase>
+        <phrase id="100">
+            <text>st_manage_camp_close_reply</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="return_to_settlement_dialog">
+    <precondition>stalker_camp_builder.can_return_to_settlement</precondition>
+    <phrase_list>
+        <phrase id="0">
+            <script_text>stalker_camp_builder.get_return_to_settlement_text</script_text>
+            <action>stalker_camp_builder.return_to_settlement</action>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="camp_trader_dialog">
+    <precondition>stalker_camp_builder.is_camp_trader</precondition>
+    <phrase_list>
+        <phrase id="0">
+            <text>st_camp_trader_ask</text>
+            <next>1</next>
+        </phrase>
+        <phrase id="1">
+            <text>st_camp_trader_answer</text>
+            <action>stalker_camp_builder.start_camp_trader_trade</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="camp_medic_dialog">
+    <precondition>stalker_camp_builder.is_camp_medic</precondition>
+    <phrase_list>
+        <!-- 0: Actor initiates: "Doc, I need some medical assistance." -->
+        <phrase id="0">
+            <text>st_camp_medic_need_help</text>
+            <next>1</next>
+        </phrase>
+
+        <!-- 1: NPC replies: "Sure thing. What's hurting you, Stalker?" -->
+        <phrase id="1">
+            <text>st_camp_medic_need_treat_reply</text>
+            <next>2</next>
+            <next>3</next>
+            <next>4</next>
+            <next>5</next>
+            <next>6</next>
+            <next>60</next>
+            <next>62</next>
+            <next>7</next>
+        </phrase>
+
+        <!-- 2: Actor selects: "Patch wounds & stop bleeding (1,850 RU)" -->
+        <phrase id="2">
+            <precondition>stalker_camp_builder.can_pay_medic_wounds</precondition>
+            <text>st_camp_medic_heal_wounds_text</text>
+            <action>stalker_camp_builder.medic_heal_wounds</action>
+            <next>20</next>
+        </phrase>
+
+        <!-- 3: Actor selects: "Cure radiation poisoning (1,480 RU)" -->
+        <phrase id="3">
+            <precondition>stalker_camp_builder.can_pay_medic_rad</precondition>
+            <text>st_camp_medic_cure_rad_text</text>
+            <action>stalker_camp_builder.medic_cure_rad</action>
+            <next>20</next>
+        </phrase>
+
+        <!-- 4: Actor selects: "Full medical treatment (3,350 RU)" -->
+        <phrase id="4">
+            <precondition>stalker_camp_builder.can_pay_medic_full</precondition>
+            <text>st_camp_medic_full_treat_text</text>
+            <action>stalker_camp_builder.medic_full_treat</action>
+            <next>20</next>
+        </phrase>
+
+        <!-- 5: Actor selects: "Do you have medical supplies for trade?" -->
+        <phrase id="5">
+            <text>st_camp_medic_trade_ask</text>
+            <action>stalker_camp_builder.start_camp_medic_trade</action>
+        </phrase>
+
+        <!-- 6: Actor selects: "I brought a Drug-Making Kit" (if has drugkit) -->
+        <phrase id="6">
+            <precondition>stalker_camp_builder.actor_has_drugkit</precondition>
+            <text>st_camp_medic_drugkit_ask</text>
+            <action>stalker_camp_builder.give_medic_drugkit</action>
+            <next>21</next>
+        </phrase>
+
+        <!-- 60: Actor selects: "Hold this position / Work right here" -->
+        <phrase id="60">
+            <text>st_dialog_hold_position_ask</text>
+            <action>stalker_camp_builder.dialog_set_survivor_position_to_actor</action>
+            <next>61</next>
+        </phrase>
+        <phrase id="61">
+            <text>st_dialog_hold_position_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+
+        <!-- 62: Actor selects: "Clear station position" -->
+        <phrase id="62">
+            <precondition>stalker_camp_builder.survivor_has_custom_position</precondition>
+            <text>st_dialog_clear_position_ask</text>
+            <action>stalker_camp_builder.dialog_clear_survivor_position</action>
+            <next>63</next>
+        </phrase>
+        <phrase id="63">
+            <text>st_dialog_clear_position_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+
+        <!-- 7: Actor selects: "Never mind." -->
+        <phrase id="7">
+            <text>st_camp_medic_treat_back</text>
+            <next>22</next>
+        </phrase>
+
+        <!-- 20: NPC replies after treatment -->
+        <phrase id="20">
+            <text>st_camp_medic_heal_done</text>
+        </phrase>
+
+        <!-- 21: NPC replies after receiving drugkit -->
+        <phrase id="21">
+            <text>st_camp_medic_drugkit_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+
+        <!-- 22: NPC replies on goodbye -->
+        <phrase id="22">
+            <text>st_manage_camp_close_reply</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+
+<dialog id="camp_technician_dialog">
+    <precondition>stalker_camp_builder.is_camp_repairer</precondition>
+    <phrase_list>
+        <!-- 0: Actor initiates: "Can you help me with my gear?" -->
+        <phrase id="0">
+            <text>st_camp_tech_ask</text>
+            <next>1</next>
+        </phrase>
+
+        <!-- 1: NPC replies: "Sure thing. What do you need done?" (Second Screen) -->
+        <phrase id="1">
+            <text>st_camp_tech_reply</text>
+            <next>10</next>
+            <next>12</next>
+            <next>15</next>
+            <next>20</next>
+            <next>30</next>
+            <next>31</next>
+            <next>32</next>
+            <next>99</next>
+        </phrase>
+
+        <!-- 10: Actor selects: "Can you modify or repair my equipment?" -->
+        <phrase id="10">
+            <text>st_camp_tech_upgrade_ask</text>
+            <action>stalker_camp_builder.open_technician_upgrade_ui</action>
+        </phrase>
+
+        <!-- 12: Actor selects: "Overhaul equipped weapon and parts..." -->
+        <phrase id="12">
+            <script_text>stalker_camp_builder.get_tech_overhaul_ask_text</script_text>
+            <action>stalker_camp_builder.repair_equipped_weapon_and_parts</action>
+            <next>100</next>
+        </phrase>
+
+        <!-- 15: Actor selects: "Open Workshop / Workbench" -->
+        <phrase id="15">
+            <text>st_camp_tech_use_workbench</text>
+            <action>stalker_camp_builder.open_technician_workbench</action>
+            <next>100</next>
+        </phrase>
+
+        <!-- 20: Actor selects: "Do you have spare parts or tools for trade?" -->
+        <phrase id="20">
+            <text>st_camp_tech_trade_ask</text>
+            <action>stalker_camp_builder.start_camp_tech_trade</action>
+        </phrase>
+
+        <!-- 30: Actor selects: Deliver Basic Tools -->
+        <phrase id="30">
+            <precondition>stalker_camp_builder.actor_has_toolkit1</precondition>
+            <text>st_camp_tech_tools1_ask</text>
+            <action>stalker_camp_builder.give_tech_toolkit1</action>
+            <next>33</next>
+        </phrase>
+
+        <!-- 31: Actor selects: Deliver Advanced Tools -->
+        <phrase id="31">
+            <precondition>stalker_camp_builder.actor_has_toolkit2</precondition>
+            <text>st_camp_tech_tools2_ask</text>
+            <action>stalker_camp_builder.give_tech_toolkit2</action>
+            <next>33</next>
+        </phrase>
+
+        <!-- 32: Actor selects: Deliver Expert Tools -->
+        <phrase id="32">
+            <precondition>stalker_camp_builder.actor_has_toolkit3</precondition>
+            <text>st_camp_tech_tools3_ask</text>
+            <action>stalker_camp_builder.give_tech_toolkit3</action>
+            <next>33</next>
+        </phrase>
+
+        <!-- 33: NPC replies after toolkit delivery -->
+        <phrase id="33">
+            <text>st_camp_tech_tools_done</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+
+        <!-- 99: Actor selects: "Never mind." -->
+        <phrase id="99">
+            <text>st_manage_camp_close</text>
+            <next>100</next>
+        </phrase>
+
+        <!-- 100: NPC replies on goodbye -->
+        <phrase id="100">
+            <text>st_manage_camp_close_reply</text>
+            <action>dialogs.break_dialog</action>
+        </phrase>
+    </phrase_list>
+</dialog>
+]]
+
+-- v1.2.2: marker sizes doubled on the PDA level map (2x) and enlarged 1.5x on the
+-- minimap so icons stay readable without swamping the compact minimap.
+local homestead_mapspots = [[
+<homestead_camp_hub>
+    <level_map spot="homestead_camp_hub_spot"/>
+    <mini_map spot="homestead_camp_hub_mini_spot"/>
+</homestead_camp_hub>
+<homestead_camp_hub_spot width="44" height="44" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.5" location_level="5">
+    <texture r="80" g="240" b="140">ui_pda2_base</texture>
+</homestead_camp_hub_spot>
+<homestead_camp_hub_mini_spot width="21" height="21" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.5" location_level="5">
+    <texture r="80" g="240" b="140">ui_mmap_base</texture>
+</homestead_camp_hub_mini_spot>
+
+<homestead_outpost_hostile>
+    <level_map spot="homestead_outpost_hostile_spot"/>
+    <mini_map spot="homestead_outpost_hostile_mini_spot"/>
+</homestead_outpost_hostile>
+<homestead_outpost_hostile_spot width="40" height="40" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="240" g="60" b="60">ui_pda2_base</texture>
+</homestead_outpost_hostile_spot>
+<homestead_outpost_hostile_mini_spot width="18" height="18" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="240" g="60" b="60">ui_mmap_base</texture>
+</homestead_outpost_hostile_mini_spot>
+
+<homestead_outpost_friendly>
+    <level_map spot="homestead_outpost_friendly_spot"/>
+    <mini_map spot="homestead_outpost_friendly_mini_spot"/>
+</homestead_outpost_friendly>
+<homestead_outpost_friendly_spot width="40" height="40" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="60" g="200" b="255">ui_pda2_base</texture>
+</homestead_outpost_friendly_spot>
+<homestead_outpost_friendly_mini_spot width="18" height="18" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="60" g="200" b="255">ui_mmap_base</texture>
+</homestead_outpost_friendly_mini_spot>
+
+<homestead_outpost_abandoned>
+    <level_map spot="homestead_outpost_abandoned_spot"/>
+    <mini_map spot="homestead_outpost_abandoned_mini_spot"/>
+</homestead_outpost_abandoned>
+<homestead_outpost_abandoned_spot width="36" height="36" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="180" g="180" b="180">ui_pda2_base</texture>
+</homestead_outpost_abandoned_spot>
+<homestead_outpost_abandoned_mini_spot width="15" height="15" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="180" g="180" b="180">ui_mmap_base</texture>
+</homestead_outpost_abandoned_mini_spot>
+
+]]
+
+local function has_catspaw_skull()
+    local fs_ok, fs_found = pcall(function()
+        local fs = getFS()
+        if not fs then return false end
+        return (fs:exist("$game_config$", "ui\\textures_descr\\ui_catsy_milpda.xml") ~= nil)
+            or (fs:exist("$game_config$", "ui\\textures_descr\\ui_catsy_paw_texd.xml") ~= nil)
+    end)
+    return fs_ok and (fs_found == true)
+end
+
+local function get_homestead_mapspots()
+    local mutant_spot_xml
+    if has_catspaw_skull() then
+        mutant_spot_xml = [[
+<homestead_outpost_mutant>
+    <level_map spot="homestead_outpost_mutant_spot"/>
+    <mini_map spot="homestead_outpost_mutant_mini_spot"/>
+</homestead_outpost_mutant>
+<homestead_outpost_mutant_spot width="32" height="36" alignment="c" stretch="0" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture>ui_mapspot_skull_large</texture>
+</homestead_outpost_mutant_spot>
+<homestead_outpost_mutant_mini_spot width="18" height="21" alignment="c" stretch="0" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture>ui_mapspot_skull_small</texture>
+</homestead_outpost_mutant_mini_spot>
+]]
+    else
+        -- Standard installs without Catspaw's skull textures fall back to a base-game hazard marker
+        mutant_spot_xml = [[
+<homestead_outpost_mutant>
+    <level_map spot="homestead_outpost_mutant_spot"/>
+    <mini_map spot="homestead_outpost_mutant_mini_spot"/>
+</homestead_outpost_mutant>
+<homestead_outpost_mutant_spot width="36" height="36" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="255" g="100" b="0">ui_pda2_base</texture>
+</homestead_outpost_mutant_spot>
+<homestead_outpost_mutant_mini_spot width="15" height="15" alignment="c" stretch="1" scale="1" scale_min="1.0" scale_max="1.4" location_level="5">
+    <texture r="255" g="100" b="0">ui_mmap_base</texture>
+</homestead_outpost_mutant_mini_spot>
+]]
+    end
+    return homestead_mapspots .. mutant_spot_xml
+end
+
+-- v1.2.2: Homestead-owned 2x-size wrappers around PAW's pin/badge textures. PAW's own
+-- spot definitions (18-20px) live in a third-party mod and are never edited; instead
+-- Homestead registers its own spots that reuse PAW's textures at double size.
+local PAW_BADGE_FACTIONS = {
+    "bandit", "monolith", "killer", "army", "stalker", "dolg",
+    "freedom", "csky", "ecolog", "greh", "isg", "renegade",
+}
+
+local function build_paw_spot_xml(name, texture, level_size, mini_size, stretch)
+    return string.format(
+        "<%s>\n    <level_map spot=\"%s_spot\"/>\n    <mini_map spot=\"%s_spot_mini\"/>\n</%s>\n" ..
+        "<%s_spot width=\"%d\" height=\"%d\" alignment=\"c\" stretch=\"%d\" scale=\"1\" scale_min=\"1.0\" scale_max=\"1.2\">\n    <texture>%s</texture>\n</%s_spot>\n" ..
+        "<%s_spot_mini width=\"%d\" height=\"%d\" alignment=\"c\" stretch=\"%d\" scale=\"1\" scale_min=\"1.0\" scale_max=\"1.2\">\n    <texture>%s</texture>\n</%s_spot_mini>\n",
+        name, name, name, name,
+        name, level_size, level_size, stretch, texture, name,
+        name, mini_size, mini_size, stretch, texture, name)
+end
+
+local function build_paw_mapspots()
+    local parts = {
+        build_paw_spot_xml("homestead_paw_pin_skull",     "ui_icons_paw_pin_redskull",    24, 18, 1),
+        build_paw_spot_xml("homestead_paw_pin_abandoned", "ui_icons_paw_pin_whtsimple32", 40, 30, 0),
+        build_paw_spot_xml("homestead_paw_pin_hostile",   "ui_icons_paw_pin_redpush32",   40, 30, 0),
+        build_paw_spot_xml("homestead_paw_pin_friendly",  "ui_icons_paw_pin_yelpush32",   40, 30, 0),
+        build_paw_spot_xml("homestead_paw_pin_stalker",   "ui_icons_paw_pin_stalker64",   40, 30, 0),
+    }
+    for _, fac in ipairs(PAW_BADGE_FACTIONS) do
+        parts[#parts + 1] = build_paw_spot_xml("homestead_paw_badge_" .. fac, "ui_icons_paw_badge_hr_" .. fac, 36, 27, 0)
+    end
+    return table.concat(parts)
+end
+
+local homestead_paw_mapspots = nil
+local function get_paw_mapspots()
+    if homestead_paw_mapspots == nil then
+        homestead_paw_mapspots = build_paw_mapspots()
+    end
+    return homestead_paw_mapspots
+end
+
+function on_xml_read()
+    local ipairs_ = ipairs
+    local sfind = string.find
+    RegisterScriptCallback("on_xml_read", function(xml_file_name, xml_obj)
+        if (xml_file_name == [[gameplay\dialogs.xml]]) or (xml_file_name == [[gameplay/dialogs.xml]]) or sfind(xml_file_name, "gameplay[\\/]dialogs%.xml") then
+            xml_obj:insertFromXMLString(dialogues)
+        end
+        if (xml_file_name == [[ui\map_spots.xml]]) or (xml_file_name == [[ui\map_spots_16.xml]]) or (xml_file_name == [[ui\map_spots_21.xml]]) or
+           (xml_file_name == [[ui/map_spots.xml]]) or (xml_file_name == [[ui/map_spots_16.xml]]) or (xml_file_name == [[ui/map_spots_21.xml]]) or
+           sfind(xml_file_name, "ui[\\/]map_spots.*%.xml") then
+            xml_obj:insertFromXMLString(get_homestead_mapspots())
+            local paw_present = true
+            local fs_ok, fs_found = pcall(function()
+                return getFS():exist("$game_config$", "ui\\map_spots_paw_pins.xml")
+            end)
+            if fs_ok and not fs_found then
+                paw_present = false
+            end
+            if paw_present then
+                xml_obj:insertFromXMLString(get_paw_mapspots())
+            end
+        end
+        homestead_pda_tabs.patch_xml(xml_file_name, xml_obj)
+    end)
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_specific_character_dialog_list", function(character_id, dialog_list)
+        if not dialog_list then return end
+        if not dialog_list:has("recruit_to_camp_dialog") then
+            dialog_list:add("recruit_to_camp_dialog")
+        end
+        if not dialog_list:has("manage_camp_dialog") then
+            dialog_list:add("manage_camp_dialog")
+        end
+        if not dialog_list:has("camp_trader_dialog") then
+            dialog_list:add("camp_trader_dialog")
+        end
+        if not dialog_list:has("camp_medic_dialog") then
+            dialog_list:add("camp_medic_dialog")
+        end
+        if not dialog_list:has("camp_technician_dialog") then
+            dialog_list:add("camp_technician_dialog")
+        end
+        if not dialog_list:has("camp_woodcutter_dialog") then
+            dialog_list:add("camp_woodcutter_dialog")
+        end
+        if not dialog_list:has("return_to_settlement_dialog") then
+            dialog_list:add("return_to_settlement_dialog")
+        end
+    end)
+end

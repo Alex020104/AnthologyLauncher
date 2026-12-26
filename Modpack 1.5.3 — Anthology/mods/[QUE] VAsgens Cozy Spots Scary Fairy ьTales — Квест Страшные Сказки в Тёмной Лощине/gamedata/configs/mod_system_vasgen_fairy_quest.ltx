@@ -1,0 +1,133 @@
+; ============================================================================
+; Vasgen's Cozy Spots — Scary Fairy Tales: предметы квеста «Чертовщина в Лощине»
+; ============================================================================
+
+; ПДА сталкера, погибшего у избы. Лежит в одном из трупов у костра
+; (спавнит vasgen_fairy_quest при первом входе на локацию после взятия квеста).
+[fairy_stalker_pda]:tch_quest
+$spawn                = "quest_items\fairy_stalker_pda"
+kind                  = i_quest
+visual                = dynamics\devices\dev_pda\dev_pda.ogf
+inv_weight            = 0.2
+inv_name              = st_flq_pda_name
+inv_name_short        = st_flq_pda_name_s
+description           = st_flq_pda_descr
+can_trade             = false
+cost                  = 0
+quest_item            = true
+inv_grid_width        = 1
+inv_grid_height       = 1
+inv_grid_x            = 7
+inv_grid_y            = 3
+
+; Записка Дровосека для Сахарова (выдаётся в отчётном диалоге).
+[fairy_lesnik_note]:tch_quest
+$spawn                = "quest_items\fairy_lesnik_note"
+kind                  = i_quest
+visual                = dynamics\equipments\quest\notes_letter_3.ogf
+inv_weight            = 0.05
+inv_name              = st_flq_note_name
+inv_name_short        = st_flq_note_name_s
+description           = st_flq_note_descr
+can_trade             = false
+cost                  = 0
+quest_item            = true
+inv_grid_width        = 2
+inv_grid_height       = 1
+inv_grid_x            = 0
+inv_grid_y            = 15
+
+; ============================================================================
+; Акт 2 (Янтарь)
+; ============================================================================
+
+; Тот же ПДА после взлома Сапсаном (отдаётся Сахарову).
+[fairy_stalker_pda_dec]:tch_quest
+$spawn                = "quest_items\fairy_stalker_pda_dec"
+kind                  = i_quest
+visual                = dynamics\devices\dev_pda\dev_pda.ogf
+inv_weight            = 0.2
+inv_name              = st_flq_pda_dec_name
+inv_name_short        = st_flq_pda_dec_name_s
+description           = st_flq_pda_dec_descr
+can_trade             = false
+cost                  = 0
+quest_item            = true
+inv_grid_width        = 1
+inv_grid_height       = 1
+inv_grid_x            = 7
+inv_grid_y            = 3
+
+; Сканер аномальной активности Сахарова: устанавливаемый (как ванильный
+; jup_b32_scanner_device). «Установить» доступно только у аномалии —
+; условие в vasgen_fairy_quest.menu_place_scanner.
+[fairy_scanner_device]:tch_quest
+$spawn                = "quest_items\fairy_scanner_device"
+kind                  = i_quest
+visual                = dynamics\equipments\quest\scanner_anomaly.ogf
+inv_weight            = 2.1
+inv_name              = st_flq_scanner_name
+inv_name_short        = st_flq_scanner_name_s
+description           = st_flq_scanner_descr
+can_trade             = false
+cost                  = 0
+quest_item            = true
+inv_grid_width        = 1
+inv_grid_height       = 2
+inv_grid_x            = 1
+inv_grid_y            = 11
+use1_functor          = vasgen_fairy_quest.menu_place_scanner
+use1_action_functor   = vasgen_fairy_quest.use_place_scanner
+
+; Установленный сканер — физический объект в мире (спавнится при установке).
+[fairy_ph_scanner]:physic_object
+$spawn                = "physics\fairy_ph_scanner"
+visual                = dynamics\equipments\quest\scanner_anomaly.ogf
+startup_animation     = idle
+fixed_bones           = link
+custom_data           = models\objects\ignore_static.ltx
+
+; Особый ПДА Монолита (в трупе одного из бойцов заслона).
+[fairy_monolith_pda]:tch_quest
+$spawn                = "quest_items\fairy_monolith_pda"
+kind                  = i_quest
+visual                = dynamics\devices\dev_pda\dev_pda.ogf
+inv_weight            = 0.2
+inv_name              = st_flq_mono_pda_name
+inv_name_short        = st_flq_mono_pda_name_s
+description           = st_flq_mono_pda_descr
+can_trade             = false
+cost                  = 0
+quest_item            = true
+inv_grid_width        = 1
+inv_grid_height       = 1
+inv_grid_x            = 7
+inv_grid_y            = 3
+
+; Заслон Монолита: 5 наших новичков (fairy_mono_a — с защитой story id от
+; grok_no_north_faction_in_south), спавнятся за кустами после установки
+; сканера. scripted_target="actor" ставит скрипт — идут прямо на игрока.
+[fairy_monolith_squad]:online_offline_group
+faction               = greh
+npc                   = fairy_mono_a, fairy_mono_a, fairy_mono_a, fairy_mono_a, fairy_mono_a
+npc_in_squad          = 5, 5
+; штатный флаг сквада: к цели бегом, а не прогулочным шагом
+rush                  = true
+
+; Собственные бойцы заслона — «ГРЕХ»: чокнутые сектанты, которых мало кто
+; знает в лицо, — для игрока просто «неизвестные». Story id защищает их
+; от фракционной чистки grok_no_north_faction_in_south (greh тоже в её
+; списке). Профили инжектятся DXML'ом (modxml_vasgen_fairy).
+[fairy_mono_a]:stalker
+$spawn                = "respawn\fairy_mono_a"
+character_profile     = fairy_mono_a
+spec_rank             = novice
+community             = greh
+; логика «часовой»: боевая стойка, взгляд на игрока, бой не игнорирует
+custom_data           = scripts\vasgen\fairy_mono_guard.ltx
+
+[fairy_mono_b]:stalker
+$spawn                = "respawn\fairy_mono_b"
+character_profile     = fairy_mono_b
+spec_rank             = novice
+community             = renegade

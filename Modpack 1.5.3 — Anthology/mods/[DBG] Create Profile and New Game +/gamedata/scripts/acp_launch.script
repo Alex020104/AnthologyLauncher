@@ -1,0 +1,29 @@
+-- Use the destination's own new-game setup and start function.
+function continue_profile(menu,id,scope)
+    local character=acp_profile.validate_selection(id,"full",scope)
+    local data=character.payload
+    local faction=type(data.faction)=="string" and data.faction:gsub("^actor_","")
+    assert(faction and acp_character.communities()["actor_"..faction],"acp_missing_faction")
+    local dialog=ui_mm_faction_select.UINewGame(menu)
+    menu.new_game_dlg=dialog
+    assert(dialog.table_faction and dialog.table_faction[faction],"acp_missing_faction")
+    local story=true
+    for _,info in ipairs(data.infos or {}) do if info=="story_mode_disabled" then story=false end end
+    for _,key in ipairs({"ck_hardcore","ck_azazel_mode","ck_survival","ck_warfare","ck_campfire","ck_conditions","ck_routes"}) do
+        if dialog[key] then dialog[key]:SetCheck(false) end
+    end
+    if dialog.ck_story then dialog.ck_story:SetCheck(story) end
+    dialog:UpdateAll(false,faction)
+    dialog.character_name:SetText(data.name or character.name)
+    -- Timer mode would terminate the imported playthrough on the new game's clock.
+    dialog.selected_timer={false}
+    menu.acp_launch_started=false
+    menu.acp_selection={id=id,mode="full",name=character.name,cargo_scope=scope or "both"}
+    local ok,err=pcall(dialog.OnStartGame,dialog)
+    if not ok or not menu.acp_launch_started then
+        menu.acp_selection=nil
+        if acp_loading and acp_loading.restore_prompt then acp_loading.restore_prompt() end
+        error(ok and "acp_launch_failed" or err)
+    end
+    return true
+end

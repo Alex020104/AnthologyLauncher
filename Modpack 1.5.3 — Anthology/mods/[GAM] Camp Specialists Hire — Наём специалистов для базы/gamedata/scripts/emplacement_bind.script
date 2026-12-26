@@ -1,0 +1,776 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:	
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+AddScriptCallback("stmgun_on_net")
+
+db.emplacements = {}
+function add_emplacement(obj)
+	db.emplacements[obj:id()] = obj
+end
+function del_emplacement(obj)
+	db.emplacements[obj:id()] = nil
+end
+
+local DBG_FIRE = false
+local DBG_NAME = {
+	["emplacement_cit_2"] = true
+}
+
+--[[----------------------------------------------------------------------------------------------------
+	Utilities
+------------------------------------------------------------------------------------------------------]]
+function angle_normalize(ang)
+	return (ang + math.pi) % (2 * math.pi) - math.pi
+end
+
+function get_active_section(npc)
+	local id = npc and npc:id()
+	return id and db.storage[id] and db.storage[id].active_section or "nil"
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Callbacks
+------------------------------------------------------------------------------------------------------]]
+function on_before_use(obj,pos,dir,foot_pos)
+	return true
+end
+
+function reload_consume(obj,wpn,who)
+	if (who and who:id() == AC_ID) then
+		return true
+	end
+	return false
+end
+
+function on_range_fov(obj,npc,var)
+	local mgr = obj:binded_object()
+	if (mgr) then
+		mgr:on_range_fov(npc,var)
+	end
+	return var
+end
+
+function net_spawn_after(obj)
+	local mgr = obj:binded_object()
+	return mgr and mgr:net_spawn_after()
+end
+
+function unload_stm()
+	local obj = db.actor and db.actor:get_attached_vehicle()
+	if (obj and IsStmgun(obj)) then
+		obj:unload_magazine(true)
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Shoot
+------------------------------------------------------------------------------------------------------]]
+local WEAPON_STATE_IDLE = 0
+local WEAPON_STATE_FIRE = 1
+local WEAPON_STATE_STOP = 2
+
+class "CShoot"
+function CShoot:__init(ene)
+	self.state = WEAPON_STATE_IDLE
+	self.enemy_id = ene:id()
+	self.position = nil
+end
+
+function CShoot:Update(npc)
+	if (self:Validate()) then
+		local ene = self:Enemy()
+		if (IsStalker(ene)) then
+			self.position = ene:bone_position("bip01_spine2")
+		else
+			self.position = ene:center()
+		end
+	end
+end
+
+function CShoot:Validate()
+	local ene = self:Enemy()
+	if (ene and (IsStalker(ene) or IsMonster(ene)) and ene:alive()) then
+		return true
+	end
+	return false
+end
+
+function CShoot:Enemy()
+	return STM_MGR:object_by_id(self.enemy_id)
+end
+
+function CShoot:Position()
+	return self.position
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Binder
+------------------------------------------------------------------------------------------------------]]
+function init(obj)
+	obj:bind_object(CEmplacementBinder(obj))
+end
+
+class "CEmplacementBinder" (object_binder)
+function CEmplacementBinder:__init(obj) super(obj)
+	db.storage[obj:id()] = {}
+	self.loaded = false
+	self.oid = self.object:id()
+	self.stm = self.object:get_stmgun()
+end
+
+function CEmplacementBinder:reload(section)
+	object_binder.reload(self,section)
+end
+
+function CEmplacementBinder:reinit()
+	object_binder.reinit(self)
+	db.storage[self.oid] = db.storage[self.oid] or {}
+	self.st = db.storage[self.oid]
+	
+	local sec = self.object:section()
+	
+	do
+		local str = SYS_GetParam(0,sec,"stm_shoot_duration")
+		local tmp = str and str_explode(str,",")
+		self.shoot_min = tmp and tonumber(tmp[1]) or 1000
+		self.shoot_max = tmp and tonumber(tmp[2]) or self.shoot_min
+		self.shoot_max = math.max(self.shoot_min,self.shoot_max)
+	end
+	
+	do
+		local str = SYS_GetParam(0,sec,"stm_delay_duration")
+		local tmp = str and str_explode(str,",")
+		self.delay_min = tmp and tonumber(tmp[1]) or 1500
+		self.delay_max = tmp and tonumber(tmp[2]) or self.delay_min
+		self.delay_max = math.max(self.delay_min,self.delay_max)
+	end
+	
+	do
+		-- Mutants big size. More confident to shoot. Also big health pool.
+		self.mutant_factor_shoot = 1.0
+		self.mutant_factor_delay = 0.5
+	end
+	
+	self.shoot = nil
+	
+	self.combat_keep_timer = nil
+	self.combat_keep_delay = 40000
+	
+	self.fastcall_timer = nil
+	self.object:set_fastcall(self.update,self)
+end
+
+function CEmplacementBinder:net_spawn_after()
+	local sec = self.object:section()
+	
+	if (ini_sys:line_exist(sec,"lim_horz")) then
+		local tmp = str_explode(SYS_GetParam(0,sec,"lim_horz",""),",")
+		if (tmp and tonumber(tmp[1]) and tonumber(tmp[2])) then
+			self.stm:SetTraverseLimitHorz(vector2():set(tonumber(tmp[1]),tonumber(tmp[2])))
+		end
+	end
+	
+	if (ini_sys:line_exist(sec,"lim_vert")) then
+		local tmp = str_explode(SYS_GetParam(0,sec,"lim_vert",""),",")
+		if (tonumber(tmp[1]) and tonumber(tmp[2])) then
+			self.stm:SetTraverseLimitVert(vector2():set(tonumber(tmp[1]),tonumber(tmp[2])))
+		end
+	end
+	
+	if (ini_sys:line_exist(sec,"user_pos")) then
+		local tmp = str_explode(SYS_GetParam(0,sec,"user_pos",""),",")
+		if (tonumber(tmp[1]) and tonumber(tmp[2]) and tonumber(tmp[3])) then
+			self.stm:SetActorOffsets(vector():set(tonumber(tmp[1]),tonumber(tmp[2]),tonumber(tmp[3])))
+		end
+	end
+	
+	if (ini_sys:line_exist(sec,"stm_anim")) then
+		local tmp = str_explode(SYS_GetParam(0,sec,"stm_anim"),",")
+		if (tmp[1] and tmp[1] ~= "" and tmp[1] ~= "nil") then
+			self.stm:SetAnimation(CWeaponStatMgun.eAnimBody,tmp[1])
+		end
+		if (tmp[2] and tmp[2] ~= "" and tmp[2] ~= "nil") then
+			self.stm:SetAnimation(CWeaponStatMgun.eAnimLegs,tmp[2])
+		end
+	end
+	
+--[[ Noob fixes:
+	Previous versions M240 have wrong bullet bones configuration that makes certain bones invisible.
+	This issue retains over save/load and level changing. This fix corrects bone visibility.
+--]]
+	do
+		local bullet_bones = {}
+		local ini = game.get_visual_userdata(self.object:get_visual_name())
+		local str = str_explode(ini:r_string_ex("mounted_weapon_definition","bullet_bones",""),",")
+		ini:close()
+		for _,sec in pairs(str) do
+			if (string.len(sec) > 0) then
+				bullet_bones[sec] = true
+			end
+		end
+		for _,sec in pairs(self.object:list_bones()) do
+			if (bullet_bones[sec] == nil and self.object:bone_visible(sec) == false) then
+				self.object:set_bone_visible(sec,true,false)
+			end
+		end
+	end
+end
+
+function CEmplacementBinder:on_range_fov(npc,var)
+	var.range = var.range * 2
+end
+
+function CEmplacementBinder:update(delta)
+	object_binder.update(self,delta)
+	if (self.fastcall_timer and (self.fastcall_timer > time_global())) then
+		return
+	end
+	self.fastcall_timer = time_global() + 100
+	self:WeaponUpdate()
+	--[[
+	if (self:GetOwner()) then
+		local base = math.deg(self.stm:GetBaseDispersion(1.0))
+		local fire = math.deg(self.stm:GetFireDispersion(true))
+		STM_MGR:DEBUG("[%s] base:%.2f fire:%.2f",self.object:name(),base,fire)
+	end
+	--]]
+end
+
+function CEmplacementBinder:WeaponUpdate()
+	local npc = self:GetOwner()
+	if (npc == nil) or (npc:id() == AC_ID) then
+		self:WeaponShootReset()
+		return
+	end
+	
+	if (self.combat_keep_timer) then
+		if (self.combat_keep_timer < time_global()) then
+			self.combat_keep_timer = nil
+		end
+	end
+	
+	if (npc:has_info("npcx_is_companion")) then
+		-- Don't let companions fire for free.
+		if (self.stm:GetAmmoElapsed() == 0) then
+			self:WeaponShootReset()
+			return
+		end
+	else
+		-- Switch ammo type to default when out of combat.
+		if (self.stm:GetAmmoType() ~= 0) and (self.combat_keep_timer == nil) then
+			self:WeaponReload(0)
+			self:WeaponShootReset()
+			return
+		end
+		-- Reload.
+		if (self.stm:GetAmmoElapsed() == 0) then
+			self:WeaponReload()
+			self:WeaponShootReset()
+			return
+		end
+	end
+	
+	if (self:CanSwitchEnemy()) then
+		local ene = self:GetEnemy(npc)
+		if (ene) then
+			self:WeaponShootStart(ene)
+		end
+	end
+	
+	if (self.shoot) then
+		self.combat_keep_timer = time_global() + self.combat_keep_delay
+	end
+	
+	if (self.combat_keep_timer) then
+		self:WeaponShoot()
+		return
+	end
+	
+	-- Turn back to default direction.
+	self:WeaponTurn(false)
+	self:WeaponFire(false)
+	self:WeaponShootReset()
+end
+
+function CEmplacementBinder:WeaponShootStart(ene)
+	if (self.shoot and (self.shoot.enemy_id == ene:id())) then
+		return
+	end
+	self:WeaponShootReset()
+	self.shoot = CShoot(ene)
+end
+
+function CEmplacementBinder:WeaponShootReset()
+	self.shoot = nil
+end
+
+function CEmplacementBinder:WeaponShoot()
+	if not (self.shoot) then
+		self:WeaponFire(false)
+		return
+	end
+	
+	self.shoot:Update(npc)
+	
+	local pos = self.shoot:Position()
+	if not (pos) then
+		self:WeaponFire(false)
+		self:WeaponShootReset()
+		return
+	end
+	self:WeaponTurn(pos)
+	
+	if (self.shoot.state == WEAPON_STATE_IDLE) then
+		local npc = self:GetOwner()
+		local ene = self.shoot:Enemy()
+		if not (npc and ene and self.shoot:Validate()) then
+			self:WeaponFire(false)
+			self:WeaponShootReset()
+			return
+		end
+		if not (npc:see(ene)) then
+			--[[
+			ONLY CHECK VISIBILITY BY USING npc:see(ene). No ray tracing.
+			There are a lot of stealth mods and smoke grenades mods that rely on npc:see(ene).
+			--]]
+			self:WeaponFire(false)
+			if (DBG_FIRE and self:IsDebugName()) then
+				STM_MGR:DEBUG("[%s] not see %s",get_active_section(npc),ene:name())
+			end
+			return
+		end
+		if not (self:WeaponOnTarget(pos)) then
+			-- Only start shooting when the barrel aims at the target.
+			self:WeaponFire(false)
+			if (DBG_FIRE and self:IsDebugName()) then
+				STM_MGR:DEBUG("[%s] self:WeaponOnTarget(%s)",get_active_section(npc),pos)
+			end
+			return
+		end
+		self.shoot.state = WEAPON_STATE_FIRE
+		self.shoot.timer = time_global() + self:WeaponShootDuration(ene)
+	end
+	
+	if (self.shoot.state == WEAPON_STATE_FIRE) then
+		if (self.shoot.timer > time_global()) then
+			self:WeaponFire(true)
+			return
+		end
+		local ene = self.shoot:Enemy()
+		self.shoot.state = WEAPON_STATE_STOP
+		self.shoot.timer = time_global() + self:WeaponDelayDuration(ene)
+	end
+	
+	if (self.shoot.state == WEAPON_STATE_STOP) then
+		self:WeaponFire(false)
+		if (self.shoot.timer > time_global()) then
+			return
+		end
+		self:WeaponShootReset()
+	end
+end
+
+function CEmplacementBinder:CanSwitchEnemy()
+	if (self.shoot) then
+		if (self.shoot.state == WEAPON_STATE_FIRE) then
+			return false
+		end
+		if (self.shoot.state == WEAPON_STATE_STOP) then
+			return false
+		end
+	end
+	return true
+end
+
+function CEmplacementBinder:WeaponShootDuration(ene)
+	local num = ene and IsMonster(ene) and self.mutant_factor_shoot or 1
+	return math.random(self.shoot_min,self.shoot_max) * num
+end
+
+function CEmplacementBinder:WeaponDelayDuration(ene)
+	local num = ene and IsMonster(ene) and self.mutant_factor_delay or 1
+	return math.random(self.delay_min,self.delay_max) * num
+end
+
+function CEmplacementBinder:WeaponTurn(pos,ang)
+	if (pos and pos.x and pos.y and pos.z) then
+		self.stm:SetParam(CWeaponStatMgun.eWpnDesiredPos,pos)
+	elseif (ang and ang.x and ang.y) then
+		self.stm:SetParam(CWeaponStatMgun.eWpnDesiredAng,ang)
+	else
+		self.stm:SetParam(CWeaponStatMgun.eWpnDesiredAng,vector2():set(0,0))
+	end
+end
+
+function CEmplacementBinder:WeaponFire(val)
+	if (val) then
+		self.stm:Action(CWeaponStatMgun.eWpnFire,1)
+	else
+		self.stm:Action(CWeaponStatMgun.eWpnFire,0)
+	end
+end
+
+function CEmplacementBinder:WeaponReload(next_type)
+	if (next_type) then
+		self.stm:SetNextAmmoTypeOnReload(next_type)
+	end
+	self.stm:Action(CWeaponStatMgun.eWpnReload,0)
+end
+
+function CEmplacementBinder:GetOwner()
+	return self.stm:GetOwner()
+end
+
+function CEmplacementBinder:GetFirePos()
+	return self.stm:GetFirePos()
+end
+
+function CEmplacementBinder:GetFireDir()
+	return self.stm:GetFireDir()
+end
+
+function CEmplacementBinder:ExitPosition()
+	return self.stm:ExitPosition()
+end
+
+function CEmplacementBinder:InFiringAngle(pos)
+	if not (pos) then
+		return false
+	end
+	local ang = angle_normalize(vector():sub(pos,self.object:position()):getH() - self.object:direction():getH())
+	local lim = self.stm:GetTraverseLimitHorz()
+	--STM_MGR:DEBUG("ang:%s lim:[%s:%s]",ang,lim_horz.x,lim_horz.y)
+	if (ang < lim.x) or (ang > lim.y) then
+		return false
+	end
+	return true
+end
+
+function CEmplacementBinder:WeaponOnTarget(pos)
+	local wpn_pos = self:GetFirePos()
+	local wpn_dir = self:GetFireDir()
+	local aim_pos = vector():mad(wpn_pos,wpn_dir,wpn_pos:distance_to(pos))
+	return aim_pos:distance_to_sqr(pos) < math.pow(2,2)
+end
+
+function CEmplacementBinder:GetEnemy(npc)
+	return STM_MGR:GetStmEnemy(npc) or STM_MGR:GetHeliEnemy(npc)
+end
+
+function CEmplacementBinder:IsDebugName()
+	return DBG_NAME[self.object:section()] == true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	CEmplacementBinder others
+------------------------------------------------------------------------------------------------------]]
+function CEmplacementBinder:net_spawn(se_abstract)
+	if not (object_binder.net_spawn(self,se_abstract)) then
+		return false
+	end
+	db.add_obj(self.object)
+	add_emplacement(self.object)
+	SendScriptCallback("stmgun_on_net",self.object,true)
+	return true
+end
+
+function CEmplacementBinder:net_destroy()
+	SendScriptCallback("stmgun_on_net",self.object,false)
+	db.del_obj(self.object)
+	del_emplacement(self.object)
+	object_binder.net_destroy(self)
+end
+
+function CEmplacementBinder:net_save_relevant()
+	return true
+end
+
+function CEmplacementBinder:save(packet)
+	object_binder.save(self,packet)
+	set_save_marker(packet,"save",false,"physics_binder")
+	xr_logic.save_obj(self.object,packet)
+	set_save_marker(packet,"save",true,"physics_binder")
+end
+
+function CEmplacementBinder:load(reader)
+	self.loaded = true
+	object_binder.load(self,reader)
+	set_save_marker(reader,"load",false,"physics_binder")
+	xr_logic.load_obj(self.object,reader)
+	set_save_marker(reader,"load",true,"physics_binder")
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	UIWheelAmmoEmplacement
+------------------------------------------------------------------------------------------------------]]
+local ui_delay			= 0
+local ui_delay_const	= 200
+
+local cache_ammo		= {}
+local nums_dik			= {}
+local aw_cooldown		= 0
+
+GUI = nil
+
+function start_ammo_wheel()
+	local wpn = db.actor:get_attached_vehicle()
+	if (wpn and IsStmgun(wpn)) then
+		hide_hud_inventory()
+		if (GUI == nil) then
+			GUI = UIWheelAmmoEmplacement()
+		end
+		if (GUI) and (not GUI:IsShown()) then
+			GUI:ShowDialog(true)
+			GUI:Reset(wpn)
+			aw_cooldown = time_global()
+			Register_UI("UIWheelAmmoEmplacement","emplacement_bind")
+		end
+	end
+end
+
+class "UIWheelAmmoEmplacement" (CUIScriptWnd)
+function UIWheelAmmoEmplacement:__init() super()
+	self.section	= nil
+	self.ammo_type	= nil
+	self.ammo_list	= {}
+	
+	self.ammo_max	= 12
+	self.ammo_inv	= {}
+	self.avail		= {}
+	self.key		= {}
+	
+	for i=1,9 do
+		nums_dik[DIK_keys["DIK_" .. i]] = i
+		nums_dik[DIK_keys["DIK_NUMPAD" .. i]] = i
+	end
+	
+	self:InitControls()
+	self:InitCallBacks()
+end
+
+function UIWheelAmmoEmplacement:__finalize()
+end
+
+function UIWheelAmmoEmplacement:InitControls()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+	self:SetAutoDelete(true)
+	self:AllowMovement(true)
+	
+	self.xml = CScriptXmlInit()
+	local xml = self.xml
+	xml:ParseFile("ui_wheel_ammo.xml")
+	
+	self.dialog	= xml:InitStatic("wheel", self)
+	self.background = xml:InitStatic("wheel:background", self.dialog)
+	self.extended = xml:InitStatic("wheel:extended", self.dialog)
+	
+	local box_type = ":all"
+	self.box_r = xml:InitStatic("wheel:result", self.dialog)
+	self.box_icon_tmp_r = xml:InitStatic("ammo:icon", self.box_r)
+	
+	self.box = {}
+	self.box_icon = {}
+	self.box_icon_r = {}
+	self.box_icon_tmp = {}
+	self.box_num = {}
+	self.box_txt = {}
+	self.box_txt_r = {}
+	self.box_btn = {}
+	self.box_hl_1 = {}
+	self.box_hl_2 = {}
+	for i=1,self.ammo_max do
+		self.box[i]          = xml:InitStatic("wheel" .. box_type .. ":box_" .. i, self.dialog)
+		self.box_hl_1[i]     = xml:InitStatic("ammo:highlight", self.box[i])
+		self.box_hl_2[i]     = xml:InitStatic("ammo:highlight", self.box[i])
+		self.box_icon[i]     = xml:InitStatic("ammo:icon", self.box[i])
+		self.box_icon_tmp[i] = xml:InitStatic("ammo:icon", self.box[i])
+		self.box_num[i]      = xml:InitTextWnd("ammo:num", self.box[i])
+		self.box_txt[i]      = xml:InitTextWnd("ammo:text", self.box[i])
+		self.box_btn[i]      = xml:Init3tButton("ammo:btn", self.box[i])
+		self:Register(self.box_btn[i],"btn_" .. i)
+		self.box_icon_r[i]   = xml:InitStatic("ammo:icon", self.box_r)
+		self.box_txt_r[i]    = xml:InitTextWnd("ammo:text_r", self.box_r)
+	end
+end
+
+function UIWheelAmmoEmplacement:InitCallBacks()
+	for i=1,self.ammo_max do
+		local _wrapper = function(handler) -- we need wrapper in order to pass ctrl to method
+			self:OnAmmo(i)
+		end
+		self:AddCallback("btn_" .. i, ui_events.BUTTON_CLICKED, _wrapper, self)
+	end
+end
+
+function UIWheelAmmoEmplacement:Update()
+	CUIScriptWnd.Update(self)
+	for i=1,self.ammo_max do
+		if self.box_btn[i] then
+			if self.box_btn[i]:IsCursorOverWindow() then
+				self.box_icon_r[i]:Show(true)
+				self.box_txt_r[i]:Show(true)
+			else
+				self.box_icon_r[i]:Show(false)
+				self.box_txt_r[i]:Show(false)
+			end
+		end
+	end
+	
+	if not (db.actor:get_attached_vehicle()) then
+		self:Close()
+	end
+end
+
+function UIWheelAmmoEmplacement:Reset(obj)
+	self.section   = obj:section()
+	self.ammo_type = obj:get_ammo_type()
+	
+	self.ammo_list = utils_item.get_ammo(self.section)
+	if (self.ammo_list == nil) then
+		STM_MGR:DEBUG("[%s] Could not find ammo list.",self.section)
+		self:Close()
+	end
+	
+	if (#self.ammo_list > self.ammo_max) then
+		for i=self.ammo_max,#self.ammo_list do
+			self.ammo_list[i] = nil
+		end
+	end
+	
+	-- Collect all ammo in inventory.
+	empty_table(self.ammo_inv)
+	local function itr(temp, itm)
+		local section = itm:section()
+		if IsItem("ammo",section) or IsItem("grenade_ammo",section) then
+			self.ammo_inv[section] = (self.ammo_inv[section] or 0) + itm:ammo_get_count()
+		end
+	end
+	db.actor:iterate_inventory(itr, nil)
+	
+	-- Reset XML elements.
+	self.extended:Show((#self.ammo_list > 9) and (self.ammo_list[10] ~= "ammo_12x70_buck_self"))
+	
+	local cnt = 0
+	empty_table(self.key)
+	for i=1,self.ammo_max do
+		local section = self.ammo_list[i]
+		if (section and (section ~= "ammo_12x70_buck_self")) then
+			-- Show box and highlighted ammo
+			local is_curr_ammo = (self.ammo_type == (i - 1))
+			self.box[i]:Show(true)
+			self.box_hl_1[i]:Show(is_curr_ammo)
+			self.box_hl_2[i]:Show(is_curr_ammo)
+			
+			self.avail[i] = self.ammo_inv[section] and (self.ammo_inv[section] > 0) and true or false
+			utils_xml.set_icon(section, (not self.avail[i]), self.box_icon[i], self.box_icon_tmp[i])
+			utils_xml.set_icon(section, nil, self.box_icon_tmp_r, self.box_icon_r[i])
+			
+			cnt = cnt + 1
+			self.key[cnt] = i
+			if self.avail[i] and i <= 9 then
+				self.box_num[i]:SetText(cnt)
+			else
+				self.box_num[i]:SetText("")
+			end
+			
+			-- Show ammo count
+			self.box_txt[i]:SetText("x" .. (self.avail[i] and self.ammo_inv[section] or 0))
+			self.box_txt_r[i]:SetText( ui_item.get_sec_name(section) )
+		else
+			self.avail[i] = false
+			self.box[i]:Show(false)
+		end
+	end
+end
+
+function UIWheelAmmoEmplacement:SwitchNextAmmo()
+	local wpn = db.actor:get_attached_vehicle()
+	if (wpn and (wpn:section() == self.section)) then
+		local next_type
+		local ammo_type = wpn:get_ammo_type()
+		-- Search for available next ammo types
+		for i=(ammo_type + 2),self.ammo_max do -- +2 because we need next type (+1 is the current type in ammo table)
+			if (self.avail[i]) then
+				next_type = i
+				break
+			end
+		end
+		-- Search for available earlier ammo types
+		if not (next_type) then
+			for i=1,ammo_type do
+				if (self.avail[i]) then
+					next_type = i
+					break
+				end
+			end
+		end
+		if (next_type) then
+			if (wpn:binded_object()) then
+				wpn:binded_object():WeaponReload(next_type - 1)
+			end
+		end
+	end
+	self:Close()
+end
+
+function UIWheelAmmoEmplacement:OnAmmo(n)
+	local wpn = db.actor:get_attached_vehicle()
+	if (wpn and (wpn:section() == self.section) and self.avail[n]) then
+		local ammo_type = wpn:get_ammo_type()
+		if (ammo_type ~= n - 1) then
+			if (wpn:binded_object()) then
+				wpn:binded_object():WeaponReload(n - 1)
+			end
+		end
+	end
+	self:Close()
+end
+
+function UIWheelAmmoEmplacement:OnKeyboard(dik,keyboard_action)
+	local res = CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+	if (res == false) then
+		if (keyboard_action == ui_events.WINDOW_KEY_RELEASED) then
+			if (time_global() < aw_cooldown + 100) then
+				return
+			end
+			local bind = dik_to_bind(dik)
+			local num = nums_dik[dik]
+			if (bind == key_bindings.kWPN_NEXT) then
+				ui_delay = time_global() + ui_delay_const				
+				self:SwitchNextAmmo()
+			elseif (num and self.key[num]) then
+				self:OnAmmo(self.key[num])
+			elseif (bind == key_bindings.kQUIT) or (bind == key_bindings.kUSE) then
+				self:Close()
+			end
+		end
+	end
+	return res
+end
+
+function UIWheelAmmoEmplacement:Close()
+	if (self:IsShown()) then
+		self:HideDialog()
+		self:Show(false)
+		Unregister_UI("UIWheelAmmoEmplacement")
+	end
+end
+
+function on_key_release(dik)
+	local key = dik_to_bind(dik)
+	if (key == key_bindings.kWPN_NEXT) and (time_global() > ui_delay) then
+		start_ammo_wheel()
+	end
+	if (key == key_bindings.kDROP) then
+		unload_stm()
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("on_key_release",on_key_release)
+end

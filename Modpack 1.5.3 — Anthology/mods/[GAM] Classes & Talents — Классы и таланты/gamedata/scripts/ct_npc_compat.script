@@ -1,0 +1,77 @@
+-- Optional interoperability only. Never autoload a missing mod and never
+-- write into another addon's save tables. All new data lives in ct_npc_profile.
+local other_profile
+local min, max = math.min, math.max
+
+function import(state, owner)
+    local old, skill = state.la_npc_talents, state.la_npc_spec
+    if type(old) ~= "table" or old.owner ~= owner then return end
+    local copy = {owner=owner, class=old.class, route=old.route,
+        attack=old.attack, guard=old.guard, travel=old.travel}
+    if type(skill) == "table" and skill.owner == owner then
+        copy.start, copy.deals = skill.start, skill.deals
+    end
+    return copy
+end
+
+function connect()
+    local skills, portraits = rawget(_G, "la_npc_skills"), rawget(_G, "la_npc_portraits")
+    local system = rawget(_G, "la_skills_system")
+    if not (system and skills and portraits and portraits.install) then return true end
+    -- Combined 2.0 already implements the same effects. Do not double them.
+    if portraits.update_trade_tip and rawget(_G, "la_npc_talents") then
+        printf("[CT NPC] Combined 2.0 detected. Disable it for standalone classes.")
+        return false
+    end
+    -- 1.0.2 supplies its lookup on first_update. Collect it instead of
+    -- letting both mods replace the same C++ ranking list and tooltip.
+    local install = portraits.install
+    portraits.install = function(lookup)
+        if type(lookup) ~= "function" then return install(lookup) end
+        other_profile = lookup
+        printf("[CT NPC] Shared portraits with LA NPC 1.x")
+    end
+    return true
+end
+
+local function other(id)
+    return other_profile and other_profile(id)
+end
+
+function portrait(id)
+    local e = other(id)
+    if not (e and e.skill and e.level and e.bonus) then return end
+    local tr = game.translate_string
+    local xp = e.needed > 0 and (tr("st_la_xp") .. " " .. e.xp .. "/" .. e.needed)
+        or tr("st_la_npc_max")
+    local sign = (e.skill == "survival" or e.skill == "marksmanship") and "-" or "+"
+    local unit = e.skill == "endurance" and (" " .. tr("st_kg")) or "%"
+    local value = string.format("%.2f", e.bonus):gsub("0+$", ""):gsub("%.$", "")
+    return "ui_la_skill_icon_" .. e.skill, "%c[255,245,206,142]" .. tr("st_la_skill_" .. e.skill)
+        .. " " .. e.level .. "/" .. e.cap .. [[%c[default] \n ]] .. xp
+        .. [[ \n ]] .. tr("st_la_npc_" .. e.skill) .. " " .. sign .. value .. unit
+end
+
+-- Apply only the incremental multiplier. Both original hooks still run
+-- independently, regardless of which script installed its wrapper first.
+local function incremental(pct, prior, sign)
+    if not prior or prior <= 0 then return pct end
+    return max(0, min(pct,45-prior)) / (1 + sign*prior/100)
+end
+
+function trade_percent(trade, pct)
+    return incremental(pct, trade.la_npc_pct, trade.mode == 1 and -1 or 1)
+end
+
+function sale_percent(id, pct)
+    local e = other(id)
+    return incremental(pct, e and e.skill == "trading" and e.bonus, 1)
+end
+
+function power_percent(id, pct)
+    local e = other(id)
+    if e and (e.skill == "survival" or e.skill == "marksmanship") then
+        return pct/(1+e.bonus/200)
+    end
+    return pct
+end

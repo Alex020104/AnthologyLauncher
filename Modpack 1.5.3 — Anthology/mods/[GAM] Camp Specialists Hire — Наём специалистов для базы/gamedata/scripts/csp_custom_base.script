@@ -1,0 +1,530 @@
+-- Camp Specialists Hire: persistent virtual custom-base anchor.
+-- A custom base is a save-persistent location for Camp Specialists Hire itself.
+-- An existing Smart Terrain remains the engine simulation backend; creating a real
+-- Smart Terrain at runtime is not supported safely by ordinary Lua scripts.
+
+local M = {}
+_G.csp_custom_base = M
+
+local SAVE_KEY = "csp_custom_base_v1"
+local base = nil
+local callback_reg = false
+local base_post_serial = 0
+local radius
+
+local function log(fmt, ...)
+    local args = { ... }
+    pcall(function()
+        local debug_on = false
+        if ui_mcm and ui_mcm.get then
+            local v = ui_mcm.get("csp/settings/debug")
+            debug_on = (v == true or v == 1)
+        end
+        if debug_on then
+            local unpack_fn = unpack or table.unpack
+            local okf, msg = pcall(string.format, tostring(fmt), unpack_fn(args))
+            printf("[csp_custom_base] %s", okf and msg or tostring(fmt))
+        end
+    end)
+end
+
+local function notify(id, fallback)
+    local msg = fallback or id
+    pcall(function()
+        if game and game.translate_string then
+            local v = game.translate_string(id)
+            if v and v ~= "" and v ~= id then msg = v end
+        end
+    end)
+    if id == "st_csp_base_set" then
+        local ok, formatted = pcall(string.format, msg, tostring(radius()))
+        if ok then msg = formatted end
+    end
+    pcall(function()
+        if news_manager and news_manager.send_tip and db and db.actor then
+            news_manager.send_tip(db.actor, msg, nil, nil, 6000)
+        elseif actor_menu and actor_menu.set_msg then
+            actor_menu.set_msg(1, msg, 4)
+        end
+    end)
+end
+
+local function safe_alife(id)
+    if not id or id == 65535 then return nil end
+    local ok, obj = pcall(alife_object, id)
+    if ok then return obj end
+    return nil
+end
+
+local function current_level()
+    local name = nil
+    pcall(function() if level and level.name then name = level.name() end end)
+    return name
+end
+
+radius = function()
+    local r = 100
+    pcall(function()
+        if ui_mcm and ui_mcm.get then
+            local v = ui_mcm.get("csp/settings/base_radius")
+            if type(v) == "number" then r = v end
+        end
+    end)
+    r = math.floor(r + 0.5)
+    if r < 50 then r = 50 end
+    if r > 200 then r = 200 end
+    return r
+end
+
+local function pos_of_actor()
+    local pos = nil
+    pcall(function() if db and db.actor then pos = db.actor:position() end end)
+    return pos
+end
+
+local function is_smart(se)
+    if not se then return false end
+    local ok, cls = pcall(function() return se:clsid() end)
+    return ok and clsid and clsid.smart_terrain and cls == clsid.smart_terrain
+end
+
+local function smart_name(se)
+    local name = nil
+    pcall(function() name = se and se:name() end)
+    return name
+end
+
+local function resolve_smart(b)
+    if not b then return nil end
+    local se = safe_alife(b.smart_id)
+    if is_smart(se) then
+        local name = smart_name(se)
+        if not b.smart_name or not name or name == b.smart_name then return se end
+    end
+
+    if b.smart_name and SIMBOARD and SIMBOARD.smarts then
+        for sid, data in pairs(SIMBOARD.smarts) do
+            local candidate = (data and data.smrt) or safe_alife(sid)
+            if is_smart(candidate) and smart_name(candidate) == b.smart_name then
+                b.smart_id = candidate.id
+                return candidate
+            end
+        end
+    end
+
+    local hire_mod = camp_specialists_hire
+    if hire_mod and type(hire_mod.get_nearest_smart_to_position) == "function" and b.level == current_level() then
+        local ok, candidate = pcall(hire_mod.get_nearest_smart_to_position, b, b.level, true)
+        if ok and is_smart(candidate) then
+            b.smart_id = candidate.id
+            b.smart_name = smart_name(candidate)
+            return candidate
+        end
+    end
+
+    -- last resort: the nearest simulation smart of this level, any height
+    if b.level == current_level() and SIMBOARD and SIMBOARD.smarts then
+        local best, best_d = nil, 1e18
+        for sid, data in pairs(SIMBOARD.smarts) do
+            local cand = (data and data.smrt) or safe_alife(sid)
+            if is_smart(cand) and cand.position then
+                local lvl_ok = true
+                pcall(function()
+                    local lid = game_graph():vertex(cand.m_game_vertex_id):level_id()
+                    lvl_ok = (alife():level_name(lid) == b.level)
+                end)
+                if lvl_ok then
+                    local dx, dz = cand.position.x - b.x, cand.position.z - b.z
+                    local d = dx * dx + dz * dz
+                    if d < best_d then best, best_d = cand, d end
+                end
+            end
+        end
+        if best then
+            b.smart_id = best.id
+            b.smart_name = smart_name(best)
+            return best
+        end
+    end
+    return nil
+end
+
+local function base_distance(actor_pos, b)
+    if not actor_pos or not b or not b.x or not b.y or not b.z then return 999999 end
+    local dx, dz = actor_pos.x - b.x, actor_pos.z - b.z
+    local dy = math.abs(actor_pos.y - b.y)
+    -- generous vertical tolerance: bases on slopes / bridges / pits must still count
+    if dy >= 120 then return 999999 end
+    return math.sqrt(dx * dx + dz * dz)
+end
+
+local function context_for_actor()
+    if not base then return nil, nil, 999999 end
+    if base.level ~= current_level() then return nil, nil, 999999 end
+    local actor_pos = pos_of_actor()
+    if not actor_pos then return nil, nil, 999999 end
+    local dist = base_distance(actor_pos, base)
+    if dist > radius() then
+        log("not in base: distance %.1f m > radius %d m", dist, radius())
+        return nil, nil, dist
+    end
+    local se = resolve_smart(base)
+    if not se then
+        log("not in base: no backend smart could be resolved")
+        return nil, nil, dist
+    end
+    return base, se, dist
+end
+
+function M.get_base()
+    return base
+end
+
+function M.get_radius()
+    return radius()
+end
+
+function M.is_actor_in_base_radius()
+    local b, se, dist = context_for_actor()
+    if b and se then return true, se, dist end
+    return false, nil, dist
+end
+
+local ROLE_OFFSETS = {
+    trader   = { x = 0,  z = -4.0 },
+    mechanic = { x = 3.8, z = -1.2 },
+    medic    = { x = 2.4, z = 3.2 },
+    barman   = { x = -2.4, z = 3.2 },
+    guide    = { x = -3.8, z = -1.2 },
+    guard    = { x = 0, z = 6.0 },
+}
+
+local function post_for_role(b, role)
+    if not b then return nil end
+    local o = ROLE_OFFSETS[role] or { x = 0, z = 0 }
+    local candidate = { x = b.x + o.x, y = b.y, z = b.z + o.z }
+    local snapper = _G.__csp_staff_patch_snap_to_accessible
+    if type(snapper) == "function" then
+        local ok, pos = pcall(snapper, candidate, 6)
+        if ok and pos and pos.x and pos.y and pos.z then
+            return { x = pos.x, y = pos.y, z = pos.z, vid = pos.vid, level = b.level }
+        end
+    end
+    return { x = b.x, y = b.y, z = b.z, vid = b.vid, level = b.level }
+end
+
+local function find_slot_for_squad(squad_id)
+    if type(_G.__csp_hired_slots) ~= "table" then return nil end
+    for _, slot in pairs(_G.__csp_hired_slots) do
+        if slot and tostring(slot.squad_id) == tostring(squad_id) then return slot end
+    end
+    return nil
+end
+
+local function squad_member_ids(squad)
+    local ids, seen = {}, {}
+    if not squad then return ids end
+    pcall(function()
+        if type(squad.squad_members) == "function" then
+            for member in squad:squad_members() do
+                local id = member and member.id
+                if id and not seen[tostring(id)] then
+                    seen[tostring(id)] = true
+                    ids[#ids + 1] = id
+                end
+            end
+        elseif type(squad.squad_members) == "table" then
+            for key, member in pairs(squad.squad_members) do
+                local id = key
+                if type(member) == "table" and member.id then id = member.id end
+                if id and not seen[tostring(id)] then
+                    seen[tostring(id)] = true
+                    ids[#ids + 1] = id
+                end
+            end
+        end
+    end)
+    return ids
+end
+
+local function apply_slot_now(slot)
+    if not slot or not slot.tp_pos then return false end
+    local squad = safe_alife(slot.squad_id)
+    local moved = false
+    if squad then
+        pcall(function() squad.position = vector():set(slot.tp_pos.x, slot.tp_pos.y, slot.tp_pos.z) end)
+        local ids = squad_member_ids(squad)
+        for _, id in ipairs(ids) do
+            local obj = nil
+            pcall(function() obj = level and level.object_by_id and level.object_by_id(id) end)
+            if obj and _G.__csp_apply_saved_tp then
+                local ok = pcall(_G.__csp_apply_saved_tp, obj, slot, true)
+                if ok then moved = true end
+            end
+        end
+    end
+    return moved
+end
+
+local function schedule_slot_apply(slot)
+    if not slot then return end
+    local delays = { 0.5, 1.5, 3.0, 5.0 }
+    if CreateTimeEvent then
+        base_post_serial = base_post_serial + 1
+        local serial = base_post_serial
+        for i, delay in ipairs(delays) do
+            local key = tostring(slot.squad_id or "none") .. "_" .. tostring(serial) .. "_" .. tostring(i)
+            pcall(function()
+                CreateTimeEvent("csp_custom_base_post", key, delay, function()
+                    apply_slot_now(slot)
+                    return true
+                end)
+            end)
+        end
+    else
+        apply_slot_now(slot)
+    end
+end
+
+-- Guards are created at the backend smart terrain, which can be hundreds of
+-- metres away from a custom base (and offline, so they never "appear"). Move the
+-- new squad members to the base once, right after hiring.
+local function relocate_guard_members(slot, b)
+    if not (slot and b and slot.squad_id) then return end
+    local gvid = nil
+    pcall(function() if db and db.actor then gvid = db.actor:game_vertex_id() end end)
+    local squad = safe_alife(slot.squad_id)
+    if not squad then return end
+    local ids = squad_member_ids(squad)
+    for i, id in ipairs(ids) do
+        local se = safe_alife(id)
+        if se and se.position then
+            local dx, dz = se.position.x - b.x, se.position.z - b.z
+            if math.sqrt(dx * dx + dz * dz) > radius() then
+                local ang = (i / math.max(#ids, 1)) * 2 * math.pi
+                local pos = { x = b.x + 3 * math.cos(ang), y = b.y, z = b.z + 3 * math.sin(ang) }
+                local snapper = _G.__csp_staff_patch_snap_to_accessible
+                local vid = b.vid
+                if type(snapper) == "function" then
+                    local ok, sp = pcall(snapper, pos, 4)
+                    if ok and sp and sp.x then pos = { x = sp.x, y = sp.y, z = sp.z }; vid = sp.vid or vid end
+                end
+                local p = vector():set(pos.x, pos.y, pos.z)
+                local moved = false
+                if gvid and vid then
+                    pcall(function() alife():teleport_object(id, gvid, vid, p) end)
+                    local se2 = safe_alife(id)
+                    if se2 and se2.position then
+                        local ex, ez = se2.position.x - pos.x, se2.position.z - pos.z
+                        moved = math.sqrt(ex * ex + ez * ez) < 5
+                    end
+                end
+                if not moved then
+                    pcall(function()
+                        se.position = p
+                        if vid then se.m_level_vertex_id = vid end
+                        if gvid then se.m_game_vertex_id = gvid end
+                    end)
+                end
+                log("guard %s relocated to the base (was %.0f m away)", tostring(id), math.sqrt(dx * dx + dz * dz))
+            end
+        end
+    end
+end
+
+local function schedule_guard_relocate(slot, b)
+    if not (slot and CreateTimeEvent) then
+        relocate_guard_members(slot, b)
+        return
+    end
+    base_post_serial = base_post_serial + 1
+    local serial = base_post_serial
+    for i, delay in ipairs({ 0.3, 1.5, 4.0 }) do
+        pcall(function()
+            CreateTimeEvent("csp_custom_base_guard", tostring(slot.squad_id) .. "_" .. tostring(serial) .. "_" .. tostring(i), delay, function()
+                pcall(relocate_guard_members, slot, b)
+                return true
+            end)
+        end)
+    end
+end
+
+local function attach_or_update_slot_at_base(slot, b)
+    if not slot or not b or not slot.squad_id then return false end
+    local pos = post_for_role(b, slot.role)
+    if not pos then return false end
+    slot.custom_base = true
+    slot.custom_base_role = slot.role
+    if slot.role == "guard" then
+        -- Guard posts persist separately and do not freeze the combat AI.
+        slot.tp_pos = nil
+        slot.guard_default_post = pos
+        local set_guard_post = _G.__csp_staff_patch_set_guard_squad_post
+        if type(set_guard_post) == "function" then
+            pcall(set_guard_post, slot.squad_id, pos)
+        end
+        slot.patrol_center = { x = b.x, y = b.y, z = b.z, vid = b.vid, level = b.level }
+    else
+        slot.tp_pos = pos
+        slot.tp_applied = false
+        schedule_slot_apply(slot)
+    end
+    return true
+end
+
+local function update_custom_base_slots()
+    if type(_G.__csp_hired_slots) ~= "table" or not base then return end
+    for _, slot in pairs(_G.__csp_hired_slots) do
+        if slot and slot.custom_base and slot.squad_id then
+            attach_or_update_slot_at_base(slot, base)
+        end
+    end
+end
+
+function M.attach_hired_squad(squad_id, role)
+    if _G.__csp_skip_base_attach then return false end
+    local b, se = context_for_actor()
+    if not b or not se then return false end
+    local slot = find_slot_for_squad(squad_id)
+    if not slot then return false end
+    local actual_role = role or slot.role
+    local pos = post_for_role(b, actual_role)
+    if not pos then return false end
+    slot.custom_base = true
+    slot.custom_base_role = actual_role
+    if actual_role == "guard" then
+        slot.tp_pos = nil
+        slot.guard_default_post = pos
+        local set_guard_post = _G.__csp_staff_patch_set_guard_squad_post
+        if type(set_guard_post) == "function" then
+            pcall(set_guard_post, squad_id, pos)
+        end
+        slot.patrol_center = { x = b.x, y = b.y, z = b.z, vid = b.vid, level = b.level }
+        schedule_guard_relocate(slot, b)
+    else
+        slot.tp_pos = pos
+        slot.tp_applied = false
+        schedule_slot_apply(slot)
+    end
+    log("attached hired squad %s role=%s to custom base", tostring(squad_id), tostring(actual_role))
+    return true
+end
+
+function M.setup_from_aim()
+    if not (db and db.actor and level and level.present and level.present()) then
+        notify("st_csp_base_no_level", "Load into a level before setting up a base.")
+        return false
+    end
+
+    local get_aim = _G.__csp_staff_patch_get_aim_point
+    if type(get_aim) ~= "function" then
+        pcall(require, "csp_staff_expansion")
+        get_aim = _G.__csp_staff_patch_get_aim_point
+    end
+    if type(get_aim) ~= "function" then
+        notify("st_csp_base_no_aim", "The crosshair placement helper is unavailable.")
+        return false
+    end
+
+    local ok, pos = pcall(get_aim, 120)
+    if not ok or not pos or not pos.x or not pos.y or not pos.z then
+        notify("st_csp_base_no_aim", "Aim at safe, walkable ground within 120 metres and try again.")
+        return false
+    end
+
+    return M.setup_at_pos(pos)
+end
+
+-- Base at an explicit position {x,y,z,vid} (used by setup_from_aim and by the PDA campfire placement).
+function M.setup_at_pos(pos)
+    if not (db and db.actor and level and level.present and level.present()) then return false end
+    if not (pos and pos.x and pos.y and pos.z) then return false end
+    local hire_mod = camp_specialists_hire
+    if not hire_mod or type(hire_mod.get_nearest_smart_to_position) ~= "function" then
+        notify("st_csp_base_no_smart", "Camp Specialist squad system is not ready yet.")
+        return false
+    end
+    local current = current_level()
+    local smart_ok, smart, smart_dist = pcall(hire_mod.get_nearest_smart_to_position, pos, current, true)
+    if not smart_ok or not is_smart(smart) then
+        notify("st_csp_base_no_smart", "No usable simulation Smart Terrain was found on this level.")
+        return false
+    end
+
+    local name = smart_name(smart)
+    if not name or name == "" then
+        notify("st_csp_base_no_smart", "Could not identify a simulation Smart Terrain for this base.")
+        return false
+    end
+
+    base = {
+        x = pos.x, y = pos.y, z = pos.z, vid = pos.vid,
+        level = current,
+        smart_id = smart.id,
+        smart_name = name,
+    }
+    -- Do not try to move NPCs between levels by editing their saved post. If the
+    -- player sets this single active base on another level, old-base staff remain
+    -- at their original saved positions and are detached from the new base.
+    if type(_G.__csp_hired_slots) == "table" then
+        for _, slot in pairs(_G.__csp_hired_slots) do
+            if slot and slot.custom_base then
+                local old_post = (slot.role == "guard") and slot.guard_default_post or slot.tp_pos
+                if old_post and old_post.level and old_post.level ~= current then
+                    slot.custom_base = false
+                    slot.custom_base_role = nil
+                end
+            end
+        end
+    end
+    update_custom_base_slots()
+    log("base set at %.1f %.1f %.1f level=%s backend=%s (%.1fm away), radius=%dm",
+        base.x, base.y, base.z, tostring(base.level), tostring(name), tonumber(smart_dist) or -1, radius())
+    notify("st_csp_base_set", "Custom base created. Staff hired inside its radius will be assigned here. Radius: " .. tostring(radius()) .. " m.")
+    return true
+end
+
+-- Create the base where a game object (e.g. a freshly placed campfire) stands.
+function M.setup_at_object_pos(opos)
+    if not opos then return false end
+    local _ = _G.csp_staff_expansion -- touch: lets the engine lazy-load the script
+    local snap = _G.__csp_staff_patch_snap_to_accessible
+    if type(snap) ~= "function" then
+        pcall(require, "csp_staff_expansion")
+        snap = _G.__csp_staff_patch_snap_to_accessible
+    end
+    local pos = nil
+    if type(snap) == "function" then
+        local ok, r = pcall(snap, { x = opos.x, y = opos.y, z = opos.z }, 3)
+        if ok then pos = r end
+    end
+    if not pos then
+        notify("st_csp_base_no_aim", "Aim at safe, walkable ground within 120 metres and try again.")
+        return false
+    end
+    return M.setup_at_pos(pos)
+end
+
+local function on_save_state(m_data)
+    if not m_data then return end
+    m_data[SAVE_KEY] = { base = base }
+end
+
+local function on_load_state(m_data)
+    base = nil
+    if m_data and m_data[SAVE_KEY] and m_data[SAVE_KEY].base then
+        local b = m_data[SAVE_KEY].base
+        if type(b) == "table" and b.x and b.y and b.z and b.level then
+            base = b
+        end
+    end
+    log("loaded custom base: %s", base and tostring(base.level) or "none")
+end
+
+if not callback_reg and RegisterScriptCallback then
+    local save_ok = pcall(RegisterScriptCallback, "save_state", on_save_state)
+    local load_ok = pcall(RegisterScriptCallback, "load_state", on_load_state)
+    callback_reg = save_ok or load_ok
+end
+
+return M

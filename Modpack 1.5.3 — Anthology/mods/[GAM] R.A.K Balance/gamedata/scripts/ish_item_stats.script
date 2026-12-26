@@ -1,0 +1,445 @@
+-- StatsDisplay - Nitpicker's Modpack
+-- Last modified: 2021.10.21
+-- https://github.com/Ishmaeel/NitpickerModpack
+-- LuaFormatter off
+
+local artefact_hit_types = {
+    ["burn_immunity"]          = hit.burn,
+    ["shock_immunity"]         = hit.shock,
+    ["radiation_immunity"]     = hit.radiation,
+    ["telepatic_immunity"]     = hit.telepatic,
+    ["chemical_burn_immunity"] = hit.chemical_burn,
+    ["wound_immunity"]         = hit.wound,
+    ["fire_wound_immunity"]    = hit.fire_wound,
+    ["explosion_immunity"]     = hit.explosion,
+    ["strike_immunity"]        = hit.strike,
+}
+
+local artefact_runtime_getters = {
+    ["health_restore_speed"]       = function(obj) return obj:get_artefact_health() end,
+    ["radiation_restore_speed"]    = function(obj) return obj:get_artefact_radiation() end,
+    ["satiety_restore_speed"]      = function(obj) return obj:get_artefact_satiety() end,
+    ["power_restore_speed"]        = function(obj) return obj:get_artefact_power() end,
+    ["bleeding_restore_speed"]     = function(obj) return obj:get_artefact_bleeding() end,
+    ["additional_inventory_weight"] = function(obj) return obj:get_artefact_additional_inventory_weight() end,
+}
+
+-- Exact stat buckets used by ui_inventory.UIInventory:UpdateStats when it
+-- fills the protection bars at the bottom of the inventory. Artefact values
+-- are absolute damage absorption; the percentage is value / actor maximum.
+local actor_bar_protection = {
+    ["burn_immunity"]          = { bar= "fire",       max= "fire_zone_max_power"       },
+    ["shock_immunity"]         = { bar= "shock",      max= "electra_zone_max_power"    },
+    ["radiation_immunity"]     = { bar= "radia",      max= "radio_zone_max_power"      },
+    ["telepatic_immunity"]     = { bar= "psi",        max= "psi_zone_max_power"        },
+    ["chemical_burn_immunity"] = { bar= "acid",       max= "acid_zone_max_power"       },
+    ["wound_immunity"]         = { bar= "wound",      max= "max_wound_protection"      },
+    ["fire_wound_immunity"]    = { bar= "fire_wound", max= "max_fire_wound_protection" },
+}
+
+local current_tooltip_obj
+
+-- UIInfoItem always applies math.ceil after multiplying by the display
+-- magnitude. LTX values are stored as float32, so an intended exact 15% can
+-- arrive as 15.0000002 and be shown as 16%. Nudge only that float noise toward
+-- zero; real fractional values still keep the same ceil behaviour as outfits.
+local function stabilize_ui_float(value)
+    if value > 0 then
+        return value * 0.9999999
+    elseif value < 0 then
+        return value * 1.0000001
+    end
+    return value
+end
+
+local function get_hovered_inventory_object(sec)
+    local gui = _G.ui_inventory and ui_inventory.GUI
+    if not (gui and gui.CC) then
+        return nil
+    end
+
+    -- UIInfoItem is updated before UIInventory:On_CC_Hover, so scan the cells
+    -- under the cursor directly instead of trusting the one-frame-late hover.
+    for _, cc in pairs(gui.CC) do
+        if cc and cc.IsShown and cc:IsShown()
+        and cc.IsCursorOverWindow and cc:IsCursorOverWindow() then
+            for i = 1, #cc.cell do
+                local ci = cc.cell[i]
+                if ci and ci:IsCursorOverWindow() and (ci.manual or ci:IsShown())
+                and cc:IsCellVisible(ci) then
+                    local hovered = cc:GetObj(i)
+                        or (ci.ID and db.storage[ci.ID] and db.storage[ci.ID].object)
+                    if hovered and IsArtefact(hovered)
+                    and (not sec or hovered:section() == sec) then
+                        return hovered
+                    end
+                end
+            end
+        end
+    end
+
+    local hover = gui.hover
+    local cc = hover and hover.bag and gui.CC[hover.bag]
+    local ci = cc and hover.idx and cc.cell[hover.idx]
+    local hovered = cc and hover.idx and cc:GetObj(hover.idx)
+        or (ci and ci.ID and db.storage[ci.ID] and db.storage[ci.ID].object)
+    return hovered and IsArtefact(hovered)
+        and (not sec or hovered:section() == sec)
+        and hovered
+        or nil
+end
+
+local function resolve_artefact_object(obj, sec)
+    if obj and IsArtefact(obj) then
+        return obj
+    end
+
+    local hovered = get_hovered_inventory_object(sec)
+    if hovered then
+        return hovered
+    end
+
+    if current_tooltip_obj and IsArtefact(current_tooltip_obj)
+    and (not sec or current_tooltip_obj:section() == sec) then
+        return current_tooltip_obj
+    end
+
+    local actor_obj = db.actor and sec and db.actor:object(sec)
+    return actor_obj and IsArtefact(actor_obj) and actor_obj or nil
+end
+
+function get_artefact_runtime_condition(obj, sec)
+    obj = resolve_artefact_object(obj, sec)
+    return stabilize_ui_float(obj and obj:condition() or 1)
+end
+
+-- Read the live CArtefact instance used by CActor::GetProtection_ArtefactsOnBelt.
+-- Config fallback is only used when the UI has a section but no spawned object.
+function get_artefact_runtime_value(obj, sec, stat)
+    obj = resolve_artefact_object(obj, sec)
+    local value
+
+    if obj then
+        local hit_type = artefact_hit_types[stat]
+        if hit_type then
+            value = obj:get_artefact_immunity(hit_type)
+        else
+            local getter = artefact_runtime_getters[stat]
+            value = getter and getter(obj)
+        end
+
+        if value then
+            return value * obj:condition()
+        end
+    end
+
+    local value_sec = artefact_hit_types[stat]
+        and SYS_GetParam(0, sec, "hit_absorbation_sect", sec)
+        or sec
+
+    return SYS_GetParam(2, value_sec, stat, 0)
+end
+
+function get_artefact_runtime_protection(obj, sec, stat)
+    return stabilize_ui_float(get_artefact_runtime_value(obj, sec, stat))
+end
+
+local function get_actor_protection_raw(gui, bar)
+    if not gui then
+        return 0
+    end
+
+    return (gui.stat_outfit and gui.stat_outfit[bar] or 0)
+        + (gui.stat_helm and gui.stat_helm[bar] or 0)
+        + (gui.stat_arty and gui.stat_arty[bar] or 0)
+        + (gui.stat_boost and gui.stat_boost[bar] or 0)
+end
+
+-- Return the projected final actor protection shown by the inventory bar.
+-- A hovered bag artefact is included as if it were moved to the belt; an
+-- artefact already on the belt is already present in gui.stat_arty. This keeps
+-- the tooltip and the actual actor UI on the same percentage scale.
+function get_artefact_actor_bar_protection(obj, sec, stat)
+    local own_value = get_artefact_runtime_value(obj, sec, stat)
+    if not own_value or own_value == 0 then
+        return 0
+    end
+
+    local spec = actor_bar_protection[stat]
+    if not spec then
+        return stabilize_ui_float(own_value or 0)
+    end
+
+    obj = resolve_artefact_object(obj, sec)
+    local gui = _G.ui_inventory and ui_inventory.GUI
+    local max_value = SYS_GetParam(2, "actor_condition", spec.max, 1)
+    if gui and gui.stat_list and gui.stat_list[spec.bar] then
+        max_value = gui.stat_list[spec.bar].max or max_value
+    end
+
+    local final_value = gui and get_actor_protection_raw(gui, spec.bar) or 0
+    if gui then
+        local already_equipped = obj and db.actor and db.actor:is_on_belt(obj)
+        if not already_equipped then
+            final_value = final_value + own_value
+        end
+    else
+        -- Before the inventory has completed its first UpdateStats there are
+        -- no equipment buckets yet, so at least show the selected item itself.
+        final_value = own_value
+    end
+
+    return stabilize_ui_float(max_value ~= 0 and clamp(final_value / max_value, 0, 1) or 0)
+end
+
+-- The stock Lua inventory reads artefact immunities from LTX and omits wound
+-- and fire-wound artefacts entirely. Rebuild only the artefact protection
+-- layer from live objects, then redraw the same final protection bars. This
+-- also makes condition/script changes visible without reopening the game.
+local function refresh_runtime_artefact_protection(gui)
+    if not (gui and gui.stat_arty and db.actor) then
+        return
+    end
+
+    for _, spec in pairs(actor_bar_protection) do
+        gui.stat_arty[spec.bar] = 0
+    end
+
+    db.actor:iterate_belt(function(_, artefact)
+        if not (artefact and IsArtefact(artefact)) then
+            return
+        end
+
+        local condition = artefact:condition()
+        for stat, spec in pairs(actor_bar_protection) do
+            local hit_type = artefact_hit_types[stat]
+            gui.stat_arty[spec.bar] = gui.stat_arty[spec.bar]
+                + artefact:get_artefact_immunity(hit_type) * condition
+        end
+    end)
+
+    for _, spec in pairs(actor_bar_protection) do
+        local stat = gui.stat and gui.stat[spec.bar]
+        local max_value = gui.stat_list and gui.stat_list[spec.bar]
+            and gui.stat_list[spec.bar].max
+            or SYS_GetParam(2, "actor_condition", spec.max, 1)
+
+        if stat and stat.bar and max_value ~= 0 then
+            stat.bar:SetProgressPos(clamp(get_actor_protection_raw(gui, spec.bar) / max_value, 0, 1))
+        end
+    end
+end
+
+function override_stats_table()
+    utils_ui.stats_table["weapon"] = {
+    ["accuracy"]                   = { index= 1, typ= "float",   name= "ui_inv_accuracy",       icon_p= "ui_wp_prop_tochnost",           icon_n= "", track= false,  magnitude= 1,    unit= "st_perc",       proper_unit="InverseDispersion",  compare= false, sign= false, show_always= true, value_functor= {"ish_item_stats","scale_100","utils_ui","prop_accuracry"} },
+    ["handling"]                   = { index= 2, typ= "float",   name= "ui_inv_handling",       icon_p= "ui_wp_prop_ergonomics",         icon_n= "", track= false,  magnitude= 1,    unit= "st_perc",       proper_unit="CameraInertia",      compare= false, sign= false, show_always= true, value_functor= {"ish_item_stats","scale_100","utils_ui","prop_handling"} },
+    ["damage"]                     = { index= 3, typ= "float",   name= "ui_inv_damage",         icon_p= "ui_wp_prop_damage",             icon_n= "", track= false,  magnitude= 1,    unit= "st_stat_dmg",   proper_unit="Ouchies",            compare= false, sign= false, show_always= true, value_functor= {"ish_item_stats","scale_100_for_pellets","utils_ui","prop_damage"} },
+    ["fire_rate"]                  = { index= 4, typ= "float",   name= "ui_inv_rate_of_fire",   icon_p= "ui_wp_prop_skorostrelnost",     icon_n= "", track= false,  magnitude= 1000, unit= "st_stat_rpm",   proper_unit="PewsPerMinute",      compare= false, sign= false, show_always= true, value_functor= {"utils_ui","prop_rpm"} },
+    ["ammo_mag_size"]              = { index= 5, typ= "float",   name= "ui_ammo_count",         icon_p= "ui_wp_propery_07",              icon_n= "", track= false,  magnitude= 1,    unit= "",              proper_unit="DoYouFeelLuckyPunk", compare= false, sign= false ,show_always= true },
+    }
+
+    utils_ui.stats_table["outfit"] = {
+    ["fire_wound_protection"]      = { index=  10, typ= "float",   name= "ui_inv_outfit_fire_wound_protection",    icon_p= "ui_am_propery_01",   icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","max_fire_wound_protection")), unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "FireWound"}},
+    ["burn_protection"]            = { index=  20, typ= "float",   name= "ui_inv_outfit_burn_protection",          icon_p= "ui_am_prop_thermo",  icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","fire_zone_max_power")),       unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Burn"} },
+    ["shock_protection"]           = { index=  30, typ= "float",   name= "ui_inv_outfit_shock_protection",         icon_p= "ui_am_prop_electro", icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","electra_zone_max_power")),    unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Shock"}},
+    ["chemical_burn_protection"]   = { index=  40, typ= "float",   name= "ui_inv_outfit_chemical_burn_protection", icon_p= "ui_am_prop_chem",    icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","acid_zone_max_power")),       unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "ChemicalBurn"}},
+    ["radiation_protection"]       = { index=  50, typ= "float",   name= "ui_inv_outfit_radiation_protection",     icon_p= "ui_am_propery_09",   icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","radio_zone_max_power")),      unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Radiation"}},
+    ["telepatic_protection"]       = { index=  60, typ= "float",   name= "ui_inv_outfit_telepatic_protection",     icon_p= "ui_am_propery_11",   icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","psi_zone_max_power")),        unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Telepatic"}},
+    ["wound_protection"]           = { index=  70, typ= "float",   name= "ui_inv_outfit_wound_protection",         icon_p= "ui_am_prop_wound",   icon_n= "", track= false, magnitude= (100/SYS_GetParam(2,"actor_condition","max_wound_protection")),      unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Wound"}},
+    ["strike_protection"]          = { index=  80, typ= "float",   name= "ui_inv_outfit_strike_protection",        icon_p= "ui_am_prop_strike",  icon_n= "", track= false, magnitude= 100,                                                                 unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Strike"}},
+    ["explosion_protection"]       = { index=  90, typ= "float",   name= "ui_inv_outfit_explosion_protection",     icon_p= "ui_am_prop_explo",   icon_n= "", track= false, magnitude= 100,                                                                 unit= "st_perc", condition= true, compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_protection", "Explosion"}},
+    ["artefact_count"]             = { index= 100, typ= "float",   name= "ui_inv_outfit_artefact_count",           icon_p= "ui_am_prop_artefact",icon_n= "", track= false, magnitude= 1,                                                                   unit= "",                         compare= false, sign= false,show_always= true , value_functor= {"utils_item","get_outfit_belt_size"}},
+    ["additional_inventory_weight"]= { index= 110, typ= "float",   name= "ui_inv_outfit_additional_weight",        icon_p= "ui_am_propery_08",   icon_n= "ui_am_prop_carry_weight_negative", track= false, magnitude= 1,                                   unit= "st_kg",                    compare= false, sign= true, show_always= true , value_functor= {"utils_item","get_outfit_property", "additional_inventory_weight"}},
+    }
+
+    utils_ui.stats_table["backpack"] = {
+    ["additional_inventory_weight"]= { index= 1, typ= "float",   name= "ui_inv_outfit_additional_weight",       icon_p= "ui_am_propery_08",   icon_n= "ui_am_prop_carry_weight_negative", track= false, magnitude= 1, unit= "st_kg", compare= false, sign= true, show_always= true},
+    }
+
+    utils_ui.stats_table["artefact"] = {
+    ["condition"]                  = { index= 1,  typ= "float",   name= "ui_inv_af_condition",                    icon_p= "ui_am_condition",                  icon_n= "",                                 track= false, magnitude= 100,   unit= "st_perc",                      compare= false, sign= true, show_always= true, value_functor= {"ish_item_stats", "get_artefact_runtime_condition"} },
+    ["health_restore_speed"]       = { index= 2,  typ= "float",   name= "ui_inv_health",                          icon_p= "ui_am_propery_05",                 icon_n= "ui_am_prop_health_negative",       track= false, magnitude= 6600,  unit= "",           condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "health_restore_speed"} },
+    ["radiation_restore_speed"]    = { index= 3,  typ= "float",   name= "ui_inv_radiation",                       icon_p= "ui_am_propery_09",                 icon_n= "ui_am_prop_radio_restore",         track= false, magnitude= 47000, unit= "st_msv_sec", condition= false, compare= false, sign= true, show_always= false, sign_inverse= true, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "radiation_restore_speed"} },
+    ["satiety_restore_speed"]      = { index= 4,  typ= "float",   name= "ui_inv_satiety",                         icon_p= "ui_am_prop_satiety_restore_speed", icon_n= "ui_am_prop_satiety",               track= false, magnitude= 100,   unit= "",           condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "satiety_restore_speed"} },
+    ["power_restore_speed"]        = { index= 5,  typ= "float",   name= "ui_inv_power",                           icon_p= "ui_am_propery_07",                 icon_n= "ui_am_prop_power_restore",         track= false, magnitude= 30000, unit= "st_perc",    condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "power_restore_speed"} },
+    ["bleeding_restore_speed"]     = { index= 6,  typ= "float",   name= "ui_inv_bleeding",                        icon_p= "ui_am_prop_restore_bleeding",      icon_n= "ui_am_prop_bleeding_restore",      track= false, magnitude= 15000, unit= "st_ml_min",  condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "bleeding_restore_speed"} },
+    -- Artefact protection is read dynamically from the item's hit_absorbation_sect.
+    -- Use the exact normalizers used by the actor-state window, not actor difficulty.
+    ["burn_immunity"]              = { index= 7,  typ= "float",   name= "ui_inv_outfit_burn_protection",          icon_p= "ui_am_prop_thermo",                icon_n= "ui_am_prop_burn_immunity",         track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "burn_immunity"} },
+    ["shock_immunity"]             = { index= 8,  typ= "float",   name= "ui_inv_outfit_shock_protection",         icon_p= "ui_am_prop_electro",               icon_n= "ui_am_prop_shock_immunity",        track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "shock_immunity"} },
+    ["radiation_immunity"]         = { index= 9,  typ= "float",   name= "ui_inv_outfit_radiation_protection",     icon_p= "ui_am_propery_09",                 icon_n= "ui_am_prop_radiation_immunity",    track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "radiation_immunity"} },
+    ["telepatic_immunity"]         = { index= 10, typ= "float",   name= "ui_inv_outfit_telepatic_protection",     icon_p= "ui_am_propery_11",                 icon_n= "ui_am_prop_telepat_immunity",      track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "telepatic_immunity"} },
+    ["chemical_burn_immunity"]     = { index= 11, typ= "float",   name= "ui_inv_outfit_chemical_burn_protection", icon_p= "ui_am_prop_chem",                  icon_n= "ui_am_prop_chemburn_immunity",     track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "chemical_burn_immunity"} },
+    ["wound_immunity"]             = { index= 12, typ= "float",   name= "ui_inv_outfit_wound_protection",         icon_p= "ui_am_prop_wound",                 icon_n= "ui_am_prop_wound_minus",           track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "wound_immunity"} },
+    ["fire_wound_immunity"]        = { index= 13, typ= "float",   name= "ui_inv_outfit_fire_wound_protection",    icon_p= "ui_am_propery_01",                 icon_n= "ui_am_prop_fire_wound_negative",   track= false, magnitude= 100, unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_actor_bar_protection", "fire_wound_immunity"} },
+    ["explosion_immunity"]         = { index= 14, typ= "float",   name= "ui_inv_outfit_explosion_protection",     icon_p= "ui_am_prop_explo",                 icon_n= "ui_am_prop_explo_minus",           track= false, magnitude= 100,                                                                        unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_protection", "explosion_immunity"} },
+    ["strike_immunity"]            = { index= 15, typ= "float",   name= "ui_inv_outfit_strike_protection",        icon_p= "ui_am_prop_strike",                icon_n= "ui_am_prop_strike_minus",          track= false, magnitude= 100,                                                                        unit= "st_perc", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_protection", "strike_immunity"} },
+    ["additional_inventory_weight"]= { index= 16, typ= "float",   name= "ui_inv_outfit_additional_weight",        icon_p= "ui_am_propery_08",                 icon_n= "ui_am_prop_carry_weight_negative", track= false, magnitude= 1000, unit= "st_g", condition= false, compare= false, sign= true, show_always= false, value_functor= {"ish_item_stats", "get_artefact_runtime_value", "additional_inventory_weight"} },
+    }
+
+    utils_ui.stats_table["booster"] = {
+    ["boost_time"]                 = { index= 1,   typ= "float",  name= "ui_inv_effect_time",                     icon_p= "ui_am_prop_time_period",           icon_n= "",                                track= false, magnitude= 1,      unit= "ui_inv_seconds", compare= false, sign= true, show_always= false },
+    ["boost_health_restore"]       = { index= 2,   typ= "float",  name= "ui_inv_health",                          icon_p= "ui_am_propery_05",                 icon_n= "",                                track= false, magnitude= 1000,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_radiation_restore"]    = { index= 3,   typ= "float",  name= "ui_inv_radiation",                       icon_p= "ui_am_propery_09",                 icon_n= "",                                track= false, magnitude= 30000,  unit= "st_msv_sec",     compare= false, sign= true, show_always= false, sign_inverse_txt= true },
+    ["eat_satiety"]                = { index= 4,   typ= "float",  name= "ui_inv_satiety",                         icon_p= "ui_am_prop_satiety_restore_speed", icon_n= "ui_am_prop_satiety",              track= false, magnitude= 1000,   unit= "st_kcal",        compare= false, sign= true, show_always= false },
+    ["boost_anabiotic"]            = { index= 5,   typ= "float",  name= "",                                       icon_p= "ui_am_prop_Vibros",                icon_n= "ui_am_prop_anabiotic",            track= false, magnitude= 1000,   unit= "",               compare= false, sign= true, show_always= false },
+    ["boost_power_restore"]        = { index= 6,   typ= "float",  name= "ui_inv_power",                           icon_p= "ui_am_propery_07",                 icon_n= "ui_am_prop_power_restore",        track= false, magnitude= 100000, unit= "st_microg",      compare= false, sign= true, show_always= false },
+    ["boost_bleeding_restore"]     = { index= 7,   typ= "float",  name= "ui_inv_bleeding",                        icon_p= "ui_am_prop_restore_bleeding",      icon_n= "ui_am_prop_bleeding_restore",     track= false, magnitude= 150000, unit= "st_ml_min",      compare= false, sign= true, show_always= false },
+    ["boost_radiation_protection"] = { index= 8,   typ= "float",  name= "ui_inv_outfit_radiation_protection",     icon_p= "ui_am_propery_09",                 icon_n= "ui_am_prop_radiation_protection", track= false, magnitude= 3300,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_telepat_protection"]   = { index= 9,   typ= "float",  name= "ui_inv_outfit_telepatic_protection",     icon_p= "ui_am_propery_11",                 icon_n= "ui_am_prop_telepat_protection",   track= false, magnitude= 1000,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_chemburn_protection"]  = { index= 10,  typ= "float",  name= "ui_inv_outfit_chemical_burn_protection", icon_p= "ui_am_prop_chem",                  icon_n= "ui_am_prop_chemburn_protection",  track= false, magnitude= 500,    unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_burn_immunity"]        = { index= 11,  typ= "float",  name= "ui_inv_outfit_burn_protection",          icon_p= "ui_am_prop_thermo",                icon_n= "ui_am_prop_burn_immunity",        track= false, magnitude= 1000,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_shock_immunity"]       = { index= 12,  typ= "float",  name= "ui_inv_outfit_shock_protection",         icon_p= "ui_am_prop_electro",               icon_n= "ui_am_prop_shock_immunity",       track= false, magnitude= 100,    unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_radiation_immunity"]   = { index= 13,  typ= "float",  name= "ui_inv_outfit_radiation_protection",     icon_p= "ui_am_propery_09",                 icon_n= "ui_am_prop_radiation_immunity",   track= false, magnitude= 3300,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_telepat_immunity"]     = { index= 14,  typ= "float",  name= "ui_inv_outfit_telepatic_protection",     icon_p= "ui_am_propery_11",                 icon_n= "ui_am_prop_telepat_immunity",     track= false, magnitude= 1000,   unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_chemburn_immunity"]    = { index= 15,  typ= "float",  name= "ui_inv_outfit_chemical_burn_protection", icon_p= "ui_am_prop_chem",                  icon_n= "ui_am_prop_chemburn_immunity",    track= false, magnitude= 500,    unit= "st_perc",        compare= false, sign= true, show_always= false },
+    ["boost_max_weight"]           = { index= 16,  typ= "float",  name= "ui_inv_outfit_additional_weight",        icon_p= "ui_am_propery_08",                 icon_n= "ui_am_prop_max_weight",           track= false, magnitude= 1000,   unit= "st_g",           compare= false, sign= true, show_always= false },
+    }
+
+    apply_compatibility_patches()
+end
+
+function apply_compatibility_patches()
+	if outfit_speed and outfit_speed.get_outfit_speed then -- "Outfits Affect Movespeed (OLD)"
+		utils_ui.stats_table["outfit"]["speed_modifier"] = { index=120, typ="float", name="ui_inv_outfit_speed", icon_p="ui_am_prop_sprint", icon_n="", track=false, magnitude=100, unit="%", compare=false, sign=false, show_always=false, value_functor={"outfit_speed","get_outfit_speed"}}
+	end
+
+    if outfit_speed_mcm and outfit_speed_mcm.get_outfit_speed then -- "Outfits Affect Movespeed (MCM)"
+		utils_ui.stats_table["outfit"]["speed_modifier"] = { index=120, typ="float", name="ui_inv_outfit_speed", icon_p="ui_am_prop_sprint", icon_n="", track=false, magnitude=100, unit="%", compare=false, sign=false, show_always=false, value_functor={"outfit_speed_mcm","get_outfit_speed"}}
+    end
+
+	if arti_outfits and arti_outfits.get_max_condition then -- "Outfit Parts and Repair Overhaul (OLD)"
+		utils_ui.stats_table["outfit"]["max_condition"] = { index=5, typ="float", name="ui_inv_max_condition", icon_p="ui_am_propery_01", icon_n="", track=false, magnitude=1, unit="%", compare=false, sign=false, show_always=false, value_functor={"arti_outfits","get_max_condition"}}
+	end
+
+	if arti_outfits and arti_outfits.ui_max_condition then -- "Outfit Parts and Repair Overhaul (NEW)"
+        utils_ui.stats_table["outfit"]["max_condition"] = { index=5, typ="float", name="ui_inv_max_condition", icon_p="ui_am_propery_01", icon_n="", track=false, magnitude=1, unit="%", compare=false, sign=false, show_always=false, value_functor={"arti_outfits","ui_max_condition"}}
+	end
+
+    if monke_patch_ui and monke_patch_ui.old_prep_table then
+        utils_ui.prepare_stats_table = function() end
+    end
+end
+
+-- LuaFormatter on
+
+-- custom functor to call the original function in utils_ui and scale the return value up to a percent.
+function scale_100(obj, sec, base_file, base_func, param)
+    local base_value = _G[base_file][base_func](obj, sec, param)
+    return math.floor(base_value * 100)
+end
+
+-- custom functor to retrieve the highest pellet count from compatible ammunition and multiply with the base damage value.
+-- this is to display a better damage value for shotguns that can fire buck shot.
+function scale_100_for_pellets(obj, sec, base_file, base_func, param)
+    local base_damage = scale_100(obj, sec, base_file, base_func, param)
+
+    local max_pellet_count = 0
+
+    local id = obj and obj:id()
+    local ammo_list = utils_item.get_ammo(sec, id)
+
+    for _, ammo_name in pairs(ammo_list) do
+        if ammo_name ~= "ammo_12x70_buck_self" then
+            local pellet_count = ini_sys:r_float_ex(ammo_name, "buck_shot") or 1
+            if pellet_count > max_pellet_count then
+                max_pellet_count = pellet_count
+            end
+        end
+    end
+    return base_damage * max_pellet_count
+end
+
+Base_UIInfoItem_Update = nil
+Base_UICellContainer_Update = nil
+Base_UIInventory_UpdateStats = nil
+
+local w8_caption = game.translate_string("ui_inv_outfit_additional_weight")
+
+-- Some SOTA inventory cells only pass the section to UIInfoItem even though the
+-- exact object id is present in the hovered cell. Preserve that object so all
+-- artefact stats and condition are taken from the actual inventory instance.
+function RAK_UICellContainer_Update(sender, item_info, no_info, hide)
+    current_tooltip_obj = nil
+
+    if item_info and not hide and sender:IsCursorOverWindow() then
+        for i = 1, #sender.cell do
+            local ci = sender.cell[i]
+            if ci and ci:IsCursorOverWindow() and (ci.manual or ci:IsShown())
+            and sender:IsCellVisible(ci) then
+                local id = ci.ID
+                current_tooltip_obj = id and (
+                    level.object_by_id(id)
+                    or (db.storage[id] and db.storage[id].object)
+                )
+                if not current_tooltip_obj and ci.section and db.actor then
+                    current_tooltip_obj = db.actor:object(ci.section)
+                end
+                break
+            end
+        end
+    end
+
+    return Base_UICellContainer_Update(sender, item_info, no_info, hide)
+end
+
+function RAK_UIInventory_UpdateStats(sender)
+    Base_UIInventory_UpdateStats(sender)
+    refresh_runtime_artefact_protection(sender)
+end
+
+-- update the item tooltip to prevent display of green +1 delta indicators in all attributes when an equipped item is compared to itself
+function Ish_UIInfoItem_Update(sender, obj, sec, flags)
+    obj = resolve_artefact_object(obj, sec) or obj
+
+    Base_UIInfoItem_Update(sender, obj, sec, flags)
+
+    if obj and sender.can_compare then
+        local slot = SYS_GetParam(2, sec, "slot", -1) + 1
+        local obj_b = slot > 0 and db.actor:item_in_slot(slot)
+
+        if obj_b and obj:id() == obj_b:id() then -- same thing!
+            for _, ele in pairs(sender.stats) do
+                local newtext = ele.txt:GetText()
+                if ele.cap:GetText() ~= w8_caption then
+                    newtext = string.gsub(newtext, "+", "") -- strip plus sign from all stats but wait. w8. weight.
+                end
+                ele.txt:SetText(newtext)
+                ele.txt:SetTextColor(utils_xml.get_color("white", true))
+                ele.comp:Show(false)
+            end
+        end
+    end
+end
+
+-- smol addition for game diff ;]
+-- (courtesy of xcvb 2021.10.10)
+function get_game_diff_hit_type(imm)
+    local get_game_diff = get_console():get_string("g_game_difficulty")
+    local game_difficulty_resist = SYS_GetParam(2, "actor_immunities_" .. get_game_diff, imm, 0)
+    if imm == "telepatic_immunity" then
+        -- psi adding resists twice
+        game_difficulty_resist = game_difficulty_resist * 2
+    end
+
+    game_difficulty_resist = game_difficulty_resist * 100 -- st_perc
+    return game_difficulty_resist
+end
+
+function on_console_execute(cmd)
+    if cmd == "g_game_difficulty" then
+        override_stats_table()
+    end
+end
+
+function on_game_start()
+    Base_UIInfoItem_Update = utils_ui.UIInfoItem.Update
+    utils_ui.UIInfoItem.Update = Ish_UIInfoItem_Update
+    Base_UICellContainer_Update = utils_ui.UICellContainer.Update
+    utils_ui.UICellContainer.Update = RAK_UICellContainer_Update
+    Base_UIInventory_UpdateStats = ui_inventory.UIInventory.UpdateStats
+    ui_inventory.UIInventory.UpdateStats = RAK_UIInventory_UpdateStats
+    RegisterScriptCallback("on_console_execute", on_console_execute)
+    override_stats_table()
+end

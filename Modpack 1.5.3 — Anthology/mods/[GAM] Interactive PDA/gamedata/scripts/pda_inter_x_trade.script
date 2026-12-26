@@ -1,0 +1,723 @@
+
+Trade_available_messages = {}
+Ordered_items = {}
+delivered_stashes = {}
+local potential_traders = {}
+local waiting_for_catalog = false
+local market_offer_cursor = 0
+
+local item_groups = {}
+categorized_items = {}
+local respond_chance_mult = pda_inter_mcm.get_config("trade_respond_mult")
+local delivery_price_mult = pda_inter_mcm.get_config("trade_delivery_price_mult")
+local delivery_time_mult = pda_inter_mcm.get_config("trade_delivery_time_mult")
+local stalkers_pool = pda_inter_mcm.get_config("trade_stalker_pool")
+
+local tmr
+local tmr_order
+local order_cursor = 1
+local ctime_to_t = utils_data.CTime_to_table
+local t_to_ctime = utils_data.CTime_from_table
+local gt = game.translate_string
+
+-- blacklist ignored if actor from the same faction
+local traders_blacklist = {
+	["army"] = true,
+	["monolith"] = true,
+	["greh"] = true,
+	["zombied"] = true,
+}
+
+Delivery_blacklisted_levels = {fake_start=true}
+
+-- chance for trader to sell certain item by its group
+-- chance is number, if group isnt in array then its default 0.05
+local sell_chance = {
+	["trader"] = { weapons = 0.75, outfits = 0.75, medicine = 0.25, food = 0.25, repair = 0.1, others = 0.1, delivery_percent = 0.03 },
+	["barman"] = { food = 1, others = 0.5, delivery_percent = 0.06 },
+	["mechanic"] = { weapons = 0.25, outfits = 0.25, repair = 1, delivery_percent = 0.1 },
+	["medic"] = { medicine = 1, delivery_percent = 0.1 },
+	["sci"] = { artefacts = 1, medicine = 0.75, delivery_percent = 0.15 },
+	["stalker"] = { others = 0.25, trash = 1, delivery_percent = 0.2 },
+}
+
+function find_traders()
+	-- The shared NPC index includes static traders and story stalkers, too.
+	empty_table(potential_traders)
+	local request = pda_inter_gui.pda_msg_states[4]
+	if request.market then
+		waiting_for_catalog = false
+		for _,seller in ipairs(pda_inter_stock.sellers(request.section,request.quantity,true)) do
+			potential_traders[seller.ctx.id] = seller.key
+		end
+		return
+	end
+	waiting_for_catalog = not pda_inter_x_tasks.is_catalog_ready()
+	for id in pairs(pda_inter_x_tasks.get_npc_catalog()) do
+		local se_obj = alife_object(id)
+		local allowed = se_obj and ((IsStalker(se_obj) and se_obj:alive()) or IsTrader(se_obj))
+		allowed = allowed and ((not traders_blacklist[se_obj:community()]) or get_actor_true_community() == se_obj:community())
+		if allowed then
+			local sec = se_obj:section_name()
+			local group
+			if (se_obj:community() == "trader" and not string.find(sec, "warlab")) or string.find(sec, "_trader_") then
+				group = "trader"
+			elseif string.find(sec, "_barman") then group = "barman"
+			elseif string.find(sec, "_mechanic") then group = "mechanic"
+			elseif string.find(sec, "_medic") then group = "medic"
+			elseif string.find(sec, "yan_stalker_sakharov") or string.find(sec, "jup_b6_scientist_nuclear_physicist") then group = "sci"
+			elseif stalkers_pool / 100 > math.random() and not string.find(sec, "warlab") then group = "stalker" end
+			potential_traders[id] = group
+		end
+	end
+
+	-- exclude traders that we werent met yet (without profile), except stalkers
+	for npc_id, npc_group in pairs(potential_traders) do
+		if npc_group ~= "stalker" and (not trade_manager.get_trade_profile(npc_id)) then
+			potential_traders[npc_id] = nil
+		end
+	end
+
+
+
+end
+
+function setup_traders_on_update()
+	local tg = time_global()
+	if (tmr and tg < tmr) then return end
+	tmr = tg + 1000
+
+	local state = pda_inter_gui.pda_msg_states[4] and pda_inter_gui.pda_msg_states[4].state
+	if (not state) or state ~= 5 then return end
+	if pda_inter_gui.pda_msg_states[4].market then find_traders() end
+
+	if waiting_for_catalog then
+		if not pda_inter_x_tasks.is_catalog_ready() then return end
+		find_traders()
+	end
+
+	-- add traders for lower menu here
+	add_trader()
+
+end
+
+function add_trader()
+	local request = pda_inter_gui.pda_msg_states[4]
+	if #Trade_available_messages >= (request.market and 8 or 5) then return end
+
+	pr("---------------------------------------------------------------------------")
+	local item_sec = request.section
+	if not request.market and not pda_inter_market.can_buy(nil,item_sec,request.quantity) then return end
+
+	-- pick random trader from the pool
+	local t = potential_traders
+	local rnd_trader_id = size_table(t) > 0 and rnd_key_table(t)
+	if request.market then
+		local candidates = {}
+		for id in pairs(t) do
+			if not is_trader_already_responded(Trade_available_messages,id) then candidates[#candidates+1]=id end
+		end
+		table.sort(candidates)
+		market_offer_cursor = #candidates>0 and market_offer_cursor%#candidates+1 or 0
+		rnd_trader_id = candidates[market_offer_cursor]
+	end
+	if not rnd_trader_id or (not alife_object(rnd_trader_id)) then return end
+	local market_key = request.market and t[rnd_trader_id] or nil
+	local ctx
+	if market_key then
+		local allowed,_,_,current = pda_inter_stock.can_buy(market_key,item_sec,request.quantity)
+		if not allowed then return end
+		ctx = current
+	end
+
+	-- test
+	local print_npc = alife_object(rnd_trader_id)
+	pr("name: %s", print_npc and print_npc:character_name())
+
+	-- dont add traders that already responded
+	local already_responded = is_trader_already_responded(Trade_available_messages, rnd_trader_id)
+	if already_responded then return end
+
+	-- get trader's group, but exclude traders that we werent met yet or that dont or cant have selected item (group "stalker" can scam)
+	local trader_group = request.market and ctx and ctx.id == rnd_trader_id and "trader"
+		or (not request.market and get_trader_group(t, rnd_trader_id, item_sec))
+	if not trader_group then return end
+
+	-- exclude enemy traders (except group "stalker")
+	if not request.market then
+		local relations = get_trader_relations(rnd_trader_id)
+		if (not relations) or (trader_group ~= "stalker" and relations == "enemy") then return end
+	end
+
+	-- get chance to respond
+	local chance_to_answer = request.market and 1 or get_respond_chance(item_sec, trader_group)
+	if not chance_to_answer then return end
+
+	local print_npc = alife_object(rnd_trader_id)
+	pr("chance: %s%", math.floor(chance_to_answer * 100))
+
+	if chance_to_answer < 1 and chance_to_answer <= math.random() then return end
+
+	-- pick a random stash on selected level and distance from trader to it
+	local stash = get_random_level_stash()
+	local distance = stash and get_dist_to_stash(rnd_trader_id, stash)
+	if not distance then return end
+	distance = math.ceil(distance)
+
+	-- get item price and quantity
+	local quantity = pda_inter_gui.pda_msg_states[4].quantity
+	local item_price
+	if request.market then item_price = pda_inter_market.item_price(market_key,item_sec,ctx)
+	else item_price = get_item_price(rnd_trader_id, item_sec, trader_group) end
+	if (not item_price) or (not quantity) then return end
+
+	-- delivery price
+	local delivery_percent = sell_chance[trader_group].delivery_percent
+	local delivery_price = quantity * item_price * delivery_percent * delivery_price_mult
+
+	-- total price
+	local total_price = math.ceil(quantity * item_price + delivery_price)
+
+	-- get delivery time
+	local max_time = 4 * 86400 * delivery_time_mult
+	local delivery_distance = normalize(distance, 9600, 1)		-- 9600 meters from darkscape to generators
+	local delivery_time = max_time * (1 - delivery_distance)
+	delivery_time = math.ceil(delivery_time)
+	delivery_time = math.random(delivery_time * 0.75, delivery_time * 1.25)
+
+	-- response info
+	pr("~Responded!")
+	pr("Trader sec: %s || name: %s", alife_object(rnd_trader_id):section_name(), alife_object(rnd_trader_id):character_name())
+	pr("chance was: %s%", math.floor(chance_to_answer * 100))
+
+	-- Save trader info
+	local se_obj = alife_object(rnd_trader_id)
+	table.insert(Trade_available_messages, {})
+	Trade_available_messages[#Trade_available_messages].id = rnd_trader_id
+	Trade_available_messages[#Trade_available_messages].section = item_sec
+	Trade_available_messages[#Trade_available_messages].stash_id = stash.id
+	Trade_available_messages[#Trade_available_messages].quantity = quantity
+	Trade_available_messages[#Trade_available_messages].market = market_key
+	Trade_available_messages[#Trade_available_messages].unit_price = item_price
+
+	Trade_available_messages[#Trade_available_messages].name = se_obj.character_name and se_obj:character_name() or se_obj:name()
+	Trade_available_messages[#Trade_available_messages].icon = se_obj:character_icon()
+	Trade_available_messages[#Trade_available_messages].comm = se_obj:community()
+	Trade_available_messages[#Trade_available_messages].reputation = se_obj:reputation()
+	Trade_available_messages[#Trade_available_messages].distance = distance
+	Trade_available_messages[#Trade_available_messages].price = total_price
+	Trade_available_messages[#Trade_available_messages].delivery_price = math.ceil(delivery_price)
+	Trade_available_messages[#Trade_available_messages].delivery_time = delivery_time
+
+	if trader_group ~= "stalker" then		-- for scam
+		Trade_available_messages[#Trade_available_messages].name_color = true
+	end
+
+	-- send news offer message
+	local def_clr = strformat("%c[%s,%s,%s,%s]", 255, 190, 190, 190)
+	local inc_clr = strformat("%c[%s,%s,%s,%s]", 255, 0, 140, 180)
+	local se_obj_name = se_obj.character_name and se_obj:character_name() or se_obj:name()
+	local msg = inc_clr .. gt("pda_private_msg") .. " " .. def_clr .. gt("pda_trade_offer_" .. math.random(1, 3))
+	dynamic_news_helper.send_tip(msg, se_obj_name, nil, 5, se_obj:character_icon(), "news", "npc")
+
+	-- update GUI
+	pda_inter_gui.refresh_ui("UpdTradeLowerMenu")
+
+end
+
+function clear_trade_tables()
+	waiting_for_catalog = false
+	market_offer_cursor = 0
+	iempty_table(Trade_available_messages)
+	empty_table(potential_traders)
+
+end
+
+function setup_order(idx)
+	-- store orders before tables are cleared
+	local t = Trade_available_messages
+	local offer = t[idx]
+	if not offer or not alife_object(offer.stash_id) or not ini_sys:section_exist(offer.section) then return false end
+	local allowed,reason,rule,ctx = pda_inter_stock.can_buy(offer.market,offer.section,offer.quantity,true)
+	if not allowed then return false,reason end
+	if offer.market then
+		if ctx.id ~= offer.id then return false,"pda_market_unavailable" end
+		if pda_inter_market.item_price(offer.market,offer.section,ctx) ~= offer.unit_price then
+			return false,"pda_market_quote_changed"
+		end
+	end
+	if type(offer.quantity) ~= "number" or offer.quantity < 1 or offer.quantity >= math.huge or offer.quantity ~= math.floor(offer.quantity) then return false end
+	local scam=is_scam(offer.reputation,offer.name_color)
+	local recovery
+	if scam then
+		local reason
+		recovery,reason=pda_inter_recovery.prepare_purchase({offer})
+		if not recovery then return false,reason end
+	end
+	local cur_time = game.get_game_time()
+	local paid,payment_reason = pda_inter_payment.pay(offer)
+	if not paid then return false,payment_reason end
+	pda_inter_stock.consume(offer.market,offer.section,offer.quantity)
+
+	-- send message
+	local def_clr = strformat("%c[%s,%s,%s,%s]", 255, 190, 190, 190)
+	local inc_clr = strformat("%c[%s,%s,%s,%s]", 255, 0, 140, 180)
+	local msg = inc_clr .. gt("pda_private_msg") .. " " .. def_clr .. gt("pda_trade_order_" .. math.random(1, 2))
+	dynamic_news_helper.send_tip(msg, t[idx].name, nil, 10, t[idx].icon, "danger", "npc")
+
+	if scam then
+		pda_inter_recovery.commit_purchase(recovery)
+	else
+		table.insert(Ordered_items, {})
+		Ordered_items[#Ordered_items].name = t[idx].name
+		Ordered_items[#Ordered_items].section = t[idx].section
+		Ordered_items[#Ordered_items].amount = t[idx].quantity
+		Ordered_items[#Ordered_items].icon = t[idx].icon
+		Ordered_items[#Ordered_items].stash_id = t[idx].stash_id
+		Ordered_items[#Ordered_items].start_time = ctime_to_t(cur_time)
+		Ordered_items[#Ordered_items].duration = t[idx].delivery_time
+	end
+	return true
+
+end
+
+function manage_orders_on_update()
+	local tg = time_global()
+	if (tmr_order and tg < tmr_order) then return end
+	tmr_order = tg + 3000
+
+	if #Ordered_items <= 0 then return end
+
+	-- check passed time and then spawn section and amount in the stash
+	check_order_time_and_spawn()
+
+end
+
+function check_order_time_and_spawn()
+	local cur_time = game.get_game_time()
+	local budget = 8
+	local checked = 0
+	local count = math.min(8, #Ordered_items)
+	while checked < count and #Ordered_items > 0 and budget > 0 do
+		if order_cursor > #Ordered_items then order_cursor = 1 end
+		local idx = order_cursor
+		local t = Ordered_items[idx]
+		local removed = false
+		checked = checked + 1
+		if cur_time:diffSec(t_to_ctime(t.start_time)) > t.duration then
+			local stash = alife_object(t.stash_id)
+			-- A missing destination stays pending; never spawn on a nil parent.
+			if stash and ini_sys:section_exist(t.section) then
+				local delivered = t.delivered or 0
+				while delivered < t.amount and budget > 0 do
+					budget = budget - 1
+					if not alife_create_item(t.section, stash) then break end
+					delivered = delivered + 1
+					t.delivered = delivered
+				end
+				if delivered >= t.amount then
+					delivered_stashes[t.stash_id] = t.name
+					if level.map_has_object_spot(t.stash_id, "secondary_task_location") == 0 then
+						level.map_add_object_spot_ser(t.stash_id, "secondary_task_location", t.name .. " " .. gt("pda_delivery_stash"))
+					end
+					local msg = gt("pda_private_msg") .. " " .. gt("pda_trade_deliver_" .. math.random(1, 2))
+					dynamic_news_helper.send_tip(msg, t.name, nil, 15, t.icon, "danger", "npc")
+					table.remove(Ordered_items, idx)
+					removed = true
+				end
+			end
+		end
+		if not removed then order_cursor = order_cursor + 1 end
+	end
+end
+
+function ActorMenu_on_item_after_move(box_id, item, str)
+	if str == "loot" then
+		local id = box_id
+		if not delivered_stashes[id] then return end
+
+		pr("stash taken")
+		level.map_remove_object_spot(id, "secondary_task_location")
+
+		delivered_stashes[id] = nil
+	end
+
+end
+
+------------------------------ utils ------------------------------
+local all_items = {}
+function collect_all_items()
+    all_items,item_groups = {},{}
+    categorized_items = pda_inter_market.load_catalog()
+    for _,group in ipairs(pda_inter_market.category_order) do
+        for _,sec in ipairs(categorized_items[group]) do
+            all_items[sec] = ini_sys:r_string_ex(sec,"inv_name")
+            item_groups[sec] = group
+        end
+    end
+end
+
+function is_valid_item(sec)
+    return pda_inter_market.ordinary_rule(sec) ~= nil
+end
+
+function get_item_list_by_str(str)
+    if not str or str == "" then return end
+    local result,query = {},string.lower(str)
+    for sec,name in pairs(all_items) do
+        if string.find(string.lower(gt(name)),query,1,true) then
+            result[#result+1] = {sec,name}
+        end
+    end
+    return result
+end
+
+-- bless Raven
+------------------------------ for add_trader() ------------------------------
+function is_trader_already_responded(t, trader_id)
+	local already_responded = false
+
+	for i = 1, #t do
+		if t[i] and t[i].id and t[i].id == trader_id then
+			already_responded = true
+			break
+		end
+	end
+
+	return already_responded
+end
+
+function get_npc_item_list(npc_id)
+	if not db or not db.actor then return end
+	local path = trade_manager.get_trade_profile(npc_id, "cfg_ltx")
+	if type(path) ~= "string" or path == "" then return end
+	local config = ini_file(path)
+	local supply_condlist = config and config:r_string_to_condlist("trader", "buy_supplies")
+	local supply_sec = supply_condlist and xr_logic.pick_section_from_condlist(db.actor, nil, supply_condlist)
+	local ini_ex = ini_file_ex("fonts.ltx")	-- should be fine for read only
+	ini_ex.ini = config
+	local sell_table = supply_sec and ini_ex:collect_section(supply_sec)
+
+	return sell_table
+end
+
+function get_trader_group(t, npc_id, item_sec)
+
+	-- get trader type
+	local trader_type = t[npc_id]
+	if not trader_type then return end
+
+	local trader_group
+	-- if trader has profile and item list
+	if trade_manager.get_trade_profile(npc_id) then
+		pr("- has profile")
+		local trader_item_list = get_npc_item_list(npc_id)
+		-- and if this list has selected item section
+		if trader_item_list and trader_item_list[item_sec] then
+			pr("- has item in the list")
+			trader_group = trader_type
+		end
+	-- elseif trader is random stalker
+	elseif trader_type == "stalker" then
+		trader_group = trader_type
+	end
+
+	if trader_group then
+		pr("trader_group: %s", trader_group)
+		return trader_group
+	end
+
+	return trader_group
+end
+
+function get_trader_relations(trader_id)
+	local trader = alife_object(trader_id)
+	if not trader then return end
+
+	local trader_comm = trader.community and trader:community() or "stalker"
+	local ac_true_comm = get_actor_true_community()
+	local relation
+
+	if game_relations.is_factions_friends(trader_comm, ac_true_comm) then
+		relation = "friend"
+	elseif game_relations.is_factions_neutrals(trader_comm, ac_true_comm) then
+		relation = "neutral"
+	elseif game_relations.is_factions_enemies(trader_comm, ac_true_comm) then
+		relation = "enemy"
+	end
+
+	return relation
+end
+
+function get_respond_chance(item_sec, trader_group)
+	-- get item group
+	local item_group = item_groups[item_sec]
+	if not item_group then return end
+
+	-- base chance to respond
+	local base_chance = sell_chance[trader_group][item_group] or 0.05		-- from 0.05 to 1.0
+
+	-- modify chance with item tier
+	local item_chance = ini_sys:r_float_ex(item_sec, "tier") or 4
+	item_chance = normalize(item_chance, 6, 1)
+
+	local respond_chance = base_chance * item_chance * respond_chance_mult
+	pr("item group: %s || base_chance: %s || item_chance: %s || total: %s", item_group, base_chance, item_chance, respond_chance)
+
+	return respond_chance
+end
+
+function get_random_level_stash(selected_level)
+	selected_level = selected_level or pda_inter_gui.pda_msg_states[4].level
+	return pda_inter_locations.pick(selected_level)
+end
+
+function get_dist_to_stash(obj_id, target)
+	local se_obj = alife_object(obj_id)
+	if (not se_obj) or (not target) then return end
+
+	-- additional checks for possible offset error
+	local se_obj_p = se_obj.position
+	local target_p = target.position
+	if (not se_obj_p) or (not target_p) then return end
+
+	local se_obj_lid = game_graph():vertex(se_obj.m_game_vertex_id):level_id()
+	local target_lid = game_graph():vertex(target.m_game_vertex_id):level_id()
+	if (not se_obj_lid) or (not global_position.level_offsets[se_obj_lid]) then return end
+	if (not target_lid) or (not global_position.level_offsets[target_lid]) then return end
+
+	-- this can sometimes be nil for whatever reason
+	local se_obj_pos = global_position.from(se_obj_p, se_obj_lid)
+	local target_pos = global_position.from(target_p, target_lid)
+	if (not se_obj_pos) or (not target_pos) then return end
+
+	local dist_between = se_obj_pos:distance_to_xz(target_pos)
+	dist_between = dist_between < 1 and 1 or dist_between
+
+	return dist_between
+end
+
+function get_item_price(npc_id, item_sec, group)
+	local npc = alife_object(npc_id)
+	if not npc then return end
+
+	local item_price
+
+	local eco_factor = game_difficulties.get_eco_factor("sell") or 1
+	local discount = group == "stalker" and (1.4 * eco_factor) or get_sell_discountx(npc_id)		-- kills engine if u change this
+	if not discount then return end
+
+	-- base price
+	local item_base_price = ini_sys:r_float_ex(item_sec, "cost")
+	item_price = item_base_price * discount
+	local rule = pda_inter_market.ordinary_rule(item_sec)
+	if not rule then return end
+	item_price = item_price * rule.mult * pda_inter_market.markup()
+
+	-- add some random price range for random stalkers
+	if group == "stalker" then
+		local rnd_range = math.random(90, 120) / 100
+		item_price = item_price * rnd_range
+	end
+
+	pr("disc: %s || base: %s || total: %s", discount, item_base_price, math.ceil(item_price))
+
+	return item_price
+end
+
+function get_sell_discountx(id)
+	if not db or not db.actor then return end
+	--utils_data.debug_write("get_sell_discount")
+	local path = trade_manager.get_trade_profile(id, "cfg_ltx")
+	if type(path) ~= "string" or path == "" then return end
+	local config = ini_file(path)
+	local condlist = config and config:r_string_to_condlist("trader", "discounts")
+	local sect = condlist and xr_logic.pick_section_from_condlist(db.actor, nil, condlist)
+	if (sect == nil or sect == "") then return end
+
+	local factor = config:r_float_ex(sect, "sell")
+	local eco_factor = game_difficulties.get_eco_factor("sell")
+	if (not factor) or (not eco_factor) then return end
+
+
+	factor = factor * eco_factor
+
+	return factor
+end
+
+-- Basket queries run only while its UI is open, with a bounded NPC budget.
+function cart_npc(id,market)
+	if not db or not db.actor then return end
+	local se=alife_object(id)
+	if not se or not ((IsStalker(se) and se:alive()) or IsTrader(se)) then return end
+	local comm=se:community()
+	if not market and traders_blacklist[comm] and get_actor_true_community()~=comm then return end
+	if not market and get_trader_relations(id)=="enemy" then return end
+	local section=se:section_name()
+	local group=market and "trader" or nil
+	if not group then
+		if (comm=="trader" and not section:find("warlab")) or section:find("_trader_") then group="trader"
+		elseif section:find("_barman") then group="barman"
+		elseif section:find("_mechanic") then group="mechanic"
+		elseif section:find("_medic") then group="medic"
+		elseif section:find("yan_stalker_sakharov") or section:find("jup_b6_scientist_nuclear_physicist") then group="sci"
+		elseif not section:find("warlab") then group="stalker" end
+	end
+	if not group then return end
+	local profile=trade_manager.get_trade_profile(id)
+	if not market and group~="stalker" and not profile then return end
+	local discount=group=="stalker" and 1.4*(game_difficulties.get_eco_factor("sell") or 1)
+		or (not market and get_sell_discountx(id)) or nil
+	if not market and not discount then return end
+	return {id=id,se=se,group=group,items=not market and profile and get_npc_item_list(id) or nil,
+		profile=profile,discount=discount}
+end
+
+local function cart_price(row,npc,ctx,price_factor)
+	if row.market then return pda_inter_market.item_price(row.market,row.section,ctx) end
+	local rule=pda_inter_market.ordinary_rule(row.section)
+	local base=ini_sys:r_float_ex(row.section,"cost")
+	if not rule or not base or not npc.discount then return end
+	return base*npc.discount*rule.mult*pda_inter_market.markup()*(price_factor or 1)
+end
+
+local function cart_total(price,quantity,group)
+	local fee=price*quantity*sell_chance[group].delivery_percent*delivery_price_mult
+	return math.ceil(price*quantity+fee),math.ceil(fee)
+end
+
+function cart_offer(row,npc,stash,market,ctx)
+	if not npc or not stash then return end
+	if not market then
+		if npc.profile and not (npc.items and npc.items[row.section]) then return end
+		if npc.group=="stalker" and stalkers_pool/100<=math.random() then return end
+		local chance=get_respond_chance(row.section,npc.group)
+		if not chance or chance<=math.random() then return end
+	end
+	local factor=npc.group=="stalker" and math.random(90,120)/100 or 1
+	local request={section=row.section,market=market}
+	local price=cart_price(request,npc,ctx,factor)
+	local distance=get_dist_to_stash(npc.id,stash)
+	if not price or price<=0 or price>=math.huge or not distance then return end
+	local total,fee=cart_total(price,row.quantity,npc.group)
+	local duration=math.ceil(4*86400*delivery_time_mult*(1-normalize(distance,9600,1)))
+	duration=math.random(math.max(0,math.floor(duration*0.75)),math.max(0,math.ceil(duration*1.25)))
+	local se=npc.se
+	return {id=npc.id,section=row.section,quantity=row.quantity,market=market,group=npc.group,
+		unit_price=price,price_factor=factor,price=total,delivery_price=fee,delivery_time=duration,
+		stash_id=stash.id,distance=distance,name=se.character_name and se:character_name() or se:name(),
+		icon=se:character_icon(),reputation=se:reputation(),name_color=npc.group~="stalker"}
+end
+
+function validate_cart_orders(offers)
+	if type(offers)~="table" or #offers<1 or #offers>32 then return false,"pda_market_unavailable" end
+	pda_inter_stock.refresh(true)
+	local npcs,requested={},{}
+	for index,offer in ipairs(offers) do
+		if type(offer)~="table" or type(offer.quantity)~="number" or offer.quantity<1 or offer.quantity>1000
+			or offer.quantity~=math.floor(offer.quantity) then return false,"pda_cart_quantity",index end
+		if offer.paid or not alife_object(offer.stash_id) or not ini_sys:section_exist(offer.section) then
+			return false,"pda_market_unavailable",index
+		end
+		local key=tostring(offer.market or "ordinary")..":"..offer.section
+		requested[key]=(requested[key] or 0)+offer.quantity
+		local ok,reason,_,ctx=pda_inter_stock.can_buy(offer.market,offer.section,requested[key])
+		if not ok then return false,reason,index end
+		if offer.market and (not ctx or ctx.id~=offer.id) then return false,"pda_market_unavailable",index end
+		local npc_key=tostring(offer.id)..":"..tostring(offer.market or "ordinary")
+		local npc=npcs[npc_key] or cart_npc(offer.id,offer.market)
+		if not npc then return false,"pda_market_unavailable",index end
+		npcs[npc_key]=npc
+		if not offer.market and npc.profile and not (npc.items and npc.items[offer.section]) then
+			return false,"pda_market_sold_out",index
+		end
+		local price=cart_price(offer,npc,ctx,offer.price_factor)
+		if not price or price~=offer.unit_price or npc.group~=offer.group
+			or cart_total(price,offer.quantity,npc.group)~=offer.price then return false,"pda_market_quote_changed",index end
+	end
+	return true
+end
+
+function is_scam(reputation,trusted)
+    return not trusted and normalize(tonumber(reputation) or 0,2000,-2000)>=math.random()
+end
+
+function setup_cart_orders(offers,quoted)
+	local ok,reason,index=validate_cart_orders(offers)
+	if not ok then return false,reason,index end
+	local time=ctime_to_t(game.get_game_time())
+	local pending,scammed,outcomes={},{},{}
+	for _,offer in ipairs(offers) do
+		-- One seller cannot both deliver and steal different rows of the same checkout.
+		if outcomes[offer.id]==nil then outcomes[offer.id]=is_scam(offer.reputation,offer.name_color) end
+		if outcomes[offer.id] then
+			scammed[#scammed+1]=offer
+		else
+			pending[#pending+1]={name=offer.name,section=offer.section,amount=offer.quantity,icon=offer.icon,
+				stash_id=offer.stash_id,start_time=time,duration=offer.delivery_time}
+		end
+	end
+	local recovery
+	if #scammed>0 then
+		recovery,reason=pda_inter_recovery.prepare_purchase(scammed)
+		if not recovery then return false,reason end
+	end
+	local paid,payment_reason=pda_inter_payment.pay_many(offers,quoted)
+	if not paid then return false,payment_reason end
+	for _,offer in ipairs(offers) do pda_inter_stock.consume(offer.market,offer.section,offer.quantity) end
+	for _,order in ipairs(pending) do Ordered_items[#Ordered_items+1]=order end
+	if recovery then pda_inter_recovery.commit_purchase(recovery) end
+	if dynamic_news_helper and dynamic_news_helper.send_tip then
+		dynamic_news_helper.send_tip(gt("pda_sellers_ordered"),gt("pda_cart_title"),nil,10,offers[1].icon,"danger","npc")
+	end
+	return true
+end
+
+------------------------------------------------------------------------------------
+function rnd_key_table(t)		-- for 1.5.1
+	local check = t and type(t) == "table"
+	if not check then
+		return
+	end
+	local n = {}
+	for k,v in pairs(t) do
+		n[#n+1] = k
+	end
+	return #n > 0 and n[math.random(#n)] or nil
+end
+
+function pr(...)
+	if not pda_inter_gui.Custom_PDA_debug then return end
+	printf(...)
+end
+
+function save_state(m_data)
+	m_data.Ordered_items = Ordered_items
+	m_data.delivered_stashes = delivered_stashes
+end
+
+function load_state(m_data)
+	clear_trade_tables()
+	tmr = nil
+	tmr_order = nil
+	order_cursor = 1
+	Ordered_items = m_data.Ordered_items or {}
+	delivered_stashes = m_data.delivered_stashes or {}
+end
+
+function on_option_change()
+	respond_chance_mult = pda_inter_mcm.get_config("trade_respond_mult")
+	delivery_price_mult = pda_inter_mcm.get_config("trade_delivery_price_mult")
+	delivery_time_mult = pda_inter_mcm.get_config("trade_delivery_time_mult")
+	stalkers_pool = pda_inter_mcm.get_config("trade_stalker_pool")
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_first_update", collect_all_items)
+	RegisterScriptCallback("actor_on_update", setup_traders_on_update)
+	RegisterScriptCallback("actor_on_update", manage_orders_on_update)
+	RegisterScriptCallback("ActorMenu_on_item_after_move", ActorMenu_on_item_after_move)
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+	RegisterScriptCallback("on_option_change", on_option_change)
+end

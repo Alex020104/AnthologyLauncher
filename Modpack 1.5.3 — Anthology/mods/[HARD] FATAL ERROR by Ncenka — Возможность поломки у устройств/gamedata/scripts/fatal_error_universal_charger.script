@@ -1,0 +1,83 @@
+local function capacity(section)
+    local value = ini_sys:r_float_ex(section, "amper_amount")
+    if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then return nil end
+    return value
+end
+
+local function charge(obj, maximum)
+    local value = obj:condition()
+    if type(value) ~= "number" or value ~= value then return 0 end
+    return clamp(value, 0, 1) * maximum
+end
+
+local function rechargeable_device(section)
+    return IsItem("device", section) and ini_sys:r_bool_ex(section, "is_upd") ~= true
+        and ini_sys:r_string_ex(section, "battery") == "none"
+end
+
+local function power_effect()
+    actor_effects.play_item_fx(item_device.device_battery)
+    utils_obj.play_sound("interface\\inv_batt")
+end
+
+local function universal_charge_handler(first, second, slot_from, slot_to)
+    if not (db and db.actor) then return end
+    if not fe_anthology.owned_pair(first, second, slot_from, slot_to) then return end
+    local from, to = first:section(), second:section()
+    local first_upd = ini_sys:r_bool_ex(from, "is_upd") == true
+    local second_upd = ini_sys:r_bool_ex(to, "is_upd") == true
+    local ordinary = from == "batteries_dead" or ini_sys:r_string_ex(from, "fe_legacy_parent") == "batteries_dead"
+    if not ((ordinary and (second_upd or rechargeable_device(to))) or
+        (first_upd and rechargeable_device(to))) then
+        return
+    end
+    local source_max, target_max = capacity(from), capacity(to)
+    if not source_max or not target_max then return end
+    local source_power, target_power = charge(first, source_max), charge(second, target_max)
+    local transfer = math.min(source_power, target_max - target_power)
+    if transfer <= 0 then return end
+    -- Preserve object ID, upgrades and hardware state; only move stored energy.
+    first:set_condition((source_power - transfer) / source_max)
+    second:set_condition((target_power + transfer) / target_max)
+    power_effect()
+end
+
+local function extraction_state(obj)
+    local actor = db and db.actor
+    if not (actor and obj) then return end
+    local owner = obj:parent()
+    if not owner or owner:id() ~= actor:id() then return end
+    local section = obj:section()
+    if not rechargeable_device(section) or not item_device.dev_critical[section] then return end
+    if not ini_sys:section_exist("batteries_dead") then return end
+    local device_max, cell_max = capacity(section), capacity("batteries_dead")
+    if not device_max or not cell_max then return end
+    local stored = charge(obj, device_max)
+    -- Ignore sub-microamp-hour rounding residue; never spawn empty cells.
+    if stored < 0.001 then return end
+    return actor, device_max, cell_max, stored
+end
+
+function battery_menu(obj)
+    if extraction_state(obj) then
+        return game.translate_string("st_fe_extract_one_battery")
+    end
+end
+
+function extract_battery(obj)
+    local actor, device_max, cell_max, stored = extraction_state(obj)
+    if not actor then return end
+    local extracted = math.min(stored, cell_max)
+    local cell = alife_create_item("batteries_dead", actor, {cond = extracted / cell_max})
+    if not cell then
+        printf("[FE] Battery extraction failed: item creation returned nil")
+        return
+    end
+    -- One ordinary cell per click; keep remaining energy and the original device ID.
+    obj:set_condition(math.max(0, stored - extracted) / device_max)
+    power_effect()
+end
+
+function on_game_start()
+    RegisterScriptCallback("ActorMenu_on_item_drag_drop", universal_charge_handler)
+end

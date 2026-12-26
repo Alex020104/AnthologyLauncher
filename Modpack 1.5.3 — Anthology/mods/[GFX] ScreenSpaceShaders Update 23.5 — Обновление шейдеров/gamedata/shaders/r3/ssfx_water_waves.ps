@@ -1,0 +1,28 @@
+/**
+ * @ Version: SCREEN SPACE SHADERS - UPDATE 21
+ * @ Description: Water - Waves Animation
+ * @ Modified time: 2024-04-24 23:59
+ * @ Author: https://www.moddb.com/members/ascii1457
+ * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
+ */
+
+#include "common.h"
+
+Texture2D water_waves;
+
+uniform float4 ssfx_wind_anim;
+
+
+float4 main ( p_screen I ) : SV_Target
+{
+    float waveTime = 0.30f * ssfx_wind_anim.w + 0.37f * ssfx_wind_anim.z;
+
+	float4 Tc = 0;
+	Tc.xy = I.tc0.xy + waveTime * float2(0.065f, 0.445f);
+	Tc.wz = I.tc0.xy - waveTime * float2(0.105f, 0.241f);
+
+	float Wave_01 = water_waves.Sample(smp_linear, Tc.xy).r;
+	float Wave_02 = water_waves.Sample(smp_linear, Tc.zw).b;
+
+	return float4(max(Wave_01.xxx, Wave_02.xxx), 1);
+}

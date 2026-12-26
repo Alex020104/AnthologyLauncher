@@ -1,0 +1,36 @@
+#include "common.h"
+
+struct 	v2p
+{
+ 	float2 	tc0	: 	TEXCOORD0;	// base
+	float4	c	:	COLOR0;		// diffuse
+
+#ifdef	USE_SOFT_PARTICLES
+//	soft depth varying
+	float4 tctexgen	: TEXCOORD1;
+#endif	//	USE_SOFT_PARTICLES
+	float   fog : FOG;			// fog
+	float4 hpos	: SV_Position;
+};
+
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Pixel
+float4 main(v2p I) : SV_Target
+{
+    float2 p = I.tc0 * 2.0f - 1.0f;
+    float r = length(p);
+    float2 slope = float2(ddx(r), ddy(r));
+    float pixel = max(length(slope), 0.0001f);
+    float2 dir = slope / pixel;
+    float aa = min(pixel * 0.65f, 0.14f);
+    float2 width = sqrt(float2(0.011025f, 0.0144f) + aa*aa);
+    float2 x = (r - float2(0.735f, 0.445f)) / width;
+    float2 bands = x * exp2(-1.5f*x*x) * float2(0.105f,0.12f) / width;
+    float wave = dot(bands, float2(1.0f,0.52f));
+    float edge = smoothstep(0.12f,0.35f,r) * (1.0f-smoothstep(0.90f,1.0f,r));
+    float fade = smoothstep(0.02f,0.90f,I.c.a) * edge * saturate(I.fog*I.fog);
+    // Broad, decaying front, attenuated below the size of one pixel.
+    float2 shift = dir * (wave * 0.054f) * (1.0f-smoothstep(0.10f,0.40f,pixel));
+    return float4(127.0f/255.0f + shift, 0.0f, fade);
+}

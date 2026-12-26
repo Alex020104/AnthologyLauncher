@@ -1,0 +1,244 @@
+-- Camp Specialists Hire: arrival points for the hired personal Guide.
+--
+-- Where the Guide puts you when you ask him to take you to a level:
+--   1) the arrival point you assigned on the PDA map for that level
+--      (right-click a map spot -> "Guide: arrival point here");
+--   2) your custom base on that level (MCM Setup Base);
+--   3) your hired camp (a smart terrain where you hired staff) on that level;
+--   4) otherwise the default destination of the route (unchanged behaviour).
+-- Fair Fast Travel still does the travel, fare and time; this module only
+-- moves the player to the exact spot after the trip.
+
+local SAVE_KEY = "csp_guide_points_v1"
+local points = {}          -- [level_name] = { x, y, z, vid, gvid }
+local pending = nil        -- arrival fix to apply after the level change
+
+local function log(fmt, ...)
+    local args = { ... }
+    pcall(function()
+        local dbg = false
+        if ui_mcm and ui_mcm.get then
+            local v = ui_mcm.get("csp/settings/debug")
+            dbg = (v == true or v == 1)
+        end
+        if dbg then
+            local unpack_fn = unpack or table.unpack
+            local okf, msg = pcall(string.format, tostring(fmt), unpack_fn(args))
+            printf("[csp_guide_points] %s", okf and msg or tostring(fmt))
+        end
+    end)
+end
+
+local function gts(id, fallback)
+    local t = fallback or id
+    pcall(function()
+        if game and game.translate_string then
+            local v = game.translate_string(id)
+            if v and v ~= "" and v ~= id then t = v end
+        end
+    end)
+    return t
+end
+
+local function tip(id, fallback)
+    local msg = gts(id, fallback)
+    pcall(function()
+        if news_manager and news_manager.send_tip and db and db.actor then
+            news_manager.send_tip(db.actor, msg, nil, nil, 5000)
+        elseif actor_menu and actor_menu.set_msg then
+            actor_menu.set_msg(1, msg, 4)
+        end
+    end)
+end
+
+local function safe_alife(id)
+    if not id or id == 65535 then return nil end
+    local ok, o = pcall(alife_object, id)
+    if ok then return o end
+    return nil
+end
+
+local function level_of_se(se)
+    local n = nil
+    pcall(function()
+        local lid = game_graph():vertex(se.m_game_vertex_id):level_id()
+        n = alife():level_name(lid)
+    end)
+    return n
+end
+
+local function current_level()
+    local n = nil
+    pcall(function() if level and level.name then n = level.name() end end)
+    return n
+end
+
+-- ---------------------------------------------------------------------------
+-- PDA map: right-click menu items
+-- ---------------------------------------------------------------------------
+local function txt_set()   return gts("st_csp_gp_set",   "Guide: arrival point here") end
+local function txt_clear() return gts("st_csp_gp_clear", "Guide: reset arrival point of this map") end
+
+local function on_menu_add(property_ui, id, level_name)
+    if not (property_ui and id and id > 0 and level_name) then return end
+    local se = safe_alife(id)
+    if not se then return end
+    pcall(function()
+        property_ui:AddItem(txt_set())
+        if points[level_name] then property_ui:AddItem(txt_clear()) end
+    end)
+end
+
+local function on_menu_clicked(property_ui, id, level_name, prop)
+    if not (id and id > 0 and level_name and prop) then return end
+    if prop == txt_set() then
+        local se = safe_alife(id)
+        if not (se and se.position) then return end
+        points[level_name] = {
+            x = se.position.x, y = se.position.y, z = se.position.z,
+            vid = se.m_level_vertex_id, gvid = se.m_game_vertex_id,
+        }
+        tip("st_csp_gp_set_done", "Guide arrival point saved for this map.")
+        log("arrival point for %s = %.1f %.1f %.1f", tostring(level_name), se.position.x, se.position.y, se.position.z)
+    elseif prop == txt_clear() then
+        points[level_name] = nil
+        tip("st_csp_gp_clear_done", "Guide arrival point of this map reset.")
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- resolving the arrival spot for a level
+-- ---------------------------------------------------------------------------
+local function nearest_smart(level_name, pos)
+    local best, best_d = nil, 1e18
+    pcall(function()
+        if not (SIMBOARD and SIMBOARD.smarts) then return end
+        for sid, entry in pairs(SIMBOARD.smarts) do
+            local se = (entry and entry.smrt) or safe_alife(sid)
+            if se and se.position and level_of_se(se) == level_name then
+                local dx, dz = se.position.x - pos.x, se.position.z - pos.z
+                local d = dx * dx + dz * dz
+                if d < best_d then best, best_d = se, d end
+            end
+        end
+    end)
+    return best
+end
+
+local function custom_base_on(level_name)
+    local cb = rawget(_G, "csp_custom_base")
+    if type(cb) ~= "table" then pcall(function() cb = csp_custom_base end) end
+    if type(cb) ~= "table" or type(cb.get_base) ~= "function" then return nil end
+    local ok, b = pcall(cb.get_base)
+    if ok and type(b) == "table" and b.level == level_name and b.x and b.y and b.z then
+        return { x = b.x, y = b.y, z = b.z, vid = b.vid, kind = "base", smart_id = b.smart_id }
+    end
+    return nil
+end
+
+local function hired_camp_on(level_name)
+    local slots = rawget(_G, "__csp_hired_slots")
+    if type(slots) ~= "table" then return nil end
+    for _, s in pairs(slots) do
+        if s and s.hired ~= false and not s.custom_base and s.role ~= "guide" and (s.smart_id or s.smart_name) then
+            local se = s.smart_id and safe_alife(s.smart_id)
+            if not se and s.smart_name and SIMBOARD and SIMBOARD.smarts_by_names then
+                se = SIMBOARD.smarts_by_names[s.smart_name]
+            end
+            if se and se.position and level_of_se(se) == level_name then
+                return {
+                    x = se.position.x, y = se.position.y, z = se.position.z,
+                    vid = se.m_level_vertex_id, gvid = se.m_game_vertex_id,
+                    kind = "camp", smart_id = se.id,
+                }
+            end
+        end
+    end
+    return nil
+end
+
+-- returns { x,y,z, vid, gvid, smart (server object near the spot), kind } or nil
+function resolve(level_name)
+    if not level_name then return nil end
+    local a = nil
+    local p = points[level_name]
+    if p and p.x then
+        a = { x = p.x, y = p.y, z = p.z, vid = p.vid, gvid = p.gvid, kind = "point" }
+    end
+    if not a then a = custom_base_on(level_name) end
+    if not a then a = hired_camp_on(level_name) end
+    if not a then return nil end
+    local smart = a.smart_id and safe_alife(a.smart_id) or nil
+    if not (smart and level_of_se(smart) == level_name) then
+        smart = nearest_smart(level_name, a)
+    end
+    if not smart then return nil end
+    a.smart = smart
+    return a
+end
+
+-- ---------------------------------------------------------------------------
+-- put the player exactly on the arrival spot after the trip
+-- ---------------------------------------------------------------------------
+local function place_actor(a)
+    if not (a and db and db.actor) then return end
+    pcall(function()
+        local v = vector():set(a.x, a.y, a.z)
+        if db.actor.set_actor_position then db.actor:set_actor_position(v) end
+    end)
+end
+
+function after_travel(level_name, a)
+    if not (a and level_name) then return end
+    if current_level() == level_name then
+        place_actor(a)            -- same-level trip (FFT already moved the actor)
+        return
+    end
+    pending = { level = level_name, x = a.x, y = a.y, z = a.z, vid = a.vid }
+    log("arrival pending for %s", tostring(level_name))
+end
+
+local function on_first_update()
+    if not pending then return end
+    if current_level() ~= pending.level then return end
+    local a = pending
+    pending = nil
+    place_actor(a)
+    if CreateTimeEvent then
+        for i, delay in ipairs({ 0.3, 0.8, 1.5, 3.0 }) do
+            pcall(function()
+                CreateTimeEvent("csp_guide_arrival", tostring(i) .. "_" .. tostring(time_global and time_global() or 0), delay, function()
+                    place_actor(a)
+                    return true
+                end)
+            end)
+        end
+    end
+    tip("st_csp_gp_arrived", "The Guide has brought you to your point.")
+end
+
+-- ---------------------------------------------------------------------------
+-- save / load
+-- ---------------------------------------------------------------------------
+local function on_save_state(m)
+    -- The Lua state is rebuilt on every level change: the pending arrival fix has
+    -- to travel through the save table, otherwise it is lost on the new level.
+    if m then m[SAVE_KEY] = { points = points, pending = pending } end
+end
+
+local function on_load_state(m)
+    points = {}
+    pending = nil
+    local d = m and m[SAVE_KEY]
+    if type(d) == "table" and type(d.points) == "table" then points = d.points end
+    if type(d) == "table" and type(d.pending) == "table" and d.pending.level then pending = d.pending end
+end
+
+function on_game_start()
+    RegisterScriptCallback("map_spot_menu_add_property", on_menu_add)
+    RegisterScriptCallback("map_spot_menu_property_clicked", on_menu_clicked)
+    RegisterScriptCallback("actor_on_first_update", on_first_update)
+    RegisterScriptCallback("save_state", on_save_state)
+    RegisterScriptCallback("load_state", on_load_state)
+end
+

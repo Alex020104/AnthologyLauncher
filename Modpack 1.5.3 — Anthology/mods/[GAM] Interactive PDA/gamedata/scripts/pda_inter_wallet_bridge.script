@@ -1,0 +1,185 @@
+-- Narrow adapters for native Western Goods trading and the pack's barter UI.
+local installed=false
+local function wallet() return pda_inter_wallet end
+local function message(ui,key)
+    ui.message_box:InitMessageBox("message_box_ok")
+    ui.message_box:SetText(game.translate_string(key));ui.message_box:ShowDialog(true)
+end
+
+local function native_purchase(ui,npc)
+    local actor=db and db.actor
+    if not actor or not npc or not npc:alive() or not level or not level.object_by_id then return end
+    local container=ui.CC and ui.CC.npc_trade
+    if not container or not next(container.indx_id) then message(ui,"st_wg_trade_eur_usd_empty_buy");return end
+    local items,total={},0
+    for id,index in pairs(container.indx_id) do
+        local obj=level.object_by_id(id)
+        local parent=obj and obj:parent()
+        local cell=container.cell[index]
+        if not parent or parent:id()~=npc:id() or not cell or #items>=512 then
+            message(ui,"pda_market_unavailable");return
+        end
+        local cost
+        local note=wallet().note(obj:section())
+        if note then cost=note[2]*(note[1]=="eur" and 68 or 70)
+        else cost=container:GetCellCost(cell) end
+        if type(cost)~="number" or not (cost>=0 and cost<math.huge) then message(ui,"pda_market_unavailable");return end
+        total=total+cost;items[#items+1]=obj
+    end
+    local plan,reason=wallet().quote(math.ceil(total))
+    if not plan then message(ui,reason);return end
+    if not wallet().debit(plan) then message(ui,"pda_market_currency_changed");return end
+    for _,obj in ipairs(items) do ui:On_Item_Exchange(npc,actor,obj) end
+    ui:UpdateInfo(true)
+end
+
+local function inventory_money(ui)
+    local actor=db and db.actor
+    if not (ui.player_money and ui.player_dialog and actor) then return end
+    local money=ui.player_money
+    if not ui.pda_wallet_layout then
+        local pos=money:GetWndPos()
+        -- The background already contains the rouble sign, beyond this text edge.
+        local layout={right=pos.x+money:GetWidth(),y=pos.y,height=money:GetHeight(),font=money:GetFont(),fields={},symbols={}}
+        for i=1,2 do
+            local field=CUITextWnd()
+            ui.player_dialog:AttachChild(field);field:SetAutoDelete(true)
+            layout.fields[i]=field
+            local symbol=CUITextWnd()
+            ui.player_dialog:AttachChild(symbol);symbol:SetAutoDelete(true)
+            -- Windows-1251 euro; symbols keep the native font, like the baked rouble sign.
+            symbol:SetFont(layout.font);symbol:SetText(i==1 and string.char(136) or "$")
+            symbol:SetWndSize(vector2():set(0,layout.height));symbol:AdjustWidthToText()
+            layout.symbols[i]=symbol
+        end
+        layout.fields[3]=money
+        ui.pda_wallet_layout=layout
+    end
+    local layout=ui.pda_wallet_layout
+    local texts={tostring(wallet().balance("eur")),tostring(wallet().balance("usd")),tostring(actor:money())}
+    local fonts={layout.font,GetFontLetterica18Russian(),GetFontLetterica16Russian(),GetFontSmall()}
+    local gap,width=12,0
+    for _,font in ipairs(fonts) do
+        width=layout.symbols[1]:GetWidth()+layout.symbols[2]:GetWidth()+4
+        for i,field in ipairs(layout.fields) do
+            field:SetFont(font);field:SetTextColor(money:GetTextColor())
+            field:SetTextAlignment(1);field:SetText(texts[i])
+            field:SetWndSize(vector2():set(field:GetWidth(),layout.height));field:AdjustWidthToText()
+            width=width+field:GetWidth()
+        end
+        if width+gap*2<=layout.right-17 then break end
+    end
+    gap=math.max(2,math.min(gap,(layout.right-17-width)/2))
+    local right=layout.right
+    for i=3,1,-1 do
+        local field=layout.fields[i]
+        local symbol=layout.symbols[i]
+        if symbol then
+            symbol:SetTextColor(money:GetTextColor())
+            symbol:SetWndPos(vector2():set(right-symbol:GetWidth(),layout.y))
+            right=right-symbol:GetWidth()-2
+        end
+        local left=right-field:GetWidth()
+        field:SetWndPos(vector2():set(left,layout.y))
+        right=left-gap
+    end
+end
+
+local function has_currency(name,core)
+    local data=core.barters and core.barters[name]
+    for section in pairs(data and data.take or {}) do if wallet().note(section) then return true end end
+    return false
+end
+
+local function adapt_barter(core)
+    if not (core and core.barter_get_data and core.do_barter) then return end
+    local original_data,original_barter=core.barter_get_data,core.do_barter
+    core.barter_get_data=function(name,...)
+        local data=original_data(name,...)
+        if not data or not has_currency(name,core) then return data end
+        local any,all=false,true
+        local totals={eur=0,usd=0}
+        for _,item in ipairs(data.take_items) do
+            local def=wallet().note(item.sec)
+            if def then
+                item.amt=math.floor(wallet().balance(def[1])/def[2]);item.ids={}
+                totals[def[1]]=totals[def[1]]+item.limit*def[2]
+            end
+            if item.amt>=item.limit then any=true else all=false end
+        end
+        all=all and totals.eur<=wallet().balance("eur") and totals.usd<=wallet().balance("usd")
+        data.allowed=core.eval_barter(name,"precondition") and ((data.type=="anyOf" and any) or (data.type~="anyOf" and all))
+        return data
+    end
+    core.do_barter=function(name,give,items,index)
+        if not has_currency(name,core) and not (give and wallet().note(give.sec)) then return original_barter(name,give,items,index) end
+        local fresh=core.barter_get_data(name)
+        if not fresh or not fresh.allowed then return end
+        local chosen=items and items[index or 0]
+        local replacements,plan,matched={},{eur=0,usd=0},false
+        for _,item in ipairs(fresh.take_items) do
+            if fresh.type~="anyOf" or (chosen and item.sec==chosen.sec) then
+                matched=true
+                if item.amt<item.limit then return end
+                local def=wallet().note(item.sec)
+                if def then plan[def[1]]=plan[def[1]]+item.limit*def[2]
+                else replacements[#replacements+1]=item end
+            end
+        end
+        if not matched then return end
+        local reward_note=wallet().note(fresh.give.sec)
+        local reward_amount=reward_note and reward_note[2]*(fresh.give.amt or 1)
+        if reward_note and not wallet().can_credit(reward_note[1],reward_amount) then return end
+        if not wallet().debit(plan) then return end
+        -- A zero-rouble placeholder lets native postconditions/rewards run unchanged.
+        if #replacements==0 then replacements[1]={sec="money",limit=0,ids={}} end
+        local reward=fresh.give
+        if reward_note then reward={sec=reward.sec,amt=0} end
+        local result=original_barter(name,reward,replacements,fresh.type=="anyOf" and 1 or nil)
+        if reward_note then wallet().credit(reward_note[1],reward_amount) end
+        return result
+    end
+    -- This UI caches module functions at file scope.
+    if barter_ui then
+        if barter_ui.barter_get_data==original_data then barter_ui.barter_get_data=core.barter_get_data end
+        if barter_ui.do_barter==original_barter then barter_ui.do_barter=core.do_barter end
+    end
+end
+
+function install()
+    if installed then return end
+    installed=true
+    local wg=western_goods_trade_eur_usd
+    if wg and wg.make_exchange then
+        local original_character=wg.ui_inventory_UIInventory_UpdateCharacter
+        if original_character then
+            wg.ui_inventory_UIInventory_UpdateCharacter=function(ui)
+                local partner=ui:GetPartner()
+                if ui.mode=="trade" and partner and wg.is_eur_usd_trader(partner) then
+                    ui.player_money:SetText(wallet().text())
+                    ui.npc_money:SetText("... EUR | ... USD")
+                else return original_character(ui) end
+            end
+        end
+        local original=wg.make_exchange
+        wg.make_exchange=function(ui,npc,...)
+            if not npc or not wg.is_eur_usd_trader(npc) then return original(ui,npc,...) end
+            return native_purchase(ui,npc)
+        end
+        local original_price=wg.ui_inventory_UIInventory_TMode_UpdatePrice
+        if original_price then
+            wg.ui_inventory_UIInventory_TMode_UpdatePrice=function(ui,text,button,bag)
+                original_price(ui,text,button,bag)
+                if bag=="actor_trade" and ui:GetPartner() and wg.is_eur_usd_trader(ui:GetPartner()) then button:Enable(false) end
+            end
+        end
+    end
+    local inventory=ui_inventory and ui_inventory.UIInventory
+    if inventory and inventory.UpdateCharacter then
+        local original=inventory.UpdateCharacter
+        inventory.UpdateCharacter=function(ui,...)
+            original(ui,...);inventory_money(ui)
+        end
+    end
+    adapt_barter(barter_core)
+end

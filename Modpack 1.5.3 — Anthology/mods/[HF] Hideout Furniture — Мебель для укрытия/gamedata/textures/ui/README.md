@@ -1,22 +1,12 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 14 · 19.14 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [arm&#95;radial&#95;menu.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/arm_radial_menu.dds) | 4.19 МБ | `b6a67234e184` |
-| [arm&#95;radial&#95;menu.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/arm_radial_menu.thm) | 139 Б | `cc99b7007e2e` |
-| [placeable&#95;devices.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/placeable_devices.dds) | 1.05 МБ | `ce52e87e777b` |
-| [placeable&#95;devices.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/placeable_devices.thm) | 139 Б | `c349bfc01c59` |
-| [ui&#95;hf&#95;radial&#95;icons.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_hf_radial_icons.dds) | 1.05 МБ | `4298638bcb06` |
-| [ui&#95;hf&#95;radial&#95;icons.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_hf_radial_icons.thm) | 139 Б | `52e92bd428e1` |
-| [ui&#95;placeable&#95;furniture.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_placeable_furniture.dds) | 4.19 МБ | `1eb19a47fdb9` |
-| [ui&#95;placeable&#95;furniture.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_placeable_furniture.thm) | 139 Б | `4e5f605e36c3` |
-| [ui&#95;placeable&#95;items.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_placeable_items.dds) | 4.19 МБ | `904a49a5790e` |
-| [ui&#95;placeable&#95;items.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_placeable_items.thm) | 139 Б | `cc99b7007e2e` |
-| [ui&#95;radio&#95;channels.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_radio_channels.dds) | 4.19 МБ | `d98887212d2f` |
-| [ui&#95;radio&#95;channels.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/ui_radio_channels.thm) | 139 Б | `4e5f605e36c3` |
-| [weapon&#95;display&#95;icons.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/weapon_display_icons.dds) | 262.3 КБ | `1808a5aabe12` |
-| [weapon&#95;display&#95;icons.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BHF%5D%20Hideout%20Furniture%20%E2%80%94%20%D0%9C%D0%B5%D0%B1%D0%B5%D0%BB%D1%8C%20%D0%B4%D0%BB%D1%8F%20%D1%83%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D1%8F/gamedata/textures/ui/weapon_display_icons.thm) | 139 Б | `3049b46dfd54` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>arm_radial_menu.dds</code> | 4194432 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>b6a67234e184517b6e02acbbefe371a0ec393bbab5b35d4c4810a93df6583f9d</code> |
+| <code>placeable_devices.dds</code> | 1048704 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>ce52e87e777b91faf4254d96b2d771e3a7fd33db7819cc8fdf500f5160b3e847</code> |
+| <code>ui_hf_radial_icons.dds</code> | 1048704 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>4298638bcb064484932a50a33d211e0a006055a7706353d28f3291938608a56d</code> |
+| <code>ui_placeable_furniture.dds</code> | 4194432 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>1eb19a47fdb9892d6309ecc47bb725706eae70b03cc4f79ccaf07b1ac0ef7152</code> |
+| <code>ui_placeable_items.dds</code> | 4194432 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>904a49a5790e0a4e372ccd81cc76de1c556b36d4858963a17ed9361f80747b5c</code> |
+| <code>ui_radio_channels.dds</code> | 4194432 | <code>mo2-mods-033-4f102093decc55fe.zip</code> | <code>d98887212d2f7f2625d54257f689d53a6b95a94dd56f36e622a166e77b714a6d</code> |

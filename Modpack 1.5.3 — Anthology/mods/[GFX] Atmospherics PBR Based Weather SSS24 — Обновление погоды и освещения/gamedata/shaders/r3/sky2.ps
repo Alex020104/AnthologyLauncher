@@ -1,0 +1,135 @@
+#include "common.h"
+#include "night_vision.h"
+#include "atmos_features.h"
+#include "atmos_dither.h"
+#if ATMOS_FOG_SUN
+#include "check_screenspace.h"
+#endif
+#if ATMOS_FOG_SUN && defined(SSFX_FOG)
+#define ATMOS_SKY_SUN
+#include "atmos_fog_sun.h"
+#endif
+
+struct         v2p
+{
+	float4	factor	: COLOR0;
+	float3	tc0		: TEXCOORD0;
+	float3	tc1		: TEXCOORD1;
+	float4  sv    : SV_Position;
+#ifdef ATMOS_SKY_SUN
+	float3	wdir	: TEXCOORD2;
+	float3	fog_s	: TEXCOORD3;
+	float3	sun_s	: TEXCOORD4;
+#endif
+};
+struct        _out
+{
+	float4	low		: SV_Target0;
+	float4	high	: SV_Target1;
+};
+
+TextureCube	s_sky0	:register(t0);
+TextureCube	s_sky1	:register(t1);
+
+#if ATMOS_MIP_FOG
+#include "atmos_sky_horizon.h"
+
+float3 sky_toward_horizon(TextureCube t, float3 tc)
+{
+    float m = max(max(abs(tc.x), abs(tc.z)), 1e-6f);
+    float e = 0.5f * (tc.y / m + 1.0f);
+    float3 sky = t.Sample(smp_rtlinear, tc).rgb;
+
+    [branch]
+    if (e >= ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND)
+        return sky;
+
+    float3 h = atmos_horizon_eval(atmos_horizon_fit(t, smp_linear), tc);
+    if (e <= ATMOS_HORIZON_ELEV)
+        return h;
+
+    float k = smoothstep(ATMOS_HORIZON_ELEV, ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND, e);
+    return lerp(h, sky, k);
+}
+#endif
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Pixel
+_out main( v2p I )
+{
+#if ATMOS_MIP_FOG
+	float3	s0		= sky_toward_horizon( s_sky0, I.tc0 );
+	float3	s1		= sky_toward_horizon( s_sky1, I.tc1 );
+#else
+	float3	s0		= s_sky0.Sample( smp_rtlinear, I.tc0 ).rgb;
+	float3	s1		= s_sky1.Sample( smp_rtlinear, I.tc1 ).rgb;
+#endif
+
+	float3 sky = lerp(s0, s1, I.factor.w) * I.factor.rgb;
+
+#ifdef ATMOS_SKY_SUN
+	float3 sky_tex = sky;
+	bool   do_haze = (ATMOS_FOG_SKY_HAZE > 0.0f) || (ATMOS_SUN_GLOW > 0.0f) || (ATMOS_SUN_CORONA > 0.0f) || (ATMOS_SUN_REFRACT > 0.0f);
+	bool   do_disc = (ATMOS_SUN_DISC > 0.0f);
+
+	[branch]
+	if (do_haze || do_disc)
+	{
+		// Compute wd, sdir, cos_s, fall ONCE (instead of twice)
+		float3 wd     = normalize(I.wdir);
+		float3 sdir   = -normalize(L_sun_dir_w.xyz);
+		float  cos_s  = dot(wd, sdir);
+		float  tan_el = wd.y * rsqrt(max(dot(wd.xz, wd.xz), 1e-8f));
+		float  fall   = atmos_fog_sky_fall(tan_el);
+
+		if (do_haze)
+		{
+			float w_sun = atmos_fog_sun_w(cos_s);
+			sky = atmos_fog_sky_apply(sky, fall, I.fog_s, I.sun_s, w_sun, cos_s, sdir.y, wd.y);
+		}
+
+		// Skip SRGBToLinear -> LinearTosRGB round-trip on the ~99.5% of sky outside the sun disc cone!
+		if (do_disc)
+		{
+			float3 disc = atmos_sun_disc(sky_tex, I.sun_s, cos_s, sdir.y);
+			[branch]
+			if (any(disc > 0.0f))
+				sky = LinearTosRGB(SRGBToLinear(sky) + disc * (1.0f - ATMOS_FOG_SKY_HAZE * fall));
+		}
+	}
+#endif
+
+	// final tone-mapping
+	_out o;
+	tonemap(o.low, o.high, sky, 1);
+
+	o.low.rgb += atmos_tpdf(I.sv.xy) * (ATMOS_DITHER_STEPS / 255.0f);
+
+	float lua_param_nvg_generation = floor(shader_param_8.x);
+	[branch]
+	if (lua_param_nvg_generation > 0.0f)
+	{
+		float2 texturecoord = I.sv.xy * screen_res.zw;
+		float  lua_param_nvg_num_tubes    = frac(shader_param_8.x) * 10.0f;
+		[branch]
+		if (compute_lens_mask(aspect_ratio_correction(texturecoord), lua_param_nvg_num_tubes) > 0.5f)
+		{
+			float lua_param_nvg_gain_current = floor(shader_param_8.y) * 0.1f;
+			float lua_param_vignette_current = floor(shader_param_8.z) * 0.01f;
+
+			o.low.r  = dot(o.low.rgb  * 5.0f, luma_conversion_coeff);
+			o.high.r = dot(o.high.rgb * 5.0f, luma_conversion_coeff);
+			o.low.gb  = 0.0f;
+			o.high.gb = 0.0f;
+
+			o.low  = saturate(o.low  * (lua_param_nvg_gain_current * sky_brightness_factor));
+			o.high = saturate(o.high * (lua_param_nvg_gain_current * sky_brightness_factor));
+
+			float vignette = calc_vignette(lua_param_nvg_num_tubes, texturecoord, lua_param_vignette_current);
+			float vig2 = vignette * vignette;
+			o.low  *= vig2;
+			o.high *= vig2;
+		}
+	}
+	return o;
+}

@@ -1,0 +1,239 @@
+-- Small persistent PDA-only lots. Native NPC inventories are never modified.
+local STATE_VERSION = 3
+local stocks,contexts = {},{}
+local signatures,lot_names,lot_types,owners = {},{},{},{}
+local refresh_after = 0
+local retry_empty = {}
+
+local function lot_name(sec)
+    if lot_names[sec] then return lot_names[sec] end
+    local id = ini_sys:r_string_ex(sec,"inv_name")
+    local name = id and game.translate_string(id)
+    if type(name) ~= "string" or name == "" then name = id or sec end
+    -- Compare the displayed name, without colour tags or incidental whitespace.
+    name = name:gsub("\255%[[^%]]*%]",""):gsub("\\n"," "):gsub("%s+"," "):match("^%s*(.-)%s*$")
+    if name == "" then name = sec end
+    lot_names[sec] = name
+    return name
+end
+
+local addon_types = {WP_SILEN="silencer",WP_SCOPE="scope",WP_GLAUN="grenade_launcher",
+    EQU_STLK="outfit",E_STLK="outfit",E_HLMET="helmet",EQ_BAKPK="backpack"}
+local kind_types = {o_helmet="helmet",i_backpack="backpack",w_ammo="ammo",w_melee="melee",
+    w_explosive="explosive",w_misc="weapon_addon",i_arty="artefact",i_arty_junk="artefact",
+    i_food="food",i_drink="food",i_mutant_cooked="food",i_mutant_raw="food",
+    i_repair="repair",i_kit="repair"
+}
+local function lot_type(sec)
+    if lot_types[sec] then return lot_types[sec] end
+    local class = (ini_sys:r_string_ex(sec,"class") or ""):upper()
+    local kind = ini_sys:r_string_ex(sec,"kind") or ""
+    local repair = ini_sys:r_string_ex(sec,"repair_type")
+    local group = addon_types[class] or (repair=="scope" and "scope") or kind_types[kind]
+    if not group then
+        if kind:match("^o_") then group="outfit"
+        elseif kind:match("^w_") or class:match("^WP_") then group="weapon"
+        elseif kind ~= "" then group=kind
+        else group=class ~= "" and "class:"..class or "other" end
+    end
+    lot_types[sec]=group
+    return group
+end
+
+local function sorted_items(items)
+    local result = {}
+    for sec in pairs(items) do result[#result+1]=sec end
+    table.sort(result,function(a,b)
+        local available_a,available_b = items[a]>0,items[b]>0
+        if available_a ~= available_b then return available_a end
+        return a < b
+    end)
+    return result
+end
+
+local function signature(key)
+    if signatures[key] then return signatures[key] end
+    local rows = {}
+    for sec,rule in pairs(pda_inter_market.trader_items(key)) do
+        rows[#rows+1]=sec..":"..rule.goodwill..":"..rule.supply..":"..rule.quantity..":"..rule.mult
+    end
+    table.sort(rows)
+    local text,value = table.concat(rows,";"),0
+    for i=1,#text do value=(value*31+text:byte(i))%2147483647 end
+    signatures[key]=value
+    return value
+end
+local function new_stock(key,ctx)
+    local pool,groups = {},{}
+    for sec in pairs(pda_inter_market.trader_items(key)) do
+        if pda_inter_market.can_buy(key,sec,1,ctx) and not owners[lot_name(sec)] then
+            local name = lot_name(sec)
+            local kind = lot_type(sec)
+            if not groups[kind] then groups[kind]={};pool[#pool+1]=kind end
+            local group = groups[kind]
+            group[name]=group[name] or {}
+            group[name][#group[name]+1] = sec
+        end
+    end
+    table.sort(pool)
+    for _,group in pairs(groups) do
+        for _,variants in pairs(group) do table.sort(variants) end
+    end
+    stocks[key] = {time=utils_data.CTime_to_table(game.get_game_time()),items={},signature=signature(key)}
+    return {key=key,groups=groups,types=pool,used={},count=math.min(#pool,math.random(1,3))}
+end
+
+local function draw_lot(draw)
+    local available,names = {},{}
+    for _,kind in ipairs(draw.types) do
+        if not draw.used[kind] then
+            local list = {}
+            for name in pairs(draw.groups[kind]) do
+                if not owners[name] then list[#list+1]=name end
+            end
+            if #list>0 then table.sort(list);available[#available+1]=kind;names[kind]=list end
+        end
+    end
+    if #available==0 then return end
+    local kind = available[math.random(1,#available)]
+    local list = names[kind]
+    local name = list[math.random(1,#list)]
+    local variants = draw.groups[kind][name]
+    local sec = variants[math.random(1,#variants)]
+    stocks[draw.key].items[sec] = pda_inter_market.trader_items(draw.key)[sec].quantity
+    draw.used[kind],owners[name] = true,draw.key
+end
+
+function refresh(force)
+    local now = time_global()
+    if not force and now < refresh_after then return end
+    refresh_after = now+500
+    contexts,owners = {},{}
+    local pending,due = {},{}
+    local hours = tonumber(game_difficulties.get_eco_factor("restock")) or 24
+    if hours ~= hours or hours == math.huge or hours < 0 then hours = 24 end
+    for _,key in ipairs(pda_inter_market.trader_order) do
+        local ctx = pda_inter_market.context(key)
+        if ctx then
+            contexts[key] = ctx
+            local stock = stocks[key]
+            local native_time = trade_manager.get_trade_profile(ctx.id,"resupply_time")
+            local native_refresh = stock and type(native_time)=="table"
+                and utils_data.CTime_from_table(native_time):diffSec(utils_data.CTime_from_table(stock.time)) > 0
+            if not stock or retry_empty[key] or stock.signature ~= signature(key) or native_refresh
+                or game.get_game_time():diffSec(utils_data.CTime_from_table(stock.time)) >= hours*3600 then
+                pending[#pending+1]=key;due[key]=true
+            end
+        end
+    end
+    -- Reserve retained visible lots before any seller gets new stock.
+    for _,key in ipairs(pda_inter_market.trader_order) do
+        local stock,ctx = stocks[key],contexts[key]
+        if stock and ctx and not due[key] then
+            for _,sec in ipairs(sorted_items(stock.items)) do
+                if stock.items[sec]>0 and pda_inter_market.can_buy(key,sec,1,ctx) then
+                    local name = lot_name(sec)
+                    if owners[name] then stock.items[sec]=nil else owners[name]=key end
+                end
+            end
+        end
+    end
+    -- Rotate priority and give every seller a first pick before second/third lots.
+    for i=#pending,2,-1 do
+        local j=math.random(1,i);pending[i],pending[j]=pending[j],pending[i]
+    end
+    local draws = {}
+    for _,key in ipairs(pending) do
+        draws[#draws+1]=new_stock(key,contexts[key]);retry_empty[key]=nil
+    end
+    for round=1,3 do
+        for _,draw in ipairs(draws) do if round<=draw.count then draw_lot(draw) end end
+    end
+end
+
+function can_buy(key,sec,quantity,fresh)
+    if not key then return pda_inter_market.can_buy(nil,sec,quantity) end
+    if fresh then refresh(true) end
+    local ctx = contexts[key]
+    local allowed,reason,rule = pda_inter_market.can_buy(key,sec,quantity,ctx or false)
+    if not allowed then return false,reason end
+    local remaining = stocks[key] and stocks[key].items[sec] or 0
+    if remaining < quantity then return false,"pda_market_sold_out" end
+    if owners[lot_name(sec)] ~= key then return false,"pda_market_sold_out" end
+    return true,nil,rule,ctx
+end
+
+function sellers(sec,quantity,fresh)
+    refresh(fresh)
+    local result = {}
+    for _,key in ipairs(pda_inter_market.trader_order) do
+        local ok,_,_,ctx = can_buy(key,sec,quantity)
+        if ok then result[#result+1] = {key=key,ctx=ctx,remaining=stocks[key].items[sec]} end
+    end
+    return result
+end
+
+function catalogue()
+    refresh()
+    local seen,result = {},{}
+    for _,key in ipairs(pda_inter_market.trader_order) do
+        for sec in pairs(stocks[key] and stocks[key].items or {}) do
+            local name = lot_name(sec)
+            if not seen[name] and can_buy(key,sec,1) then
+                seen[name]=true;result[#result+1]=sec
+            end
+        end
+    end
+    table.sort(result)
+    return result
+end
+
+function consume(key,sec,quantity)
+    if key and stocks[key] and stocks[key].items[sec] then
+        stocks[key].items[sec] = math.max(0,stocks[key].items[sec]-quantity)
+    end
+end
+
+function save_state(data)
+    data.pda_market_stock = {version=STATE_VERSION,traders=stocks}
+end
+
+function load_state(data)
+    stocks,contexts,signatures,lot_names,lot_types,owners,refresh_after = {},{},{},{},{},{},0
+    retry_empty = {}
+    local saved = data.pda_market_stock
+    if type(saved) ~= "table" or (saved.version ~= 1 and saved.version ~= 2 and saved.version ~= STATE_VERSION)
+        or type(saved.traders) ~= "table" then return end
+    for _,key in ipairs(pda_inter_market.trader_order) do
+        local stock = saved.traders[key]
+        if type(stock) == "table" and type(stock.time) == "table" and type(stock.items) == "table" then
+            local valid,stamp = pcall(utils_data.CTime_from_table,stock.time)
+            if valid and stamp then
+                local items,candidates,seen,names,count = {},{},{},{},0
+                for sec,quantity in pairs(stock.items) do
+                    if type(sec) == "string" and type(quantity) == "number"
+                        and quantity >= 0 and quantity <= 1000 and quantity == math.floor(quantity) then
+                        candidates[sec]=quantity
+                    end
+                end
+                -- Migrate existing lots without replenishing them or resetting their timer.
+                for _,sec in ipairs(sorted_items(candidates)) do
+                    local name = lot_name(sec)
+                    local kind = lot_type(sec)
+                    if count < 3 and not seen[kind] and not names[name] then
+                        items[sec]=stock.items[sec];seen[kind]=true;names[name]=true;count=count+1
+                    end
+                end
+                stocks[key]={time=stock.time,items=items,signature=stock.signature}
+                -- Retry a formerly blocked empty pool once; sold-out rows retain quantity 0.
+                if not next(items) then retry_empty[key]=true end
+            end
+        end
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("save_state",save_state)
+    RegisterScriptCallback("load_state",load_state)
+    RegisterScriptCallback("on_option_change",function() refresh_after=0 end)
+end

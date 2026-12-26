@@ -1,0 +1,100 @@
+-- GENESIS Cold System Overhaul v1.73: no HUD overlay by default.
+-- The original Cold System bars (cold/fever bar and thermometer) are gone. Players without
+-- Wearable Devices can turn on a plain text readout in MCM (Cold System > Legacy text readout);
+-- with Wearable Devices, the same readings are on the Promin's THERMAL page.
+local cmain = cold_system
+local cutils = cold_system_utils
+
+HUD = nil
+
+local function enabled()
+	return cold_system_mcm.get_config("legacy_text") == true
+end
+
+function activate_hud()
+	if HUD == nil and enabled() and db.actor then
+		HUD = ColdSystemHUD()
+		get_hud():AddDialogToRender(HUD)
+		HUD:Refresh()
+	end
+end
+
+function deactivate_hud()
+	if HUD ~= nil then
+		get_hud():RemoveDialogToRender(HUD)
+		HUD = nil
+	end
+end
+
+class "ColdSystemHUD" (CUIScriptWnd)
+
+function ColdSystemHUD:__init() super()
+	self:InitControls()
+end
+
+function ColdSystemHUD:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self:SetAutoDelete(true)
+
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ui_freeze.xml")
+	self.tmr = 0
+	self.cold_text = self.xml:InitStatic("cold_text", self)
+	self.thermo_text = self.xml:InitStatic("thermo_text", self)
+end
+
+function ColdSystemHUD:Update()
+	CUIScriptWnd.Update(self)
+
+	local tg = time_global()
+	if self.tmr > tg then return end
+	self.tmr = tg + 250
+
+	local shown = enabled() and cmain.cold ~= nil
+	self.cold_text:Show(shown)
+	self.thermo_text:Show(shown)
+	if not shown then return end
+	self.cold_text:TextControl():SetText(cutils.get_hud_cold_str())
+	self.thermo_text:TextControl():SetText(cutils.get_hud_thermo_str())
+end
+
+function ColdSystemHUD:Refresh()
+	local cold_pos_x = cold_system_mcm.get_config("main_hud_position_x")
+	local cold_pos_y = cold_system_mcm.get_config("main_hud_position_y")
+	self.cold_text:SetWndPos(vector2():set(cold_pos_x, cold_pos_y))
+	self.cold_text:TextControl():SetFont(cutils.get_hud_cold_font())
+
+	local thermo_pos_x = cold_system_mcm.get_config("thermo_hud_position_x")
+	local thermo_pos_y = cold_system_mcm.get_config("thermo_hud_position_y")
+	self.thermo_text:SetWndPos(vector2():set(thermo_pos_x, thermo_pos_y))
+	self.thermo_text:TextControl():SetFont(cutils.get_hud_thermo_font())
+    do
+        local row_gap=40
+        if math.abs(cold_pos_x-thermo_pos_x)<math.max(self.cold_text:GetWidth(),self.thermo_text:GetWidth())
+            and math.abs(cold_pos_y-thermo_pos_y)<row_gap then
+            cold_pos_y=math.max(0,thermo_pos_y-row_gap)
+            self.cold_text:SetWndPos(vector2():set(cold_pos_x,cold_pos_y))
+        end
+    end
+end
+
+function ColdSystemHUD:__finalize()
+end
+
+-- MCM changes: turn the readout on/off and move it without a reload.
+function on_option_change()
+	if not db.actor then return end
+	if enabled() then
+		activate_hud()
+		if HUD then HUD:Refresh() end
+	else
+		deactivate_hud()
+	end
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_first_update", activate_hud)
+	RegisterScriptCallback("actor_on_net_destroy", deactivate_hud)
+	RegisterScriptCallback("actor_on_before_death", deactivate_hud)
+	RegisterScriptCallback("on_option_change", on_option_change)
+end

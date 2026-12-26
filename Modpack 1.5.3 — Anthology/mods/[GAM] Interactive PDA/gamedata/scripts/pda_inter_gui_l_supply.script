@@ -1,0 +1,192 @@
+local P=pda_inter_supply
+local B=pda_inter_business
+local tr=game.translate_string
+local function bind(ui,control,id,fn)
+    ui:Register(control,id);ui:AddCallback(id,ui_events.BUTTON_CLICKED,fn,ui)
+end
+local function caption(w,id) w:TextControl():SetText(tr(id)) end
+local function weapon_category(category) return category=="weapon" or category=="launchers" end
+local function choose_class(ui,class)
+    ui.msc_class=class
+    ui.msc_category=class=="launchers" and "launchers" or "weapon"
+    ui.msc_view="catalog";ui.msc_selected=nil;ui.msc_page=1;ui.msc_search:SetText("")
+end
+local function first_class()
+    for _,class in ipairs(P.weapon_classes()) do if #P.class_choices(class)>0 then return class end end
+    return "pistol"
+end
+local function icon(section,frame,overlay,w,h)
+    frame:SetWndPos(vector2():set(8,6));frame:SetWndSize(vector2():set(w,h))
+    overlay:SetWndPos(vector2():set(8,6));overlay:SetWndSize(vector2():set(w,h));overlay:Show(false)
+    if section and ini_sys:section_exist(section) then utils_xml.set_icon(section,nil,frame,frame,overlay);frame:Show(true)
+    else frame:Show(false) end
+end
+function build(ui)
+    local xml=CScriptXmlInit();xml:ParseFile("pda_monolith_supply.xml")
+    ui.msc_root=xml:InitStatic("panel",ui.pda_t[13].mid_cont)
+    local parent=ui.msc_root
+    ui.msc_view="catalog";ui.msc_page=1;ui.msc_categories={};ui.msc_classes={};ui.msc_cards={};ui.msc_weapon_cards={};ui.msc_rows={}
+    ui.msc_catalog=xml:Init3tButton("catalog",parent)
+    ui.msc_basket=xml:Init3tButton("basket",parent)
+    ui.msc_deliveries=xml:Init3tButton("deliveries",parent)
+    for _,mode in ipairs({"catalog","basket","deliveries"}) do
+        bind(ui,ui["msc_"..mode],"pda_msc_"..mode,function(owner)
+            owner.msc_view=mode;owner.msc_selected=nil;owner.msc_page=1;refresh(owner,true)
+        end)
+    end
+    ui.msc_category_scroll=xml:InitScrollView("categories",parent)
+    for i,category in ipairs(P.categories()) do
+        if category~="launchers" then
+        local btn=xml:Init3tButton("category",nil);btn:SetAutoDelete(true)
+        caption(btn,"rak_ms_"..category);ui.msc_category_scroll:AddWindow(btn,true)
+        ui.msc_categories[#ui.msc_categories+1]={button=btn,category=category}
+        bind(ui,btn,"pda_msc_category_"..i,function(owner)
+            owner.msc_category=category;owner.msc_selected=nil;owner.msc_page=1
+            owner.msc_class=nil
+            if category=="weapon" then choose_class(owner,first_class()) end
+            owner.msc_view="catalog";owner.msc_search:SetText("");refresh(owner,true)
+        end)
+        end
+    end
+    ui.msc_category=ui.msc_categories[1] and ui.msc_categories[1].category
+    ui.msc_search=xml:InitEditBox("search",parent);ui:Register(ui.msc_search,"pda_msc_search")
+    for i,class in ipairs(P.weapon_classes()) do
+        local button=xml:Init3tButton("weapon_class",parent)
+        button:SetWndPos(vector2():set(120+((i-1)%3)*84,74+math.floor((i-1)/3)*32))
+        local label=(class=="assault" or class=="sniper") and "ui_class_"..class or class
+        caption(button,"rak_ms_"..label)
+        ui.msc_classes[#ui.msc_classes+1]={button=button,class=class}
+        bind(ui,button,"pda_msc_class_"..class,function(owner)
+            if #P.class_choices(class)==0 then return end
+            choose_class(owner,class);refresh(owner,true)
+        end)
+    end
+    ui.msc_heading=xml:InitTextWnd("heading",parent)
+    for i=1,4 do
+        for _,mode in ipairs({"grid","weapon_grid","row"}) do
+            local card={};local cards=mode=="grid" and ui.msc_cards or mode=="weapon_grid" and ui.msc_weapon_cards or ui.msc_rows;cards[i]=card
+            card.cont=xml:InitStatic(mode,parent)
+            card.cont:SetWndPos(vector2():set(mode~="row" and (120+((i-1)%2)*124) or 0,
+                mode=="weapon_grid" and 140+math.floor((i-1)/2)*116 or 80+(mode=="grid" and math.floor((i-1)/2)*142 or (i-1)*72)))
+            card.button=xml:Init3tButton(mode..":button",card.cont)
+            card.icon=xml:InitStatic(mode..":icon",card.cont)
+            card.overlay=xml:InitStatic(mode..":icon",card.cont)
+            card.name=xml:InitTextWnd(mode..":name",card.cont)
+            card.info=xml:InitTextWnd(mode..":info",card.cont)
+            card.mark=xml:InitStatic(mode..":mark",card.cont)
+            -- Only the underlying button handles input across the whole card.
+            for _,decor in ipairs({card.icon,card.overlay,card.name,card.info,card.mark}) do decor:Enable(false) end
+            bind(ui,card.button,"pda_msc_"..mode.."_"..i,function(owner)
+                if owner.msc_data[card.index]~=card.entry then return end
+                owner.msc_selected=card.index;refresh(owner,false)
+            end)
+        end
+    end
+    ui.msc_prev=xml:Init3tButton("previous",parent)
+    ui.msc_next=xml:Init3tButton("next",parent);ui.msc_page_text=xml:InitTextWnd("page",parent)
+    bind(ui,ui.msc_prev,"pda_msc_prev",function(owner) owner.msc_page=math.max(1,owner.msc_page-1);refresh(owner,false) end)
+    bind(ui,ui.msc_next,"pda_msc_next",function(owner) owner.msc_page=owner.msc_page+1;refresh(owner,false) end)
+    xml:InitStatic("details_panel",parent):Enable(false)
+    ui.msc_preview=xml:InitStatic("preview",parent);ui.msc_preview_overlay=xml:InitStatic("preview",parent)
+    ui.msc_preview:Enable(false);ui.msc_preview_overlay:Enable(false)
+    ui.msc_name=xml:InitTextWnd("name",parent);ui.msc_info=xml:InitTextWnd("info",parent)
+    ui.msc_destination_label=xml:InitTextWnd("destination_label",parent)
+    ui.msc_destinations=xml:InitListBox("destinations",parent)
+    ui.msc_maps=pda_inter_locations.maps()
+    for _,name in ipairs(ui.msc_maps) do ui.msc_destinations:AddTextItem(tr(name)) end
+    ui:Register(ui.msc_destinations,"pda_msc_destination")
+    ui:AddCallback("pda_msc_destination",ui_events.LIST_ITEM_SELECT,function(owner)
+        local index=owner.msc_destinations:GetSelectedIndex()
+        owner.msc_destination=index and owner.msc_maps[index+1];refresh(owner,false)
+    end,ui)
+    ui.msc_action=xml:Init3tButton("action",parent)
+    ui.msc_submit=xml:Init3tButton("submit",parent)
+    ui.msc_notice=xml:InitTextWnd("notice",parent);ui.msc_empty=xml:InitTextWnd("empty",parent)
+    bind(ui,ui.msc_action,"pda_msc_action",action)
+    bind(ui,ui.msc_submit,"pda_msc_submit",submit)
+    ui.msc_root:Show(false)
+end
+function show(ui,visible)
+    ui.msc_root:Show(visible)
+    if visible then refresh(ui,true) end
+end
+local function delivery_info(row)
+    return tr(row.delivery.destination).."\\n"..(row.complete and tr("pda_msc_delivered") or row.blocked and tr("pda_msc_stash_missing")
+        or B.text("pda_msc_eta",math.ceil(row.remaining/3600)).." | "..row.delivered.."/"..row.total)
+end
+function refresh(ui,rebuild)
+    local view=ui.msc_view
+    local weapon=view=="catalog" and weapon_category(ui.msc_category)
+    if view=="catalog" then
+        if rebuild or not ui.msc_source then ui.msc_source=P.catalog(ui.msc_category,ui.msc_class) end
+        local query=pda_inter_item_list.normalize(ui.msc_search:GetText())
+        if query~=ui.msc_query then ui.msc_page=1;ui.msc_selected=nil end
+        ui.msc_query=query
+        ui.msc_data={}
+        for _,row in ipairs(ui.msc_source) do if pda_inter_item_list.matches(row.section,query) then ui.msc_data[#ui.msc_data+1]=row end end
+    elseif view=="basket" then ui.msc_data=P.basket()
+    else ui.msc_data=P.deliveries() end
+    local data=ui.msc_data;local pages=math.max(1,math.ceil(#data/4))
+    ui.msc_page=math.max(1,math.min(pages,ui.msc_page))
+    ui.msc_prev:Enable(ui.msc_page>1);ui.msc_next:Enable(ui.msc_page<pages)
+    ui.msc_page_text:SetText(B.text("pda_ms_page",ui.msc_page,pages))
+    ui.msc_catalog:Enable(view~="catalog");ui.msc_deliveries:Enable(view~="deliveries");ui.msc_basket:Enable(view~="basket")
+    ui.msc_basket:TextControl():SetText(tr("pda_msc_basket").." ("..#P.basket()..")")
+    ui.msc_category_scroll:Show(view=="catalog");ui.msc_search:Show(view=="catalog")
+    for _,entry in ipairs(ui.msc_categories) do
+        entry.button:Enable(entry.category~=(weapon_category(ui.msc_category) and "weapon" or ui.msc_category))
+    end
+    for _,entry in ipairs(ui.msc_classes) do
+        entry.button:Show(weapon)
+        entry.button:Enable(weapon and entry.class~=ui.msc_class and #P.class_choices(entry.class)>0)
+    end
+    ui.msc_heading:SetText(view=="catalog" and tr("rak_ms_"..(ui.msc_category or "medicine")) or tr("pda_msc_"..view))
+    for _,cards in ipairs({ui.msc_cards,ui.msc_weapon_cards,ui.msc_rows}) do
+        local grid=cards~=ui.msc_rows
+        local active=grid and view=="catalog" and (cards==ui.msc_weapon_cards)==weapon or not grid and view~="catalog"
+        for i,card in ipairs(cards) do
+            local index=(ui.msc_page-1)*4+i;local row=data[index]
+            card.cont:Show(row~=nil and active)
+            card.index=index;card.entry=row
+            if row and active then
+                icon(row.section,card.icon,card.overlay,grid and 100 or 56,grid and (weapon and 42 or 56) or 48)
+                card.name:SetText(row.section and B.name(row.section) or tr("rak_ms_"..row.category))
+                local amount=P.amount(row)
+                card.info:SetText(view=="deliveries" and delivery_info(row) or view=="basket" and tr("rak_ms_"..row.category).." | x"..amount
+                    or "x"..amount..(P.selected(row.category,row.section) and " | "..tr("pda_msc_added") or ""))
+                card.mark:Show(index==ui.msc_selected)
+            end
+        end
+    end
+    local row=ui.msc_selected and data[ui.msc_selected]
+    -- Preview uses fixed XML coordinates, unlike icons local to pooled cards.
+    ui.msc_preview:SetWndPos(vector2():set(384,48));ui.msc_preview:SetWndSize(vector2():set(184,64))
+    ui.msc_preview_overlay:Show(false)
+    if row and row.section then utils_xml.set_icon(row.section,nil,ui.msc_preview,ui.msc_preview,ui.msc_preview_overlay);ui.msc_preview:Show(true)
+    else ui.msc_preview:Show(false) end
+    ui.msc_name:SetText(row and (row.section and B.name(row.section) or tr("rak_ms_"..row.category)) or tr("pda_msc_choose"))
+    local info=tr("pda_msc_hint")
+    if row then
+        info=view=="deliveries" and delivery_info(row) or B.text("pda_msc_allowance",P.amount(row),tr("st_rank_"..row.rank)).."\\n"..P.status(row.category)
+    end
+    ui.msc_info:SetText(info)
+    ui.msc_destination_label:Show(view=="basket");ui.msc_destinations:Show(view=="basket")
+    ui.msc_action:Show(view~="deliveries");caption(ui.msc_action,view=="catalog" and "pda_cart_add" or "pda_biz_remove")
+    ui.msc_action:Enable(row~=nil and (view=="basket" or P.available(row.category) and not P.selected(row.category,row.section)))
+    ui.msc_submit:Show(view=="basket");ui.msc_submit:Enable(#P.basket()>0 and ui.msc_destination~=nil and pda_inter_monolith.supply_allowed())
+    ui.msc_empty:Show(#data==0);ui.msc_empty:SetText(tr(view=="basket" and "pda_msc_empty" or "pda_ms_empty"))
+end
+function action(ui)
+    local row=ui.msc_selected and ui.msc_data[ui.msc_selected]
+    if not row or not pda_inter_monolith.supply_allowed() then return end
+    local ok,reason
+    if ui.msc_view=="catalog" then ok,reason=P.add(row)
+    elseif ui.msc_view=="basket" then ok,reason=P.remove(row);ui.msc_selected=nil end
+    ui.msc_notice:SetText(tr(ok and "pda_ms_ok" or reason or "pda_ms_unavailable"));refresh(ui,false)
+end
+function submit(ui)
+    if ui.msc_view~="basket" then return end
+    local ok,reason=P.checkout(ui.msc_destination)
+    if ok then ui.msc_view="deliveries";ui.msc_selected=nil;ui.msc_page=1 end
+    ui.msc_notice:SetText(tr(reason or "pda_ms_unavailable"));refresh(ui,true)
+end

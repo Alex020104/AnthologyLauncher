@@ -1,0 +1,227 @@
+--[[
+	=====================================================================
+	Addon      : Mark Switch
+	Link       : https://www.moddb.com/mods/stalker-anomaly/addons/mark-switch
+	Author     : party_50
+	Date       : 10.02.2024
+	Last Edit  : 16.09.2024
+	=====================================================================
+--]]
+
+
+local KEYBIND
+local SOUND
+local ALL_PARAMETERS = {
+	ms_count = "float",
+	ms_colors = "ms_color"
+}
+
+local current_marks = {}
+local last_weapon_id, last_section, last_scope
+local next_scope_check = 0
+
+
+local inventory_upgrade_base = ui_inventory.UIInventory.RMode_UpgradeYes
+local workshop_upgrade_base = ui_workshop.UIWorkshopUpgrade.Upgrade
+
+function ui_inventory.UIInventory:RMode_UpgradeYes()
+	inventory_upgrade_base(self)
+	last_weapon_id = nil
+end
+
+function ui_workshop.UIWorkshopUpgrade:Upgrade()
+	workshop_upgrade_base(self)
+	last_weapon_id = nil
+end
+
+
+function init()	
+	SOUND = sound_object('interface\\mark_adjust')
+end
+
+function on_option_change()
+	KEYBIND = z_mark_switch_mcm.get_config("keybind")
+end
+
+function get_mark_count(section)
+	return ini_sys:r_float_ex(section, "ms_count")
+end
+
+function get_mark_color(section, i)
+	local colors = parse_list(ini_sys, section, "ms_colors")
+	if not colors or #colors == 0 then
+		return nil
+	end
+	
+	if i >= #colors then
+		i = #colors - 1
+	end
+	
+	local color = ini_sys:r_string_ex("markswitch_colors", colors[i + 1])
+	if not color then
+		error("Unable to find color " .. colors[i + 1] .. " in markswitch_colors")
+	end
+	
+	return color
+end
+
+function get_sight_section(wpn_section)
+	local parent = ini_sys:r_string_ex(wpn_section, "parent_section") or wpn_section
+	if #parent == #wpn_section then
+		return wpn_section
+	end
+
+	return wpn_section:sub(#parent + 2)
+end
+
+function parse_key(section, key, type, current_mark)
+	if key == "ms_count" then
+		return get_mark_count(section)
+	elseif key == "ms_colors" then
+		return get_mark_color(section, current_mark)
+	end
+end
+
+local function attached_scope(wpn)
+    local weapon = wpn:cast_Weapon()
+    if weapon and weapon:ScopeAttachable() and weapon:IsScopeAttached() then
+        local section = weapon:GetScopeName()
+        if section and ini_sys:section_exist(section) then return section end
+    end
+end
+
+function parse_parameters(wpn, scope)
+	local values = {}
+	
+	local current_mark = math.max(0, math.floor(tonumber(current_marks[wpn:id()]) or 0))
+	values["ms_current"] = current_mark
+
+	wpn:iterate_installed_upgrades(
+		function(upgr_sec)
+			for key, type in pairs(ALL_PARAMETERS) do
+				values[key] = parse_key(upgr_sec, key, type, current_mark) or values[key]
+			end
+		end
+	)
+	
+	local wpn_section = wpn:section()
+	local sight_section = get_sight_section(wpn_section)
+	scope = scope or attached_scope(wpn)
+	for key, type in pairs(ALL_PARAMETERS) do
+		if not values[key] and scope then
+			values[key] = parse_key(scope, key, type, current_mark)
+		end
+		if not values[key] then
+			values[key] = parse_key(wpn_section, key, type, current_mark)
+		end
+		if not values[key] and sight_section ~= wpn_section and ini_sys:section_exist(sight_section) then
+			values[key] = parse_key(sight_section, key, type, current_mark)
+		end
+	end
+	
+    local count = math.max(1, math.floor(tonumber(values.ms_count) or 1))
+    if current_mark >= count or current_mark < 0 then
+        current_marks[wpn:id()] = 0
+        return parse_parameters(wpn, scope)
+    end
+    values.ms_count = count
+    return values
+end
+
+function get(info, key, default)
+	if info[key] then
+		return info[key]
+	end
+	return default
+end
+
+function update_shader(wpn, info)
+	get_console():execute("markswitch_current " .. get(info, "ms_current", 0))
+	get_console():execute("markswitch_count " .. get(info, "ms_count", 1))
+	get_console():execute("markswitch_color " .. get(info, "ms_colors", "0, 0, 0, 0"))
+end
+
+function apply_next_mark(wpn, info)
+	SOUND:play(db.actor, 0, sound_object.s2d)
+	game.play_hud_anm("script\\mark_adjust.anm", 2, 2, 1, false, false)
+	
+	local mark = get(info, "ms_current", 0)
+	mark = (mark + 1) % get(info, "ms_count", 1)
+	current_marks[wpn:id()] = mark
+	
+	info = parse_parameters(wpn)	 
+	update_shader(wpn, info)
+end
+
+function on_key_release(key)
+	if key == KEYBIND then
+		if not (db.actor and db.actor:alive()) then
+			return
+		end
+	
+		local wpn = db.actor:active_item()
+		if not wpn then
+			return
+		end
+		
+		local info = parse_parameters(wpn)
+		if get(info, "ms_count", 1) < 2 then
+			return
+		end
+		
+		apply_next_mark(wpn, info)
+	end
+end
+
+function actor_on_update()
+	if not (db.actor and db.actor:alive()) then
+		return
+	end
+	
+	local wpn = db.actor:active_item()
+	if not wpn then
+		last_weapon_id = nil
+		return
+	end
+	
+    local id = wpn:id()
+    local now = time_global()
+    if last_weapon_id == id and now < next_scope_check then return end
+    next_scope_check = now + 150
+    local section, scope = wpn:section(), attached_scope(wpn)
+    if last_weapon_id ~= id or last_section ~= section or last_scope ~= scope then
+        last_weapon_id, last_section, last_scope = id, section, scope
+        update_shader(wpn, parse_parameters(wpn, scope))
+    end
+end
+
+function server_entity_on_unregister(obj)
+	if current_marks[obj.id] then
+		current_marks[obj.id] = nil
+	end
+end
+
+function save_state(m_data)
+	m_data.mark_switch_current_marks = current_marks
+end
+
+function load_state(m_data)
+	current_marks = type(m_data.mark_switch_current_marks) == "table" and m_data.mark_switch_current_marks or {}
+end
+
+function on_game_start()
+	init()
+	on_option_change()
+	RegisterScriptCallback("on_option_change", on_option_change)
+	if IsGameTypeSingle() then
+        RegisterScriptCallback("on_key_release", on_key_release)
+    else
+        RegisterScriptCallback("on_before_key_release", function(key, _, disabled, flags)
+            if not disabled and (not flags or flags.ret_value ~= false) then on_key_release(key) end
+        end)
+    end
+	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("server_entity_on_unregister", server_entity_on_unregister)
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+end

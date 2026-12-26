@@ -1,0 +1,62 @@
+;----------------------------------------------------------------------------------------------------
+;	Logic
+;----------------------------------------------------------------------------------------------------
+[logic@base]
+prior		= 100
+
+[logic@stm_guard_base]:logic@base
+suitable	= {=check_squad_name(squad_guard_cit_smart_terrain_kil) !surge_started} true
+
+[beh@base]
+combat_ignore_keep_when_attacked	= true
+corpse_detection_enabled			= false
+help_wounded_enabled				= false
+gather_items_enabled				= false
+combat_ignore_cond					= false
+target								= nil
+behavior_state						= nil
+walk_dist							= 0
+jog_dist							= 0
+run_anim							= rush
+meet								= no_meet
+
+[beh@stm_guard_base]:beh@base
+init = emplacement_logic.custom_beh_init
+main = emplacement_logic.custom_beh_main
+
+;----------------------------------------------------------------------------------------------------
+;	Schemes
+;----------------------------------------------------------------------------------------------------
+[logic@stm_guard_1]:logic@stm_guard_base
+active = beh@stm_guard_1
+[logic@stm_guard_2]:logic@stm_guard_base
+active = beh@stm_guard_2
+[logic@stm_guard_3]:logic@stm_guard_base
+active = beh@stm_guard_3
+[logic@stm_guard_4]:logic@stm_guard_base
+active = beh@stm_guard_4
+[logic@stm_guard_5]:logic@stm_guard_base
+active = beh@stm_guard_5
+[logic@stm_guard_6]:logic@stm_guard_base
+active = beh@stm_guard_6
+[logic@stm_guard_7]:logic@stm_guard_base
+active = beh@stm_guard_7
+[logic@stm_guard_8]:logic@stm_guard_base
+active = beh@stm_guard_8
+
+[beh@stm_guard_1]:beh@stm_guard_base
+waypoint = ward			| pos:4.2,1.25,-3.5 dir:-90
+[beh@stm_guard_2]:beh@stm_guard_base
+waypoint = binocular	| pos:8.4,1.08,-0.7 dir:-90
+[beh@stm_guard_3]:beh@stm_guard_base
+waypoint = use_pda		| pos:2.1,1.47,-7.7 dir:0
+[beh@stm_guard_4]:beh@stm_guard_base
+waypoint = use_pda		| pos:16.1,1.60,-9.1 dir:0
+[beh@stm_guard_5]:beh@stm_guard_base
+waypoint = guard		| pos:7.0,1.25,11.2 dir:-90
+[beh@stm_guard_6]:beh@stm_guard_base
+waypoint = guard		| pos:7.0,1.08,4.2 dir:-90
+[beh@stm_guard_7]:beh@stm_guard_base
+waypoint = use_pda		| pos:7.7,1.25,16.1 dir:90
+[beh@stm_guard_8]:beh@stm_guard_base
+waypoint = use_pda		| pos:7.7,1.25,17.5 dir:90

@@ -1,12 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # partly2
 
-**2.2.8** · Файлов с подпапками — 4 · 20.97 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [08-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/partly2/08-00%23small.dds) | 2.10 МБ | `bc9c572ec5fa` |
-| [08-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/partly2/08-00.dds) | 8.39 МБ | `232881657c75` |
-| [10-00#small.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/partly2/10-00%23small.dds) | 2.10 МБ | `c26e01903767` |
-| [10-00.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Atmospherics%20PBR%20Based%20Weather%20SSS24%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B%20%D0%B8%20%D0%BE%D1%81%D0%B2%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D1%8F/gamedata/textures/sky/partly2/10-00.dds) | 8.39 МБ | `14275e36ee91` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>08-00#small.dds</code> | 2097152 | <code>mo2-mods-030-1b935170244a634d.zip</code> | <code>bc9c572ec5fa0363d295c796747a96726e4b81a5a6ae9a238e3521ed49eb3a28</code> |
+| <code>08-00.dds</code> | 8388916 | <code>mo2-mods-030-1b935170244a634d.zip</code> | <code>232881657c75bed7342afab266654e31404e8c2a9c94adee711d4fe3c31af74e</code> |
+| <code>10-00#small.dds</code> | 2097152 | <code>mo2-mods-030-1b935170244a634d.zip</code> | <code>c26e019037677d270f1405e74f775e65a01b6f5c0a97aa1730e810b844ff805e</code> |
+| <code>10-00.dds</code> | 8388916 | <code>mo2-mods-030-1b935170244a634d.zip</code> | <code>14275e36ee91b84c0c57aac80655e213d696ea0a72c4162eda1428455389362f</code> |

@@ -1,19 +1,10 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # novic
 
-**2.2.8** · Файлов с подпапками — 11 · 89.48 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [novic.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic.dds) | 22.37 МБ | `fe3d19ea57c8` |
-| [novic.ltx](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic.ltx) | 35 Б | `b71d45b6d7fb` |
-| [novic.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic.thm) | 137 Б | `154f7fc3f0c7` |
-| [novic&#95;2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_2.dds) | 22.37 МБ | `743ea9442a82` |
-| [novic&#95;2.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_2.thm) | 137 Б | `154f7fc3f0c7` |
-| [novic&#95;bump#.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_bump%23.dds) | 240 Б | `0e561e7163ba` |
-| [novic&#95;bump.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_bump.dds) | 22.37 МБ | `6b71ad9a41eb` |
-| [novic&#95;bump.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_bump.thm) | 107 Б | `53597f8b4b29` |
-| [novic&#95;second.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_second.dds) | 22.37 МБ | `a8374e5548ea` |
-| [novic&#95;second.ltx](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_second.ltx) | 35 Б | `b71d45b6d7fb` |
-| [novic&#95;second.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BTMA%5D%20M.H.P.%20%E2%80%94%20%D0%9F%D0%B0%D0%BA%20%D0%BC%D0%BE%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9%20%D1%80%D1%83%D0%BA/gamedata/textures/act/New_hands/novic/novic_second.thm) | 137 Б | `154f7fc3f0c7` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>novic.dds</code> | 22369776 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>fe3d19ea57c8d925b77c3cf811a029083985cb8a852b7693288f50c7401dba57</code> |
+| <code>novic_2.dds</code> | 22369776 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>743ea9442a82780e9845076c4841029178d300c3c91e7366183dd0dc38a479b0</code> |
+| <code>novic_bump.dds</code> | 22369776 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>6b71ad9a41eb1c52b028c5254a0b67c38c4de3c11adfa19837e44bb54b6a0ec6</code> |
+| <code>novic_second.dds</code> | 22369776 | <code>mo2-mods-049-3062764922921d1f.zip</code> | <code>a8374e5548ea80a0c00b77c7eb548aada776b3483254098626563248b17834a1</code> |

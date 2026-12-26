@@ -1,0 +1,76 @@
+--- v1/scripts/western_goods_trade_eur_usd.script
++++ v2/scripts/western_goods_trade_eur_usd.script
+@@ -93,7 +93,7 @@
+ --- @param npc game_object
+ --- @param force_refresh boolean
+ --- @return nil
+-local STOCK_REVISION = 1
++local STOCK_REVISION = 2
+ local HADES_TRADE = "items\\trade\\trade_western_goods_trader.ltx"
+ 
+ local function prepare_hades_stock(npc, force_refresh)
+@@ -115,12 +115,13 @@
+         profile.resupply_time=nil
+         return true,profile,wanted
+     end
+-    return force_refresh
++    return force_refresh,nil,wanted
+ end
+ 
+ function trade_manager_update(npc, force_refresh)
+     local profile,wanted
+     force_refresh,profile,wanted=prepare_hades_stock(npc,force_refresh)
++    local previous=profile and profile.current_buy_supplies
+     local flags = { result = false }
+     SendScriptCallback("western_goods_trade_eur_usd_on_trader_autoinject",npc,flags)
+     if this.is_eur_usd_trader(npc) and not flags.result then
+@@ -131,6 +132,7 @@
+     if profile and trade_manager.get_trade_profile(npc:id())==profile and profile.current_buy_supplies==wanted then
+         -- The native trade profile is already serialized; store only a revision.
+         profile.wg_hades_stock_revision=STOCK_REVISION
++        printf("[WG_HADES_STOCK_V2] refreshed id=%s %s -> %s revision=%s",tostring(npc:id()),tostring(previous),tostring(wanted),tostring(STOCK_REVISION))
+     end
+ end
+ 
+@@ -413,3 +415,41 @@
+     end
+     return "unknown", 0
+ end
++
++
++-- Native NPC updates also cover ordinary trading and already-completed saves.
++local stock_world_ready=false
++local function sync_hades_stock(npc,st)
++    if not stock_world_ready or not npc or not st or not db or not db.actor or npc:section()~="stalker_western_goods_trader" then return end
++    if not npc:alive() then return end
++    local now=time_global()
++    if now<(st.wg_hades_next_stock_check_v2 or 0) then return end
++    st.wg_hades_next_stock_check_v2=now+1000
++    local gui=ui_inventory and ui_inventory.GUI
++    -- Native replenishment replaces inventory; wait until its UI is closed.
++    if gui and gui:IsShown() then return end
++    local _,pending,wanted=prepare_hades_stock(npc,false)
++    if pending then this.trade_manager_update(npc,true) end
++    local profile=trade_manager.get_trade_profile(npc:id())
++    local key=profile and table.concat({tostring(profile.cfg_ltx),tostring(wanted),tostring(profile.current_buy_supplies),tostring(profile.wg_hades_stock_revision)},"|") or "waiting-profile"
++    if st.wg_hades_stock_diagnostic_v2~=key then
++        st.wg_hades_stock_diagnostic_v2=key
++        printf("[WG_HADES_STOCK_V2] status id=%s %s",tostring(npc:id()),key)
++    end
++end
++
++local function first_stock_check()
++    stock_world_ready=db and db.actor and true or false
++    if not db or not db.actor or not db.storage or not level or type(get_story_object_id)~="function" then return end
++    local id=get_story_object_id("stalker_western_goods_trader")
++    local npc=id and level.object_by_id(id)
++    if npc then sync_hades_stock(npc,db.storage[id]) end
++end
++
++function on_game_start()
++    RegisterScriptCallback("actor_on_first_update",first_stock_check)
++    RegisterScriptCallback("npc_on_update",sync_hades_stock)
++    RegisterScriptCallback("load_state",function()stock_world_ready=false end)
++    RegisterScriptCallback("actor_on_net_destroy",function()stock_world_ready=false end)
++    printf("[WG_HADES_STOCK_V2] direct NPC stock synchronization registered")
++end

@@ -1,30 +1,13 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # generators
 
-**2.2.8** · Файлов с подпапками — 24 · 62.90 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Папка | Файлов | Объём |
-|:---|---:|---:|
-| [semi](./semi/) | 6 | 1.18 МБ |
-
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [bitssmallrocky&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/bitssmallrocky_d.dds) | 87.5 КБ | `4cf37372b3ab` |
-| [bushtrimmings&#95;d.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/bushtrimmings_d.dds) | 22.0 КБ | `a5b4ff5f8fd3` |
-| [cumulus&#95;02.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/cumulus_02.dds) | 1.40 МБ | `18306458279c` |
-| [distort&#95;anomaly&#95;01.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/distort_anomaly_01.dds) | 1.40 МБ | `5f80c50173d7` |
-| [electricblast2.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/electricblast2.dds) | 16.78 МБ | `b10c665cd015` |
-| [electricblast2&#95;blue.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/electricblast2_blue.dds) | 16.78 МБ | `ca89b08c04d2` |
-| [electricblast3.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/electricblast3.dds) | 16.78 МБ | `0c8afe95b3e5` |
-| [electricblast3&#95;2k.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/electricblast3_2k.dds) | 5.59 МБ | `44db32133a49` |
-| [flash&#95;particle.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/flash_particle.dds) | 87.5 КБ | `ef698d52d98c` |
-| [genericpuff.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/genericpuff.dds) | 262.3 КБ | `c964f2670114` |
-| [pfx&#95;dist2inv.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/pfx_dist2inv.dds) | 87.5 КБ | `5ba26409664c` |
-| [pfx&#95;dist2inv.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/pfx_dist2inv.thm) | 138 Б | `a700df415135` |
-| [pfx&#95;dist3&#95;005.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/pfx_dist3_005.dds) | 349.7 КБ | `32512c119d37` |
-| [pfx&#95;dist&#95;glass.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/pfx_dist_glass.dds) | 87.5 КБ | `8a4376b29edc` |
-| [pfx&#95;dist&#95;glass.thm](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/pfx_dist_glass.thm) | 138 Б | `a700df415135` |
-| [puffcolorsplash.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/puffcolorsplash.dds) | 262.3 КБ | `df7b5bebc9df` |
-| [smokeburstpuffanim.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/smokeburstpuffanim.dds) | 1.40 МБ | `37f3707fdd73` |
-| [smokhighcontrast.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20Arrival%20%E2%80%94%20%D0%BD%D0%BE%D0%B2%D1%8B%D0%B5%20%D0%B0%D0%BD%D0%BE%D0%BC%D0%B0%D0%BB%D0%B8%D0%B8/gamedata/textures/semitone/anomalies/generators/smokhighcontrast.dds) | 349.7 КБ | `577661617309` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>cumulus_02.dds</code> | 1398352 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>18306458279c1e6e63f41d43c0aec563fdb6d6593abf3cd801a15a40ec3f2bd3</code> |
+| <code>distort_anomaly_01.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569</code> |
+| <code>electricblast2.dds</code> | 16777344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>b10c665cd015c8db12effab7a88e1acdd74031b9337cfb36371677112cf1567c</code> |
+| <code>electricblast2_blue.dds</code> | 16777344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>ca89b08c04d2693f25e42fd3b136c97596970f3bfae96baf616d4d8f0af7cd41</code> |
+| <code>electricblast3.dds</code> | 16777344 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>0c8afe95b3e5a8e748f35df1eb403afda494d96a57a50c601fd71e90f2813df2</code> |
+| <code>electricblast3_2k.dds</code> | 5592560 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>44db32133a49387e2a3c2df0b451a031088662eafd7444d6031f86345be4b613</code> |
+| <code>smokeburstpuffanim.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>37f3707fdd73f4611597b9f441e697d3536161b8f02a131d6d3cbdaa71924912</code> |

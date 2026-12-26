@@ -1,0 +1,295 @@
+-- Scam loot belongs to a stable NPC identity; this module creates no tasks.
+local B=pda_inter_business
+local records,next_id,cursor={},1,1
+local ready,after=false,0
+local LIMIT=128
+local STATE_VERSION=1
+local NPC_SPOT,STASH_SPOT="pda_scam_npc","pda_scam_stash"
+local FLASH,CASH="pda_scam_flash","pda_scam_cash"
+local spawn_warning=false
+
+local function identity(se)
+    if not se or not B.object_id(se.id) then return end
+    return {id=se.id,section=se:section_name(),object_name=se:name()}
+end
+local function object(ref)
+    if type(ref)~="table" or not B.object_id(ref.id) then return end
+    local se=alife_object(ref.id)
+    return se and se:section_name()==ref.section and se:name()==ref.object_name and se or nil
+end
+local function valid_ref(ref)
+    return type(ref)=="table" and B.object_id(ref.id) and type(ref.section)=="string"
+        and #ref.section<=256 and type(ref.object_name)=="string" and #ref.object_name<=512
+end
+local function spot(id,kind,text)
+    if level and level.map_add_object_spot_ser and level.map_has_object_spot and level.map_has_object_spot(id,kind)==0 then
+        level.map_add_object_spot_ser(id,kind,text)
+    end
+end
+local function unspot(id,kind)
+    if level and level.map_remove_object_spot then level.map_remove_object_spot(id,kind) end
+end
+local function npc_marker(who)
+    for _,row in ipairs(records) do
+        if row.who.id==who.id and not row.revealed and not row.looted and object(row.who) then
+            spot(who.id,NPC_SPOT,B.text("pda_scam_npc_marker",who.name));return
+        end
+    end
+    unspot(who.id,NPC_SPOT)
+end
+local function stash_marker(row)
+    if row.revealed and not row.looted and object(row.stash) then
+        spot(row.stash.id,STASH_SPOT,B.text("pda_scam_stash_marker",row.who.name))
+    end
+end
+local function cleanup()
+    for i=#records,1,-1 do
+        local row=records[i]
+        if row.looted and not object(row.flash) and not object(row.cash) then table.remove(records,i) end
+    end
+end
+function available(count)
+    cleanup()
+    return B.integer(count,0,LIMIT)~=nil and #records+count<=LIMIT
+end
+function all() return records end
+
+local function hidden_stash(who,original,destination)
+    local npc=object(who)
+    local name=npc and pda_inter_locations.level_name(npc)
+    local fallback=destination or pda_inter_locations.level_name(original)
+    local stash=name and pda_inter_locations.pick(name,original.id)
+    if not stash and fallback~=name then stash=pda_inter_locations.pick(fallback,original.id) end
+    return stash and stash.id~=original.id and identity(stash) or nil
+end
+function prepare_sale(contract)
+    if not available(1) then return false end
+    if object(contract.recovery_stash) and contract.recovery_stash.id~=contract.stash_id then return true end
+    local original=alife_object(contract.stash_id)
+    if not original or original:name()~=contract.stash_name then return false end
+    contract.recovery_stash=hidden_stash(contract.buyer,original,contract.destination)
+    return contract.recovery_stash~=nil
+end
+
+function prepare_purchase(offers)
+    local result,grouped={},{}
+    if type(offers)~="table" or #offers>32 then return nil,"pda_market_unavailable" end
+    for _,offer in ipairs(offers) do
+        local se=type(offer)=="table" and alife_object(offer.id)
+        local stash=type(offer)=="table" and alife_object(offer.stash_id)
+        local who=se and B.identity(se)
+        if not who or not B.npc(who) or not identity(stash) or not ini_sys:section_exist(offer.section)
+            or not B.integer(offer.quantity,1,1000) then return nil,"pda_market_unavailable" end
+        local key=tostring(who.id)
+        local row=grouped[key]
+        if not row then
+            local hidden=hidden_stash(who,stash)
+            if not hidden then return nil,"pda_biz_no_stash" end
+            row={who=who,stash=hidden,items={},created=B.stamp()}
+            grouped[key]=row;result[#result+1]=row
+        end
+        row.items[#row.items+1]={section=offer.section,amount=offer.quantity,spawned=0}
+        row.value=math.min(1000000000,(row.value or 0)+(B.number(offer.price,0,0,1000000000) or 0))
+    end
+    if not available(#result) then return nil,"pda_scam_limit" end
+    return result
+end
+function commit_purchase(prepared)
+    for _,row in ipairs(prepared) do
+        row.id=next_id;next_id=next_id+1;records[#records+1]=row
+        npc_marker(row.who)
+        B.notify(row.who,B.text("pda_scam_purchase",row.who.name))
+    end
+end
+function register_sale(contract)
+    if contract.recovery_id then return true end
+    if not available(1) then return false end
+    -- A buyer may die between collection and payment; the corpse can still carry the flash.
+    local se=object(contract.buyer)
+    if not prepare_sale(contract) then return false end
+    local stash=object(contract.recovery_stash)
+    if not se or not stash
+        or not B.rate(contract.currency) or not B.integer(contract.price) then return false end
+    local row={id=next_id,who=contract.buyer,stash=identity(stash),items={},currency=contract.currency,
+        amount=contract.price,value=math.min(1000000000,contract.price*B.rate(contract.currency)),created=B.stamp()}
+    next_id=next_id+1;records[#records+1]=row;contract.recovery_id=row.id
+    npc_marker(row.who)
+    B.notify(row.who,B.text("pda_scam_sale",row.who.name,B.money(row.amount,row.currency)))
+    return true
+end
+
+local function create(section,parent)
+    if not ini_sys:section_exist(section) then return end
+    local ok,se=pcall(alife_create_item,section,parent)
+    if ok and se and type(se.id)=="number" then return identity(se) end
+    if not spawn_warning and printf then
+        spawn_warning=true;printf("[Interactive PDA] Recovery spawn postponed: %s (%s)",section,tostring(se))
+    end
+    return nil
+end
+local function release(ref)
+    local se=object(ref)
+    if se then pcall(alife_release,se) end
+end
+local function owned(ref)
+    local se=object(ref)
+    return se and db and db.actor and se.parent_id==db.actor:id() and se or nil
+end
+local function reveal(row)
+    if row.revealed or not owned(row.flash) then return end
+    row.revealed=true
+    npc_marker(row.who);stash_marker(row)
+    B.notify(row.who,B.text("pda_scam_read"))
+end
+function pending(who_id)
+    local result={}
+    for _,row in ipairs(records) do
+        if row.who.id==who_id and not row.revealed and not row.looted and object(row.who) then result[#result+1]=row end
+    end
+    return result
+end
+function resolve(who_id)
+    local rows=pending(who_id)
+    if #rows==0 then return false end
+    for _,row in ipairs(rows) do
+        -- The handed-over flash is read immediately, just as after looting it.
+        row.revealed=true;release(row.flash);stash_marker(row)
+    end
+    npc_marker(rows[1].who);B.notify(rows[1].who,B.text("pda_scam_read"))
+    return true
+end
+function work_finished(who_id,task_id,success)
+    for _,row in ipairs(pending(who_id)) do
+        if row.quest_task==task_id then
+            if success then row.quest_done=true else row.quest_task=nil;row.quest_done=false end
+        end
+    end
+end
+local function redeem(row)
+    if row.cash_paid then release(row.cash);return end
+    if not owned(row.cash) then return end
+    if B.credit(row.currency,row.amount) then
+        -- Persist before deletion: the engine may defer removal until after a save.
+        row.cash_paid=true;row.looted=true;release(row.cash)
+        npc_marker(row.who)
+        unspot(row.stash.id,STASH_SPOT)
+        B.notify(row.who,B.text("pda_scam_money",B.money(row.amount,row.currency)))
+    end
+end
+local function step_row(row,budget)
+    reveal(row);redeem(row)
+    if row.revealed then release(row.flash) end
+    if row.looted then return budget end
+    if not row.revealed and not object(row.flash) and budget>0 then
+        local npc=object(row.who)
+        if npc then row.flash=create(FLASH,npc);budget=budget-1 end
+    end
+    local stash=object(row.stash)
+    if stash and not row.complete then
+        if row.currency then
+            if not row.cash and budget>0 then row.cash=create(CASH,stash);budget=budget-1 end
+            row.complete=row.cash~=nil
+        else
+            local complete=true
+            for _,item in ipairs(row.items) do
+                while item.spawned<item.amount and budget>0 do
+                    budget=budget-1
+                    if not create(item.section,stash) then break end
+                    item.spawned=item.spawned+1
+                end
+                if item.spawned<item.amount then complete=false end
+            end
+            row.complete=complete
+        end
+    end
+    stash_marker(row)
+    if row.revealed and row.complete and not row.notified then
+        row.notified=true;B.notify(row.who,B.text("pda_scam_ready"))
+    end
+    return budget
+end
+function tick()
+    if not ready or not db or not db.actor then return true end
+    if time_global()<after then return false end
+    after=time_global()+1000
+    local budget=8
+    for _=1,math.min(8,#records) do
+        if cursor>#records then cursor=1 end
+        budget=step_row(records[cursor],budget);cursor=cursor+1
+        if budget<=0 then break end
+    end
+    cleanup()
+    return false
+end
+function item_taken(item)
+    if not item or (item:section()~=FLASH and item:section()~=CASH) then return end
+    -- Inventory callbacks only schedule work, avoiding mutation during native item transfer.
+    if ready then CreateTimeEvent("pda_recovery","pickup",0.05,function() tick();return true end) end
+end
+function item_moved(_,item) item_taken(item) end
+function menu_read(item)
+    if item and item:parent() and db and db.actor and item:parent():id()==db.actor:id() then
+        return game.translate_string(item:section()==CASH and "pda_scam_take_money" or "pda_scam_read_flash")
+    end
+end
+function read(item) item_taken(item) end
+function looted(box,item,mode)
+    item_taken(item)
+    if mode~="loot" then return end
+    for _,row in ipairs(records) do
+        if row.stash.id==box and row.revealed and row.complete and not row.currency then
+            row.looted=true;unspot(box,STASH_SPOT)
+        end
+    end
+end
+local function update()
+    ResetTimeEvent("pda_recovery","tick",1)
+    return tick()
+end
+function actor_on_first_update()
+    ready=true
+    for _,row in ipairs(records) do npc_marker(row.who);stash_marker(row) end
+    RemoveTimeEvent("pda_recovery","tick")
+    CreateTimeEvent("pda_recovery","tick",1,update)
+end
+function save_state(data)
+    data.pda_scam_recovery={version=STATE_VERSION,records=records,next_id=next_id}
+end
+function load_state(data)
+    RemoveTimeEvent("pda_recovery","tick");RemoveTimeEvent("pda_recovery","pickup")
+    records={};next_id=1;cursor=1;ready=false;after=0
+    local saved=data and data.pda_scam_recovery
+    if type(saved)~="table" or saved.version~=STATE_VERSION then return end
+    local seen={}
+    for _,row in ipairs(type(saved.records)=="table" and saved.records or {}) do
+        if #records>=LIMIT then break end
+        if type(row)=="table" and B.integer(row.id) and not seen[row.id] and B.valid_npc(row.who)
+            and valid_ref(row.stash) and B.valid_time(row.created) and type(row.items)=="table" and #row.items<=32 then
+            local valid=row.currency and B.rate(row.currency) and B.integer(row.amount) or #row.items>0
+            for _,item in ipairs(row.items) do
+                if type(item)~="table" or type(item.section)~="string" or not ini_sys:section_exist(item.section)
+                    or not B.integer(item.amount,1,1000) or not B.integer(item.spawned,0,item.amount) then valid=false;break end
+            end
+            if row.currency and (#row.items~=0 or not B.rate(row.currency) or not B.integer(row.amount)) then valid=false end
+            if row.flash and (not valid_ref(row.flash) or row.flash.section~=FLASH) then valid=false end
+            if row.cash and (not valid_ref(row.cash) or row.cash.section~=CASH) then valid=false end
+            if valid then
+                for _,flag in ipairs({"revealed","complete","notified","looted","cash_paid","quest_done","hostile"}) do row[flag]=row[flag]==true end
+                row.value=B.number(row.value,0,0,1000000000)
+                if type(row.ransom_context)~="string" or #row.ransom_context>64 then
+                    row.ransom_context=nil;row.ransom_refused=nil
+                elseif type(row.ransom_refused)~="boolean" then row.ransom_refused=nil end
+                if type(row.quest_task)~="string" or #row.quest_task>128 then row.quest_task=nil;row.quest_done=false end
+                records[#records+1]=row;seen[row.id]=true;next_id=math.max(next_id,row.id+1)
+            end
+        end
+    end
+    next_id=math.max(next_id,B.integer(saved.next_id) or 1)
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("actor_on_item_take",item_taken)
+    RegisterScriptCallback("actor_on_item_take_from_box",item_moved)
+    RegisterScriptCallback("ActorMenu_on_item_after_move",looted)
+    RegisterScriptCallback("save_state",save_state);RegisterScriptCallback("load_state",load_state)
+end

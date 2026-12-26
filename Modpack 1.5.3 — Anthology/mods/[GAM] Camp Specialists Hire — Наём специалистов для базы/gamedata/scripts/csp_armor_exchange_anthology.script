@@ -1,0 +1,643 @@
+-- Camp Specialists Hire: Armor Exchange for the hired Trader, STALKER ANTHOLOGY edition.
+--
+-- "Grok's and Darkasleif's Armor Exchange" does not exist in Anthology and its
+-- tables cannot be used there: Anthology has a different set of outfits. This
+-- component is a self-contained exchange built from the Anthology outfit configs.
+--
+-- 1) CLASS EXCHANGE (like the mercenary list of the Grok addon, for EVERY faction)
+--    Every outfit is sorted into one of 7 classes by its real stats (equipment type
+--    + fire_wound / wound / explosion / strike protection + hit_fraction): light,
+--    medium, scientific, heavy (Skat), exo-light, exo, Nosorog. Give the Trader ANY
+--    outfit of a class (not worn, not your own faction's) + a fee and get your
+--    faction's outfit of the same class (stats closest to the class median).
+--    If your faction has no outfit of a class, the nearest equivalent is used
+--    (neutral stalker -> mercenary -> army), converted to your faction when a
+--    faction version exists, so every faction gets all 7 classes.
+--
+-- 2) SAME MODEL, YOUR FACTION
+--    light_dolg_outfit -> light_merc_outfit for a mercenary,
+--    svoboda_exoseva_outfit -> merc_exoseva_outfit, ...: an outfit that has a
+--    <faction> token in its section name is swapped for the same model of your
+--    faction (same class, closest stats) for half of the class fee. It works for
+--    ANY outfit section found by name in the running game, also ones that are not
+--    in the tables below (other mods, new Anthology builds): unknown outfits are
+--    classified from their config at run time.
+--
+-- The condition of the given outfit is carried over. The matching outfit with the
+-- LOWEST condition is taken, so a good suit is never lost by accident.
+-- Only the hired Trader offers it.
+
+-- GENERATED from the Anthology 2.1 outfit configs (configs\items\outfits\*.ltx).
+-- class = by ef_equipment_type + protection score S (see classify() below for the formula)
+local COST = {
+    light = 5000,
+    medium = 10000,
+    sci = 15000,
+    skat = 25000,
+    exolight = 30000,
+    exo = 45000,
+    noso = 65000,
+}
+
+-- every Anthology outfit: [section] = { class, community, S }
+local ITEMS = {
+    ["light_dolg_outfit"] = { "medium", "dolg", 0.418 },
+    ["light_freedom_outfit"] = { "medium", "freedom", 0.410 },
+    ["light_isg_outfit"] = { "medium", "isg", 0.433 },
+    ["light_loner_outfit"] = { "medium", "stalker", 0.396 },
+    ["light_merc_outfit"] = { "medium", "killer", 0.381 },
+    ["light_monolit_outfit"] = { "medium", "monolith", 0.409 },
+    ["light_voen_outfit"] = { "medium", "army", 0.427 },
+    ["army_outfit"] = { "light", "army", 0.233 },
+    ["specops_outfit"] = { "medium", "army", 0.449 },
+    ["dolg_specops_red_outfit"] = { "skat", "dolg", 0.519 },
+    ["specops_bandit_outfit"] = { "medium", "bandit", 0.401 },
+    ["specops_dolg_outfit"] = { "medium", "dolg", 0.453 },
+    ["specops_merc_outfit"] = { "medium", "killer", 0.468 },
+    ["svoboda_heavy_outfit"] = { "medium", "freedom", 0.449 },
+    ["cs_light_novice_outfit"] = { "light", "csky", 0.229 },
+    ["cs_light_outfit"] = { "light", "csky", 0.195 },
+    ["cs_medium_outfit"] = { "medium", "csky", 0.330 },
+    ["cs_heavy_outfit"] = { "medium", "csky", 0.438 },
+    ["exolight_outfit"] = { "exolight", "stalker", 0.639 },
+    ["exo_wood_outfit"] = { "exolight", "", 0.599 },
+    ["bandit_exolight_outfit"] = { "exolight", "bandit", 0.639 },
+    ["cs_exolight_outfit"] = { "exolight", "csky", 0.596 },
+    ["dolg_exolight_outfit"] = { "exolight", "dolg", 0.611 },
+    ["exo_dolg_outfit"] = { "exolight", "dolg", 0.635 },
+    ["exo_dolg_red_outfit"] = { "exolight", "dolg", 0.697 },
+    ["exo_dolg_urban_outfit"] = { "exolight", "dolg", 0.717 },
+    ["exo_dolg_wood_outfit"] = { "exolight", "dolg", 0.619 },
+    ["merc_exolight_outfit"] = { "exolight", "killer", 0.637 },
+    ["exo_merc_grass_outfit"] = { "exolight", "killer", 0.679 },
+    ["exo_merc_urban_outfit"] = { "exolight", "killer", 0.701 },
+    ["exo_merc_wood_outfit"] = { "exolight", "killer", 0.661 },
+    ["isg_exolight_outfit"] = { "exolight", "isg", 0.637 },
+    ["military_exolight_outfit"] = { "exolight", "army", 0.655 },
+    ["monolith_exolight_outfit"] = { "exolight", "monolith", 0.659 },
+    ["svoboda_exolight_outfit"] = { "exolight", "freedom", 0.637 },
+    ["freedom_exo_vineleaf_outfit"] = { "exolight", "freedom", 0.601 },
+    ["exo_outfit"] = { "exo", "stalker", 0.663 },
+    ["bandit_exo_outfit"] = { "exo", "bandit", 0.663 },
+    ["cs_exo_outfit"] = { "exo", "csky", 0.621 },
+    ["dolg_exo_outfit"] = { "exo", "dolg", 0.636 },
+    ["ecolog_exo_outfit"] = { "exo", "ecolog", 0.621 },
+    ["greh_exo_outfit"] = { "exo", "greh", 0.680 },
+    ["isg_exo_outfit"] = { "exo", "isg", 0.680 },
+    ["merc_exo_outfit"] = { "exo", "killer", 0.662 },
+    ["military_exo_outfit"] = { "exo", "army", 0.682 },
+    ["monolith_exo_outfit"] = { "exo", "monolith", 0.683 },
+    ["renegade_exo_outfit"] = { "exo", "renegade", 0.621 },
+    ["svoboda_exo_outfit"] = { "exo", "freedom", 0.662 },
+    ["nomad_outfit"] = { "medium", "stalker", 0.436 },
+    ["travel_outfit"] = { "medium", "stalker", 0.273 },
+    ["wastelander_outfit"] = { "sci", "stalker", 0.320 },
+    ["merc_outfit"] = { "medium", "killer", 0.327 },
+    ["merc_scout_outfit"] = { "light", "killer", 0.172 },
+    ["merc_fighter_outfit"] = { "light", "killer", 0.218 },
+    ["merc_jackal_outfit"] = { "medium", "killer", 0.324 },
+    ["merc_sunset_outfit"] = { "medium", "killer", 0.352 },
+    ["merc_coyote_outfit"] = { "medium", "killer", 0.354 },
+    ["banditmerc_outfit"] = { "light", "bandit", 0.207 },
+    ["dolg_voin_outfit"] = { "medium", "dolg", 0.364 },
+    ["greh_armored_outfit"] = { "medium", "greh", 0.330 },
+    ["greh_armored_camo_outfit"] = { "medium", "greh", 0.330 },
+    ["isg_lcs_outfit"] = { "light", "isg", 0.235 },
+    ["isg_lcs_camo_outfit"] = { "light", "isg", 0.169 },
+    ["isg_lcs_urban_outfit"] = { "medium", "isg", 0.345 },
+    ["renegademerc_outfit"] = { "medium", "renegade", 0.362 },
+    ["ghillie_outfit"] = { "light", "", 0.219 },
+    ["bomber_outfit"] = { "skat", "milstalk", 0.516 },
+    ["milstalk_outfit"] = { "light", "milstalk", 0.233 },
+    ["milstalk_specops_outfit"] = { "medium", "milstalk", 0.449 },
+    ["milstalk_military_outfit"] = { "skat", "milstalk", 0.516 },
+    ["milstalk_proto_exo_outfit"] = { "skat", "milstalk", 0.516 },
+    ["milstalk_exo_outfit"] = { "exo", "milstalk", 0.682 },
+    ["milstalk_nosorog_outfit"] = { "noso", "milstalk", 0.765 },
+    ["nbc_outfit"] = { "light", "stalker", 0.224 },
+    ["bandit_nbc_outfit"] = { "light", "bandit", 0.224 },
+    ["cs_nbc_outfit"] = { "light", "csky", 0.256 },
+    ["monolith_nbc_outfit"] = { "light", "monolith", 0.203 },
+    ["nbc_dolg_outfit"] = { "medium", "dolg", 0.329 },
+    ["nbc_freedom_outfit"] = { "light", "freedom", 0.269 },
+    ["nbc_merc_outfit"] = { "medium", "killer", 0.378 },
+    ["army_nosorog_outfit"] = { "noso", "army", 0.765 },
+    ["dolg_nosorog_outfit"] = { "noso", "dolg", 0.717 },
+    ["freedom_nosorog_outfit"] = { "noso", "freedom", 0.717 },
+    ["isg_nosorog_outfit"] = { "noso", "isg", 0.735 },
+    ["merc_nosorog_outfit"] = { "noso", "killer", 0.751 },
+    ["monolith_nosorog_outfit"] = { "noso", "monolith", 0.756 },
+    ["novice_outfit"] = { "light", "", 0.141 },
+    ["novice_outfit_camo"] = { "light", "", 0.160 },
+    ["novice_outfit_tourist"] = { "light", "stalker", 0.183 },
+    ["bandit_novice_outfit"] = { "light", "bandit", 0.141 },
+    ["bandit_novice_outfit_alt"] = { "light", "bandit", 0.152 },
+    ["cs_novice_outfit"] = { "light", "csky", 0.141 },
+    ["dolg_novice_outfit"] = { "light", "dolg", 0.141 },
+    ["redline_novice_outfit"] = { "light", "", 0.152 },
+    ["svoboda_novice_outfit"] = { "light", "freedom", 0.141 },
+    ["stalker_proto_exo_outfit"] = { "medium", "stalker", 0.292 },
+    ["cs_stalker_proto_exo_outfit"] = { "light", "csky", 0.256 },
+    ["dolg_heavy_proto_exo_outfit"] = { "skat", "dolg", 0.562 },
+    ["dolg_proto_exo_outfit"] = { "medium", "dolg", 0.334 },
+    ["ecolog_proto_exo_outfit"] = { "medium", "ecolog", 0.344 },
+    ["isg_proto_exo_outfit"] = { "medium", "isg", 0.318 },
+    ["military_proto_exo_outfit"] = { "skat", "army", 0.516 },
+    ["monolith_proto_exo_outfit"] = { "light", "monolith", 0.203 },
+    ["svoboda_light_proto_exo_outfit"] = { "light", "freedom", 0.269 },
+    ["dolg_outfit"] = { "medium", "dolg", 0.334 },
+    ["dolg_red_outfit"] = { "medium", "dolg", 0.383 },
+    ["dolg_scout_outfit"] = { "light", "dolg", 0.210 },
+    ["greh_ps5_outfit"] = { "medium", "greh", 0.318 },
+    ["svoboda_heavy_outfit_2"] = { "medium", "freedom", 0.310 },
+    ["bandit_ps5_outfit"] = { "medium", "bandit", 0.282 },
+    ["scientific_outfit"] = { "sci", "stalker", 0.319 },
+    ["bandit_scientific_dark_outfit"] = { "sci", "bandit", 0.252 },
+    ["bandit_scientific_outfit"] = { "sci", "bandit", 0.321 },
+    ["cs_scientific_outfit"] = { "sci", "csky", 0.249 },
+    ["cs_scientific_outfit_good"] = { "sci", "csky", 0.303 },
+    ["dolg_scientific_outfit"] = { "sci", "dolg", 0.334 },
+    ["dolg_scientific_red_outfit"] = { "sci", "dolg", 0.340 },
+    ["dolg_scientific_wood_outfit"] = { "sci", "dolg", 0.304 },
+    ["isg_scientific_outfit"] = { "sci", "isg", 0.311 },
+    ["merc_ace_outfit"] = { "sci", "killer", 0.393 },
+    ["merc_combat_scientific_outfit"] = { "sci", "killer", 0.384 },
+    ["merc_scientific_armored_outfit"] = { "sci", "killer", 0.351 },
+    ["merc_scientific_outfit"] = { "sci", "killer", 0.315 },
+    ["monolith_scientific_light_outfit"] = { "sci", "monolith", 0.252 },
+    ["monolith_scientific_outfit"] = { "sci", "monolith", 0.315 },
+    ["renegade_scientific_outfit"] = { "sci", "renegade", 0.311 },
+    ["svoboda_scientific_outfit"] = { "sci", "freedom", 0.319 },
+    ["hybrid_outfit"] = { "sci", "", 0.386 },
+    ["military_outfit"] = { "skat", "army", 0.516 },
+    ["dolg_heavy_outfit"] = { "skat", "dolg", 0.562 },
+    ["dolg_heavy_redline_outfit"] = { "skat", "dolg", 0.581 },
+    ["dolg_pantsir_outfit"] = { "skat", "dolg", 0.450 },
+    ["military_bandit_outfit"] = { "skat", "bandit", 0.553 },
+    ["military_freedom_outfit"] = { "skat", "freedom", 0.524 },
+    ["military_merc_outfit"] = { "skat", "killer", 0.522 },
+    ["military_monolit_outfit"] = { "skat", "monolith", 0.534 },
+    ["military_sky_outfit"] = { "skat", "csky", 0.559 },
+    ["spectrum_guard_outfit"] = { "medium", "spectrum", 0.383 },
+    ["spectrum_scientific_outfit"] = { "sci", "spectrum", 0.386 },
+    ["spectrum_proto_exo_outfit"] = { "skat", "spectrum", 0.562 },
+    ["spectrum_exo_outfit"] = { "exo", "spectrum", 0.662 },
+    ["ecolog_outfit_orange"] = { "sci", "ecolog", 0.126 },
+    ["ecolog_outfit_blue"] = { "sci", "ecolog", 0.219 },
+    ["ecolog_outfit_green"] = { "sci", "ecolog", 0.219 },
+    ["ecolog_outfit_white"] = { "sci", "ecolog", 0.133 },
+    ["ecolog_outfit_yello"] = { "sci", "ecolog", 0.148 },
+    ["ecolog_outfit_red"] = { "sci", "ecolog", 0.251 },
+    ["bandit_sun_outfit"] = { "light", "bandit", 0.224 },
+    ["isg_outfit"] = { "medium", "isg", 0.318 },
+    ["isg_camo_outfit"] = { "medium", "isg", 0.306 },
+    ["merc_nighthunter_outfit"] = { "medium", "killer", 0.377 },
+    ["merc_sun_outfit"] = { "light", "killer", 0.262 },
+    ["merc_wolven_outfit"] = { "light", "killer", 0.265 },
+    ["monolith_outfit"] = { "light", "monolith", 0.203 },
+    ["svoboda_light_outfit"] = { "light", "freedom", 0.269 },
+    ["stalker_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_autumn_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_bear_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_drought_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_graphite_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_predator_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_salamander_outfit"] = { "medium", "stalker", 0.292 },
+    ["stalker_tigerstripe_outfit"] = { "medium", "stalker", 0.367 },
+    ["cs_stalker_outfit"] = { "light", "csky", 0.256 },
+    ["ecolog_guard_outfit"] = { "medium", "ecolog", 0.294 },
+    ["trenchcoat_outfit"] = { "light", "", 0.166 },
+    ["greh_trenchcoat_outfit"] = { "medium", "greh", 0.369 },
+    ["monolith_trenchcoat_outfit"] = { "medium", "monolith", 0.389 },
+    ["trenchcoat_brown_outfit"] = { "medium", "", 0.381 },
+    ["trenchcoat_green_outfit"] = { "medium", "", 0.378 },
+    ["trenchcoat_dolg_brown_outfit"] = { "medium", "dolg", 0.366 },
+    ["trenchcoat_freedom_brown_outfit"] = { "medium", "freedom", 0.373 },
+    ["atribute_trenchcoat_outfit"] = { "light", "atribute", 0.166 },
+    ["atribute_trenchcoat_heavy_outfit"] = { "skat", "atribute", 0.534 },
+    ["atribute_trenchcoat_seva_outfit"] = { "sci", "atribute", 0.386 },
+    ["monolith_outfit_wings"] = { "light", "monolith", 0.189 },
+    ["stalker_monolith_outfit"] = { "light", "", 0.203 },
+    ["killer_outfit"] = { "medium", "stalker", 0.327 },
+    ["stalker_outfit_anom"] = { "sci", "", 0.386 },
+}
+
+-- reward per faction and class (faction outfit with stats closest to the class median)
+local REWARD = {
+    army = { exo = "military_exo_outfit", noso = "army_nosorog_outfit", medium = "light_voen_outfit", skat = "military_outfit", exolight = "military_exolight_outfit", light = "army_outfit" },
+    atribute = { sci = "atribute_trenchcoat_seva_outfit", skat = "atribute_trenchcoat_heavy_outfit", light = "atribute_trenchcoat_outfit" },
+    bandit = { sci = "bandit_scientific_outfit", exo = "bandit_exo_outfit", medium = "specops_bandit_outfit", skat = "military_bandit_outfit", exolight = "bandit_exolight_outfit", light = "banditmerc_outfit" },
+    csky = { sci = "cs_scientific_outfit_good", exo = "cs_exo_outfit", medium = "cs_medium_outfit", skat = "military_sky_outfit", exolight = "cs_exolight_outfit", light = "cs_light_outfit" },
+    dolg = { sci = "dolg_scientific_wood_outfit", exo = "dolg_exo_outfit", noso = "dolg_nosorog_outfit", medium = "dolg_voin_outfit", skat = "dolg_specops_red_outfit", exolight = "exo_dolg_outfit", light = "dolg_scout_outfit" },
+    ecolog = { sci = "ecolog_outfit_red", exo = "ecolog_exo_outfit", medium = "ecolog_guard_outfit" },
+    freedom = { sci = "svoboda_scientific_outfit", exo = "svoboda_exo_outfit", noso = "freedom_nosorog_outfit", medium = "trenchcoat_freedom_brown_outfit", skat = "military_freedom_outfit", exolight = "svoboda_exolight_outfit", light = "svoboda_novice_outfit" },
+    greh = { exo = "greh_exo_outfit", medium = "greh_trenchcoat_outfit" },
+    isg = { sci = "isg_scientific_outfit", exo = "isg_exo_outfit", noso = "isg_nosorog_outfit", medium = "isg_lcs_urban_outfit", exolight = "isg_exolight_outfit", light = "isg_lcs_outfit" },
+    killer = { sci = "merc_scientific_outfit", exo = "merc_exo_outfit", noso = "merc_nosorog_outfit", medium = "merc_coyote_outfit", skat = "military_merc_outfit", exolight = "merc_exolight_outfit", light = "merc_fighter_outfit" },
+    milstalk = { exo = "milstalk_exo_outfit", noso = "milstalk_nosorog_outfit", medium = "milstalk_specops_outfit", skat = "bomber_outfit", light = "milstalk_outfit" },
+    monolith = { sci = "monolith_scientific_outfit", exo = "monolith_exo_outfit", noso = "monolith_nosorog_outfit", medium = "monolith_trenchcoat_outfit", skat = "military_monolit_outfit", exolight = "monolith_exolight_outfit", light = "monolith_outfit" },
+    renegade = { sci = "renegade_scientific_outfit", exo = "renegade_exo_outfit", medium = "renegademerc_outfit" },
+    spectrum = { sci = "spectrum_scientific_outfit", exo = "spectrum_exo_outfit", medium = "spectrum_guard_outfit", skat = "spectrum_proto_exo_outfit" },
+    stalker = { sci = "scientific_outfit", exo = "exo_outfit", medium = "stalker_tigerstripe_outfit", exolight = "exolight_outfit", light = "novice_outfit_tourist" },
+}
+
+local ORDER = { "light", "medium", "sci", "skat", "exolight", "exo", "noso" }
+local FALLBACK_CHAIN = { "stalker", "killer", "army" }
+
+-- faction -> tokens used in outfit section names
+local ALIAS = {
+    stalker = { "loner" }, dolg = { "dolg", "duty" }, freedom = { "freedom", "svoboda" },
+    killer = { "merc", "killer" }, army = { "army", "voen", "military" },
+    csky = { "csky", "sky", "cs" }, monolith = { "monolith", "monolit" },
+    bandit = { "bandit" }, ecolog = { "ecolog" }, greh = { "greh" }, isg = { "isg" },
+    renegade = { "renegade" }, milstalk = { "milstalk" }, spectrum = { "spectrum" },
+    atribute = { "atribute" },
+}
+local TOKEN_FACTION = {}
+for fac, list in pairs(ALIAS) do for _, t in ipairs(list) do TOKEN_FACTION[t] = fac end end
+
+local function have_section(sec)
+    local ok, res = pcall(function() return system_ini():section_exist(sec) end)
+    return ok and res == true
+end
+
+-- Anthology marker: its own faction outfits exist
+local function is_anthology()
+    return have_section("milstalk_outfit") and have_section("spectrum_exo_outfit")
+end
+
+local function grok_addon_installed()
+    local r = false
+    pcall(function()
+        local fs = getFS()
+        if fs and fs.exist then r = (fs:exist("$game_scripts$", "grok_armor_trade.script") ~= nil) end
+    end)
+    return r
+end
+
+-- the dialogue is injected / listed only when this is true
+function is_active()
+    if grok_addon_installed() then return false end   -- the GAMMA component handles that case
+    return is_anthology()
+end
+
+-- ---------------------------------------------------------------------------
+-- outfit classification: table first, then from the config (unknown outfits)
+-- ---------------------------------------------------------------------------
+local classify_cache = {}
+local function classify(sec)
+    local c = classify_cache[sec]
+    if c ~= nil then return c or nil end
+    local it = ITEMS[sec]
+    if it then
+        classify_cache[sec] = it
+        return it
+    end
+    local res = false
+    pcall(function()
+        local ini = system_ini()
+        if not ini:section_exist(sec) then return end
+        if not (ini:line_exist(sec, "ef_equipment_type") and ini:line_exist(sec, "fire_wound_protection")
+            and ini:line_exist(sec, "hit_fraction_actor")) then return end
+        local function f(k) return ini:line_exist(sec, k) and ini:r_float(sec, k) or 0 end
+        local eq = ini:r_u32(sec, "ef_equipment_type")
+        local cost, w = f("cost"), f("inv_weight")
+        local S = 0.35 * f("fire_wound_protection") + 0.2 * f("wound_protection") + 0.2 * f("explosion_protection")
+            + 0.15 * f("strike_protection") + 0.1 * (1 - f("hit_fraction_actor"))
+        local cls
+        if eq == 2 then cls = "sci"
+        elseif eq == 5 then cls = (cost >= 180000) and "noso" or ((w >= 30) and "exo" or "exolight")
+        elseif eq == 4 then cls = "skat"
+        else cls = (S >= 0.47) and "skat" or ((S >= 0.27) and "medium" or "light") end
+        local com = ini:line_exist(sec, "community") and ini:r_string(sec, "community") or ""
+        if com == "actor_neutral" then com = "" end
+        res = { cls, com, S }
+    end)
+    classify_cache[sec] = res
+    return res or nil
+end
+
+local function is_hired_trader(npc)
+    if not npc then return false end
+    local id = nil
+    pcall(function() id = npc:id() end)
+    id = tonumber(id)
+    if not id or id <= 0 then return false end
+    local hired = rawget(_G, "__csp_hired_slots")
+    if type(hired) ~= "table" then return false end
+    local group_id = nil
+    pcall(function()
+        local se = alife_object(id)
+        if se then group_id = tonumber(se.group_id) end
+    end)
+    for _, info in pairs(hired) do
+        if info and info.role == "trader" and info.hired ~= false then
+            local primary_id = tonumber(info.primary_id)
+            local squad_id = tonumber(info.squad_id)
+            if primary_id and primary_id == id then return true end
+            if squad_id and group_id and squad_id == group_id then return true end
+        end
+    end
+    return false
+end
+
+local function player_faction()
+    local c = nil
+    pcall(function() c = get_actor_true_community() end)
+    if not c or c == "" then
+        pcall(function() c = character_community(db.actor) end)
+    end
+    c = tostring(c or "")
+    c = string.gsub(c, "^actor_", "")
+    return c
+end
+
+-- ---------------------------------------------------------------------------
+-- same model, other faction: light_dolg_outfit -> light_merc_outfit
+-- ---------------------------------------------------------------------------
+local function split_tokens(sec)
+    local t = {}
+    for w in string.gmatch(sec, "[^_]+") do t[#t + 1] = w end
+    return t
+end
+
+local function join(t) return table.concat(t, "_") end
+
+-- returns the best outfit of faction `fac` that is the same model as `sec`, or nil
+local function variant_for(sec, fac)
+    local aliases = ALIAS[fac]
+    if not aliases then return nil end
+    local toks = split_tokens(sec)
+    local oi = #toks + 1
+    for i, t in ipairs(toks) do if t == "outfit" then oi = i break end end
+
+    -- faction token of the source (the last one before "outfit"; "military" only if it is the sole one)
+    local pos = nil
+    for i = 1, oi - 1 do
+        local t = toks[i]
+        if TOKEN_FACTION[t] and (t ~= "military" or not pos) then pos = i end
+    end
+    local src_fac = pos and TOKEN_FACTION[toks[pos]] or nil
+    local rest = {}
+    for i, t in ipairs(toks) do if i ~= pos then rest[#rest + 1] = t end end
+    local core = 0
+    for _, t in ipairs(rest) do if t ~= "outfit" then core = core + 1 end end
+    if core == 0 then return nil end          -- dolg_outfit, army_outfit...: no model info
+    if src_fac == fac then return nil end
+
+    local roi = #rest + 1
+    for i, t in ipairs(rest) do if t == "outfit" then roi = i break end end
+
+    local explicit, neutral = {}, nil
+    for _, a in ipairs(aliases) do
+        if pos then
+            local c = {}
+            for i, t in ipairs(toks) do c[i] = (i == pos) and a or t end
+            explicit[#explicit + 1] = join(c)                     -- replace in place
+        end
+        local p = { a }
+        for _, t in ipairs(rest) do p[#p + 1] = t end
+        explicit[#explicit + 1] = join(p)                         -- prefix
+        local m = {}
+        for i = 1, roi - 1 do m[#m + 1] = rest[i] end
+        m[#m + 1] = a
+        for i = roi, #rest do m[#m + 1] = rest[i] end
+        explicit[#explicit + 1] = join(m)                         -- before "outfit"
+    end
+    neutral = join(rest)                                          -- the neutral / army form
+
+    local src = classify(sec)
+    local function good(c)
+        if c == sec or not have_section(c) then return false end
+        local ci = classify(c)
+        if src and ci and src[1] ~= ci[1] then return false end   -- keep the class
+        return true
+    end
+    local function best(list)
+        local b, bd = nil, nil
+        for _, c in ipairs(list) do
+            if good(c) then
+                local ci = classify(c)
+                local d = (src and ci) and math.abs((ci[3] or 0) - (src[3] or 0)) or 0
+                if not b or d < bd - 0.000001 then b, bd = c, d end
+            end
+        end
+        return b
+    end
+    return best(explicit) or best({ neutral })
+end
+
+-- ---------------------------------------------------------------------------
+-- rewards: every faction gets all 7 classes
+-- ---------------------------------------------------------------------------
+local function reward_for(cls)
+    local fac = player_faction()
+    local r = REWARD[fac] and REWARD[fac][cls]
+    if r and have_section(r) then return r end
+    for _, other in ipairs(FALLBACK_CHAIN) do
+        local o = REWARD[other] and REWARD[other][cls]
+        if o and have_section(o) then
+            local v = variant_for(o, fac)            -- the faction version of the model, if any
+            return v or o
+        end
+    end
+    return nil
+end
+
+local function can_class(cls, actor, npc)
+    if not is_hired_trader(npc) then return false end
+    if not is_active() then return false end
+    return reward_for(cls) ~= nil
+end
+
+local function tip(key)
+    pcall(function()
+        news_manager.send_tip(db.actor, game.translate_string(key), nil, nil, 5000)
+    end)
+end
+
+local function worn_outfit_id()
+    local id = nil
+    pcall(function()
+        local cur = db.actor:get_current_outfit()
+        if cur then id = cur:id() end
+    end)
+    return id
+end
+
+-- the matching outfit with the lowest condition (never the worn one)
+local function find_candidate(cls, fac, reward)
+    local worn_id = worn_outfit_id()
+    local best, best_cond = nil, 2
+    pcall(function()
+        db.actor:iterate_inventory(function(owner, item)
+            local sec = item:section()
+            local it = classify(sec)
+            if it and it[1] == cls and sec ~= reward and it[2] ~= fac and item:id() ~= worn_id then
+                local c = item:condition()
+                if c < best_cond then best, best_cond = item, c end
+            end
+        end, db.actor)
+    end)
+    return best, best_cond
+end
+
+-- the outfit that can be changed to the player's faction version (lowest condition)
+local function find_variant_candidate(fac)
+    local worn_id = worn_outfit_id()
+    local best, best_cond, best_target = nil, 2, nil
+    pcall(function()
+        db.actor:iterate_inventory(function(owner, item)
+            local sec = item:section()
+            if item:id() ~= worn_id and classify(sec) then
+                local target = variant_for(sec, fac)
+                if target then
+                    local c = item:condition()
+                    if c < best_cond then best, best_cond, best_target = item, c, target end
+                end
+            end
+        end, db.actor)
+    end)
+    return best, best_cond, best_target
+end
+
+local function npc_of(first_speaker, second_speaker)
+    local npc = nil
+    pcall(function() npc = dialogs.who_is_npc(first_speaker, second_speaker) end)
+    return npc
+end
+
+-- find the freshly created outfit and set its condition; retried until it appears
+function apply_condition_later(sec, cond, before, tries)
+    tries = (tries or 0) + 1
+    local target = nil
+    pcall(function()
+        db.actor:iterate_inventory(function(_, o)
+            if o and o:section() == sec and not before[o:id()] then target = o end
+        end)
+    end)
+    if target then
+        pcall(function() target:set_condition(cond) end)
+        -- Anthology keeps a separate condition for every part of an outfit (fabric, plates,
+        -- ... see item_parts.script). The parts were generated when the new outfit entered
+        -- the inventory, i.e. at 100 %, so they must be regenerated for the new condition.
+        pcall(function()
+            local ip = rawget(_G, "item_parts")
+            if ip and ip.clear_parts_con and ip.get_parts_con then
+                ip.clear_parts_con(target:id())
+                ip.get_parts_con(target, nil, true)
+            end
+        end)
+        return true
+    end
+    if tries < 20 then
+        local dte = rawget(_G, "demonized_time_events")
+        if dte and dte.CreateTimeEvent then
+            pcall(function()
+                dte.CreateTimeEvent("csp_ae_cond", "csp_ae_cond_" .. tostring(time_global()) .. "_" .. tries, 0.25,
+                    function() return apply_condition_later(sec, cond, before, tries) end)
+            end)
+        elseif CreateTimeEvent then
+            pcall(function()
+                CreateTimeEvent("csp_ae_cond", "csp_ae_cond_" .. tostring(time_global()) .. "_" .. tries, 0.25,
+                    function() return apply_condition_later(sec, cond, before, tries) end)
+            end)
+        end
+    end
+    return true
+end
+
+local function swap(item, npc, cost, reward, cond)
+    local given = item:section()
+    db.actor:transfer_item(item, npc)
+    db.actor:transfer_money(cost, npc)
+    pcall(function() news_manager.relocate_item(db.actor, "out", given) end)
+    pcall(function() news_manager.relocate_money(db.actor, "out", cost) end)
+    -- same approach as Grok's original mod: the item is created at full condition and
+    -- the wanted condition is applied a moment later to the NEW object (the one that
+    -- was not in the inventory before), because the spawn is not instant and
+    -- alife_create_item's cond parameter is not honoured for outfits.
+    local before = {}
+    pcall(function()
+        db.actor:iterate_inventory(function(_, o)
+            if o and o:section() == reward then before[o:id()] = true end
+        end)
+    end)
+    pcall(function() alife_create_item(reward, db.actor, { cond = cond }) end)
+    pcall(function() news_manager.relocate_item(db.actor, "in", reward) end)
+    if cond then apply_condition_later(reward, cond, before) end
+end
+
+local function do_exchange(cls, first_speaker, second_speaker)
+    local reward = reward_for(cls)
+    if not reward then return end
+    local item, cond = find_candidate(cls, player_faction(), reward)
+    if not item then tip("st_csp_ae_no_armor"); return end
+    local cost = COST[cls]
+    if db.actor:money() < cost then tip("st_csp_ae_no_money"); return end
+    local npc = npc_of(first_speaker, second_speaker)
+    if not npc then return end
+    swap(item, npc, cost, reward, cond)
+end
+
+local function variant_cost(sec)
+    local it = classify(sec)
+    return math.floor((it and COST[it[1]] or 10000) / 2)
+end
+
+local function do_variant(first_speaker, second_speaker)
+    local item, cond, target = find_variant_candidate(player_faction())
+    if not item then tip("st_csp_ae_no_variant"); return end
+    local cost = variant_cost(item:section())
+    if db.actor:money() < cost then tip("st_csp_ae_no_money"); return end
+    local npc = npc_of(first_speaker, second_speaker)
+    if not npc then return end
+    swap(item, npc, cost, target, cond)
+end
+
+-- Dialogue callbacks (plugins\dm_csp_armor_exchange_anthology.xml).
+-- Plain top-level functions: a missing callback name crashes the dialog resolver.
+function can_light(actor, npc)    return can_class("light", actor, npc) end
+function can_medium(actor, npc)   return can_class("medium", actor, npc) end
+function can_sci(actor, npc)      return can_class("sci", actor, npc) end
+function can_skat(actor, npc)     return can_class("skat", actor, npc) end
+function can_exolight(actor, npc) return can_class("exolight", actor, npc) end
+function can_exo(actor, npc)      return can_class("exo", actor, npc) end
+function can_noso(actor, npc)     return can_class("noso", actor, npc) end
+function do_light(a, b)    do_exchange("light", a, b) end
+function do_medium(a, b)   do_exchange("medium", a, b) end
+function do_sci(a, b)      do_exchange("sci", a, b) end
+function do_skat(a, b)     do_exchange("skat", a, b) end
+function do_exolight(a, b) do_exchange("exolight", a, b) end
+function do_exo(a, b)      do_exchange("exo", a, b) end
+function do_noso(a, b)     do_exchange("noso", a, b) end
+
+-- "same model, my faction": shown only when the inventory really has such an outfit
+function can_variant(actor, npc)
+    if not is_hired_trader(npc) then return false end
+    if not is_active() then return false end
+    return (find_variant_candidate(player_faction())) ~= nil
+end
+function do_variant_action(a, b) do_variant(a, b) end
+
+-- the menu line itself: hired Trader only
+function can_menu(actor, npc)
+    if not is_hired_trader(npc) then return false end
+    return is_active()
+end
+
+local function add_dialog_once(dialog_list, dialog_id)
+    local has = false
+    pcall(function()
+        if dialog_list.has then has = dialog_list:has(dialog_id) ~= nil end
+    end)
+    if not has then pcall(function() dialog_list:add_last(dialog_id) end) end
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_specific_character_dialog_list", function(character_id, dialog_list)
+        if not dialog_list then return end
+        if not is_active() then return end   -- same condition as the XML injection
+        add_dialog_once(dialog_list, "csp_armor_exchange_anthology")
+    end)
+end

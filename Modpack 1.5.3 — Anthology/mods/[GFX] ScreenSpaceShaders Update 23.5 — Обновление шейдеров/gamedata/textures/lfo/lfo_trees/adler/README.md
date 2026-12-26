@@ -1,9 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # adler
 
-**2.2.8** · Файлов с подпапками — 1 · 1.40 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [trees&#95;atp&#95;alder&#95;dead.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BGFX%5D%20ScreenSpaceShaders%20Update%2023.5%20%E2%80%94%20%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5%20%D1%88%D0%B5%D0%B9%D0%B4%D0%B5%D1%80%D0%BE%D0%B2/gamedata/textures/lfo/lfo_trees/adler/trees_atp_alder_dead.dds) | 1.40 МБ | `65f7a18cca83` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>trees_atp_alder_dead.dds</code> | 1398256 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>65f7a18cca83885059aaf72924e72b63b6a09384f9cf4d7b0be3e88e785c757e</code> |

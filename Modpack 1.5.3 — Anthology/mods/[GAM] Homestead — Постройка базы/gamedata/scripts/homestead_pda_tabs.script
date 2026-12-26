@@ -1,0 +1,83 @@
+-- Use the engine's native tab strip and pager. Never resize other addons' tabs.
+local tab_id
+local installed_wrapper
+
+function has_registry()
+    return CUITabControl and CUITabControl.AddTab
+        and pda_dynamic_tabs and type(pda_dynamic_tabs.register) == "function"
+end
+
+local function enabled()
+    if ui_mcm and ui_mcm.get then
+        local value = ui_mcm.get("stalker_camp_builder/qol_debug/enable_pda_tab")
+        if value ~= nil then return value == true end
+    end
+    return true
+end
+
+local function get_ui()
+    return ui_stalker_camp_builder_pda.get_ui()
+end
+
+local function sync_tab()
+    if not has_registry() then return end
+    local show = enabled()
+    if show and not tab_id then
+        tab_id = pda_dynamic_tabs.register("pda_btn_settlement", get_ui)
+    elseif not show and tab_id then
+        local menu = ActorMenu and ActorMenu.get_pda_menu and ActorMenu.get_pda_menu()
+        if menu and menu:GetActiveSection() == tab_id then menu:SetActiveSubdialog("eptTasks") end
+        pda_dynamic_tabs.unregister(tab_id)
+        tab_id = nil
+    end
+end
+
+function patch_xml(filename, xml)
+    if has_registry() then return end
+    local name = filename:lower():gsub("\\", "/")
+    if not name:match("^ui/pda[_%d]*%.xml$") and not name:match("^pda[_%d]*%.xml$") then return end
+    -- MCM may still be gathering when XML is first read; its saved value is safe to read here.
+    if axr_main and axr_main.config and axr_main.config:r_value("mcm", "stalker_camp_builder/qol_debug/enable_pda_tab", 1, true) == false then return end
+    for _, tab in ipairs(xml:query("tab") or {}) do
+        local base, last_x, step, prior_x, exists, main = nil, -1, nil, nil, false, false
+        for _, child in ipairs(tab.kids or {}) do
+            local element = xml:getElement(child)
+            if element and element.name == "button" and element.attr then
+                local attr = element.attr
+                if attr.id == "eptTasks" then main = true end
+                if attr.id == "eptSettlement" then exists = true end
+                local x, width = tonumber(attr.x) or 0, tonumber(attr.width) or 0
+                if width > 0 then
+                    base = base or attr
+                    if x > last_x then prior_x, last_x = last_x, x end
+                end
+            end
+        end
+        if main and base and not exists then
+            local width, height = tonumber(base.width) or 79, tonumber(base.height) or 27
+            step = prior_x and prior_x >= 0 and last_x - prior_x or width
+            local button = string.format([[<button x="%d" y="0" width="%d" height="%d" id="eptSettlement" frame_mode="0">
+                <text align="c" vert_align="c" x="0" y="0" font="letterica16">pda_btn_settlement</text>
+                <texture>ui_inGame2_pda_button</texture>
+                <text_color><t r="255" g="255" b="255"/><d r="255" g="255" b="255"/><e r="200" g="200" b="200"/><h r="170" g="170" b="170"/></text_color>
+                </button>]], last_x + step, width, height)
+            xml:insertFromXMLString(button, tab, #(tab.kids or {}) + 1)
+        end
+    end
+end
+
+local function install_route()
+    if not (pda and pda.set_active_subdialog) or pda.set_active_subdialog == installed_wrapper then return end
+    local original = pda.set_active_subdialog
+    installed_wrapper = function(section)
+        if section == "eptSettlement" then return get_ui() end
+        return original(section)
+    end
+    pda.set_active_subdialog = installed_wrapper
+end
+
+function on_game_start()
+    install_route()
+    sync_tab()
+    RegisterScriptCallback("on_option_change", sync_tab)
+end

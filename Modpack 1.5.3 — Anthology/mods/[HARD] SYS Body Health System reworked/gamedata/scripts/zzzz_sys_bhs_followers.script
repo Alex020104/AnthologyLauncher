@@ -1,0 +1,133 @@
+-- HUD-owned indicators follow BHS visibility; standalone inventory UI remains a fallback.
+local wrapped = {}
+local pos,size = vector2(),vector2()
+
+local function capture(wnd)
+    local p = wnd:GetWndPos()
+    return {wnd = wnd, x = p.x, y = p.y, w = wnd:GetWidth(), h = wnd:GetHeight()}
+end
+
+local function seat(entry,sx,sy)
+    entry.wnd:SetWndPos(pos:set(entry.x*sx,entry.y*sy))
+    entry.wnd:SetWndSize(size:set(entry.w*sx,entry.h*sy))
+end
+
+local function place_fatigue(self)
+    if not (self.bg and self.bar and self.text and self.title) then return end
+    if not self.sys_bhs_geometry then
+        local snapshots = {capture(self.bg),capture(self.bar)}
+        if self.bar.GetProgressStatic then snapshots[#snapshots+1] = capture(self.bar:GetProgressStatic()) end
+        self.sys_bhs_geometry = snapshots
+        -- Private bitmap labels scale without modifying shared engine fonts.
+        self.text:Show(false)
+        self.title:Show(false)
+        local surface = sys_bhs_ui.text_surface(self.bg)
+        self.sys_bhs_text_surface = surface
+        self.text = surface:label(0,-4,60)
+        self.title = surface:label(0,-24,220)
+    end
+    local revision = sys_bhs_ui.revision()
+    if self.sys_bhs_revision == revision then return end
+    self.sys_bhs_revision = revision
+    local g = sys_bhs_ui.geometry()
+    local style = sys_bhs_styles.styles[sys_bhs_ui.settings().style]
+    local slot,base = style.fatigue,self.sys_bhs_geometry[1]
+    local sx,sy = slot[3]*g.sx/base.w,slot[4]*g.sy/base.h
+    for _,entry in ipairs(self.sys_bhs_geometry) do seat(entry,sx,sy) end
+    local x,y = self.sys_bhs_owner and 0 or g.x,self.sys_bhs_owner and 0 or g.y
+    self.bg:SetWndPos(pos:set(x+slot[1]*g.sx,y+slot[2]*g.sy))
+    self.sys_bhs_text_surface:transform(g.sx*0.75,g.sy*0.75)
+    local color = style.accent
+    if self.bar.GetProgressStatic then self.bar:GetProgressStatic():SetTextureColor(GetARGB(255,color[1],color[2],color[3])) end
+end
+
+local function place_toxins(self)
+    if not (self.hud1 and self.hud2 and self.hud3) then return end
+    if not self.sys_bhs_geometry then
+        self.sys_bhs_geometry = {capture(self.hud1),capture(self.hud2),capture(self.hud3)}
+    end
+    local revision = sys_bhs_ui.revision()
+    if self.sys_bhs_revision == revision then return end
+    self.sys_bhs_revision = revision
+    local g = sys_bhs_ui.geometry()
+    local slot = sys_bhs_styles.styles[sys_bhs_ui.settings().style].toxins
+    local x,y = self.sys_bhs_owner and 0 or g.x,self.sys_bhs_owner and 0 or g.y
+    -- Enlarge the warning relative to BHS; preserve its 37x33 aspect and caption gap.
+    local h = slot[4]*1.5
+    local w = h*37/33
+    local left = slot[1]+(slot[3]-w)/2
+    local top = slot[2]+slot[4]-h
+    for _,entry in ipairs(self.sys_bhs_geometry) do
+        entry.wnd:SetWndPos(pos:set(x+left*g.sx,y+top*g.sy))
+        entry.wnd:SetWndSize(size:set(w*g.sx,h*g.sy))
+    end
+end
+
+local function hide_standalone(self,kind)
+    if self.sys_bhs_owner then return false end
+    local hud = zzz_player_injuries and zzz_player_injuries.HUD
+    local view = hud and hud.presentation
+    if not (view and view[kind]) then return false end
+    if kind == "fatigue_panel" then
+        if self.bg then self.bg:Show(false) end
+    else
+        for _,key in ipairs({"hud1","hud2","hud3"}) do
+            if self[key] then self[key]:Show(false) end
+        end
+    end
+    return true
+end
+
+local function update_owned(self,kind)
+    if not self.sys_bhs_owner then return end
+    local actor = db and db.actor
+    if kind == "fatigue_panel" then
+        self.bg:Show(actor ~= nil and fatigue ~= nil and tonumber(fatigue.fatigue_var) ~= nil)
+    else
+        local toxins = system_of_toxins
+        local value = actor and toxins and type(toxins.sys_bhs_toxine_level) == "function"
+            and tonumber(toxins.sys_bhs_toxine_level()) or 0
+        -- Preserve the original warning thresholds and colors.
+        self.hud1:Show(value > 21 and value < 40)
+        self.hud2:Show(value >= 40 and value < 60)
+        self.hud3:Show(value >= 60)
+    end
+end
+
+local function wrap(cls,place,kind)
+    if wrapped[cls] then return end
+    wrapped[cls] = true
+    local init,update = cls.InitControls,cls.Update
+    function cls:InitControls(...)
+        init(self,...)
+        place(self)
+    end
+    function cls:Update(...)
+        if hide_standalone(self,kind) then return end
+        update(self,...)
+        place(self)
+        update_owned(self,kind)
+    end
+end
+
+function on_game_start()
+    if fatigue_hud and fatigue_hud.Fatiguex then wrap(fatigue_hud.Fatiguex,place_fatigue,"fatigue_panel") end
+    if system_of_toxins and system_of_toxins.Chemx then wrap(system_of_toxins.Chemx,place_toxins,"toxin_panel") end
+end
+
+function attach(view)
+    on_game_start()
+    local function add(kind,cls)
+        if not cls or view[kind] then return end
+        local panel = cls()
+        panel.sys_bhs_owner = view
+        panel.sys_bhs_revision = nil
+        view.root:AttachChild(panel)
+        view[kind] = panel
+        -- CUIScriptWnd starts hidden; AttachChild does not show it like AddDialogToRender.
+        panel:Show(true)
+        panel:Update()
+    end
+    add("fatigue_panel",fatigue_hud and fatigue_hud.Fatiguex)
+    add("toxin_panel",system_of_toxins and system_of_toxins.Chemx)
+end

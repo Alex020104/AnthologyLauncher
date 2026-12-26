@@ -1,0 +1,24 @@
+-- If you don't use MCM, change your defaults from here
+local defaults = {
+	["keybind"] = 14 -- Backspace
+}
+
+function get_config(key)
+	if ui_mcm and ui_mcm.get then
+		local value = ui_mcm.get("mark_switch/" .. key)
+		if value ~= nil then return value end
+	end
+	return defaults[key]
+end
+
+function on_mcm_load()
+	op = {
+		id = "mark_switch",
+		sh = true,
+		gr = {
+			{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_mark_switch_title", size = {512, 50}, spacing = 20},
+			{id = "keybind", type = "key_bind", val = 2, def = defaults.keybind},
+		}
+	}
+	return op
+end

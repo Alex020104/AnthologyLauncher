@@ -1,10 +1,7 @@
-[↑ На уровень выше](../) · [Все файлы](https://github.com/Alex020104/AnthologyLauncher/tree/game)
-
 # ui
 
-**2.2.8** · Файлов с подпапками — 2 · 2.62 МБ
+Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
 
-| Файл | Размер | SHA-256 · начало |
-|:---|---:|:---|
-| [arszi&#95;tasks&#95;icons.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20wtf%204_2/gamedata/textures/ui/arszi_tasks_icons.dds) | 2.10 МБ | `7deab0d59699` |
-| [ui&#95;icon&#95;igi.dds](https://disk.yandex.ru/d/V7pISmMO9ApI5w/Modpack%201.5.3%20%E2%80%94%20Anthology/mods/%5BQUE%5D%20wtf%204_2/gamedata/textures/ui/ui_icon_igi.dds) | 524.4 КБ | `5c10b17cb983` |
+| Имя | Байт | Вложение | SHA-256 |
+| --- | ---: | --- | --- |
+| <code>arszi_tasks_icons.dds</code> | 2097280 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>7deab0d596999ad2dec76b432b84c43adae8c7bd116cb3775e4f217ca842c970</code> |

@@ -1,0 +1,813 @@
+--[[----------------------------------------------------------------------------------------------------
+	GhenTuong
+	Discord: GhenTuong#1278
+	Twitter: https://twitter.com/GhenTuong
+	To do:
+------------------------------------------------------------------------------------------------------]]
+local GT = game.translate_string
+
+--[[
+Future upgrades:
+- Make the MG an inventory item. Has item state and object state. Can be put in inventory.
+- MG with health, can be destroyed/disabled.
+- xr_combat_stm.script:
+	Make a custom combat scheme for MG users.
+	Refer to axr_fight_from_cover, axr_npc_vs_heli.
+--]]
+
+CLASS_TO_SPAWN = {
+	["_S_STMGU"] = true,
+	["_S_SEARC"] = true,
+}
+
+RELEASE_VANILLA_MACHINE_GUN = {
+	["bar_zastava_minigun"]				= true,
+	["bar_zastava_2_minigun"]			= true,
+	["esc_smart_terrain_3_16_minigun"]	= true,
+	["agr_smart_terrain_1_6_minigun"]	= true,
+	["mar_smart_terrain_10_5_minigun"]	= true,
+	["z1_pkm_cover"]					= true,
+	["z3_pkm_cover"]					= true,
+}
+
+HELI_COMBAT_DISTANCE = math.pow(100,2)
+
+MODDED_EXES_VERSION_REQUIRED = 20260406
+
+VERIFY_DEPENDENCE = {
+	{
+		name = [[STALKER-Anomaly-modded-exes]] .. "\n" .. [[Version at least ]] .. tostring(MODDED_EXES_VERSION_REQUIRED),
+		link = [[https://github.com/themrdemonized/xray-monolith]],
+		func = function ()
+			if not (_G.MODDED_EXES_VERSION and _G.MODDED_EXES_VERSION >= MODDED_EXES_VERSION_REQUIRED) then
+				return false
+			end
+			return true
+		end
+	},
+	{
+		name = [[Anomaly Mod Configuration Menu]],
+		link = [[https://www.moddb.com/mods/stalker-anomaly/addons/anomaly-mod-configuration-menu]],
+		func = function ()
+			if not (_G.ui_mcm) then
+				return false
+			end
+			return true
+		end
+	},
+}
+
+VERIFY_OUTDATED_FILES = {
+	[[scripts\class_registrator_modded_exes.script]],
+	[[scripts\se_projector.script]],
+	[[scripts\se_stmgun.script]],
+}
+
+VERIFY_MOD_FILES = {
+	[[configs\scripts\stancia_1\smart\mod_aes_smart_terrain_monolit_blockpost4_stm.ltx]],
+}
+
+--[[----------------------------------------------------------------------------------------------------
+	Manager
+------------------------------------------------------------------------------------------------------]]
+_G.STM_MGR = nil
+
+class "CStmManager"
+function CStmManager:__init()
+	self.ini = ini_file([[items\settings\deploy_stm.ltx]])
+	self.cfg_item_to_object = {}
+	self.cfg_object_to_item = {}
+	
+	if (self.ini:section_exist("stm")) then
+		for idx,val in pairs(utils_data.collect_section(self.ini,"stm",true)) do
+			if (ini_sys:section_exist(idx) and ini_sys:section_exist(val) and self:IsStm(val)) then
+				self.cfg_item_to_object[idx] = val
+				self.cfg_object_to_item[val] = idx
+			else
+				self:DEBUG("Wrong parameters [%s] %s",idx,val)
+			end
+		end
+	end
+	
+	self:VerifySanity()
+	
+	RegisterScriptCallback("actor_on_first_update",self)
+	RegisterScriptCallback("stmgun_on_net",self)
+	RegisterScriptCallback("projector_on_net",self)
+end
+
+function CStmManager:Name()
+	return "GT_emplacement"
+end
+
+function CStmManager:DEBUG(str,...)
+	local func = debug.getinfo(2,"S").source
+	local line = debug.getinfo(2,"l").currentline
+	func = string.sub(func,#func - string.find(string.reverse(func),"\\") + 2,#func)
+	local p = {...}
+	if (p and (#p ~= 0)) then
+		local text = strformat(string.format("%s: %s:%s | %s",self:Name(),tostring(func),tostring(line),str),...)
+		printf(text)
+		return text
+	else
+		local text = strformat(string.format("%s: %s:%s | ",self:Name(),tostring(func),tostring(line)) .. "%s",str)
+		printf(text)
+		return text
+	end
+end
+
+-- Only fixed Camp Specialists world entities. Items and light sources are separate classes.
+local fixed = {
+	emplacement_esc_1 = true,
+	emplacement_agr_1 = true,
+	emplacement_yan_1 = true,
+	emplacement_yan_2 = true,
+	emplacement_bar_1 = true,
+	emplacement_bar_2 = true,
+	emplacement_mil_1 = true,
+	emplacement_mil_2 = true,
+	emplacement_cit_1 = true,
+	emplacement_cit_2 = true,
+	emplacement_jup_1 = true,
+	emplacement_jup_2 = true,
+	emplacement_ae1_1 = true,
+}
+
+local function world_level(se)
+	local gid=se.m_game_vertex_id
+	if gid and gid>=0 and gid<65535 then
+		local v=game_graph():vertex(gid)
+		if v then return alife():level_name(v:level_id()) end
+	end
+	if se.online then return level.name() end
+end
+
+function CStmManager:retiring(o)
+	return self.removing and self.removing[o:id()]==o:section()
+end
+
+function CStmManager:reserved(o)
+	return fixed[o:section()] or self:retiring(o) or level.name()=="l01_escape"
+end
+
+local function retire(self,se,why)
+	if self.removing[se.id] then return end
+	self.removing[se.id]=se:section_name()
+	local live=se.online and level.object_by_id(se.id)
+	if live and IsStmgun(live) then
+		local stm=live:get_stmgun()
+		local owner=stm and stm:GetOwner()
+		if owner then
+			local attached=owner:get_attached_vehicle()
+			if attached and attached:id()==se.id then
+				owner:detach_vehicle()
+				if IsStalker(owner) and owner.movement_enabled then owner:movement_enabled(true) end
+			end
+		end
+	end
+	printf("[CSP16] release id=%s sec=%s reason=%s",se.id,se:section_name(),why)
+	safe_release_manager.release(se)
+end
+
+local function collect_world(self)
+    local keep,placed,retired,story,used={},{},{},{},{}
+    self.removing={}
+    local function remember(sec)
+        if not (sec and ini_sys:section_exist(sec)) then return end
+        local cls=SYS_GetParam(0,sec,"class","nil")
+        if not CLASS_TO_SPAWN[cls] or SYS_GetParam(0,sec,"story_id")~=sec then return end
+        local str=SYS_GetParam(0,sec,"location")
+        local map,pos=self:read_lvl(str),self:read_pos(str)
+        if not (map and pos) then return end
+        story[sec]={map=map,pos=pos,gun=cls=="_S_STMGU",sid=get_story_object_id(sec)}
+    end
+    for sec in pairs(fixed) do remember(sec) end
+    if self.ini:section_exist("spawn_story_objects") then
+        for sec in pairs(utils_data.collect_section(self.ini,"spawn_story_objects",true)) do remember(sec) end
+    end
+    local function queue(se,why)
+        retired[#retired+1]={id=se.id,sec=se:section_name(),why=why}
+    end
+    local function inspect(se)
+        local sec=se:section_name()
+        if sec=="m_car" then
+            local name=se:name()
+            if name=="esc_m_car" and world_level(se)=="l01_escape" then queue(se,"cordon_original")
+            elseif RELEASE_VANILLA_MACHINE_GUN[name] then queue(se,"original_replaced") end
+            return
+        end
+        local spec=story[sec]
+        if not spec and not (sec and sec:sub(1,12)=="emplacement_" and
+            SYS_GetParam(0,sec,"class","nil")=="_S_STMGU") then return end
+        local map=world_level(se)
+        if sec=="emplacement_esc_1" or (map=="l01_escape" and (not spec or spec.gun)) then
+            queue(se,"cordon")
+        elseif spec then
+            -- The named section is a unique fixed installation. Never merge across maps.
+            if map and map~=spec.map then return end
+            local other=keep[sec]
+            if not other then keep[sec]=se
+            elseif other.id~=se.id then
+                if se.id==spec.sid or (other.id~=spec.sid and se.id<other.id) then
+                    keep[sec]=se
+                    queue(other,"duplicate_story")
+                else queue(se,"duplicate_story") end
+            end
+        elseif map and se.position and not get_object_story_id(se.id) then
+            placed[#placed+1]={se=se,map=map}
+        end
+    end
+    local sim=alife()
+    if sim and type(sim.iterate_objects)=="function" then
+        sim:iterate_objects(function(se)
+            if se and se.id and se.id~=65535 and se.id~=4294967295 then inspect(se) end
+            return false
+        end)
+    elseif sim and type(sim.object_ids)=="function" then
+        for _,id in ipairs(sim:object_ids(false,false)) do
+            local se=sim:object(id)
+            if se then inspect(se) end
+        end
+    else
+        printf("! [ANT19-R4] ALife iterator unavailable. Fixed spawns deferred")
+        return nil
+    end
+    for sec,spec in pairs(story) do
+        local se=keep[sec]
+        if spec.sid and not alife_object(spec.sid) and story_objects.object_id_by_story_id[sec]==spec.sid then
+            story_objects.unregister(sec)
+        end
+        if se and not get_story_object_id(sec) then story_objects.register(se.id,sec) end
+        if spec.gun and spec.map~="l01_escape" then
+            used[#used+1]={map=spec.map,pos=spec.pos}
+        end
+    end
+    table.sort(placed,function(a,b) return a.se.id<b.se.id end)
+    for _,entry in ipairs(placed) do
+        local se=entry.se
+        local dup=false
+        for _,p in ipairs(used) do
+            if p.map==entry.map and (not p.sec or p.sec==se:section_name()) and
+                p.pos:distance_to_sqr(se.position)<=0.0625 then dup=true break end
+        end
+        if dup then queue(se,"same_position")
+        else used[#used+1]={map=entry.map,pos=se.position,sec=se:section_name()} end
+    end
+    for _,e in ipairs(retired) do
+        local se=alife_object(e.id)
+        -- X-Ray server objects do not implement __eq. Compare their numeric IDs.
+        local kept=keep[e.sec]
+        if se and se:section_name()==e.sec and (not kept or se.id~=kept.id) then
+            retire(self,se,e.why)
+        end
+    end
+    if #retired>0 then printf("[ANT19-R4] Fixed emplacements queued for cleanup: %s",#retired) end
+    return keep
+end
+
+
+function CStmManager:actor_on_first_update()
+	-- World story spawns and vanilla gun removal belong to the co-op host.
+	-- A peer receives these entities from the host and cannot create them.
+	if XrrPeering then return end
+
+	local existing=collect_world(self)
+	if not existing then return end
+	local function spawn_story_object(sec)
+		if sec=="emplacement_esc_1" or existing[sec] then return end
+		if not (sec and (sec ~= "") and ini_sys:section_exist(sec)) then
+			return
+		end
+		if not (sec == SYS_GetParam(0,sec,"story_id")) then
+			return
+		end
+		if (CLASS_TO_SPAWN[SYS_GetParam(0,sec,"class","nil")] ~= true) then
+			return
+		end
+		if (get_story_object_id(sec)) then
+			return
+		end
+		local str = SYS_GetParam(0,sec,"location")
+		local lvl = self:read_lvl(str)
+		local smt = self:smart_by_level(lvl)
+		local pos = self:read_pos(str)
+		local ang = self:read_ang(str)
+		local vid = smt and smt.m_level_vertex_id
+		local gid = smt and smt.m_game_vertex_id
+		
+		if (pos and ang and vid and gid) then
+			local se = alife_create(sec,pos,vid,gid)
+			if not se then self:DEBUG("Spawn failed [%s]",sec) return end
+			se.angle = vector():set(ang.y,ang.x,ang.z)
+			if not get_story_object_id(sec) then story_objects.register(se.id,sec) end
+		end
+		
+		if (get_story_object_id(sec)) then
+			self:DEBUG("[%s] Spawns success",sec)
+		else
+			self:DEBUG("[%s] Wrong parameters str:%s lvl:%s pos:%s ang:%s",sec,str,lvl,pos,ang)
+			assert(nil,self:Name())
+		end
+	end
+	
+	if (self.ini:section_exist("spawn_story_objects")) then
+		for idx,val in pairs(utils_data.collect_section(self.ini,"spawn_story_objects",true)) do
+			spawn_story_object(idx)
+		end
+	end
+	
+
+end
+
+function CStmManager:stmgun_on_net(obj,flag)
+	if not flag and self.removing then self.removing[obj:id()]=nil end
+	if (flag) then
+		CreateTimeEvent(obj:id(),"emplacement_net_spawn",0,net_spawn_time_event,obj:id())
+	end
+end
+
+function CStmManager:projector_on_net(obj,flag)
+	if not flag and self.removing then self.removing[obj:id()]=nil end
+	if (flag) then
+		CreateTimeEvent(obj:id(),"emplacement_net_spawn",0,net_spawn_time_event,obj:id())
+	end
+end
+
+function net_spawn_time_event(oid)
+	local obj = STM_MGR:object_by_id(oid)
+	if obj and STM_MGR:retiring(obj) then return true end
+	local str = obj and SYS_GetParam(0,obj:section(),"location")
+	local pos = STM_MGR:read_pos(str)
+	local ang = STM_MGR:read_ang(str)
+	if (pos) then
+		obj:force_set_position(pos)
+	end
+	if (ang) then
+		obj:force_set_angle(ang)
+	end
+	return true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Main
+------------------------------------------------------------------------------------------------------]]
+function CStmManager:VerifySanity()
+	self:DEBUG("Verify sanity start.")
+	local str = ""
+	local vrf = true
+	
+	do
+		local tmp = self:VerifyDependences()
+		if (tmp) then
+			str = str .. "\n" .. tmp
+			vrf = false
+		end
+	end
+	
+	do
+		local tmp = self:VerifyOutdatedFiles()
+		if (tmp) then
+			str = str .. "\n" .. tmp
+			vrf = false
+		end
+	end
+	
+	do
+		local tmp = self:VerifyModFiles()
+		if (tmp) then
+			str = str .. "\n" .. tmp
+			vrf = false
+		end
+	end
+	
+	local txt = strformat("\n\nMOD: %s\nSanity verification failed. ToT ToT ToT\n%s",self:Name(),str)
+	assert(vrf,txt)
+	self:DEBUG("Verify sanity success.")
+end
+
+function CStmManager:VerifyDependences()
+	local str = ""
+	for _,k in ipairs(VERIFY_DEPENDENCE) do
+		if not (k.func()) then
+			if (string.len(str) > 0) then
+				str = str .. "\n"
+			end
+			if (k.name) then
+				str = str .. strformat("\nRequires: %s",k.name)
+			end
+			if (k.link) then
+				str = str .. strformat("\n%s",k.link)
+			end
+		end
+	end
+	if (string.len(str) > 0) then
+		local txt =
+[[
+Dependences missing.
+This mod requires these dependences to work properly.
+Please check below and install the necessary dependences.
+%s
+]]
+		return strformat(txt,str)
+	end
+end
+
+function CStmManager:VerifyOutdatedFiles()
+	local str = ""
+	for _,k in ipairs(VERIFY_OUTDATED_FILES) do
+		if (lfs.attributes(getFS():update_path("$game_data$",k))) then
+			if (string.len(str) > 0) then
+				str = str .. "\n"
+			end
+			str = str .. strformat([[- gamedata\%s]],tostring(k))
+		end
+	end
+	if (string.len(str) > 0) then
+		local txt =
+[[
+Outdated modded exes files:
+%s
+These files belong to db\mods\00_modded_exes_gamedata.db0 if you installed modded exes correctly.
+These files should not exist as separated files like this.
+GAMMA, I guess? Tell Grok to not unpack modded exes, please.
+Please, reinstall modded exes from scratch: https://github.com/themrdemonized/xray-monolith?tab=readme-ov-file#troubleshooting
+
+Additionally, some stupid modders could also modify these files in their mods.
+Please check if these files exist in one of the mods in your mod library and delete them or uninstall these stupid mods.
+]]
+		return strformat(txt,str)
+	end
+end
+
+function CStmManager:VerifyModFiles()
+	local str = ""
+	for _,k in ipairs(VERIFY_MOD_FILES) do
+		if (lfs.attributes(getFS():update_path("$game_data$",k))) then
+			if (string.len(str) > 0) then
+				str = str .. "\n"
+			end
+			str = str .. strformat([[- gamedata\%s]],tostring(k))
+		end
+	end
+	if (string.len(str) > 0) then
+		local txt =
+[[
+Outdated mod files:
+%s
+These file are from older versions of this mod. Please remove the mod before installing a new version. Do not copy/paste the new version on top of an older version.
+https://www.moddb.com/mods/stalker-anomaly/addons/gt-emplacement-153
+]]
+		return strformat(txt,str)
+	end
+end
+
+function CStmManager:IsStm(sec)
+	return sec and (SYS_GetParam(0,sec,"kind") == "w_stm") and true or false
+end
+
+function CStmManager:ItemToObject(sec)
+	return sec and self.cfg_item_to_object[sec]
+end
+
+function CStmManager:ObjectToItem(sec)
+	return sec and self.cfg_object_to_item[sec]
+end
+
+function CStmManager:Create(prs)
+	local sec = prs and prs.sec
+	local pos = prs and prs.pos
+	local vid = prs and prs.vid
+	local gid = prs and prs.gid
+	local ang = prs and prs.ang
+	if (sec and pos and vid and gid and ang and self:IsStm(sec)) then
+		if level.name()=="l01_escape" then return false end
+		for id,other in pairs(db.emplacements or {}) do
+			if level.object_by_id(id) and other:position():distance_to_sqr(pos)<2.25 then return false end
+		end
+		local se = alife_create(sec,pos,vid,gid)
+		if not se then return false end
+		se.angle = vector():set(ang.y,ang.x,ang.z)
+		return true
+	end
+	self:DEBUG("Wrong parameters %s %s %s %s %s",sec,pos,vid,gid,ang)
+	return false
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Utilities
+------------------------------------------------------------------------------------------------------]]
+function CStmManager:object_by_id(oid)
+	return oid and (db.storage[oid] and db.storage[oid].object or level.object_by_id(oid))
+end
+
+function CStmManager:read_vec(str)
+	local v = str and str_explode(str,",")
+	local x = v and tonumber(v[1])
+	local y = v and tonumber(v[2])
+	local z = v and tonumber(v[3])
+	if (x and y and z) then
+		return vector():set(x,y,z)
+	end
+end
+
+function CStmManager:read_pos(str)
+	if (str and string.find(str,"pos:")) then
+		for s in string.gmatch(str,"pos:(%A+)") do
+			local p = str_explode(s,",")
+			local px = tonumber(p[1]) or 0
+			local py = tonumber(p[2]) or 0
+			local pz = tonumber(p[3]) or 0
+			return vector():set(px,py,pz)
+		end
+	end
+end
+
+function CStmManager:read_ang(str)
+	if (str and string.find(str,"ang:")) then
+		for s in string.gmatch(str,"ang:(%A+)") do
+			local p = str_explode(s,",")
+			local px = math.rad(tonumber(p[1]) or 0)
+			local py = math.rad(tonumber(p[2]) or 0)
+			local pz = math.rad(tonumber(p[3]) or 0)
+			return vector():set(px,py,pz)
+		end
+	end
+end
+
+function CStmManager:read_dir(str)
+	if (str and string.find(str,"dir:")) then
+		for s in string.gmatch(str,"dir:(%A+)") do
+			return vector():setHP(math.rad(tonumber(s) or 0),0):normalize()
+		end
+	end
+end
+
+LEVEL_CODE_TO_NAME = {
+	["mar"] = "k00_marsh",
+	["esc"] = "l01_escape",
+	["gar"] = "l02_garbage",
+	["agr"] = "l03_agroprom",
+	["val"] = "l04_darkvalley",
+	["bar"] = "l05_bar",
+	["ros"] = "l06_rostok",
+	["mil"] = "l07_military",
+	["yan"] = "l08_yantar",
+	["cit"] = "l09_deadcity",
+	["lim"] = "l10_limansk",
+	["rad"] = "l10_radar",
+	["red"] = "l10_red_forest",
+	["pri"] = "l11_pripyat",
+	["ae1"] = "l12_stancia",
+	["ae2"] = "l12_stancia_2",
+	["gen"] = "l13_generators",
+	["zat"] = "zaton",
+	["jup"] = "jupiter",
+	["yat"] = "pripyat",
+	["trc"] = "k02_trucks_cemetery",
+	["dsk"] = "k01_darkscape",
+}
+
+function CStmManager:read_lvl(str)
+	local p = str and str_explode(str,"|")
+	return p and p[1] and LEVEL_CODE_TO_NAME[tostring(p[1])]
+end
+
+local cache_smart_by_level = {}
+function CStmManager:smart_by_level(lvl)
+	if (lvl) then
+		if (cache_smart_by_level[lvl]) then
+			local sec = cache_smart_by_level[lvl]
+			return SIMBOARD.smarts_by_names[sec]
+		end
+		local af = alife()
+		local gg = game_graph()
+		for i,v in pairs(SIMBOARD.smarts_by_names) do
+			if (af:level_name(gg:vertex(v.m_game_vertex_id):level_id()) == lvl) then
+				cache_smart_by_level[lvl] = i
+				return v
+			end
+		end
+	end
+end
+
+function CStmManager:GetStmEnemy(npc)
+	local oid = npc and npc:id()
+	local beh = oid and db.storage[oid] and db.storage[oid].beh
+	if not (beh and beh.stm_enemy_id) then
+		return
+	end
+	local ene = self:object_by_id(beh.stm_enemy_id)
+	if not (ene and ene:alive()) then
+		return
+	end
+	return ene
+end
+
+function CStmManager:GetHeliEnemy(npc)
+	for _,obj in pairs(db.heli) do
+		if (self:HeliEnemyValidate(npc,obj)) then
+			return obj
+		end
+	end
+end
+
+function CStmManager:HeliEnemyValidate(npc,obj)
+	if not (obj:alive()) then
+		return false
+	end
+	if (npc:position():distance_to_xz_sqr(obj:position()) > HELI_COMBAT_DISTANCE) then
+		return false
+	end
+	local se = alife():object(obj:id())
+	if not (se and se.community) then
+		return false
+	end
+	if not (game_relations.is_factions_enemies(se.community,get_object_community(npc))) then
+		return false
+	end
+	return true
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Tasks
+------------------------------------------------------------------------------------------------------]]
+function CStmManager:have_item(sec,num)
+	if not (sec and ini_sys:section_exist(sec)) then
+		return false
+	end
+	return utils_item.get_amount(db.actor,sec) >= num
+end
+
+function CStmManager:give_item(sec,num)
+	if not (sec and ini_sys:section_exist(sec)) then
+		return
+	end
+	num = num or 1
+	if (IsItem("ammo",sec)) then
+		alife_create_item(sec,db.actor,{ammo = num})
+	else
+		for cnt=1,num do
+			alife_create_item(sec,db.actor)
+		end
+	end
+	news_manager.relocate_item(db.actor,"in",sec,num)
+end
+
+function CStmManager:lost_item(sec,num)
+	if not (sec and ini_sys:section_exist(sec)) then
+		return
+	end
+	if (IsItem("ammo",sec)) then
+		item_weapon.relocate_ammo_from_actor(db.actor,nil,sec,num)
+	else
+		itms_manager.relocate_item_from_actor(db.actor,nil,sec,num)
+	end
+end
+
+function CStmManager:have_money(num)
+	return db.actor:money() > num
+end
+
+function CStmManager:give_money(num)
+	db.actor:give_money(num)
+	news_manager.relocate_money(db.actor,"in",num)
+end
+
+function CStmManager:lost_money(num)
+	db.actor:give_money(-num)
+	news_manager.relocate_money(db.actor,"out",num)
+end
+
+function CStmManager:collect_translate_string_variants(str)
+	local var = {}
+	for idx=1,10 do
+		local tmp = strformat("%s%s",str,idx)
+		if (GT(tmp) == tmp) then
+			break
+		end
+		var[#var + 1] = tmp
+	end
+	if (#var > 0) then
+		return var
+	end
+end
+
+function CStmManager:speech(npc,str,postpone)
+	if (npc) then
+		local txt = tostring(str)
+		local tmp = self:collect_translate_string_variants(str)
+		if (tmp) then
+			txt = tmp[math.random(#tmp)]
+		end
+		if (postpone) then
+			CreateTimeEvent(npc.id,"speech_" .. math.random(100),0,speech_postpone,npc.id,txt)
+		else
+			dynamic_news_helper.send_tip(GT(txt),npc:character_name(),nil,20,npc:character_icon(),nil,"npc")
+		end
+	end
+end
+
+function speech_postpone(oid,txt)
+	local npc = alife_object(oid)
+	if (npc) then
+		dynamic_news_helper.send_tip(GT(txt),npc:character_name(),nil,20,npc:character_icon(),nil,"npc")
+	end
+	return true
+end
+
+function CStmManager:GetTask(task_id)
+	return task_manager.get_task_manager().task_info[task_id]
+end
+
+function CStmManager:TaskIcon(task_id)
+	return task_manager.task_ini:r_string_ex(task_id,"icon")
+end
+
+function CStmManager:GetTaskStage(task_id)
+	local tsk = self:GetTask(task_id)
+	return tsk and tsk.stage
+end
+
+function CStmManager:SetTaskStage(task_id,num)
+	local tsk = self:GetTask(task_id)
+	if (tsk) then
+		tsk.stage = num
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Registers
+------------------------------------------------------------------------------------------------------]]
+function on_game_start()
+	_G.STM_MGR = CStmManager()
+	if (actor_on_first_update) then
+		RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+	end
+	if (on_key_release) then
+		RegisterScriptCallback("on_key_release",on_key_release)
+	end
+end
+
+--[[----------------------------------------------------------------------------------------------------
+	Debug
+------------------------------------------------------------------------------------------------------]]
+--[[
+function actor_on_first_update()
+	if (get_story_se_object("squad_guard_yan_smart_terrain_6_4") == nil) then
+		create_squad("squad_guard_yan_smart_terrain_6_4","yan_smart_terrain_6_4")
+	end
+	if (get_story_se_object("squad_guard_mil_smart_terrain_7_8") == nil) then
+		create_squad("squad_guard_mil_smart_terrain_7_8","mil_smart_terrain_7_8")
+	end
+	if (get_story_se_object("squad_guard_cit_smart_terrain_kil") == nil) then
+		create_squad("squad_guard_cit_smart_terrain_kil","cit_killers")
+	end
+	if (get_story_se_object("squad_guard_aes_smart_terrain_bp4") == nil) then
+		create_squad("squad_guard_aes_smart_terrain_bp4","aes_smart_terrain_monolit_blockpost4")
+	end
+	if (get_story_se_object("squad_guard_jup_b41") == nil) then
+		create_squad("squad_guard_jup_b41","jup_b41")
+	end
+end
+
+function on_key_release(dik)
+	if (dik == DIK_keys.DIK_NUMPAD6) then
+		alife_create_item("emplacement_m2a1_itm",db.actor)
+		alife_create_item("ammo_50_bmg",db.actor,{ammo = 200})
+		alife_create_item("ammo_7.62x51_fmj",db.actor,{ammo = 400})
+	end
+	
+	if (dik == DIK_keys.DIK_NUMPAD7) then
+		relation_registry.set_community_goodwill("army",AC_ID,100)
+		relation_registry.set_community_goodwill("dolg",AC_ID,100)
+		relation_registry.set_community_goodwill("freedom",AC_ID,100)
+		relation_registry.set_community_goodwill("killer",AC_ID,100)
+		relation_registry.set_community_goodwill("monolith",AC_ID,100)
+	end
+	
+	if (dik == DIK_keys.DIK_NUMPAD8) then
+		relation_registry.set_community_goodwill("army",AC_ID,600)
+		relation_registry.set_community_goodwill("dolg",AC_ID,600)
+		relation_registry.set_community_goodwill("freedom",AC_ID,600)
+		relation_registry.set_community_goodwill("killer",AC_ID,600)
+		relation_registry.set_community_goodwill("monolith",AC_ID,600)
+	end
+	
+	if (dik == DIK_keys.DIK_NUMPAD9) then
+		STM_MGR:DEBUG("--------------------------------------------------")
+		for oid,obj in pairs(db.projectors) do
+			local pos = db.actor:position()
+			local dir = vector():sub(pos,obj:bone_position("bone_lamp")):normalize()
+			local xfm = matrix():setHPB(obj:direction():getH(),obj:direction():getP(),0)
+			local vec = vector()
+			xfm:transform_dir(vec,dir)
+			local ang = vector():set(math.deg(vec:getH()),math.deg(vec:getP()),0)
+			STM_MGR:DEBUG("[%s] look_pos:%s look_ang:%s",obj:section(),pos,ang)
+		end
+	end
+end
+
+function create_squad(section,smart_name)
+	return SIMBOARD:create_squad(SIMBOARD:get_smart_by_name(smart_name),section)
+end
+--]]

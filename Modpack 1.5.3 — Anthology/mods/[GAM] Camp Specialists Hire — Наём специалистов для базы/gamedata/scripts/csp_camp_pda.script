@@ -1,0 +1,216 @@
+-- Camp Specialists Hire: pages "Specialists" and "Helicopter" for the PDA "Camp" tab
+-- (used by the Campfires Anthology Compat tab; all calls are pcall-protected)
+local gt = game.translate_string
+local ROLES = { "trader", "mechanic", "medic", "barman", "guide" }
+local HELIS = { "mgun", "rocket" }
+local GUARDS = { "novice", "advanced", "veteran", "alpha" }
+local S = { built = false, staff = nil, heli = nil, guard = nil, pending = {}, lock = 0 }
+
+local function tr(id)
+    local ok, t = pcall(gt, id)
+    if ok and t and t ~= "" then return t end
+    return id
+end
+
+local function now()
+    local ok, t = pcall(time_global)
+    return (ok and t) or 0
+end
+
+function create(wnd, page_staff, page_heli, page_guard)
+    if S.built then return true end
+    local ok, err = pcall(function()
+        local xml = CScriptXmlInit()
+        xml:ParseFile("pda_csp_camp.xml")
+        S.wnd = wnd
+        local function txt(name, parent) return xml:InitTextWnd(name, parent) end
+        S.staff = { rows = {} }
+        txt("staff_title", page_staff)
+        txt("staff_help", page_staff)
+        S.staff.info = txt("staff_info", page_staff)
+        S.staff.notice = txt("staff_notice", page_staff)
+        for i = 1, #ROLES do
+            local row = { role = ROLES[i] }
+            row.name = txt("staff_name_" .. i, page_staff)
+            row.state = txt("staff_state_" .. i, page_staff)
+            row.name:SetText(tr("st_csp_cp_role_" .. ROLES[i]))
+            row.btn = xml:Init3tButton("staff_btn_" .. i, page_staff)
+            local bname = "csp_staff_btn_" .. i
+            wnd:Register(row.btn, bname)
+            local role = ROLES[i]
+            wnd:AddCallback(bname, ui_events.BUTTON_CLICKED, function() csp_camp_pda.on_hire(role) end, wnd)
+            S.staff.rows[i] = row
+        end
+        S.heli = { rows = {} }
+        txt("heli_title", page_heli)
+        txt("heli_help", page_heli)
+        S.heli.info = txt("heli_info", page_heli)
+        S.heli.notice = txt("heli_notice", page_heli)
+        for i = 1, #HELIS do
+            local row = { kind = HELIS[i] }
+            row.name = txt("heli_name_" .. i, page_heli)
+            row.state = txt("heli_state_" .. i, page_heli)
+            row.name:SetText(tr("st_csp_cp_heli_" .. HELIS[i]))
+            row.btn = xml:Init3tButton("heli_btn_" .. i, page_heli)
+            local bname = "csp_heli_btn_" .. i
+            wnd:Register(row.btn, bname)
+            local kind = HELIS[i]
+            wnd:AddCallback(bname, ui_events.BUTTON_CLICKED, function() csp_camp_pda.on_heli(kind) end, wnd)
+            S.heli.rows[i] = row
+        end
+        if page_guard then
+            S.guard = { rows = {} }
+            txt("guard_title", page_guard)
+            txt("guard_help", page_guard)
+            S.guard.info = txt("guard_info", page_guard)
+            S.guard.notice = txt("guard_notice", page_guard)
+            for i = 1, #GUARDS do
+                local row = { tier = GUARDS[i] }
+                row.name = txt("guard_name_" .. i, page_guard)
+                row.state = txt("guard_state_" .. i, page_guard)
+                row.name:SetText(tr("st_csp_cp_guard_" .. GUARDS[i]))
+                row.btn = xml:Init3tButton("guard_btn_" .. i, page_guard)
+                local bname = "csp_guard_btn_" .. i
+                wnd:Register(row.btn, bname)
+                local tier = GUARDS[i]
+                wnd:AddCallback(bname, ui_events.BUTTON_CLICKED, function() csp_camp_pda.on_guard(tier) end, wnd)
+                S.guard.rows[i] = row
+            end
+        end
+        S.built = true
+    end)
+    if not ok then
+        S.built = false
+        printf("[camp_specialists] csp_camp_pda.create failed: %s", tostring(err))
+    end
+    return S.built
+end
+
+local function get_state()
+    local st
+    if camp_specialists_hire and camp_specialists_hire.pda_status then
+        local ok, r = pcall(camp_specialists_hire.pda_status)
+        if ok then st = r end
+    end
+    return st
+end
+
+local function info_text(st)
+    local where = tr(st.in_camp and "st_csp_cp_in_camp" or "st_csp_cp_out_camp")
+    return string.format(tr("st_csp_cp_info"), tostring(st.money or 0), where)
+end
+
+function refresh()
+    if not S.built then return end
+    pcall(function()
+        local st = get_state()
+        local t = now()
+        if not (st and st.ok) then
+            S.staff.notice:SetText(tr("st_csp_cp_unavailable"))
+            S.heli.notice:SetText(tr("st_csp_cp_unavailable"))
+            for i = 1, #S.staff.rows do S.staff.rows[i].btn:Enable(false) end
+            for i = 1, #S.heli.rows do S.heli.rows[i].btn:Enable(false) end
+            return
+        end
+        local far = not st.in_camp
+        local note = far and tr("st_csp_cp_notice_far") or ""
+        S.staff.info:SetText(info_text(st))
+        S.heli.info:SetText(info_text(st))
+        S.staff.notice:SetText(note)
+        S.heli.notice:SetText(note)
+        if S.guard then
+            S.guard.info:SetText(info_text(st))
+            S.guard.notice:SetText(note)
+            for i = 1, #S.guard.rows do
+                local row = S.guard.rows[i]
+                local price = (st.guard and st.guard[row.tier]) or 0
+                local pend = S.pending["guard_" .. row.tier] and S.pending["guard_" .. row.tier] > t
+                local status
+                if pend then status = tr("st_csp_cp_wait")
+                elseif far then status = tr("st_csp_cp_far")
+                elseif (st.money or 0) < price then status = tr("st_csp_cp_no_money")
+                else status = tr("st_csp_cp_ready") end
+                row.state:SetText(string.format(tr("st_csp_cp_state"), tostring(price), status))
+                row.btn:Enable((not pend) and (not far) and (st.money or 0) >= price)
+            end
+        end
+        for i = 1, #S.staff.rows do
+            local row = S.staff.rows[i]
+            local r = st.roles[row.role] or { price = 0, hired = false }
+            local pend = S.pending[row.role] and S.pending[row.role] > t and not r.hired
+            local status
+            if r.hired then status = tr("st_csp_cp_hired")
+            elseif pend then status = tr("st_csp_cp_wait")
+            elseif far then status = tr("st_csp_cp_far")
+            elseif (st.money or 0) < r.price then status = tr("st_csp_cp_no_money")
+            else status = tr("st_csp_cp_ready") end
+            row.state:SetText(string.format(tr("st_csp_cp_state"), tostring(r.price), status))
+            row.btn:Enable((not r.hired) and (not pend) and (not far) and (st.money or 0) >= r.price)
+        end
+        for i = 1, #S.heli.rows do
+            local row = S.heli.rows[i]
+            local price = st.heli[row.kind] or 0
+            local pend = S.pending["heli_" .. row.kind] and S.pending["heli_" .. row.kind] > t
+            local status
+            if pend then status = tr("st_csp_cp_wait")
+            elseif far then status = tr("st_csp_cp_far")
+            elseif (st.money or 0) < price then status = tr("st_csp_cp_no_money")
+            else status = tr("st_csp_cp_ready_call") end
+            row.state:SetText(string.format(tr("st_csp_cp_state"), tostring(price), status))
+            row.btn:Enable((not pend) and (not far) and (st.money or 0) >= price)
+        end
+    end)
+end
+
+function on_hire(role)
+    local t = now()
+    if t < S.lock then return end
+    S.lock = t + 1000
+    pcall(function()
+        if camp_specialists_hire and camp_specialists_hire.hire_from_mcm then
+            local ok, res = pcall(camp_specialists_hire.hire_from_mcm, role)
+            if ok and res then S.pending[role] = t + 4000 end
+        end
+    end)
+    refresh()
+end
+
+function on_heli(kind)
+    local t = now()
+    if t < S.lock then return end
+    S.lock = t + 1000
+    pcall(function()
+        local f = camp_specialists_hire and (kind == "rocket" and camp_specialists_hire.summon_heli_rocket or camp_specialists_hire.summon_heli_mgun)
+        if f then
+            local before = 0
+            pcall(function() before = db.actor:money() end)
+            pcall(f)
+            local after = before
+            pcall(function() after = db.actor:money() end)
+            if after < before then S.pending["heli_" .. kind] = t + 5000 end
+        end
+    end)
+    refresh()
+end
+
+function on_guard(tier)
+    local t = now()
+    if t < S.lock then return end
+    S.lock = t + 1000
+    pcall(function()
+        local f = _G.__csp_staff_patch_hire_guard_in_front
+        if type(f) ~= "function" then
+            local _ = _G.csp_staff_expansion -- lets the engine lazy-load the script
+            f = _G.__csp_staff_patch_hire_guard_in_front
+        end
+        if type(f) == "function" then
+            local before = 0
+            pcall(function() before = db.actor:money() end)
+            pcall(f, tier)
+            local after = before
+            pcall(function() after = db.actor:money() end)
+            if after < before then S.pending["guard_" .. tier] = t + 4000 end
+        end
+    end)
+    refresh()
+end

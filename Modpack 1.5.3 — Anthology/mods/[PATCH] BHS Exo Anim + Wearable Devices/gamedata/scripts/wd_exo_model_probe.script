@@ -1,0 +1,117 @@
+-- Read the winning MO2/engine mesh once, without loading another HUD model.
+local GLASS_TEXTURE = "act\\cod_ghosts_exo_computer_glass"
+local MAX_CHUNKS = 128
+local MAX_VERTICES = 512
+
+-- FS:r_close exposes IReader*& to Lua and throws in the current Modded Exes.
+-- These hand packs provide loose meshes; MO2 also resolves their virtual path for io.open.
+local function model_reader(file)
+    local size = assert(file:seek("end"))
+    assert(file:seek("set", 0))
+    local reader = {}
+    function reader:r_seek(pos) assert(file:seek("set", pos)) end
+    function reader:r_elapsed() return size - assert(file:seek()) end
+    function reader:r_u8()
+        local data = assert(file:read(1), "truncated model")
+        return data:byte()
+    end
+    function reader:r_u32()
+        local data = assert(file:read(4), "truncated model")
+        assert(#data == 4, "truncated model")
+        local a,b,c,d = data:byte(1,4)
+        return a + b*256 + c*65536 + d*16777216
+    end
+    function reader:r_float()
+        local value = self:r_u32()
+        local sign = value >= 2147483648 and -1 or 1
+        local exponent = math.floor(value/8388608)%256
+        local fraction = value%8388608
+        if exponent == 0 then return sign*math.ldexp(fraction,-149) end
+        if exponent == 255 then return fraction == 0 and sign*math.huge or 0/0 end
+        return sign*math.ldexp(1 + fraction/8388608,exponent-127)
+    end
+    return reader
+end
+
+local function find_chunk(reader, first, limit, wanted)
+    local pos = first
+    for _ = 1, MAX_CHUNKS do
+        if pos + 8 > limit then return nil end
+        reader:r_seek(pos)
+        local id, size = reader:r_u32(), reader:r_u32()
+        local start = pos + 8
+        if size > limit - start then return nil end
+        if id == wanted then return start, start + size end
+        pos = start + size
+    end
+end
+
+local function texture_name(reader, first, limit)
+    reader:r_seek(first)
+    local chars = {}
+    for _ = 1, math.min(128, limit - first) do
+        local byte = reader:r_u8()
+        if byte == 0 then return table.concat(chars):lower() end
+        chars[#chars + 1] = string.char(byte)
+    end
+end
+
+local function inspect(reader)
+    local size = reader:r_elapsed()
+    local first, limit = find_chunk(reader, 0, size, 9) -- OGF_CHILDREN
+    if not first then return nil end
+    local pos = first
+    for _ = 1, MAX_CHUNKS do
+        if pos + 8 > limit then return nil end
+        reader:r_seek(pos + 4)
+        local length = reader:r_u32()
+        local child = pos + 8
+        if length > limit - child then return nil end
+        local last = child + length
+        local tex, tex_end = find_chunk(reader, child, last, 2)
+        if tex and texture_name(reader, tex, tex_end) == GLASS_TEXTURE then
+            local verts, verts_end = find_chunk(reader, child, last, 3)
+            if not verts or verts + 8 > verts_end then return nil end
+            reader:r_seek(verts)
+            local format, count = reader:r_u32(), reader:r_u32()
+            if format ~= 1 or count > MAX_VERTICES or count * 60 > verts_end - verts - 8 then
+                return nil
+            end
+            local screen_bone, screen_vertices = nil, 0
+            for index = 0, count - 1 do
+                reader:r_seek(verts + 8 + index * 60 + 48)
+                local u, v, bone = reader:r_float(), reader:r_float(), reader:r_u32()
+                if u >= 0 and u < 0.32 and v >= 0 and v < 0.52 then
+                    if screen_bone and screen_bone ~= bone then return nil end
+                    screen_bone = bone
+                    screen_vertices = screen_vertices + 1
+                end
+            end
+            -- Both supported packs use the same 16-vertex screen island.
+            return screen_vertices == 16 and screen_bone or nil
+        end
+        pos = last
+    end
+end
+
+function screen_bone(visual)
+    if type(visual) ~= "string" or type(getFS) ~= "function" then return nil end
+    local fs = getFS()
+    if not fs then return nil end
+    local path = visual:lower():gsub("/", "\\")
+    if path:sub(-4) ~= ".ogf" then path = path .. ".ogf" end
+    if not fs:exist("$game_meshes$", path) then return nil end
+    local file, reason = io.open(fs:update_path("$game_meshes$", path), "rb")
+    if not file then
+        if type(printf) == "function" then
+            printf("[WD GFY Exo] Cannot open loose HUD model %s: %s", path, tostring(reason))
+        end
+        return nil
+    end
+    local ok, result = pcall(function() return inspect(model_reader(file)) end)
+    file:close()
+    if not ok and type(printf) == "function" then
+        printf("[WD GFY Exo] Cannot inspect HUD model %s: %s", path, tostring(result))
+    end
+    return ok and result or nil
+end
