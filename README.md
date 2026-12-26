@@ -1,101 +1,55 @@
-# Anthology Launcher
+<p align="center">
+  <img src="docs/launcher/anthology.png" width="114" alt="Эмблема Anthology">
+</p>
 
-Официальный лаунчер Anthology 2.1 для S.T.A.L.K.E.R. Anomaly.
+<h1 align="center">A.N.T.H.O.L.O.G.Y</h1>
+<p align="center"><strong>Лаунчер для S.T.A.L.K.E.R. Anomaly</strong><br>
+Запуск игры, обновления, моды и сохранения в одном окне.</p>
 
-Лаунчер запускает Mod Organizer 2, хранит локальные настройки, обновляет сборку,
-DB-архивы и движок, а также умеет самообновляться через GitHub Release.
+<p align="center">
+  <a href="#start">Первый запуск</a>　·　
+  <a href="#updates">Обновления и восстановление</a>　·　
+  <a href="#library">Библиотека</a>　·　
+  <a href="https://github.com/Alex020104/AnthologyLauncher/issues">Сообщить об ошибке</a>
+</p>
 
-## Что Умеет
+---
 
-- запускать `ModOrganizer.exe` из папки `SYS_A.N.T.H.O.L.O.G.Y_mo2_CBT`;
-- автоматически чинить пути в `ModOrganizer.ini` под текущую папку установки;
-- обновлять MO2-модпак из `Alex020104/anthology-mo2-modpack`;
-- обновлять DB из `Alex020104/anthology-db`;
-- обновлять движок MT `2026.5.8` из `Alex020104/anthology-mt-engine`;
-- ставить все файлы из архивов движка, включая `.pdb` для отладки;
-- проверять обновления при запуске и показывать статус в центре обновлений;
-- очищать кэш шейдеров и открывать папку логов.
+<a id="start"></a>
+## Первый запуск
 
-## Структура Установки
+1. Откройте **AnomalyLauncher.exe** в папке установленной Anthology.
+2. Если лаунчер не нашёл сборку, укажите папку игры и папку **Mod Organizer 2** в настройках.
+3. Выберите профиль на главной странице и нажмите **«Играть с модпаком»**. Для запуска без модпака выберите **«Играть в оригинал»**.
 
-Лаунчер рассчитан на две соседние папки. Буква диска и родительский путь могут
-быть любыми:
+> Для обновления установленной сборки используйте раздел **«Обновление игры»**. Архив **Code → Download ZIP** содержит файлы репозитория и не устанавливает игру.
 
-```text
-<любая папка>\
-  Anomaly-1.5.3-Anthology 2.1\
-    AnomalyLauncher.exe
-    bin\
-    db\
-    fsgame.ltx
+<a id="updates"></a>
+## Обновления и восстановление
 
-  SYS_A.N.T.H.O.L.O.G.Y_mo2_CBT\
-    ModOrganizer.exe
-    ModOrganizer.ini
-    mods\
-```
+| Задача | Что делать в лаунчере |
+| --- | --- |
+| Обновить сборку | Закройте игру и MO2. Откройте «Обновление игры», проверьте список изменений и нажмите «Скачать и установить». |
+| Восстановить повреждённый файл | Нажмите «Проверить». Лаунчер сверит файлы со списком выпуска и предложит восстановить расхождения. |
+| Сменить источник | В списке «Ресурс» выберите доступное зеркало и сохраните выбор. |
+| Вернуться к предыдущей версии | Если сохранена резервная копия, нажмите «Откатить» и выберите нужную точку. |
 
-Перед запуском MO2 лаунчер прописывает в `ModOrganizer.ini` правильные пути к
-текущей папке игры и делает backup вида `ModOrganizer.ini.bak_YYYYMMDD_HHMMSS`.
+Общий канал хранит [подписанный манифест](https://github.com/Alex020104/AnthologyLauncher/blob/addons-unified-library/modern-v2/manifest.json) и [историю выпусков](https://github.com/Alex020104/AnthologyLauncher/blob/addons-unified-library/modern-v2/history.json). Лаунчер проверяет подпись выпуска и контрольные суммы загруженных файлов.
 
-## Публичные Обновления
+<a id="library"></a>
+## Внутри лаунчера
 
-Самообновление читает:
+**Моды и профили** помогают выбрать состав сборки. В **«Сохранениях»** можно управлять прохождениями, а в **«Тестировании»** отдельно доступны тестовые версии.
 
-```text
-launcher_version.json
-```
+В **«Новостях»**, **«Об игре»** и **«Обновлениях»** работает поиск по тексту. Откройте публикацию, чтобы посмотреть иллюстрации и видео прямо в описании.
 
-После этого скачивается:
+<details>
+<summary>Посмотреть новости и поиск в лаунчере</summary>
 
-```text
-https://github.com/Alex020104/AnthologyLauncher/releases/latest/download/AnomalyLauncher.exe
-```
+![Экран новостей Anthology с поиском по публикации](docs/launcher/news.png)
 
-Пользователям Git не нужен.
+</details>
 
-## Сборка
+## Если что-то пошло не так
 
-```powershell
-py -3 -m py_compile anthology_launcher.py
-py -3 -m PyInstaller --noconfirm AnthologyLauncherModern.spec
-```
-
-Готовый файл:
-
-```text
-dist\AnomalyLauncher.exe
-```
-
-## Релиз
-
-Публичный релиз лаунчера делается из рабочего репозитория
-`F:\Editor_Stalker\Anthology-Work-Git` через release-helper:
-
-```powershell
-py -3 F:\Editor_Stalker\Anthology-Work-Git\skills\anthology-release-ops\scripts\anthology_release_ops.py launcher --version YYYY.MM.DD.N --notes "Описание обновления"
-```
-
-Скрипт:
-
-1. обновляет `LAUNCHER_VERSION`;
-2. обновляет `launcher_version.json`;
-3. компилирует Python;
-4. собирает `dist\AnomalyLauncher.exe`;
-5. коммитит и пушит `main`;
-6. заменяет `AnomalyLauncher.exe` в latest GitHub Release.
-
-## Связанные Репозитории
-
-- `Alex020104/AnthologyLauncher` - этот лаунчер;
-- `Alex020104/anthology-mo2-modpack` - MO2-модпак;
-- `Alex020104/anthology-db` - DB-манифест и release assets;
-- `Alex020104/anthology-mt-engine` - закрепленный движок Anthology.
-
-## Правила
-
-- Не копировать собранный exe в папку игры руками при релизе, если это не
-  отдельная локальная проверка.
-- Не публиковать тестовые версии без bump `LAUNCHER_VERSION`.
-- Не менять URL обновлений на upstream-репозитории без явного решения.
-- Перед изменением логики обновлений проверять `anthology-release-ops`.
+В [сообщении об ошибке](https://github.com/Alex020104/AnthologyLauncher/issues/new) укажите версии лаунчера и сборки, операционную систему, действие перед сбоем и текст ошибки. Для проблем с загрузкой добавьте название зеркала и относительный путь к файлу. Скрывайте личные данные на скриншотах и в логах.
