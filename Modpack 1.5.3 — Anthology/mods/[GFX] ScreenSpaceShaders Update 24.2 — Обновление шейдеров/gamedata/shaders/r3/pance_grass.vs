@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_grass;
 // Anthology's instanced detail stream supplies the transform in slot 1.
 #define SSFX_WIND_ISGRASS
 #include "pance_grass.h"
@@ -78,7 +79,10 @@ PanceVarying main(v_detail v, float4 rowX : TEXCOORD1, float4 rowY : TEXCOORD2,
     PanceVarying o;
     float3 pivot=float3(rowX.w,rowY.w,rowZ.w);
     float3 p=float3(dot(rowX,v.pos),dot(rowY,v.pos),dot(rowZ,v.pos));
-    p=lerp(pivot,p,pance_scale(pivot));
+    float fade=pance_scale(pivot);
+    if (bus_ant_lod_grass.x>0)
+        fade=min(fade,1.0f-smoothstep(bus_ant_lod_grass.x*(1.0f-bus_ant_lod_grass.y),bus_ant_lod_grass.x,length(pivot-eye_position.xyz)));
+    p=lerp(pivot,p,fade);
     float h=p.y-pivot.y;
     p.xz-=terrain.xz*(0.5*h*grass_align);
     float flex=float(v.misc.z)*consts.x;

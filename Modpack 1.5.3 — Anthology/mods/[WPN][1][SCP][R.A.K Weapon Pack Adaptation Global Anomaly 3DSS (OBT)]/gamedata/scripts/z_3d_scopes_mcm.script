@@ -1,7 +1,10 @@
 -- If you don't use MCM, change your defaults from here
 local defaults = {
+	["prs_glow"] = true,
 	["zoom_factor"] = 1.5,
 	["lens_brightness"] = 1.25,
+    ["glass_enabled"] = true,
+    ["glass_gain"] = 25,
 	["nvg_blur"] = false,
 	["parallax_shadow"] = false,
 	["see_through"] = false,
@@ -11,7 +14,7 @@ local defaults = {
 }
 
 function get_config(key)
-	if ui_mcm then
+	if ui_mcm and ui_mcm.get then
 		return ui_mcm.get("3d_scopes/" .. key)
 	else
 		return defaults[key]
@@ -25,7 +28,11 @@ function on_mcm_load()
 		gr = {
 			{id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_3d_scopes_title", size = {512, 50}, spacing = 20},
 			{id = "zoom_factor", type = "track", val = 2, min = 1.0, max = 2.0, step = 0.05, def = 1.5},
-			{id = "lens_brightness", type = "track", val = 2, min = 1.0, max = 2.0, step = 0.05, def = 1.25},
+			{id = "prs_glow", type = "check", val = 1, def = defaults.prs_glow},
+            {id="prs_level",type="track",val=2,min=0,max=100,step=1,def=100,hint="3d_scopes_prs_level"},
+			{id="glass_enabled",type="check",val=1,def=defaults.glass_enabled},
+            {id="glass_gain", type="track", val=2, min=0, max=100, step=1, def=defaults.glass_gain, hint="3d_scopes_glass_gain"},
+            {id = "lens_brightness", type = "track", val = 2, min = 1.0, max = 2.0, step = 0.05, def = 1.25},
 			{id = "nvg_blur", type = "check", val = 1, def = false},
 			{id = "parallax_shadow", type = "check", val = 1, def = false},
 			{id = "see_through", type = "check", val = 1, def = false},
@@ -35,4 +42,45 @@ function on_mcm_load()
 		}
 	}
 	return op
+end
+-- Separate from the brightness of magnified optics.
+local glass_token
+local function set_glass(bus)
+    if not (bus and bus.try_register and bus.set) then return end
+    local strength=math.max(0,math.min(100,tonumber(get_config("glass_gain")) or defaults.glass_gain))
+    local enabled=get_config("glass_enabled")
+    if enabled==false or enabled==0 or enabled=="false" or enabled=="off" or enabled=="0" then strength=0 end
+    glass_token=glass_token or bus.try_register("ant_glass","z_3d_scopes_mcm","glass reflections, independent of reticle")
+    if glass_token then
+        local v=get_config("see_through")
+        local through=(v==true or v==1 or v=="1" or v=="true" or v=="on") and 1 or 0
+        local ok=bus.set(glass_token,strength*0.01,through,1,1)
+        if printf then printf("[ANT54-R4] glass=%s through=%s written=%s",tostring(strength),tostring(through),tostring(ok)) end
+    end
+end
+local function set_prs_glow()
+    local gain = 1
+    local level = 100
+    if ui_mcm and ui_mcm.get then
+        local v = ui_mcm.get("3d_scopes/prs_glow")
+        if v ~= nil then gain = (v == true or v == 1 or v == "true" or v == "1" or v == "on") and 1 or 0 end
+        level = tonumber(ui_mcm.get("3d_scopes/prs_level")) or 100
+    end
+    level = math.max(0,math.min(100,level)) * 0.01
+    gain = gain * level
+    local bus = rawget(_G, "shader_bus")
+    set_glass(bus)
+    local token = bus and bus.try_register and bus.try_register("ant_prs", "z_3d_scopes_mcm", "x inhibit, y glow strength, z display level, w ready")
+    local ok = token and bus.set(token, gain == 0 and 1 or 0, gain, level, 1)
+    if printf then printf("[ANT54-R1] ant_prs glow=%s brightness=%s write=%s",tostring(gain),tostring(level),tostring(ok)) end
+    
+end
+
+function on_game_start()
+    RegisterScriptCallback("on_option_change", function(mcm) if mcm~=true then set_prs_glow() end end)
+    RegisterScriptCallback("actor_on_first_update", set_prs_glow)
+    RegisterScriptCallback("mcm_option_change", function()
+        set_prs_glow()
+    end)
+    set_prs_glow()
 end

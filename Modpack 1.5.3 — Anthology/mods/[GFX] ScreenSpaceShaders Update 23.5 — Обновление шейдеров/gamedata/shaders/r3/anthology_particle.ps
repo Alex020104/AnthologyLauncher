@@ -25,10 +25,48 @@ struct particle_output
 };
 uniform float4 particle_blend_mode;
 
+// ANT64. The separated target contains two upright splash sprites and two rings.
+// Distinguish the shipped maps by size and central alpha (the ring centre is empty).
+bool ant64_splash(uint2 size)
+{
+    if (all(size==64u)) return true;
+    if (all(size==128u)) return s_base.Load(int3(64,64,0)).a > 0.5f;
+    return false;
+}
+float4 ant64_spray(float2 uv,float2 dx,float2 dy,float2 size,uint levels)
+{
+    float2 sx=dx*size, sy=dy*size;
+    float footprint=max(dot(sx,sx),dot(sy,sy));
+    float last=max(0.0f,float(levels)-1.0f);
+    float lod=clamp(0.5f*log2(max(1.0f,0.27f*footprint)),0.0f,last);
+    // Keep both trilinear footprints within the sprite, even with a wrap sampler.
+    float2 border=min(0.5f,(0.5f*exp2(ceil(lod)))/size);
+    float4 acc=0;
+    [unroll] for (int j=-1;j<=1;++j)
+    [unroll] for (int i=-1;i<=1;++i)
+    {
+        float2 p=uv+(dx*i+dy*j)*0.40f;
+        float4 s=s_base.SampleLevel(smp_base,clamp(p,border,1.0f-border),lod);
+        float inside=all(p>=0.0f) && all(p<=1.0f) ? 1.0f : 0.0f;
+        float wt=(i==0?0.4f:0.3f)*(j==0?0.4f:0.3f)*inside;
+        acc += float4(s.rgb*s.a,s.a)*wt;
+    }
+    // Fade the open top/bottom of the quad over one screen pixel, never kill the core.
+    float2 ramp=min(uv,1.0f-uv)/max(abs(dx)+abs(dy),1e-6f);
+    float edge=smoothstep(0.0f,1.0f,min(ramp.x,ramp.y));
+    return float4(acc.rgb/max(1e-6f,acc.a),acc.a*edge);
+}
+
+uniform float4 bus_ant_lod_fx;
 particle_output main(v2p I)
 {
     particle_output O;
     float2 dx = ddx(I.tc), dy = ddy(I.tc);
+    if (bus_ant_lod_fx.x > 0.0f && I.motion_enabled < 1.5f && I.current_clip.w > 1.0f)
+    {
+        float scale=exp2(bus_ant_lod_fx.z*smoothstep(bus_ant_lod_fx.w,bus_ant_lod_fx.x,I.current_clip.w));
+        dx*=scale; dy*=scale;
+    }
     float4 sprite = s_base.SampleGrad(smp_base, I.tc, dx, dy);
     // Recover local sprite contrast before the alpha blend. No added energy on transparent/solid texels.
     // Newborn sprites have no previous position. Their current texture is still valid.
@@ -47,13 +85,26 @@ particle_output main(v2p I)
             detail.rgb *= saturate(abs(sprite.rgb-0.5f)*8.0f);
         sprite += detail;
     }
+    bool isSpray=false;
+    [branch] if (splitView && I.motion_enabled > 1.5f)
+    {
+        uint sw,sh,levels;
+        s_base.GetDimensions(0,sw,sh,levels);
+        isSpray=ant64_splash(uint2(sw,sh));
+        [branch] if (isSpray) sprite=ant64_spray(I.tc,dx,dy,float2(sw,sh),levels);
+    }
     float4 result = I.c * sprite;
 #ifdef USE_SOFT_PARTICLES
     float2 projected = I.tctexgen.xy / I.tctexgen.w;
     gbuffer_data gbd = gbuffer_load_data(projected, I.hpos.xy);
     float spaceDepth = gbd.P.z - I.tctexgen.z - 0.1;
     if (spaceDepth < -0.2) spaceDepth = 100000.0;
-    result *= Contrast(saturate(spaceDepth * 1.3), 2);
+    if (isSpray)
+    {
+        float gap = gbd.P.z - I.tctexgen.z;
+        result.a *= (gbd.P.z <= 0.001f) ? 1.0f : smoothstep(-0.02f,0.10f,gap);
+    }
+    else result *= Contrast(saturate(spaceDepth * 1.3), 2);
 #endif
     clip(result.a - (0.01 / 255.0));
     result.a *= I.fog * I.fog;

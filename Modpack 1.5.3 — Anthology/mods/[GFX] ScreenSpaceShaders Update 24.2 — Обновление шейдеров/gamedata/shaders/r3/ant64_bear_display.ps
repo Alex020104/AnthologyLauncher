@@ -1,0 +1,18 @@
+#include "common.h"
+uniform float4 bus_ant_detector;
+
+struct 	v2p
+{
+ 	float2 	tc0: TEXCOORD0;	// base
+  	float4	c0: COLOR0;		// sun
+};
+
+//////////////////////////////////////////////////////////////////////////////////////////
+// Pixel
+float4 main( v2p I ) : SV_Target
+{
+	float4	t_base 	= s_base.Sample( smp_base, I.tc0 );
+
+	// out
+	return  float4	(t_base.r,t_base.g,t_base.b,t_base.a * I.c0.a * (bus_ant_detector.w > 0.5f ? lerp(0.10f,1.0f,saturate(bus_ant_detector.y)) : 1.0f));
+}

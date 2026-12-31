@@ -1,3 +1,5 @@
+uniform float4 bus_ant_lod_land;
+uniform float4 bus_cvar_r2_steep_parallax;
 #ifndef ANTHOLOGY_FLORA_STYLE_DECLARED
 #define ANTHOLOGY_FLORA_STYLE_DECLARED
 uniform float4 anthology_flora_style;
@@ -18,6 +20,9 @@ uniform float4 anthology_flora_style;
 
 #ifdef SSFX_PUDDLES
     #include "settings_screenspace_PUDDLES.h"
+    #ifdef G_PUDDLES_ALLWAYS
+        uniform float4 ssfx_issvp;
+    #endif
 #endif
 
 #include "screenspace_common_ripples.h"
@@ -119,7 +124,7 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
     if (S.mask <= 0)
         return;
 
-    if (p.position.z >= ssfx_terrain_pom.y || ssfx_terrain_pom.z <= 0 || ssfx_terrain_pom.x <= 0)
+    [branch] if (bus_cvar_r2_steep_parallax.x < 0.5f || p.position.z >= (bus_ant_lod_land.x>0 ? bus_ant_lod_land.x : ssfx_terrain_pom.y) || (bus_ant_lod_land.x>0 ? bus_ant_lod_land.z : ssfx_terrain_pom.z) <= 0 || ssfx_terrain_pom.x <= 0)
         return;
 
     // Init vars to store steps
@@ -128,11 +133,12 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
 
     // Store the previous & current sample to do the POM calc and Contact Refinement if needed.
     float prev_Height = 0;
-    float curr_Height = TERRAIN_POM_PLANE - S.height * S.mask; // Apply the splatting weight and limit
+    float curr_Height = TERRAIN_POM_PLANE - S.height; // Blend splat weights after displacement
 
     float prev_Sam = 0;
     float curr_Sam = S.height;
 
+    int stepsLeft = 37;
     do // Basic Step Parallax
     {
         // Save previous data
@@ -149,9 +155,9 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
 #else
         curr_Sam = saturate(height_tex.SampleLevel(smp_base, parallax_tc, 0).r + ssfx_terrain_offset[idx]);
 #endif
-        curr_Height = TERRAIN_POM_PLANE - curr_Sam * S.mask; // Apply the splatting weight and limit
+        curr_Height = TERRAIN_POM_PLANE - curr_Sam; // Blend splat weights after displacement
 
-    } while(curr_Height > curr_step);
+    } while(--stepsLeft > 0 && curr_Height > curr_step);
 
 #if defined(SSFX_TERRA_POM_REFINE) && SSFX_TERRA_POM_REFINE != 0
 
@@ -166,6 +172,8 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
         _step /= 3;
         tc_step /= 3;
 
+        stepsLeft = 3;
+        curr_Sam = prev_Sam;
         do // Step
         {
             // Save previous data ( Used for interpolation )
@@ -183,9 +191,9 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
                 curr_Sam = saturate(height_tex.SampleLevel(smp_base, parallax_tc, 0).r + ssfx_terrain_offset[idx]);
             #endif
 
-            curr_Height = TERRAIN_POM_PLANE - curr_Sam * S.mask; // Apply the splatting weight and limit
+            curr_Height = TERRAIN_POM_PLANE - curr_Sam; // Blend splat weights after displacement
 
-        } while(curr_Height >= curr_step);
+        } while(--stepsLeft > 0 && curr_Height >= curr_step);
 
 #endif
 
@@ -264,9 +272,9 @@ f_deffer main(p_bumped I)
 // Parallax -------------------------------------------------------
 
     // Distance attenuation
-    float pomRange = max(ssfx_terrain_pom.y, 0.001f);
-    float dist_att = 1.0 - smoothstep(pomRange * 0.8f, pomRange, I.position.z);
-    dist_att *= (ssfx_terrain_pom.x > 0 && ssfx_terrain_pom.y > 0 && ssfx_terrain_pom.z > 0) ? 1.0f : 0.0f;
+    float pomRange = max((bus_ant_lod_land.x>0 ? bus_ant_lod_land.x : ssfx_terrain_pom.y), 0.001f);
+    float dist_att = bus_cvar_r2_steep_parallax.x < 0.5f ? 0.0f : 1.0 - smoothstep(pomRange * 0.8f, pomRange, I.position.z);
+    dist_att *= (ssfx_terrain_pom.x > 0 && (bus_ant_lod_land.x>0 ? bus_ant_lod_land.x : ssfx_terrain_pom.y) > 0 && (bus_ant_lod_land.x>0 ? bus_ant_lod_land.z : ssfx_terrain_pom.z) > 0) ? 1.0f : 0.0f;
 
     float3 eye = normalize(mul(float3x3(I.M1.x, I.M2.x, I.M3.x,
         I.M1.y, I.M2.y, I.M3.y,
@@ -275,14 +283,14 @@ f_deffer main(p_bumped I)
     float view_angle = abs(dot(float3(0.0, 0.0, 1.0), eye));
 
     // Dynamic steps
-    float _step = rcp(lerp(clamp(ssfx_terrain_pom.x, 1.0f, 36.0f), max(1.0f, TERRAIN_POM_STEPS_MIN), view_angle)); // 1.0 / Step Qty
+    float _step = rcp(lerp(clamp(bus_ant_lod_land.x>0 ? bus_ant_lod_land.y : ssfx_terrain_pom.x, 1.0f, 36.0f), max(1.0f, TERRAIN_POM_STEPS_MIN), view_angle)); // 1.0 / Step Qty
     _step *= TERRAIN_POM_PLANE; // We are working with 0.0 ~ 0.5
 
     // View direction + bias to try to minimize issues with some slopes.
-    float2 viewdir = eye.xy / (abs(eye.z) + 0.41f);
+    float2 viewdir = eye.xy / (abs(eye.z) + 0.25f);
 
     // Offset direction
-    float2 tc_step = _step * viewdir * ssfx_terrain_pom.z * dist_att;
+    float2 tc_step = _step * viewdir * (bus_ant_lod_land.x>0 ? bus_ant_lod_land.z : ssfx_terrain_pom.z) * dist_att;
 
     // Do Parallax
 #ifdef TERRAIN_GTR_COMPATIBILITY
@@ -320,9 +328,18 @@ f_deffer main(p_bumped I)
 
     float height_str = saturate(wetness_f * TERRAIN_POM_PLANE - PixelHeight);
     float puddles = saturate(height_str * 4.0f);
+    if (bus_ant_lod_land.w > 0.0f)
+        puddles *= 1.0f - smoothstep(bus_ant_lod_land.w*0.72f,bus_ant_lod_land.w,I.position.z);
 
     // Texture mask
     float PuddlesMask = 1.0f - s_puddles_mask.Sample(smp_base, I.tcdh).r;
+    #ifdef G_PUDDLES_ALLWAYS
+        // Fade coverage before shading and packing. The magnified view
+        // resolves smaller pools and keeps the original distance range.
+        float poolCoverage = ssfx_issvp.x > 0.5f ? 1.0f
+            : 1.0f - smoothstep(10.0f,38.0f,length(I.position.xyz));
+        PuddlesMask *= poolCoverage * poolCoverage;
+    #endif
 
     // Transform space to create a slope mask
     float3 N = mul(m_inv_V, Nw);
@@ -445,7 +462,7 @@ f_deffer main(p_bumped I)
 
     // The depth contribution must disappear with the same height/range controls
     // as the UV displacement, instead of leaving a permanent sunken surface.
-    float depthScale = (ssfx_terrain_pom.z / 0.04f) * dist_att;
+    float depthScale = ((bus_ant_lod_land.x>0 ? bus_ant_lod_land.z : ssfx_terrain_pom.z) / 0.04f) * dist_att;
     float3 offset_pos = I.position.xyz + eyeVec * (d1 / min(d2, -0.3f)) * depthScale; // Limit `d2` to -0.3 to avoid problems with some slopes
 
     // Snow colour stays seasonal; the ground underneath still has SSS relief.

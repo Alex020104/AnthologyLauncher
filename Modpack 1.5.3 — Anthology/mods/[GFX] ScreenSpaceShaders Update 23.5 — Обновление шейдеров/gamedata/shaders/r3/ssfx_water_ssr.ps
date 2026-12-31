@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_water;
 #include "dlss_contract.h"
 /**
  * @ Version: SCREEN SPACE SHADERS - UPDATE 21
@@ -82,7 +83,13 @@ float4 main( vf I ) : SV_Target
 	uv_noise.x *= screen_res.x / screen_res.y;
 	float blue_noise = lerp(s_bluenoise.Sample(smp_linear, uv_noise).x * 1.5f, 0.5f, saturate(ssfx_issvp.x) * 0.95f);
 
-	float HitDepth = 0; 
+	// Use a stable ray phase on distant water when reconstruction is active.
+    float dlssFar = saturate(dlss_params.x) * (1.0f-saturate(ssfx_issvp.x)) * smoothstep(25.0f,95.0f,length(Pv));
+    // Preserve the temporal anti-flicker limit when the slider is farther away.
+    if (bus_ant_lod_water.x>0)
+        dlssFar=max(dlssFar,smoothstep(bus_ant_lod_water.x*(1.0f-bus_ant_lod_water.w),bus_ant_lod_water.x,length(Pv)));
+    blue_noise = lerp(blue_noise, 0.5f, dlssFar);
+    float HitDepth = 0; 
 
 	// Compute reflection bounce
 	float3 wreflect = reflect(eyedir, Nv);
@@ -91,7 +98,7 @@ float4 main( vf I ) : SV_Target
 	float edgeFade = 1.0f - smoothstep(-0.4f, -0.2f, dot(-eyedir, wreflect));
 	
 	// Trace a ray
-	if (edgeFade > 0.02f)
+	[branch] if ((bus_ant_lod_water.x<=0 || dlssFar<1.0f) && edgeFade > 0.02f)
 		ssr_hit_uv = SSFX_ssr_water_ray(Pv, wreflect, blue_noise, HitDepth, PosTc, 0);
 
 	// Get current Skybox
@@ -125,6 +132,7 @@ float4 main( vf I ) : SV_Target
 		float fog = 1.0 - saturate(( length(float3(Pv.x,Pv.y,ssr_hit_uv.z)) * fog_params.w + fog_params.x) * 1.4f);
 		
 		float refl_power = saturate(ray_fade * edgeFade * fog);
+        refl_power *= 1.0f - 0.75f * dlssFar;
 		refl_power = lerp(refl_power, refl_power * 0.85f, saturate(ssfx_issvp.x));
 		
 		// Fallback to Skybox
@@ -136,16 +144,21 @@ float4 main( vf I ) : SV_Target
 		reflection = refl_skybox * !ssfx_is_underground.x;
 	}
 
+if (ssfx_issvp.x > 0.5f) return float4(reflection, 1.0f);
 // Accumulation ----------------------------------------------------
 
 	// Reconstruction of ray hit position
-	float3 Hit_Pv = float3(HitDepth * (hpos * pos_decompression_params.zw - pos_decompression_params.xy), HitDepth);
+	// Reproject the reflected point, not the last depth visited on a miss.
+    bool sky_miss = !all(ssr_hit_uv.xy) || HitDepth <= SKY_EPS;
+    float2 hitTC = ssr_hit_uv.xy - dlss_raster_uv(float2(0,0));
+    float3 hitVS = float3(HitDepth * (hitTC * screen_res.xy * pos_decompression_params.zw - pos_decompression_params.xy), HitDepth);
+    float3 Hit_Pv = Pv + normalize(Pv) * length(hitVS - Pv);
 	
 	// Position
 	float4 P4 = float4(Hit_Pv.xyz, 1.0);
 
 	// Sky Bounce
-	if (HitDepth <= SKY_EPS)
+	if (sky_miss)
 		P4.xyz = normalize(Pv) * 100000.0f;
 
 	// Get current
@@ -160,7 +173,7 @@ float4 main( vf I ) : SV_Target
 	float2 uv_rp = (current.xy - previous.xy) * float2(0.5, -0.5); // The water_regular projection is unjittered.
 
 	// Sky weight
-	float sky_weight = HitDepth <= SKY_EPS ? 0.2f : 0.0;
+	float sky_weight = sky_miss ? 0.2f : 0.0;
 
 	// Offscreen check	
     int outoffsrc = (min(p_current.w,p_previous.w) <= 1e-5f) || any(PosTc - uv_rp < 0.0f) || any(PosTc - uv_rp > 1.0f);

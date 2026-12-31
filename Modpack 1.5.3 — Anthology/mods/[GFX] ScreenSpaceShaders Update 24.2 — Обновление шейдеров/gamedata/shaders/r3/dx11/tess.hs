@@ -1,14 +1,50 @@
 #include "common.h"
 #include "DX11\tess.h"
 
+// Single per-draw cap. Do not subdivide a distant triangle more than requested by the native LOD.
+uniform float4 bus_ant_lod_patch;
 HS_CONSTANT_DATA_OUTPUT PatchConstantsHS( 
     InputPatch<p_bumped, 3> ip,
     uint PatchID : SV_PrimitiveID )
 {	
     HS_CONSTANT_DATA_OUTPUT Output;
 
-	ComputeTessFactor(Output.Edges, Output.Inside);
+	#if defined(ANT_R2_HUD)
+    Output.Edges[0]=Output.Edges[1]=Output.Edges[2]=Output.Inside=2.0f;
+#elif defined(ANT_R2_WALL)
+    float3 a=ip[0].sss_extra.xyz,b=ip[1].sss_extra.xyz,c=ip[2].sss_extra.xyz;
+    float3 nearBox=max(max(min(a,min(b,c)),-max(a,max(b,c))),0.0f);
+    // Keep every original edge intact, even when adjacent patches choose different factors.
+    // The D3D11 triangle tessellator uses the inside factor for interior vertices.
+    Output.Edges[0]=Output.Edges[1]=Output.Edges[2]=1.0f;
+    // Only interior vertices move. Leave shared edges at one for
+    // neighbours with different LODs, even at high displacement strength.
+    // Use surface area for the static subdivision rate. No camera-driven
+    // rate transitions within the active band. Edges remain undisplaced.
+    float3 twiceArea=cross(b-a,c-a);
+    float area2=dot(twiceArea,twiceArea);
+    float inside=area2>64.0f ? 16.0f : (area2>2.25f ? 8.0f : (area2>0.04f ? 4.0f : 2.0f));
+    if (ant_tess_scale()>1.0f) inside=min(32.0f,2.0f*inside);
+    Output.Inside=dot(nearBox,nearBox)<64.0f ? inside : 1.0f;
+#else
+    ComputeTessFactor(Output.Edges, Output.Inside);
+    if (bus_ant_lod_patch.x<=0)
+    {
+        Output.Inside=min(Output.Inside,4.0f);
+        [unroll] for (int j=0;j<3;j++) Output.Edges[j]=min(Output.Edges[j],4.0f);
+    }
+#endif
+    if (bus_ant_lod_patch.x>0)
+    {
+        float cap=clamp(bus_ant_lod_patch.x,1.0f,8.0f);
+        Output.Inside=min(Output.Inside,cap);
+        [unroll] for (int i=0;i<3;i++) Output.Edges[i]=min(Output.Edges[i],cap);
+    }
 	
+if (ant_tess_scale()<=0.0f)
+    {
+        Output.Edges[0]=Output.Edges[1]=Output.Edges[2]=Output.Inside=1.0f;
+    }
 #ifdef TESS_PN
 	float3 N[3] =
 	{
@@ -75,6 +111,12 @@ p_bumped main( InputPatch<p_bumped, 3> ip,
 	ouput.lmh		= ip[i].lmh;
 #endif
 	
+#ifdef ANT_R2_HUD
+    ouput.RDrops=ip[i].RDrops;
+#endif
+#ifdef ANT_R2_WALL
+    ouput.sss_extra=ip[i].sss_extra;
+#endif
     return ouput;
 }
 

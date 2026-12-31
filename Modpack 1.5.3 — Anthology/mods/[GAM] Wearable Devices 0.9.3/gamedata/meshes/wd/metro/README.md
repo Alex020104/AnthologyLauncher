@@ -1,7 +1,5 @@
-# metro
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>metro_watch_hud.ogf</code> | 1565863 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>d1ad25d3dbc15e687c6bf28f172f0716dbe7f90467872cf2ae0e120a6d6c56cb</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| metro&#95;watch&#95;hud.ogf | 1565863 | d1ad25d3dbc15e687c6bf28f172f0716dbe7f90467872cf2ae0e120a6d6c56cb |

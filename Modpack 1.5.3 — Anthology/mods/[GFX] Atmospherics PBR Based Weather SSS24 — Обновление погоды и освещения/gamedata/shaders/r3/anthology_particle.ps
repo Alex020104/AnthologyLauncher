@@ -25,14 +25,72 @@ struct particle_output
 };
 uniform float4 particle_blend_mode;
 
+// ANT64. The separated target contains two upright splash sprites and two rings.
+// Distinguish the shipped maps by size and central alpha (the ring centre is empty).
+bool ant64_splash(uint2 size)
+{
+    if (all(size==64u)) return true;
+    if (all(size==128u)) return s_base.Load(int3(64,64,0)).a > 0.5f;
+    return false;
+}
+// Use a single sample for magnification and integrate minified sprites.
+// Alpha is integrated in premultiplied space, then returned to SRC_ALPHA.
+float4 ant_sample_impact(float2 uv, float2 dx, float2 dy, float2 size, uint levels, bool spray)
+{
+    float2 sx = dx*size, sy = dy*size;
+    float footprint = max(dot(sx,sx),dot(sy,sy));
+    float last = max(float(levels)-1.0f,0.0f);
+    float lod = clamp(0.5f*log2(max(1.0f,footprint*0.19f)),0.0f,last);
+    float2 border = min(0.5f,exp2(ceil(lod))*0.5f/size);
+    float4 value;
+    [branch] if (footprint < 1.21f)
+        value = s_base.SampleLevel(smp_base,clamp(uv,border,1.0f-border),0);
+    else
+    {
+        float radius=spray ? lerp(0.095f,0.20f,smoothstep(1.21f,12.0f,footprint)) : 0.20f;
+        float2 u=(dx+dy)*radius, v=(dx-dy)*radius;
+        float4 a=s_base.SampleLevel(smp_base,clamp(uv+u,border,1.0f-border),lod);
+        float4 b=s_base.SampleLevel(smp_base,clamp(uv-u,border,1.0f-border),lod);
+        float4 c=s_base.SampleLevel(smp_base,clamp(uv+v,border,1.0f-border),lod);
+        float4 e=s_base.SampleLevel(smp_base,clamp(uv-v,border,1.0f-border),lod);
+        float sum=a.a+b.a+c.a+e.a;
+        value=float4((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+e.rgb*e.a)/max(sum,1e-5f),sum*0.25f);
+    }
+    if (spray)
+    {
+        // Preserve the local alpha peak of upright spray without widening
+        // the silhouette. Leave rings and the transparent border untouched.
+        float2 tap=min(0.5f*(abs(dx)+abs(dy)),1.0f/size);
+        float ax=s_base.SampleLevel(smp_base,clamp(uv+float2(tap.x,0),border,1.0f-border),lod).a;
+        float bx=s_base.SampleLevel(smp_base,clamp(uv-float2(tap.x,0),border,1.0f-border),lod).a;
+        float ay=s_base.SampleLevel(smp_base,clamp(uv+float2(0,tap.y),border,1.0f-border),lod).a;
+        float by=s_base.SampleLevel(smp_base,clamp(uv-float2(0,tap.y),border,1.0f-border),lod).a;
+        float detail=value.a-0.25f*(ax+bx+ay+by);
+        float limit=0.25f*min(value.a,1.0f-value.a);
+        value.a+=clamp(0.65f*detail,-limit,limit)*(1.0f-smoothstep(4.0f,16.0f,footprint));
+        float2 edge=min(uv,1.0f-uv)/max(abs(dx)+abs(dy),1e-6f);
+        value.a *= smoothstep(0.0f,0.85f,min(edge.x,edge.y));
+    }
+    return value;
+}
+
+uniform float4 bus_ant_lod_fx;
 particle_output main(v2p I)
 {
     particle_output O;
     float2 dx = ddx(I.tc), dy = ddy(I.tc);
-    float4 sprite = s_base.SampleGrad(smp_base, I.tc, dx, dy);
+    if (bus_ant_lod_fx.x > 0.0f && I.motion_enabled < 1.5f && I.current_clip.w > 1.0f)
+    {
+        float scale=exp2(bus_ant_lod_fx.z*smoothstep(bus_ant_lod_fx.w,bus_ant_lod_fx.x,I.current_clip.w));
+        dx*=scale; dy*=scale;
+    }
+    bool splitView = dlss_params.x > 0.5f && heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f;
+    bool separate=splitView && I.motion_enabled>1.5f;
+    float4 sprite=0;
+    [branch] if (!separate)
+        sprite = s_base.SampleGrad(smp_base, I.tc, dx, dy);
     // Recover local sprite contrast before the alpha blend. No added energy on transparent/solid texels.
     // Newborn sprites have no previous position. Their current texture is still valid.
-    bool splitView = dlss_params.x > 0.5f && heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f;
     // The separated impact is reconstructed at output size. Avoid
     // sharpening alpha twice on a moving, subpixel spray texture.
     [branch] if ((splitView && I.motion_enabled <= 1.5f) ||
@@ -50,21 +108,11 @@ particle_output main(v2p I)
             detail.rgb *= saturate(abs(sprite.rgb-0.5f)*8.0f);
         sprite += detail;
     }
-    // Integrate the original ripple / spray map over one render pixel.
-    // Use a mip level for the half-pixel taps independent of world mip bias.
-    [branch] if (splitView && I.motion_enabled > 1.5f)
+    [branch] if (separate)
     {
-        uint w,h;
-        s_base.GetDimensions(w,h);
-        float2 sx=dx*float2(w,h), sy=dy*float2(w,h);
-        float lod=0.5f*log2(max(1.0f,0.36f*max(dot(sx,sx),dot(sy,sy))));
-        float2 u=(dx+dy)*0.25f, v=(dx-dy)*0.25f;
-        float4 a=s_base.SampleLevel(smp_base,saturate(I.tc+u),lod);
-        float4 b=s_base.SampleLevel(smp_base,saturate(I.tc-u),lod);
-        float4 c=s_base.SampleLevel(smp_base,saturate(I.tc+v),lod);
-        float4 d=s_base.SampleLevel(smp_base,saturate(I.tc-v),lod);
-        float sum=a.a+b.a+c.a+d.a;
-        sprite=float4((a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(sum,1e-5f),sum*0.25f);
+        uint sw,sh,levels;
+        s_base.GetDimensions(0,sw,sh,levels);
+        sprite=ant_sample_impact(I.tc,dx,dy,float2(sw,sh),levels,ant64_splash(uint2(sw,sh)));
     }
     float4 result = I.c * sprite;
 #ifdef USE_SOFT_PARTICLES
@@ -72,11 +120,12 @@ particle_output main(v2p I)
     gbuffer_data gbd = gbuffer_load_data(projected, I.hpos.xy);
     float spaceDepth = gbd.P.z - I.tctexgen.z - 0.1;
     if (spaceDepth < -0.2) spaceDepth = 100000.0;
-    if (splitView && I.motion_enabled > 1.5f)
+    if (separate)
     {
         // The position buffer is the bed, never the surface. Keep close
         // ripples, and let hardware depth reject occluded fragments.
-        float gap = gbd.P.z - I.tctexgen.z;
+        // Compare linear eye depths. Clip Z includes the near-plane offset.
+        float gap = gbd.P.z - I.current_clip.w;
         result.a *= (gbd.P.z <= 0.001f) ? 1.0f : smoothstep(-0.02f, 0.10f, gap);
     }
     else result *= Contrast(saturate(spaceDepth * 1.3), 2);
@@ -87,7 +136,7 @@ particle_output main(v2p I)
     // impact emitters with the transient MRT bound. Keep depth testing,
     // the original blend order, soft intersection and fog on the sprite.
     O.impact = 0;
-    [branch] if (splitView && I.motion_enabled > 1.5f)
+    [branch] if (separate)
     {
         O.impact = result;
         O.color = 0;

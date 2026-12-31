@@ -2,6 +2,11 @@
 #include "wd_occlude.h"
 #include "wd_crt_input.h"
 #include "wd_screen_fx.h"
+uniform float4 bus_ant_detector;
+float ant64_power() { return bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f; }
+float ant64_readout() { return bus_ant_detector.w > 0.5f ? lerp(0.10f,0.30f,saturate(bus_ant_detector.z)) : 0.30f; }
+
+
 
 #define WD_UI_ZWRITE_AREF	0.02
 
@@ -12,5 +17,7 @@ float4 	main ( ui_vert_out I )	: SV_Target
 	clip( r.a - WD_UI_ZWRITE_AREF );
 	// face layers turn on their own about the dial, so the bar and torn rows could not line up with the screen under them
 	r.rgb		= apply_screen_fx( r.rgb, float2( 0.0, 0.0 ), I.metric / CRT_PITCH, I.panel, false );
-	return r;
+	float peak = max(r.r,max(r.g,r.b));
+    r.rgb = lerp(r.rgb * (ant64_readout() / max(1.0f,peak)), r.rgb, ant64_power());
+    return r;
 }

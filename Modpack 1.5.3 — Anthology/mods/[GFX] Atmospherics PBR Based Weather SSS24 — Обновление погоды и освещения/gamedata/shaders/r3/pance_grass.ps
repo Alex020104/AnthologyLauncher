@@ -164,7 +164,8 @@ float4 main(PanceVarying i) : SV_Target
     float4 bounds=pr_flower_uv(i.card,i.uv,du,dv);
     pr_crop_flower(i.uv,bounds);
     // Reduce subpixel alpha shimmer without changing the coverage offsets.
-    float footprint = lerp(1.05f,dlss_params.x>0.5f ? 1.32f : 1.42f,smoothstep(3.0f,25.0f,abs(i.eyeHemi.z)));
+    // Mip correction is local to Pance colour/coverage. Keep the UV Jacobian intact.
+    float footprint=lerp(0.8122524f,dlss_params.x>0.5f ? 1.32f : 1.42f,smoothstep(22.0f,49.0f,abs(i.eyeHemi.z)));
     float4 albedo=pance_colour(i,du*footprint,dv*footprint);
     albedo.a=saturate((albedo.a-0.5*def_aref)/(1.0-0.5*def_aref));
     return albedo;
@@ -183,7 +184,8 @@ f_deffer main(PanceVarying i)
     float4 bounds=pr_flower_uv(i.card,i.uv,du,dv);
     pr_crop_flower(i.uv,bounds);
     // Reduce subpixel alpha shimmer without changing the coverage offsets.
-    float footprint = lerp(1.05f,dlss_params.x>0.5f ? 1.32f : 1.42f,smoothstep(3.0f,25.0f,abs(i.eyeHemi.z)));
+    // Mip correction is local to Pance colour/coverage. Keep the UV Jacobian intact.
+    float footprint=lerp(0.8122524f,dlss_params.x>0.5f ? 1.32f : 1.42f,smoothstep(22.0f,49.0f,abs(i.eyeHemi.z)));
     float4 albedo=pance_colour(i,du*footprint,dv*footprint);
 #if defined(MSAA_ALPHATEST_DX10_1_ATOC)
     float coverage=saturate((albedo.a-0.5*def_aref)/(1.0-0.5*def_aref));

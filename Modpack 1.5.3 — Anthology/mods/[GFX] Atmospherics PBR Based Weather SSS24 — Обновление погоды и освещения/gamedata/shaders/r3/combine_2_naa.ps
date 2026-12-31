@@ -223,6 +223,17 @@ c2_out main( v2p_aa_AA I )
     c2_out    res;
     res.Color = float4(0,0,0,0);
 
+#ifndef USE_MSAA
+    float4 display = s_image.Load(int3(I.HPos.xy,0));
+    // The muted optical backing is already display-referred. Skip bloom,
+    // distortion and local contrast from the world behind the eyepiece.
+    [branch] if (abs(display.a-251.0f/255.0f)<0.001f && all(display.rgb>=2.5f/255.0f) &&
+                 all(display.rgb<=40.5f/255.0f))
+    {
+        res.Color = float4(display.rgb,1);
+        return res;
+    }
+#endif
     int iSample = 0;
 
     gbuffer_data gbd    = gbuffer_load_data(I.Tex0, I.HPos, iSample );

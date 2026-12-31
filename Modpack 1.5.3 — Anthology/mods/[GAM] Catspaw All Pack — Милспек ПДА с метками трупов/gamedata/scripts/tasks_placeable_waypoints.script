@@ -1809,25 +1809,53 @@ function add_context_option(property_ui, act, maptbl)
 end
 
 
-function get_context_menu_options(property_ui,id,maptbl)
+-- ANT58: a context menu must not spawn an ALife object or consume an ID.
+local pending_point58
+local function map_point_ok58(p)
+    local function finite(v) return type(v)=="number" and v > -math.huge and v < math.huge end
+    local function vertex(v) return finite(v) and v >= 0 and v < 4294967295 and v == math.floor(v) end
+    if not p or p.on_level_map == false or not p.pos or not p.level_name then return false end
+    if not (finite(p.pos.x) and finite(p.pos.y) and finite(p.pos.z) and vertex(p.gvid) and vertex(p.lvid)) then return false end
+    local gg = game_graph()
+    local sim = alife()
+    if not (gg and sim and gg:valid_vertex_id(p.gvid)) then return false end
+    local v = gg:vertex(p.gvid)
+    return v and sim:level_name(v:level_id()) == p.level_name
+end
+
+local function point_action58(p,act,ac)
+    if not paw_enabled or not act or not map_point_ok58(p) then return end
+    if act=="wp_del" or act=="wp_settings" or act=="pn_clr" or act=="show_pins" or act=="hide_pins" then
+        return do_paw_action(act,nil,ac)
+    end
+    local ok,se = pcall(register_script_zone,p.pos,p.lvid,p.gvid)
+    if not ok or not se then
+        printf("! [PAW] map zone failed on %s lv=%s gv=%s: %s",p.level_name,p.lvid,p.gvid,tostring(se))
+        return
+    end
+    right_clicked, last_temp_zone = true, se.id
+    return do_paw_action(act,se,ac)
+end
+
+function get_context_menu_options(property_ui,id,maptbl,empty_point)
     empty_table(curr_menu_options)
     maptbl = maptbl or {}
-    if not id then
+    if not id and not empty_point then
         id = maptbl.object_id
     end
     if not paw_enabled then return end
-    local se_obj = valid_id(id) and alife_object(id)
-    if not se_obj then return end
+    local se_obj = not empty_point and valid_id(id) and alife_object(id)
+    if not se_obj and not empty_point then return end
     
-    local name      = se_obj:name() or "undefined"
-    local clsid     = se_obj:clsid() or "unknown"
-    local id        = se_obj.id
+    local name      = se_obj and se_obj:name() or "undefined"
+    local clsid     = se_obj and se_obj:clsid() or "unknown"
+    local id        = se_obj and se_obj.id or nil
     local pin       = id and pins[id]
     local pinset    = false
     vl("get_context_menu_options: %s (%s) | cls %s",name,id,clsid)
 
     add_context_option(property_ui,"mping",maptbl)
-    if id and valid_waypoint_target(se_obj) then
+    if empty_point or (id and valid_waypoint_target(se_obj)) then
          if pins[id] then
             vl("Pin exists")
 
@@ -1851,20 +1879,19 @@ function get_context_menu_options(property_ui,id,maptbl)
             end
         else
             vl("No pin")
-            if can_convert_to_pin(id) then
+            if id and can_convert_to_pin(id) then
                 add_context_option(property_ui,"convert_to_pin",maptbl)
             else
                 add_context_option(property_ui,"pn_add",maptbl)
             end
         end
 
-        local name = se_obj:name()
         if placed_waypoint == nil then
             vl("No waypoint")
             add_context_option(property_ui,"wp_set",maptbl)
         else
             local wid = placed_waypoint.id or 0
-            local sid = se_obj.id or 0
+            local sid = id or 0
 
             if not pinset then
                 -- If already showing the pin settings option, don't also clutter the menu with waypoint settings
@@ -1897,7 +1924,7 @@ function get_context_menu_options(property_ui,id,maptbl)
             end
             local mode = tonumber(v.mode) or 0
             if can_add and v.enable and (mode > 0) and not managed_options[k] then
-                add_context_option(property_ui,k,id,maptbl)
+                add_context_option(property_ui,k,maptbl)
             end
         end
     end
@@ -1905,8 +1932,18 @@ end
 
 
 function execute_context_menu_option(property_ui, id, level_name, prop)
-    id = last_clicked_id
+    local point = pending_point58
+    pending_point58 = nil
+    if not id or id == 65535 then id = last_clicked_id end
     last_clicked_id = nil
+    if point and not id then
+        local ac = action[prop]
+        local def = ac and action_codes[ac]
+        if def and curr_menu_options[prop] == point and paw_enabled and valid_pda("show_w") then
+            point_action58(point,def.act,ac)
+        end
+        return
+    end
     vl("execute_context_menu_option called for id %s\n| prop: %s\n| action %s",id,prop,action[prop])
     if not (paw_enabled and id and valid_pda("show_w")) then return end
     if not valid_id(id) then return end
@@ -5143,51 +5180,23 @@ function ctrl_alt_rclick(se_obj,map_table)
 end
 
 function on_map_right_click(property_ui, map_table)
-    if not map_table then return end
-    if map_table.object_id ~= 65535 then return end
-
-    local pos = map_table.pos
-    local se_obj = register_script_zone(pos,map_table.lvid,map_table.gvid)
-    map_table.object_id = se_obj and se_obj.id
-    
-    if not se_obj then
-        dl("[PAW] Right-click capture failed - unable to find or create valid se_obj")
-        return
-    else
-        right_clicked = true
-        last_temp_zone = se_obj.id
-        if mod_key_pressed(1) then
-            -- LSHIFT : unused
-        elseif mod_key_pressed(2) then
-            --if mod_key_pressed(3) then
-            -- CTRL+ALT (unused at this time)
-            --    ctrl_alt_rclick(se_obj,map_table)
-            --    return
-            --end
-
-            -- LCTRL : Set/Move Waypoint
-            if waypoint_active then
-                do_paw_action("wp_mov",se_obj)
-            else
-                do_paw_action("wp_set",se_obj)
-            end
-            return
+    if not map_table or map_table.object_id ~= 65535 then return end
+    pending_point58, last_clicked_id = nil, nil
+    if not paw_enabled or not map_point_ok58(map_table) then return end
+    local point = {pos=vector():set(map_table.pos), lvid=map_table.lvid, gvid=map_table.gvid, level_name=map_table.level_name}
+    if not mod_key_pressed(1) then
+        if mod_key_pressed(2) then
+            return point_action58(point,waypoint_active and "wp_mov" or "wp_set")
         elseif mod_key_pressed(3) then
-            -- LALT : Add or edit Pin
-            if pins[se_obj.id] then
-                open_pin_settings(se_obj.id)
-            else
-                do_paw_action("pn_add",se_obj)
-                return
-            end
+            return point_action58(point,"pn_add")
         end
-        dl("[PAW] Passing right-click to get_context_menu_options with id %s and pos %s",se_obj.id,pos)
-        last_clicked_id = se_obj.id
-        get_context_menu_options(property_ui,se_obj.id,map_table)
     end
+    pending_point58 = point
+    get_context_menu_options(property_ui,nil,point,true)
 end
 
 function map_spot_menu_add_property(property_ui,id)
+    pending_point58 = nil
     last_clicked_id = id
     get_context_menu_options(property_ui,id)
 end
@@ -5502,6 +5511,7 @@ end
 
 
 function actor_on_net_destroy()
+    pending_point58, last_clicked_id = nil, nil
     script_zone_cleanup(true)
     shutdown_hud_waypoint()
     empty_table(hud_pin_objs)

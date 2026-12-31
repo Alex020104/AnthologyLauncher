@@ -24,7 +24,11 @@ function block_shotgun_reload(anm_table, item)
         local sound_path = SYS_GetParam(0, wpn:section(), "snd_reload_misfire")
         if sound_path then
             local sound = common.get_safe_sound_object(sound_path, wpn:section())
-            sound:play(db.actor, 0, sound_object.s2d)
+            local gain = anthology_weapon_audio_mcm.gain("jam")
+            if gain > 0 then
+                sound:play(db.actor, 0, sound_object.s2d)
+                sound.volume = gain
+            end
         end
         
         common.set_flag("SHOTGUN_UNJAM")

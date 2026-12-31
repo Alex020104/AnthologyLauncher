@@ -1,7 +1,5 @@
-# wg_porn_mag_1
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>page_1.dds</code> | 33554560 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>5b5d531d5c4d6fce4921fbb6cc5593df45d6fcf96fcaad61a02dbfe06ef46730</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| page&#95;1.dds | 33554560 | 5b5d531d5c4d6fce4921fbb6cc5593df45d6fcf96fcaad61a02dbfe06ef46730 |

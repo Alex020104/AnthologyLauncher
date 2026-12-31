@@ -84,11 +84,11 @@ float ho_vis_lobe(float3 R, float3 n_geo, float3 n_sh, float3 V, float rough, fl
     return ho_vis_lobe_pre(R, n_geo, V, inv_w, rcp(max(f_s, 1e-3f)), slack);
 }
 
-#define HUD_ENVS_NONMETAL 0.0f
-#define HUD_ENVS_METAL 0.0f
+#define HUD_ENVS_NONMETAL 0.14f
+#define HUD_ENVS_METAL 0.09f
 
-#define HUD_PBR_ENVS_NONMETAL 0.0f
-#define HUD_PBR_ENVS_METAL 0.0f
+#define HUD_PBR_ENVS_NONMETAL 0.14f
+#define HUD_PBR_ENVS_METAL 0.09f
 #define HUD_GROUND_RATIO 0.535f
 #define HUD_GROUND_REFL 0.88f
 
@@ -199,7 +199,7 @@ float3 hm_cube_neutral()
 #define HUD_HORIZON_LO -0.2f
 #define HUD_HORIZON_HI 0.26f
 #define HUD_HORIZON_FEATHER 0.2f
-#define HUD_HORIZON_TAPS     8
+#define HUD_HORIZON_TAPS     6
 #define HUD_HORIZON_MEAN_MIP 4.0f
 #define HUD_HORIZON_KERNEL   2.0f
 #define HUD_HORIZON_GAIN_MAX 1.1f
@@ -517,7 +517,7 @@ HmRefl hm_reflection(HmMaterial M, float h, float3 Pnt, float3 normal, float ao_
     }
 
     float vis      = saturate(h);
-    if (m_hud)
+    if (m_hud && M.hud_pbr)
         vis = saturate(vis / ATMOS_BHUD_OPEN);
     float NdotV    = m_flora ? saturate(abs(dot(nw, -v2Pnt))) : saturate(dot(nw, -v2Pnt));
     if (m_flora && (!M.flora_pbr || M.leaf_w > 0.5f))
@@ -608,7 +608,7 @@ float3 hm_reflection_ssr(HmMaterial M, float h, float3 Pnt, float3 normal, float
     }
     float  sampleMip = (rough > HM_WIDEN_ROUGH) ? ((float)CUBE_MIPS + saturate((rough - HM_WIDEN_ROUGH) / (1.0f - HM_WIDEN_ROUGH))) : RoughMip;
     float3 env_s     = SRGBToLinear(hm_env_sample(vrefl, sampleMip));
-    float  vis       = m_hud ? saturate(saturate(h) / ATMOS_BHUD_OPEN) : saturate(h);
+    float  vis       = (m_hud && M.hud_pbr) ? saturate(saturate(h) / ATMOS_BHUD_OPEN) : saturate(h);
     float  NdotV     = (m_flora && (!M.flora_pbr || M.leaf_w > 0.5f)) ? flora_leaf_nv(-v2Pnt) : (m_flora ? saturate(abs(dot(nw, -v2Pnt))) : saturate(dot(nw, -v2Pnt)));
     float  spec_occ  = SpecularOcclusion(NdotV, vis, rough2);
     env_s *= env_col_lin * spec_occ;

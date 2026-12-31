@@ -1,7 +1,5 @@
-# mercs
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>exo_servomotoriki.dds</code> | 5592560 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>4e0699637e3f7152fd1dde18575200bf1f29a276b870b74bff05ceae5d80e93f</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| exo&#95;servomotoriki.dds | 5592560 | 4e0699637e3f7152fd1dde18575200bf1f29a276b870b74bff05ceae5d80e93f |

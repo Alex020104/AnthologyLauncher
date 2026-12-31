@@ -42,7 +42,8 @@ function add_pattern_transition(hud_section, start_anm, end_anm, transition_anm,
     })
 end
 
-local ini_items = ini_file("system.ltx")
+-- Read the live, merged HUD sections without copying the complete INI tree.
+local ini_items = system_ini()
 local function itr(section)
     local is_hud_section = section:match('_hud$')
     if is_hud_section then

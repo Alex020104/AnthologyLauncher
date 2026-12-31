@@ -13,6 +13,10 @@ struct v2p_led
 	float3 P   : TEXCOORD2;
 };
 
+uniform float4 bus_ant_detector;
+float ant64_power() { return bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f; }
+float ant64_readout() { return bus_ant_detector.w > 0.5f ? lerp(0.10f,0.30f,saturate(bus_ant_detector.z)) : 0.30f; }
+
 float4 main(v2p_led I) : SV_Target
 {
 	float4 base = s_base.Sample(smp_base, I.tc0);
@@ -22,5 +26,5 @@ float4 main(v2p_led I) : SV_Target
 	float3 N = wd_perturb_normal(Ngeo, I.P, I.tc0, mapN);
 	float relief = max(0.0, 1.0 + WD_LED_RELIEF * dot(N - Ngeo, normalize(WD_LED_LIGHT)));
 
-	return float4(base.rgb * WD_LED_GAIN * relief, WD_LED_OPACITY);
+	return float4(base.rgb * lerp(ant64_readout(),WD_LED_GAIN * relief,ant64_power()),WD_LED_OPACITY);
 }

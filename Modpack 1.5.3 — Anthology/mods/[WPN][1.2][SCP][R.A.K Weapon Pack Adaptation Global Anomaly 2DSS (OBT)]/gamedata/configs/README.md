@@ -1,7 +1,5 @@
-# configs
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>mod_system_weapons_rifles_2dss.ltx</code> | 1051814 | <code>mo2-mods-066-cb40598cc73042b3.zip</code> | <code>4c17afde5fc97add1adfa03a5f374b48a75d848b1de2362b370b0b6693542e62</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| mod&#95;system&#95;weapons&#95;rifles&#95;2dss.ltx | 1051814 | 4c17afde5fc97add1adfa03a5f374b48a75d848b1de2362b370b0b6693542e62 |

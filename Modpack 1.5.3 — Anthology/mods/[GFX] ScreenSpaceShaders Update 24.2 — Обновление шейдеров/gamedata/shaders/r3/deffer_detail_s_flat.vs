@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_grass;
 #include "common.h"
 
 #include "screenspace_mvectors.h"
@@ -39,7 +40,9 @@ v2p_flat 	main (v_detail v,
 		float3 dc = Tr - eye_position;
 		fade = 1.0f - max(dot(dc, dc) - dt_fade_params.y, 0.0f) * 0.005f;
 	}
-	pos.xyz = Tr + (pos.xyz - Tr) * saturate(fade);
+	if (bus_ant_lod_grass.x>0)
+        fade=min(fade,1.0f-smoothstep(bus_ant_lod_grass.x*(1.0f-bus_ant_lod_grass.y),bus_ant_lod_grass.x,length(Tr-eye_position.xyz)));
+    pos.xyz = Tr + (pos.xyz - Tr) * saturate(fade);
 
 	// Normal in world coords
 	float3 	norm;

@@ -1,7 +1,5 @@
-# net
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>distort_anomaly_01.dds</code> | 1398256 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| distort&#95;anomaly&#95;01.dds | 1398256 | 5f80c50173d7824ae47a50ead5b5ea6bcf6050c2d3fccced7b689e96b2d8d569 |

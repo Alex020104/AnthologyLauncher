@@ -1,7 +1,5 @@
-# fdda
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>ea_error_window.bmp</code> | 2449494 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>42ea70e74f25fafb7624bac786024592d63b4fd88a1034e0ddd20b22e962cd94</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| ea&#95;error&#95;window.bmp | 2449494 | 42ea70e74f25fafb7624bac786024592d63b4fd88a1034e0ddd20b22e962cd94 |

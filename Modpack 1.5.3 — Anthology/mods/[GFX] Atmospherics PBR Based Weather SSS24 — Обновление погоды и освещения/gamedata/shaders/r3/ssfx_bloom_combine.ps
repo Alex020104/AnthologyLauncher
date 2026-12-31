@@ -35,22 +35,10 @@ float4 main ( p_screen I ) : SV_Target
 	[branch]
 	if (mask_control.x > 0.0f && ssfx_bloom_2.z > 0.0f)
 	{
-		// Starburst
-		float sOffset = dot(m_V[0], float3(0,0,1)) + dot(m_V[1], float3(0,1,0)) * 2; // Camera Angle
-
-		// Radial UV
-		float2 cUV = I.tc0.xy - 0.5f;
-		float cUV_len = length(cUV);
-		float radial = acos(clamp(cUV.x / max(cUV_len, 1e-6f), -1.0f, 1.0f)) * 2.0f;
-		float starburst = s_starburst.SampleLevel(smp_linear, radial.xx + sOffset, 0).r;
-		starburst *= s_starburst.SampleLevel(smp_linear, radial.xx - sOffset, 0).r;
-
-		// Lens flares
-		Flares.r = s_bloom_lens.SampleLevel(smp_rtlinear, I.tc0.xy + (float2(18.5f, 21.1f) / screen_res.xy), 0).r;
-		Flares.g = s_bloom_lens.SampleLevel(smp_rtlinear, I.tc0.xy, 0).g;
-		Flares.b = s_bloom_lens.SampleLevel(smp_rtlinear, I.tc0.xy - (float2(12.5f, 18.1f) / screen_res.xy), 0).b;
-
-		Flares = SRGBToLinear(saturate(Flares * starburst * ssfx_bloom_2.z)) * mask_control.x;
+		// ANT56: mask_control.x selects normal 1..10 and is not an exposure value.
+        float3 ghost = max(s_bloom_lens.SampleLevel(smp_rtlinear, I.tc0.xy, 0).rgb,0.0f);
+        Flares = saturate(ghost * max(ssfx_bloom_2.z,0.0f)) * (0.12f * saturate(mask_control.x));
+    
 	}
 
 	float3 MaskDirt = 0;
@@ -58,5 +46,5 @@ float4 main ( p_screen I ) : SV_Target
 	if (mask_control.x > 0.0f && ssfx_bloom_2.w > 0.0f)
 		MaskDirt = SRGBToLinear(s_ssfx_lensdirt.SampleLevel(smp_rtlinear, I.tc0.xy, 0).rgb) * (2.5f * ssfx_bloom_2.w * saturate(mask_control.x));
 
-	return float4(bloom.rgb * s * (1.0f + MaskDirt) + Flares * ((PBRN_WHITE / PBRN_EXPOSURE) * s), s);
+	return float4(bloom.rgb * s * (1.0f + MaskDirt) + Flares * s, s);
 }

@@ -1,7 +1,5 @@
-# birch
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>trees_atp_birch_dead.dds</code> | 2796368 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>199df555db8871a46df226c1a8a9b38ef0672ab82270dc6e01360d6045a9f03b</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| trees&#95;atp&#95;birch&#95;dead.dds | 2796368 | 199df555db8871a46df226c1a8a9b38ef0672ab82270dc6e01360d6045a9f03b |

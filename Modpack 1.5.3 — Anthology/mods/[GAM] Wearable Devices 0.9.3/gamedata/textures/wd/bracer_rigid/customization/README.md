@@ -1,7 +1,5 @@
-# customization
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>photo_plastic.dds</code> | 1398228 | <code>mo2-mods-026-317e87d186df0ec4.zip</code> | <code>f0c7a2fa00218403c606c83a8e44f9b08da87e89cc0903a92e2cf1700a9b2767</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| photo&#95;plastic.dds | 1398228 | f0c7a2fa00218403c606c83a8e44f9b08da87e89cc0903a92e2cf1700a9b2767 |

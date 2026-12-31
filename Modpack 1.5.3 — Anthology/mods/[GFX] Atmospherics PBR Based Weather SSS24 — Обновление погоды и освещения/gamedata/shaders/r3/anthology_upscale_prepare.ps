@@ -30,6 +30,9 @@ UpscaleInputs main(float4 position : SV_Position)
         // Use the signed forward difference, not opaque depth or sprite alpha.
         // Fade in below the former 0.03 cutoff. Protect a narrow trailing edge.
         float4 fx = s_forward_delta.Load(pixel);
+        // Both tags have the same clean scene beneath the sprite. A hole in
+        // the water filter would leave the shape of the spray in DLSS history.
+        bool bareWater = (fx.a == -1.0f || fx.a < -5.5f);
         // The vendor sees the intact scene. Restore the underlying
         // water tag even while a separated impact covers this pixel.
         if (fx.a < -5.5f) fx.a = -1.0f;
@@ -48,12 +51,37 @@ UpscaleInputs main(float4 position : SV_Position)
         [branch] if (fx.a < 0.0f)
         {
             float3 c = s_image.Load(pixel).rgb;
-            float3 h = s_image.Load(pixel,int2(-1,0)).rgb + s_image.Load(pixel,int2(1,0)).rgb;
-            float3 v = s_image.Load(pixel,int2(0,-1)).rgb + s_image.Load(pixel,int2(0,1)).rgb;
+            float3 west = s_image.Load(pixel,int2(-1,0)).rgb;
+            float3 east = s_image.Load(pixel,int2(1,0)).rgb;
+            float3 north = s_image.Load(pixel,int2(0,-1)).rgb;
+            float3 south = s_image.Load(pixel,int2(0,1)).rgb;
             float3 Y = float3(0.2126f,0.7152f,0.0722f);
-            float curvature = abs(dot(c - (h+v)*0.25f,Y));
+            float curvature = abs(dot(c - ((west+east)+(north+south))*0.25f,Y));
+            // DLSS LDR input only. Reject isolated impulses, preserving
+            // gradients, opaque banks, separate spray and moving rings.
+            [branch] if (bareWater && anthology_upscale_linear.x <= 0.5f)
+            {
+                float4 tag = float4(s_forward_delta.Load(pixel,int2(-1,0)).a,
+                                    s_forward_delta.Load(pixel,int2(1,0)).a,
+                                    s_forward_delta.Load(pixel,int2(0,-1)).a,
+                                    s_forward_delta.Load(pixel,int2(0,1)).a);
+                float4 valid = (tag == -1.0f || tag < -5.5f);
+                float count = dot(valid,1.0f);
+                float3 avg = (west*valid.x + east*valid.y + north*valid.z + south*valid.w) / max(count,1.0f);
+                curvature = count >= 2.0f ? abs(dot(c-avg,Y)) : 0.0f;
+                float4 neighbors = float4(dot(west,Y),dot(east,Y),dot(north,Y),dot(south,Y));
+                float4 l = lerp(1e4f, neighbors, valid), h = lerp(-1e4f, neighbors, valid);
+                float mn = min(min(l.x,l.y),min(l.z,l.w)), mx = max(max(h.x,h.y),max(h.z,h.w));
+                float peak = abs(dot(c,Y) - clamp(dot(c,Y),mn,mx));
+                float amount = smoothstep(0.018f,0.135f,curvature) *
+                    lerp(0.08f,0.60f,smoothstep(0.008f,0.08f,peak)) * saturate((count-1.0f)*0.5f);
+                result.color.rgb = lerp(c,avg,amount);
+                curvature *= 1.0f-amount;
+            }
             float activity = smoothstep(0.003f,0.055f,curvature);
-            result.reactive = lerp(0.055f,anthology_upscale_linear.x>0.5f ? 0.26f : 0.34f,activity);
+            result.reactive = anthology_upscale_linear.x>0.5f
+                ? lerp(0.055f,0.26f,activity)
+                : lerp(0.012f,0.085f,activity);
             return result;
         }
         // FSR expects linear RGB. Remove the signed contribution before the transfer.

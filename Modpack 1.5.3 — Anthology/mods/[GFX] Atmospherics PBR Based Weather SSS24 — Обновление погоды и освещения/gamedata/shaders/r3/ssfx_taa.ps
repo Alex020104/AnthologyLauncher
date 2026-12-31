@@ -218,12 +218,20 @@ float4 main(p_screen I) : SV_Target
     float error = min(min(dz.x,dz.y),min(dz.z,dz.w)) / max(z, 0.5f);
     float confidence = 1 - smoothstep(0.035f, 0.14f, error);
     float velocity = (skybox_border ? 0.94f : 0.90f) - min(vel_acc * 9, 0.13f);
+    // A subpixel leaf can alternate sky and foliage between jitter phases.
+    // Keep only locally supported colour, only while the closest surface
+    // moves less than half a pixel. Normal disocclusion rules apply on pans.
+    float still = 1.0f-smoothstep(0.10f,0.50f,length(motion_vectors.xy*screen_res.xy));
+    float edgeHold = skybox_border && motion_vectors.z>12.0f && motion_vectors.z<999999.0f ? still : 0.0f;
+    confidence=max(confidence,0.91f*edgeHold);
     velocity *= confidence;
 
     // Clipping choice
 	float3 color_clipped = skybox_border ? lerp(history_color, clamp(history_color, minCol, maxCol), saturate(0.4 + vel_acc * 100)) : history_clip;
 
-	// Color blending
+	color_clipped=lerp(color_clipped,clamp(history_color,minCol_3x3,maxCol_3x3),edgeHold);
+
+    // Color blending
 	float3 color_blended = lerp(current_color, color_clipped, saturate(velocity - mask));
 
 	return float4(saturate(color_blended), 1);

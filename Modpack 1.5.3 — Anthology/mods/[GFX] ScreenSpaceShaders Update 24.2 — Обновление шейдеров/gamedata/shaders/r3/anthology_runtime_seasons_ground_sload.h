@@ -125,114 +125,90 @@ float4 anthology_ground_detail_bump_x(float2 tc)
     return s_detailBumpX.Sample(smp_base, tc);
 }
 
-#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
-
-static const float fParallaxStartFade = 8.0f;
-static const float fParallaxStopFade = 12.0f;
-
-void UpdateTC( inout p_bumped I)
+float4 tbase(float2 tc,float2 gx,float2 gy)
 {
-	if (I.position.z < fParallaxStopFade)
-	{
-		const float maxSamples = 25;
-		const float minSamples = 5;
-		const float fParallaxOffset = -0.013;
-
-		float3	 eye = mul (float3x3(I.M1.x, I.M2.x, I.M3.x,
-									 I.M1.y, I.M2.y, I.M3.y,
-									 I.M1.z, I.M2.z, I.M3.z), -I.position.xyz);
-
-		eye = normalize(eye);
-		
-		//	Calculate number of steps
-		float nNumSteps = lerp( maxSamples, minSamples, eye.z );
-
-		float	fStepSize			= 1.0 / nNumSteps;
-		float2	vDelta				= eye.xy * fParallaxOffset*1.2;
-		float2	vTexOffsetPerStep	= fStepSize * vDelta;
-
-		//	Prepare start data for cycle
-		float2	vTexCurrentOffset	= I.tcdh;
-		float	fCurrHeight			= 0.0;
-		float	fCurrentBound		= 1.0;
-
-		for( int i=0; i<nNumSteps; ++i )
-		{
-			if (fCurrHeight < fCurrentBound)
-			{	
-				vTexCurrentOffset += vTexOffsetPerStep;		
-				fCurrHeight = anthology_ground_bump_x_level(vTexCurrentOffset.xy, 0).a;
-				fCurrentBound -= fStepSize;
-			}
-		}
-
-/*
-		[unroll(25)]	//	Doesn't work with [loop]
-		for( ;fCurrHeight < fCurrentBound; fCurrentBound -= fStepSize )
-		{
-			vTexCurrentOffset += vTexOffsetPerStep;		
-			fCurrHeight = s_bumpX.SampleLevel( smp_base, vTexCurrentOffset.xy, 0 ).a; 
-		}
-*/
-		//	Reconstruct previouse step's data
-		vTexCurrentOffset -= vTexOffsetPerStep;
-		float fPrevHeight = anthology_ground_bump_x(vTexCurrentOffset.xy).a;
-
-		//	Smooth tc position between current and previouse step
-		float	fDelta2 = ((fCurrentBound + fStepSize) - fPrevHeight);
-		float	fDelta1 = (fCurrentBound - fCurrHeight);
-		float	fParallaxAmount = (fCurrentBound * fDelta2 - (fCurrentBound + fStepSize) * fDelta1 ) / ( fDelta2 - fDelta1 );
-		float	fParallaxFade 	= smoothstep(fParallaxStopFade, fParallaxStartFade, I.position.z);
-		float2	vParallaxOffset = vDelta * ((1- fParallaxAmount )*fParallaxFade);
-		float2	vTexCoord = I.tcdh + vParallaxOffset;
-	
-		//	Output the result
-		I.tcdh = vTexCoord;
-
-#if defined(USE_TDETAIL) && defined(USE_STEEPPARALLAX)
-		I.tcdbump = vTexCoord * dt_params;
+    if (anthology_ground_winter_enabled())
+        return s_base_winter.SampleGrad(smp_base,tc,gx,gy);
+#ifdef ANTHOLOGY_WINTER_OBJECTS
+    return s_base.SampleGrad(smp_base,tc,gx,gy);
+#else
+    return anthology_ground_dead_enabled() ?
+        s_base_dead.SampleGrad(smp_base,tc,gx,gy) : s_base.SampleGrad(smp_base,tc,gx,gy);
 #endif
-	}
-
 }
 
-#elif	defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
-
-void UpdateTC( inout p_bumped I)
+float4 anthology_ground_bump(float2 tc,float2 gx,float2 gy)
 {
-	float3	 eye = mul (float3x3(I.M1.x, I.M2.x, I.M3.x,
-								 I.M1.y, I.M2.y, I.M3.y,
-								 I.M1.z, I.M2.z, I.M3.z), -I.position.xyz);
-								 
-	float	height	= anthology_ground_bump_x(I.tcdh).w;	//
-			//height  /= 2;
-			//height  *= 0.8;
-			height	= height*(parallax.x) + (parallax.y);	//
-	float2	new_tc  = I.tcdh + height * normalize(eye);	//
-
-	//	Output the result
-	I.tcdh.xy	= new_tc;
+    // Seasonal diffuse maps may come from a different material pack. Keep the
+    // compiled map's own normal/gloss texture so its channel layout remains
+    // valid and does not create dark Dead Autumn patches.
+    return s_bump.SampleGrad(smp_base,tc,gx,gy);
 }
 
-#else	//	USE_PARALLAX
-
-void UpdateTC( inout p_bumped I)
+float4 anthology_ground_bump_x(float2 tc,float2 gx,float2 gy)
 {
-	;
+    return s_bumpX.SampleGrad(smp_base,tc,gx,gy);
 }
 
-#endif	//	USE_PARALLAX
+float4 anthology_ground_detail(float2 tc,float2 gx,float2 gy)
+{
+#ifdef ANTHOLOGY_WINTER_OBJECTS
+    return s_detail.SampleGrad(smp_base,tc,gx,gy);
+#else
+    if (anthology_ground_winter_enabled())
+        return s_detail.SampleGrad(smp_base,tc,gx,gy);
+    return anthology_ground_dead_enabled() ?
+        s_detail_dead.SampleGrad(smp_base,tc,gx,gy) : s_detail.SampleGrad(smp_base,tc,gx,gy);
+#endif
+}
+
+float4 anthology_ground_detail_bump(float2 tc,float2 gx,float2 gy)
+{
+    return s_detailBump.SampleGrad(smp_base,tc,gx,gy);
+}
+
+float4 anthology_ground_detail_bump_x(float2 tc,float2 gx,float2 gy)
+{
+    return s_detailBumpX.SampleGrad(smp_base,tc,gx,gy);
+}
+
+#if defined(ANT_R2_WALL) && !defined(USE_STEEPPARALLAX)
+#define USE_STEEPPARALLAX
+#endif
+#if defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
+uniform float4 ssfx_pom;
+#define ANT_GROUND
+#include "ant69_relief.h"
+#undef ANT_GROUND
+#endif
+float UpdateTC(inout p_bumped I, out float hit)
+{
+#if defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
+    float relief;
+    ant_world_uv(I,hit,relief);
+    return relief;
+#else
+    hit=0.0f;
+    return 0.0f;
+#endif
+}
 
 surface_bumped sload_i( p_bumped I)
 {
 	surface_bumped	S;
    
-	UpdateTC(I);	//	All kinds of parallax are applied here.
+	float2 gx=ddx(I.tcdh.xy),gy=ddy(I.tcdh.xy);
+#ifdef USE_TDETAIL
+    float2 dxDetail=ddx(I.tcdbump.xy),dyDetail=ddy(I.tcdbump.xy);
+#endif
+    float2 baseUV=I.tcdh.xy;
+    float hit;
+    float antWeight=UpdateTC(I,hit);	//	All kinds of parallax are applied here.
 
-	float4 	Nu	= anthology_ground_bump(I.tcdh);		// IN:	normal.gloss
-	float4 	NuE	= anthology_ground_bump_x(I.tcdh);	// IN:	normal_error.height
+	float4 	Nu	= anthology_ground_bump(I.tcdh.xy,gx,gy);		// IN:	normal.gloss
+	float4 	NuE	= anthology_ground_bump_x(I.tcdh.xy,gx,gy);	// IN:	normal_error.height
 
-	S.base		= tbase(I.tcdh);				//	IN:  rgb.a
+	S.base		= tbase(I.tcdh.xy,gx,gy);				//	IN:  rgb.a
 	S.normal	= Nu.wzy + (NuE.xyz - 1.0h);	//	(Nu.wzyx - .5h) + (E-.5)
 	S.gloss		= Nu.x*Nu.x;					//	S.gloss = Nu.x*Nu.x;
 	S.height	= NuE.w;
@@ -240,25 +216,30 @@ surface_bumped sload_i( p_bumped I)
 
 #ifdef        USE_TDETAIL
 #ifdef        USE_TDETAIL_BUMP
-	float4 NDetail		= anthology_ground_detail_bump(I.tcdbump);
-	float4 NDetailX		= anthology_ground_detail_bump_x(I.tcdbump);
+	float4 NDetail		= anthology_ground_detail_bump(I.tcdbump.xy,dxDetail,dyDetail);
+	float4 NDetailX		= anthology_ground_detail_bump_x(I.tcdbump.xy,dxDetail,dyDetail);
 	S.gloss				= S.gloss * NDetail.x * 2;
 	//S.normal			+= NDetail.wzy-.5;
 	S.normal			+= NDetail.wzy + NDetailX.xyz - 1.0h; //	(Nu.wzyx - .5h) + (E-.5)
 
-	float4 detail		= anthology_ground_detail(I.tcdbump);
+	float4 detail		= anthology_ground_detail(I.tcdbump.xy,dxDetail,dyDetail);
 	S.base.rgb			= S.base.rgb * detail.rgb * 2;
 
 //	S.base.rgb			= float3(1,0,0);
 #else        //	USE_TDETAIL_BUMP
-	float4 detail		= anthology_ground_detail(I.tcdbump);
+	float4 detail		= anthology_ground_detail(I.tcdbump.xy,dxDetail,dyDetail);
 	S.base.rgb			= S.base.rgb * detail.rgb * 2;
 	S.gloss				= S.gloss * detail.w * 2;
 
 #endif        //	USE_TDETAIL_BUMP
 #endif
 
-	return S;
+	#if defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
+    S.base.rgb*=lerp(1.0f,saturate((S.height+0.15f)*2.0f),ssfx_pom.w*antWeight);
+    ant_read_surface(S.base.rgb,I,baseUV,gx,gy,hit,antWeight);
+    S.height=0.0f; // Already accounted for in the material, never bias scene depth.
+#endif
+    return S;
 }
 
 surface_bumped sload_i( p_bumped I, float2 pixeloffset )
@@ -270,12 +251,18 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
    I.tcdh.xy += pixeloffset.x * ddx(I.tcdh.xy) + pixeloffset.y * ddy(I.tcdh.xy);
 #endif
 
-	UpdateTC(I);	//	All kinds of parallax are applied here.
+	float2 gx=ddx(I.tcdh.xy),gy=ddy(I.tcdh.xy);
+#ifdef USE_TDETAIL
+    float2 dxDetail=ddx(I.tcdbump.xy),dyDetail=ddy(I.tcdbump.xy);
+#endif
+    float2 baseUV=I.tcdh.xy;
+    float hit;
+    float antWeight=UpdateTC(I,hit);	//	All kinds of parallax are applied here.
 
-	float4 	Nu	= anthology_ground_bump(I.tcdh);		// IN:	normal.gloss
-	float4 	NuE	= anthology_ground_bump_x(I.tcdh);	// IN:	normal_error.height
+	float4 	Nu	= anthology_ground_bump(I.tcdh.xy,gx,gy);		// IN:	normal.gloss
+	float4 	NuE	= anthology_ground_bump_x(I.tcdh.xy,gx,gy);	// IN:	normal_error.height
 
-	S.base		= tbase(I.tcdh);				//	IN:  rgb.a
+	S.base		= tbase(I.tcdh.xy,gx,gy);				//	IN:  rgb.a
 	S.normal	= Nu.wzyx + (NuE.xyz - 1.0h);	//	(Nu.wzyx - .5h) + (E-.5)
 	S.gloss		= Nu.x*Nu.x;					//	S.gloss = Nu.x*Nu.x;
 	S.height	= NuE.w;
@@ -285,31 +272,36 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
 #ifdef        USE_TDETAIL_BUMP
 #ifdef MSAA_ALPHATEST_DX10_1
 #if ( (!defined(ALLOW_STEEPPARALLAX) ) && defined(USE_STEEPPARALLAX) )
-   I.tcdbump.xy += pixeloffset.x * ddx(I.tcdbump.xy) + pixeloffset.y * ddy(I.tcdbump.xy);
+   I.tcdbump.xy += pixeloffset.x * dxDetail + pixeloffset.y * dyDetail;
 #endif
 #endif
 
-	float4 NDetail		= anthology_ground_detail_bump(I.tcdbump);
-	float4 NDetailX		= anthology_ground_detail_bump_x(I.tcdbump);
+	float4 NDetail		= anthology_ground_detail_bump(I.tcdbump.xy,dxDetail,dyDetail);
+	float4 NDetailX		= anthology_ground_detail_bump_x(I.tcdbump.xy,dxDetail,dyDetail);
 	S.gloss				= S.gloss * NDetail.x * 2;
 	//S.normal			+= NDetail.wzy-.5;
 	S.normal			+= NDetail.wzy + NDetailX.xyz - 1.0h; //	(Nu.wzyx - .5h) + (E-.5)
 
-	float4 detail		= anthology_ground_detail(I.tcdbump);
+	float4 detail		= anthology_ground_detail(I.tcdbump.xy,dxDetail,dyDetail);
 	S.base.rgb			= S.base.rgb * detail.rgb * 2;
 
 //	S.base.rgb			= float3(1,0,0);
 #else        //	USE_TDETAIL_BUMP
 #ifdef MSAA_ALPHATEST_DX10_1
-   I.tcdbump.xy += pixeloffset.x * ddx(I.tcdbump.xy) + pixeloffset.y * ddy(I.tcdbump.xy);
+   I.tcdbump.xy += pixeloffset.x * dxDetail + pixeloffset.y * dyDetail;
 #endif
-	float4 detail		= anthology_ground_detail(I.tcdbump);
+	float4 detail		= anthology_ground_detail(I.tcdbump.xy,dxDetail,dyDetail);
 	S.base.rgb			= S.base.rgb * detail.rgb * 2;
 	S.gloss				= S.gloss * detail.w * 2;
 #endif        //	USE_TDETAIL_BUMP
 #endif
 
-	return S;
+	#if defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
+    S.base.rgb*=lerp(1.0f,saturate((S.height+0.15f)*2.0f),ssfx_pom.w*antWeight);
+    ant_read_surface(S.base.rgb,I,baseUV,gx,gy,hit,antWeight);
+    S.height=0.0f; // Already accounted for in the material, never bias scene depth.
+#endif
+    return S;
 }
 
 surface_bumped sload ( p_bumped I)

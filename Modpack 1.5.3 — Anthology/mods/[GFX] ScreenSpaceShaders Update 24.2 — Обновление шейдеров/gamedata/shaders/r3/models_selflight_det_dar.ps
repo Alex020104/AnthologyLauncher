@@ -1,52 +1,37 @@
 #include "common.h"
-
 #include "check_screenspace.h"
 
 #ifdef SSFX_RAINDROPS
-	#include "screenspace_hud_raindrops.h"
+    #include "screenspace_hud_raindrops.h"
 #endif
 
-struct 	v2p
-{
- 	float2 tc0		: TEXCOORD0;
-	float4 RDrops 	: TEXCOORD1;
-};
+// ANT62: zero also preserves the ANT57 gain before the first script update.
+uniform float4 bus_ant_detector;
 
-//////////////////////////////////////////////////////////////////////////////////////////
-// Pixel
-float4 main( v2p I ) : SV_Target
+// The detector face is a self-lit overlay on the HUD mesh. Its atlas contains
+// both the radar and small indicators, so a wet lens must not sample a neighbour.
+float4 main(p_flat I) : SV_Target
 {
-	float4 drops = 0; // xy = Normal | z = Overall str | w = reflection str
-	float extra_col = 0;
-
+    float2 uv = I.tcdh.xy;
+    float2 gradX = ddx(uv);
+    float2 gradY = ddy(uv);
 #ifdef SSFX_RAINDROPS
-	if (ssfx_hud_drops_1.y > 0)
-	{
-		// Calc droplets
-		drops.xyz = ssfx_hud_raindrops(s_hud_rain, I.RDrops.xyz, 1.0f);
-
-		// Only apply to facing up surfaces [ World Y+ ]
-		drops.xyz *= saturate(I.RDrops.w);
-
-		// Intensity from script ( Cover + Rain intensity )
-		drops.xyz *= ssfx_hud_drops_1.y;
-
-
-		drops.xy = clamp(drops.xy, -1.0f, 1.0f);
-
-		// Only apply to facing up surfaces [ World Y+ ]
-		drops.xyz *= saturate(I.RDrops.y);
-
-		// Intensity from script ( Cover + Rain intensity )
-		drops.xyz *= ssfx_hud_drops_1.y;
-
-		// Refraction
-		I.tc0.xy = I.tc0.xy - drops.xy;
-	}
+    // deffer_model_hud_flat writes the local coordinates and up factor to TEXCOORD7.
+    if (ssfx_hud_drops_1.y > 0.0f && ssfx_hud_drops_1.w > 0.0f)
+    {
+        float2 drops = ssfx_hud_raindrops(s_hud_rain, I.RDrops.xyz, 1.0f).xy;
+        float wet = saturate(I.RDrops.w) * saturate(ssfx_hud_drops_1.y);
+        uint width, height;
+        s_base.GetDimensions(width, height);
+        float2 texel = 1.0f / max(float2(width, height), 1.0f);
+        float2 shift = drops * wet * ssfx_hud_drops_1.w * 0.1f;
+        uv += clamp(shift, -texel, texel);
+    }
 #endif
-
-	float4	t_base 	= s_base.Sample( smp_base, I.tc0);
-
-	// out
-	return  float4(t_base.rgb * 1.5, 1.0f);
+    float3 face = s_base.SampleGrad(smp_base, uv, gradX, gradY).rgb;
+    // Source-over in the unlit mode. Preserve the face's black cutout.
+    float power = saturate(bus_ant_detector.y);
+    float mask = saturate(max(face.r,max(face.g,face.b)));
+    float dim = lerp(0.10f,0.32f,saturate(bus_ant_detector.z));
+    return float4(face * lerp(dim,1.5f,power),mask*(1.0f-power));
 }

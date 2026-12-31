@@ -31,7 +31,11 @@ local function play_mag_check_fallback_sound(obj, anm_name)
     local ok, err = pcall(function()
         local snd_obj = common.get_safe_sound_object(snd_path, section)
         if snd_obj then
-            snd_obj:play(db.actor, 0, sound_object.s2d)
+            local gain = anthology_weapon_audio_mcm.gain("mag")
+            if gain > 0 then
+                snd_obj:play(db.actor, 0, sound_object.s2d)
+                snd_obj.volume = gain
+            end
         end
     end)
     if not ok then

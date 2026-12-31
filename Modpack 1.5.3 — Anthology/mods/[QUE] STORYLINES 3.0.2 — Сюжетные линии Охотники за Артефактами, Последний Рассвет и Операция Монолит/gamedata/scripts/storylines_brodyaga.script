@@ -1,12 +1,13 @@
 -- Migrate the existing STORYLINES squad, never respawn its members.
-local REPAIR = "storylines_brodyaga_factory_v2"
+local REPAIR = "storylines_brodyaga_factory_v3"
 local SMART = "jup_a9"
-local POINT = vector():set(240.09999424219, 28.247809947986, -455.00000691414)
-local VERTEX = 1124894
+local POINT = vector():set(200.2, 28.169, -459.9)
+local VERTEX = 1057752
 local GAME_VERTEX = 4705
 local next_update = 0
 local warned = false
 local prepared_squad_id = nil
+local missing_since
 
 local function assign_factory(squad, smart)
     squad.action_condlist = ini_sys:r_string_to_condlist("brodyaga_squad", "target_smart")
@@ -31,7 +32,23 @@ function actor_on_update()
     if not sim then return end
     local se = get_story_se_object("brodyaga")
     local squad = get_story_se_object("brodyaga_squad")
-    if not (sim and se and squad and se:alive()) then return end
+    if has_alife_info("brodyaga_cs_story_dialog2_bil") then return end
+    if not se and not squad and not has_alife_info("brodyaga_squad_death")
+        and (db.actor:get_task("cs_task11_storytask",true) or db.actor:get_task("cs_task9_storytask",true)) then
+        if not missing_since then missing_since=now return end
+        local smart=SIMBOARD and SIMBOARD.smarts_by_names[SMART]
+        if smart and now-missing_since>=5000 then
+            local exists=false
+            sim:iterate_objects(function(o)
+                if o and (o:section_name()=="brodyaga" or o:section_name()=="brodyaga_squad") then exists=true end
+                return false
+            end)
+            if not exists then SIMBOARD:create_squad(smart,"brodyaga_squad") end
+            missing_since=now
+        end
+        return
+    end
+    if not (se and squad and se:alive()) then return end
     if se:section_name() ~= "brodyaga" or squad:section_name() ~= "brodyaga_squad" then return end
     if se.group_id ~= squad.id or se_load_var(se.id, se:name(), "companion") then return end
     if sim:has_info(se.id, "npcx_is_companion") then return end
@@ -53,7 +70,7 @@ function actor_on_update()
         -- Cross-table entry for VERTEX; the smart centre has a different vertex.
         sim:teleport_object(se.id, GAME_VERTEX, VERTEX, POINT)
         se_save_var(se.id, se:name(), REPAIR, "pending")
-        printf("STORYLINES Anthology: Brodyaga factory v2 moved existing NPC [%s] and squad [%s]",
+        printf("STORYLINES Anthology: Brodyaga factory v3 moved existing NPC [%s] and squad [%s]",
             tostring(se.id), tostring(squad.id))
         -- Native teleport switches objects offline. Never reuse an old client.
         return
@@ -83,11 +100,12 @@ function actor_on_update()
     end
     if st.section_logic == "logic@storylines_brodyaga" and repaired ~= true then
         se_save_var(se.id, se:name(), REPAIR, true)
-        printf("STORYLINES Anthology: Brodyaga factory v2 exclusive talk job ready [%s]", tostring(se.id))
+        printf("STORYLINES Anthology: Brodyaga factory v3 exclusive talk job ready [%s]", tostring(se.id))
     end
 end
 
 function actor_on_game_load()
+    missing_since=nil
     next_update = 0
     warned = false
     prepared_squad_id = nil

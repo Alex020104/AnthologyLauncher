@@ -1,7 +1,7 @@
 function normal(shader, t_base, t_second, t_detail)
 	shader:begin("models_scope_reticle", "models_scope_reticle")
 	: fog(true)
-	: zb(true, false)
+	: zb(true, true)
 	: blend(true, blend.one, blend.zero)
 	: aref(true, 0)
 	: sorting(2, true)

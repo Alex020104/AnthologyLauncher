@@ -1,7 +1,5 @@
-# pc_screen
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>prop_komp.dds</code> | 1048704 | <code>mo2-mods-032-495bca4cea7e66f7.zip</code> | <code>380eff64764bef771a733c1d68242fd1c14a668aefd79755b1defc6c0a0601ef</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| prop&#95;komp.dds | 1048704 | 380eff64764bef771a733c1d68242fd1c14a668aefd79755b1defc6c0a0601ef |

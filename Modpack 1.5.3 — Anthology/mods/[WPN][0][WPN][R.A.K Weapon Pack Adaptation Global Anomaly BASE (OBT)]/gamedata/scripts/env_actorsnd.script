@@ -321,7 +321,9 @@ function actor_on_weapon_fired()
 	if score>mcm_settings.new_threshold[1] then
 		local param = "snd_tail_indoor"
 		if wpn:cast_Weapon():IsSilencerAttached() then param = "snd_silncer_tail_indoor" end
-		local volume = volume*volume_transistion*mcm_settings.tail_volume[1]*tail_volume_equation(avg_lenght/mcm_settings.tail_length[1])*0.7
+		local gain = anthology_weapon_audio_mcm.gain("fire")
+        if gain == 0 then return end
+        local volume = gain*volume*volume_transistion*mcm_settings.tail_volume[1]*tail_volume_equation(avg_lenght/mcm_settings.tail_length[1])*0.7
 		if SYS_GetParam(0, sec, param) then
 			playSound(db.actor,sec,param,volume)
 		elseif mcm_settings.bak_tail[1] and not wpn:cast_Weapon():IsSilencerAttached() then

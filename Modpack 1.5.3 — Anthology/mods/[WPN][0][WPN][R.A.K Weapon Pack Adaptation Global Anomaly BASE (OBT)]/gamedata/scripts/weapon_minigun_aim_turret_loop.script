@@ -126,7 +126,7 @@ local function play_loop_for_anim(item, anm_name)
     loop_active = true
 
     snd_obj:play(db.actor, delay, sound_object.s2d + sound_object.looped)
-    snd_obj.volume = volume_base * volume
+    snd_obj.volume = volume_base * volume * anthology_weapon_audio_mcm.gain("idle")
     snd_obj.frequency = frequency
 end
 

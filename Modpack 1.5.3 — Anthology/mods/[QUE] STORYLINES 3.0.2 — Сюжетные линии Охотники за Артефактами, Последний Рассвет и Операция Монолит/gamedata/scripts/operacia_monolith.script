@@ -1,8 +1,5 @@
 -- STORYLINES 3.0.2 runtime adapted for Anthology 2.1.
--- Old level/game vertex constants were intentionally removed: Anthology changes
--- graph vertices on several merged locations. All physical spawns now resolve a
--- live smart terrain and use its current position and vertices.
-
+-- Last Dawn points use paired level and game vertices from Anthology.
 local next_update = 0
 local scientists_ready = false
 local comet_artifact_checked = false
@@ -948,12 +945,94 @@ local function send_tip(id, tip_type)
 	end
 end
 
+-- Points verified against Anthology level.ai and the cross tables in all.spawn.
+local dawn_checked = {}
+local function dawn_find(sec, parent)
+    local found
+    alife():iterate_objects(function(o)
+        if o and o:section_name()==sec and (not parent or tonumber(o.parent_id)==parent) then
+            found=o
+        end
+        return false
+    end)
+    return found
+end
+
+local function dawn_scan()
+    if has_item("cs_anom_pribor") or has_alife_info("cs_story_task0_done") then return end
+    local pos=vector():set(-257.66229,0.82,-108.30141)
+    local o=dawn_find("cs_anom_pribor")
+    if o and tonumber(o.parent_id)~=65535 then return end
+    if not o then
+        o=alife_create("cs_anom_pribor",pos,14858,163)
+    elseif o.position:distance_to(pos)>2 or o.m_game_vertex_id~=163 then
+        alife():teleport_object(o.id,163,14858,pos)
+    end
+    if o then
+        dawn_checked.scan=o.id
+        printf("[ANT65] Last Dawn scanner id=%s vertex=14858",tostring(o.id))
+    end
+end
+
+local function dawn_scout()
+    local sec="cs_informer"
+    local pos=vector():set(105.97697,1.121,332.6629)
+    local o=get_story_se_object(sec) or dawn_find(sec)
+    if not o then o=alife_create(sec,pos,201708,84) end
+    if not o or o:section_name()~=sec then return end
+    if o:alive() then o:kill() end
+    if o.position:distance_to(pos)>3 or o.m_game_vertex_id~=84 then
+        alife():teleport_object(o.id,84,201708,pos)
+    end
+    dawn_checked.scout=o.id
+    dawn_checked.pda_at=time_global()+3000
+    printf("[ANT65] Last Dawn scout id=%s vertex=201708",tostring(o.id))
+end
+
+local function dawn_ambush()
+    local key="simulation_bloodsucker_swamp_cs_task1"
+    if has_alife_info("ant65_dawn_ambush_started") then return end
+    local squad=get_story_se_object(key) or dawn_find(key)
+    local smart=get_smart("mar_smart_terrain_6_4")
+    if not squad and smart and ini_sys:section_exist(key) then
+        squad=SIMBOARD:create_squad(smart,key)
+    end
+    if squad and squad:npc_count()>0 then
+        squad.scripted_target=squad.id
+        give_info("ant65_dawn_ambush_started")
+        printf("[ANT65] Last Dawn ambush id=%s",tostring(squad.id))
+    end
+end
+
+local function dawn_update(now)
+    if level.name()~="k00_marsh" then return end
+    local sim=alife()
+    if not sim then return end
+    if db.actor:get_task("cs_story_task0",true) and has_alife_info("cs_story_task0_start") and not has_alife_info("cs_story_task0_done") then
+        local o=dawn_checked.scan and sim:object(dawn_checked.scan)
+        if (not o or o:section_name()~="cs_anom_pribor") and not has_item("cs_anom_pribor") then dawn_scan() end
+    end
+    if not db.actor:get_task("cs_story_task1",true) or not has_alife_info("cs_task1_start") or has_alife_info("cs_task2_start")
+        or has_alife_info("cs_story_task2_done") or has_alife_info("cs1_fail") or has_item("cs_informer_pda") then return end
+    local o=dawn_checked.scout and sim:object(dawn_checked.scout)
+    if not o or o:section_name()~="cs_informer" then
+        dawn_scout()
+    elseif dawn_checked.pda_at and now>=dawn_checked.pda_at then
+        -- Allow the character profile to populate supplies before repairing an old corpse.
+        local p=dawn_find("cs_informer_pda",o.id)
+        if not p and not has_item("cs_informer_pda") then p=sim:create("cs_informer_pda",o.position,o.m_level_vertex_id,o.m_game_vertex_id,o.id) end
+        if p then dawn_checked.pda_at=nil end
+    end
+    if dawn_checked.scout then dawn_ambush() end
+end
+
 function actor_on_update()
 	local a = actor()
 	if not a then return end
 	local now = time_global()
 	if now < next_update then return end
 	next_update = now + 1000
+    dawn_update(now)
 
 	if not scientists_ready then
 		scientists_ready = ensure_main_scientists()
@@ -1000,10 +1079,10 @@ function actor_on_update()
 	end
 
 	local hours = level.get_time_hours()
-	if hours >= 21 and hours < 23 and not has_alife_info("cs_task1_start") and has_alife_info("cs_story_task0_done") then
+	if hours >= 20 and hours < 23 and not has_alife_info("cs_task1_start") and has_alife_info("cs_story_task0_done") then
 		give_info("cs_task1_start")
 		give_task("cs_story_task1")
-		spawn_at_smart("cs_informer", "mar_smart_terrain_10_10", true)
+		dawn_update(now)
 		send_tip("cs_story_task1_descr", 4)
 	end
 
@@ -1013,7 +1092,7 @@ function actor_on_update()
 		send_tip("cs_story_task3_start_descr", 1)
 	end
 
-	if hours >= 5 and hours < 12 and not has_alife_info("cs1_fail") and has_alife_info("cs_task1_start") and not has_item("cs_informer_pda") then
+	if hours >= 5 and hours < 12 and not has_alife_info("cs1_fail") and has_alife_info("cs_task1_start") and not has_alife_info("cs_task2_start") and not has_alife_info("cs_story_task2_done") and not has_item("cs_informer_pda") then
 		give_info("cs1_fail")
 	end
 end
@@ -1032,7 +1111,7 @@ function attack_aes3(first_speaker, second_speaker)
 end
 
 function cs_story_task0(first_speaker, second_speaker)
-	spawn_at_smart("cs_anom_pribor", "mar_smart_terrain_3_3", false)
+	dawn_scan()
 	give_task("cs_story_task0")
 end
 
@@ -1201,6 +1280,7 @@ function check_esc_military_docs_in_actor(first_speaker, second_speaker) return 
 function relocate_esc_military_docs_to_wolf(first_speaker, second_speaker) dialogs.relocate_item_section_from_actor(first_speaker, second_speaker, "military_escape_docs") end
 
 function actor_on_game_load()
+    dawn_checked = {}
 	scientists_ready = false
 	comet_artifact_checked = false
 	pirogov_gas_artifact_checked = false

@@ -1,7 +1,5 @@
-# sounds
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>z_rak_global_base_sounds.xdb0</code> | 715688010 | <code>mo2-mods-057-f6827688ab198526.zip</code> | <code>54abc9b1441b198c009c1655a410310ac732acadd4f97c3c0daeec7d276e715d</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| z&#95;rak&#95;global&#95;base&#95;sounds.xdb0 | 715688010 | 54abc9b1441b198c009c1655a410310ac732acadd4f97c3c0daeec7d276e715d |

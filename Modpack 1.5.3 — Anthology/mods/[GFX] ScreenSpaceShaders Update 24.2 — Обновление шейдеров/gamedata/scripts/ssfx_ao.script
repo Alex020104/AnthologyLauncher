@@ -20,12 +20,17 @@ local ssfx_ao_flora_int = 0
 -- Internal vars
 module_installed = true
 
+local last_ao_setup
 local function apply_ao_settings()
 
-	-- Apply commands
+	-- Run once per distinct AO configuration, including changes made outside a level.
+    local signature=table.concat({ssfx_ao_quality,ssfx_ao_res,ssfx_ao_global_int,ssfx_ao_blur,ssfx_ao_radius,ssfx_ao_distance,ssfx_ao_hud_int,ssfx_ao_flora_int,ssfx_ao_max_occ},"/")
+    if signature==last_ao_setup then return end
 	get_console():execute("ssfx_ao_quality " .. ssfx_ao_quality)
 	get_console():execute("ssfx_ao (" .. ssfx_ao_res .. "," .. ssfx_ao_global_int .. "," .. ssfx_ao_blur .. "," .. ssfx_ao_radius .. ")")
 	get_console():execute("ssfx_ao_setup1 (" .. ssfx_ao_distance .. "," .. ssfx_ao_hud_int .. ", " .. ssfx_ao_flora_int .. "," .. ssfx_ao_max_occ .. ")")
+    last_ao_setup=signature
+    if printf then printf("[ANT54-R2] AO max_occ=%s global=%s",tostring(ssfx_ao_max_occ),tostring(ssfx_ao_global_int)) end
 
 end
 
@@ -57,7 +62,11 @@ end
 function on_game_start()
 
 	-- General Functions
-	RegisterScriptCallback("on_option_change", update_settings)
+	RegisterScriptCallback("on_option_change", function(mcm)
+        if mcm~=true then last_ao_setup=nil;update_settings() end
+    end)
+    RegisterScriptCallback("mcm_option_change",update_settings)
+    RegisterScriptCallback("actor_on_first_update",function() last_ao_setup=nil;update_settings() end)
 
 	-- Read and apply settigns
 	update_settings()

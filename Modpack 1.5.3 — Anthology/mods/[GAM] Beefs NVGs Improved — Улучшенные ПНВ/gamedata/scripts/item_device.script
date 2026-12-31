@@ -1,3 +1,13 @@
+local ant54_id, ant54_epoch = nil, 0
+function head_token()
+    local worn = db.actor and db.actor:item_in_slot(10)
+    local id = worn and worn:id()
+    if id ~= ant54_id then ant54_id,ant54_epoch = id,ant54_epoch+1 end
+    return id and ant54_epoch or nil
+end
+function owns_head_token(token)
+    return token ~= nil and token == head_token()
+end
 --[[
 	Tronex
 	2019/12/7
@@ -344,6 +354,7 @@ local function on_trade_closed()
 end
 
 local function item_rack(obj)
+    if obj and ant54_id == obj:id() then ant54_id=nil;ant54_epoch=ant54_epoch+1 end
 	local sec = obj:section()
 	if dev_consumption[sec] then
 		local id = obj:id()
@@ -364,6 +375,7 @@ local function item_slot(obj)
 end
 
 local function item_out(obj)
+    if obj and ant54_id == obj:id() then ant54_id=nil;ant54_epoch=ant54_epoch+1 end
 	local sec = obj:section()
 	if dev_consumption[sec] then
 		local id = obj:id()

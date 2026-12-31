@@ -1,7 +1,5 @@
-# ui
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>arszi_tasks_icons.dds</code> | 2097280 | <code>mo2-mods-037-99bbf9360d5ec80f.zip</code> | <code>7deab0d596999ad2dec76b432b84c43adae8c7bd116cb3775e4f217ca842c970</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| arszi&#95;tasks&#95;icons.dds | 2097280 | 7deab0d596999ad2dec76b432b84c43adae8c7bd116cb3775e4f217ca842c970 |

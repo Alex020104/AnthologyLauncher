@@ -1,3 +1,4 @@
+uniform float4 bus_ant_detector;
 #include "wd_glass.h"
 
 // cracks disabled for now
@@ -29,5 +30,5 @@ float4 main(vf I) : SV_Target
 
 	float4 reflections = sample_reflections(I.tc0, transpose(float3x3(I.T, I.B, I.N)), I.P, I.N);
 
-	return float4(lit + reflections.rgb * reflections.a, loss);
+	return float4(lit + reflections.rgb * reflections.a * (bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f), loss);
 }

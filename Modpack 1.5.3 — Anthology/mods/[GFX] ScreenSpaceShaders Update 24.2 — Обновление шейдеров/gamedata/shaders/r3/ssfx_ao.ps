@@ -23,6 +23,83 @@ Texture2D ssfx_ao;
 Texture2D s_motion_vectors;
 Texture2D s_pos_special;
 
+float4 ogse_c_screen;
+float calc_GTAO(float3 view_position, float3 view_normal, float2 texcoord, float2 jitter, float hud)
+{
+    const float GTAO_TAU = 6.2831854;    
+    const float GTAO_HALF_PI = 1.5707964;
+
+    int GTAO_DIRECTIONS = max(1, SSFX_AO_QUALITY / 2);
+    int GTAO_STEPS = SSFX_AO_QUALITY;
+    float GTAO_RADIUS = max(.01,ao_setup.w);
+
+    float GTAO_NEG_1_OVER_RADIUSQR = -1.0 / (GTAO_RADIUS * GTAO_RADIUS);
+
+    view_position *= 0.9992;
+    float3 view_direction = -normalize(view_position);
+
+    float gtao_parameters = (screen_res.y) / max(.001,ogse_c_screen.z * 2.0); //projection scale
+    gtao_parameters *= 0.5;
+
+    float screen_radius = (GTAO_RADIUS * gtao_parameters) / view_position.z;
+
+    float2 slice_scale = screen_radius * float2(screen_res.z, -screen_res.w);
+    float slice_angle = GTAO_TAU / float(GTAO_DIRECTIONS);
+
+    float2 occ_weight = (0.0).xx;
+
+    for (int i = 0; i < GTAO_DIRECTIONS; i++)
+    {
+        float angle = (float(i) + jitter.x) * slice_angle;
+        float3 slice_direction = float3(cos(angle), sin(angle), 0.0);
+
+        float3 ortho_direction = slice_direction - view_direction * dot(slice_direction.xy, view_direction.xy);
+        float3 axis = cross(slice_direction, view_direction);
+
+        float3 proj_normal = view_normal - axis * dot(view_normal, axis);
+        float proj_normal_length_rcp = rsqrt(max(1e-8,dot(proj_normal, proj_normal)));
+        proj_normal *= proj_normal_length_rcp;
+
+        float sin_n = dot(ortho_direction, -proj_normal);
+
+        float max_horizon_cos = sin_n;
+
+        for(int j = 0; j < GTAO_STEPS; j++)
+        {
+            float increment = (float(j) + jitter.y) / GTAO_STEPS;
+            increment *= increment;
+
+            float2 s_texcoord = texcoord.xy + slice_direction.xy * slice_scale.xy * increment;
+
+            if(any(s_texcoord <= 0.0) || any(s_texcoord >= 1.0))
+                break;
+
+            #ifndef USE_MSAA
+                float3 gbuffer_data = s_position.Load(int3(s_texcoord * screen_res.xy, 0)).xyz;
+            #else
+                float3 gbuffer_data = s_position.Load(int3(s_texcoord * screen_res.xy, 0), 0).xyz;
+            #endif
+
+            if(gbuffer_data.z <= SKY_EPS || abs(float(ssfx_check_MATID(s_motion_vectors.SampleLevel(smp_nofilter,s_texcoord,0).z,SSFX_MAT_HUD))-hud)>.5) continue;
+            float3 vs = gbuffer_data.z * float3((s_texcoord * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0);
+            float3 s_vector = vs - view_position;
+
+            float s_vec_length = dot(s_vector, s_vector);
+            float s_horizon = dot(s_vector, view_direction) * rsqrt(max(1e-8,s_vec_length));
+            float falloff = saturate(s_vec_length * GTAO_NEG_1_OVER_RADIUSQR + 1.0);
+
+            s_horizon = lerp(-1.0, s_horizon, falloff);
+            max_horizon_cos = max(max_horizon_cos, s_horizon);
+        }
+        max_horizon_cos = saturate(0.5 * sin(GTAO_HALF_PI * (1.0 + sin_n) - GTAO_HALF_PI * max_horizon_cos) + 0.5);
+
+        occ_weight += float2(1.0 - max_horizon_cos, 1.0) * rcp(proj_normal_length_rcp);
+    }
+    occ_weight.x *= rcp(max(1e-8,occ_weight.y));
+    return saturate(1.0 - occ_weight.x * 2.0);
+}
+
+
 float4 main(p_screen I) : SV_Target
 {
 	// Scale TexCoor
@@ -40,106 +117,20 @@ float4 main(p_screen I) : SV_Target
 	if (P.z >= ssfx_ao_setup2.x || P.z <= SKY_EPS)
 		return 1;
 
-	// Ao Noise
-	float ign = SSFX_IGN_Noise(I.hpos.xy, ssfx_timedelta.y);   // or a local copy of the function
-	float3 Seed = float3(0.1031, 0.4131f, 0.0973f);
-	float3 ao_noise = 0;
-
-	// [ xy = MV | z = HUD Mask ] The s_motion_vectors is declared on "screenspace_shadows.h"
 	float4 Motion_Vectors = s_motion_vectors[int2( Pos2D )];
 
 	// Materials
 	float IsHUD = ssfx_check_MATID(Motion_Vectors.z, SSFX_MAT_HUD);
 	bool IsFlora = ssfx_check_MATID(Motion_Vectors.z, SSFX_MAT_FLORA);
 
-	// Select Type of Position to sample ( Wihtout HUD or with HUD )
-	int Index = !IsHUD ? 1 : 2;
-	
-	float HUD_Multiply = clamp(1.0 - IsHUD, ssfx_ao_setup2.y, 1.0f);
-
-	// Var to accumulate the AO
-	float occ = 0;
-
-	// AO Radius
-	float R = ao_setup.w;
-	float InvR2 = 1.0f / (R * R);
-
-	// Radius weapon adjustments
-	float radius_adj = lerp(0.075f, 0.01f, IsHUD);
-
-	[unroll (SSFX_AO_QUALITY)]
-	for (int i = 0; i < SSFX_AO_QUALITY; i++)
-	{
-		[unroll (2)]
-		for (int j = 1; j <= 2; j++)
-		{
-			// Random
-			ao_noise.xyz = frac(ign + float3(tc.x + Seed.x + i, tc.y - Seed.y + j, ao_noise.z + Seed.z + i + j));
-			ao_noise.xyz = ao_noise.xyz * 2 - 1;
-			Seed += 0.1031f;
-
-			// Use surface normal and add the hemisphere distribution
-			float3 sample_rays = reflect(ssfx_hemisphere[i], ao_noise * R) + N.xyz;
-
-			// Sample position
-			float3 occ_pos = P.xyz + sample_rays * radius_adj * j;
-			
-			// Sample position to UV
-			float2 occ_pos_uv = SSFX_view_to_uv(occ_pos);
-
-			// Process valid UV coor
-			if (SSFX_is_valid_uv(occ_pos_uv))
-			{
-				// Sample position buffer
-				float4 sample_pos = s_pos_special.SampleLevel(smp_nofilter, occ_pos_uv, 0);
-
-				// Unpack normal from special Pos
-				//float2 normal = ssfx_unpack_float2_f16(sample_pos.x);
-				
-				// Dpeth ( y = Huddless | z = Full ) 
-				float Depth = sample_pos[Index];
-				
-				// HUD & Flora Mask
-				float SSFX_Mat_id = sample_pos.w;
-				
-				// Reconstruct sample position
-				float3 sample_P = float3( Depth * ((occ_pos_uv * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy ), Depth );
-
-				// AO term
-				float3 V  = sample_P - P.xyz;
-				float  VV = dot(V, V);
-
-				// AO == Angle between normal and sample dir + small bias to avoid self-occlusion
-				// faded out by squared distance so samples beyond the radius doesn't contribute
-				float AO = saturate(dot(N, V) * rsqrt(VV + 0.0001f) - 0.1f);
-				AO *= saturate(1.0f - VV * InvR2);
-
-				// HUD elements only shades HUD elements.
-				if (IsHUD)
-					AO *= ssfx_check_MATID(SSFX_Mat_id, SSFX_MAT_HUD);				
-
-				// Flora Int
-				AO *= IsFlora ? ssfx_ao_setup2.z : 1.0;
-
-				// Discard sky.
-				AO *= !is_sky(Depth);
-				
-				// Accumulate final AO
-				occ += AO * HUD_Multiply;
-			}
-		}
-	}
-
-	// Normalize AO
-	occ /= SSFX_AO_QUALITY * 2;
-	
-	// Invert AO
-	occ = saturate(1.0f - occ);
-	
-	// AO intensity 
-	occ = pow(occ, ao_setup.y * 1.6f);
-
-	// Fadeout using ssfx_ao_setup2.x
+	float2 randAO = float2(SSFX_IGN_Noise(I.hpos.xy, ssfx_timedelta.y),
+        SSFX_IGN_Noise(I.hpos.xy + float2(47,17), ssfx_timedelta.y));
+    float occ = calc_GTAO(P,N,tc,randAO,IsHUD);
+    if (IsFlora) occ = lerp(1.0,occ,saturate(ssfx_ao_setup2.z));
+    occ = lerp(1.0,occ,clamp(1.0-IsHUD,ssfx_ao_setup2.y,1.0));
+    occ = ao_setup.y > 0 ? pow(saturate(occ),ao_setup.y) : 1.0;
+    occ = max(occ,ssfx_ao_setup2.w);
+    // Fadeout using ssfx_ao_setup2.x
 	float Fadeoff = smoothstep(ssfx_ao_setup2.x * 0.7f, ssfx_ao_setup2.x, P.z);
 	occ = saturate(occ + Fadeoff);
 

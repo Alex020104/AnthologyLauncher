@@ -128,11 +128,12 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
 
     // Store the previous & current sample to do the POM calc and Contact Refinement if needed.
     float prev_Height = 0;
-    float curr_Height = TERRAIN_POM_PLANE - S.height * S.mask; // Apply the splatting weight and limit
+    float curr_Height = TERRAIN_POM_PLANE - S.height; // Blend splat weights after displacement
 
     float prev_Sam = 0;
     float curr_Sam = S.height;
 
+    int stepsLeft = 37;
     do // Basic Step Parallax
     {
         // Save previous data
@@ -149,9 +150,9 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
 #else
         curr_Sam = saturate(height_tex.SampleLevel(smp_base, parallax_tc, 0).r + ssfx_terrain_offset[idx]);
 #endif
-        curr_Height = TERRAIN_POM_PLANE - curr_Sam * S.mask; // Apply the splatting weight and limit
+        curr_Height = TERRAIN_POM_PLANE - curr_Sam; // Blend splat weights after displacement
 
-    } while(curr_Height > curr_step);
+    } while(--stepsLeft > 0 && curr_Height > curr_step);
 
 #if defined(SSFX_TERRA_POM_REFINE) && SSFX_TERRA_POM_REFINE != 0
 
@@ -166,6 +167,8 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
         _step /= 3;
         tc_step /= 3;
 
+        stepsLeft = 3;
+        curr_Sam = prev_Sam;
         do // Step
         {
             // Save previous data ( Used for interpolation )
@@ -183,9 +186,9 @@ void TerrainParallax(float2 tc_step, float _step, inout surface S, inout p_bumpe
                 curr_Sam = saturate(height_tex.SampleLevel(smp_base, parallax_tc, 0).r + ssfx_terrain_offset[idx]);
             #endif
 
-            curr_Height = TERRAIN_POM_PLANE - curr_Sam * S.mask; // Apply the splatting weight and limit
+            curr_Height = TERRAIN_POM_PLANE - curr_Sam; // Blend splat weights after displacement
 
-        } while(curr_Height >= curr_step);
+        } while(--stepsLeft > 0 && curr_Height >= curr_step);
 
 #endif
 
@@ -279,7 +282,7 @@ f_deffer main(p_bumped I)
     _step *= TERRAIN_POM_PLANE; // We are working with 0.0 ~ 0.5
 
     // View direction + bias to try to minimize issues with some slopes.
-    float2 viewdir = eye.xy / (abs(eye.z) + 0.41f);
+    float2 viewdir = eye.xy / (abs(eye.z) + 0.25f);
 
     // Offset direction
     float2 tc_step = _step * viewdir * ssfx_terrain_pom.z * dist_att;

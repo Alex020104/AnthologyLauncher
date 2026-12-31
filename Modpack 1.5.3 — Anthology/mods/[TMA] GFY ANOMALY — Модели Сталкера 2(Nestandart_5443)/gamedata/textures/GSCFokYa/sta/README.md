@@ -1,55 +1,53 @@
-# sta
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>T_leg_sel_04_a_D.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>387c70fbb2162b2e8e7404d9a11971e8fcefd984b163e89dcf0c0231e20a0605</code> |
-| <code>eco_low_up_1.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>2971df75114cd70c520d040809784baf56c8cc119a6ee7759295c4195cabf75c</code> |
-| <code>eco_rubashka.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>1e915ea9d1b12134f362e3b7b1896fe5786fb5ab8369971c2cf13393e15d8548</code> |
-| <code>exo_low.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>1045fce6c3138dad73740f982d03c3b9d9ced1dcff18da87bb825d7186088049</code> |
-| <code>exo_servomotoriki2.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>323962e8b373a29d6a47118f47bd229a8b944f21256f60eb78f068cc99b08eba</code> |
-| <code>exo_up.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>c2ea5df1324de7fb949f870fa3bcf585f175c000da9b52da37430a752b90c2c8</code> |
-| <code>free_back_1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>546a3aa07f354541fd648da2343b2127e1fe4239794f0d82d2a2b49555cbbfa6</code> |
-| <code>free_body_1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>2813eb03a5055c66f3d10b96250627fb8e87528022f9947cc19b85994bf09c15</code> |
-| <code>free_grudak.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>de3fba88fe59413c5a049a5ae34c5b8e5fb94d3cb44aa94fa419896c97f24bbc</code> |
-| <code>free_kapush.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>536c7a849804c8f1865e21f8a3d9aa778ade9fdc37a30bf269dac8ef53eee721</code> |
-| <code>futbolka.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e265bcfe4b58626457ca969a77a45741a7b7381a72577777760330ea33f4f7d6</code> |
-| <code>gp5_antigas.dds</code> | 5592560 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>4b9cf2f2b0688b12fea189296d4ef05efb5c12f85336472663cc8089048a6486</code> |
-| <code>ntr_backpack.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>c6961634b72ade545fb793da56fcd445baabe3df0a7b94378fb21a8d6636d2ca</code> |
-| <code>ntr_backpack_lor.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>4b501c634b80348cb1917e76c0b56db6241d6720013f645378b65a7ef8ebda3b</code> |
-| <code>ntr_ballonas.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e7602d572f9d09e68dc9ffa2b00dde8dfb6af7720a2596dc9a269cade17ad99d</code> |
-| <code>nvc_backpack.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>b0842dd9e6c3704e1d189c10d63add142051d1a723997e7a426da6f137ad7ebf</code> |
-| <code>nvc_jeans_bl.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>afe9e51b384a335762cc3f3b254ebfa072c578de53b264651b19ffb5f2d2c31e</code> |
-| <code>nvc_jeans_clean.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>45e865ce63f9935b2b72c9cd4d8e2f7da601f59ca14fd6601b8c2dce2bcab3db</code> |
-| <code>nvc_kapushon.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>630129e91743b2aa0aad6af246ba9051110fb2364a4c882feda7f80cac08ffc8</code> |
-| <code>nvc_karmani1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>d3bca3a38d205dfa094da7c6df1ce1fb0635fddca3232bdde65ef0cc18b4ca88</code> |
-| <code>nvc_rubashka.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>7164db3f20ac643ff61ce08f90f268c074137cb19e038e07f0ff805f694f9e4f</code> |
-| <code>nvc_rubashka2.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>ab0ae4077eabe5320333e61c3549167691313227c8d5ef9cfa0cc80c74d5f2af</code> |
-| <code>nvc_sviter_1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>214eef3d8f6754a0dd60f1aef19afa7b905e5d48b225b347840da50b22fab466</code> |
-| <code>nvc_sviter_2.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>b62af23fdb64be88cde7b6f683afeeeb342240a693d7c1cc08dec7cb2c39ef10</code> |
-| <code>obrez_perchatkes.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>f5009ce73bf1f4a4c4f19fc1ab54d0a29604134195cc400e377ddbfb63ee186d</code> |
-| <code>pants_bluegrey_dirty.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>b1200c00de1cfd48c84e4f92cc644b68cae7954041a4f87475d8e97bac4c8031</code> |
-| <code>pants_grey_dirty.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>5d515fe4e96a91e000a1775ab34e9ce4a9569996963353c2c82f2103e1a1e350</code> |
-| <code>respirator_white.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>fcef7a5ebf5a23d50954c0a79c36e39dedc588e9567b06259136fd02e03b33c1</code> |
-| <code>skat_lo.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>0ca623aec38cd233619b4ec97d0e16d00e4943681bb4f2875b8b65fbefbc4ded</code> |
-| <code>skat_md.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>c98276e028224cda2a00f7bf21b40707d1e79ecbec245fa9149dad7e7f44bab1</code> |
-| <code>skat_up.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>b3945749612c947fab900d18600922e239b707b6ef83993e8ce1fb38ebf2c0b5</code> |
-| <code>sta_coat_brezent.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>0881aec06764917b5c1123eb0a1049f896ecd82e25f7bcbee409b08164dced82</code> |
-| <code>sta_kapushon.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>810d660ff12955cfb92e4f502dc203880f91ab914fe925b61f3de4eee354e296</code> |
-| <code>sta_kdat20.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e3a48b52d30db947a0d5d4a8c1d706b5816890b9dcbf47c39ec5583693a53e42</code> |
-| <code>sta_kobura_1.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>301716a4607784811d0ce24721690090629fc19d4390379d37aa632cddee4d38</code> |
-| <code>sta_low_up_1.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>c1d8f599d0f0ba4681508572a09738bc6fd6966c086c31530f7ca68e5770b6f9</code> |
-| <code>sta_low_up_2.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>02562dfe1d23d76eee8873cba4a9014e8e13a37ce937818f52229c10abe45c3b</code> |
-| <code>sta_low_up_3.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>48f64b86ea876523a935e9038129b53cc6bc4c2ddf328d7c7d363609bb4b7ed7</code> |
-| <code>sta_low_up_4.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>745e31fd7407ae027215334eda7a919233249e384f0e8f9768bc70d207c21496</code> |
-| <code>sta_low_up_5.dds</code> | 1398248 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>e073ac66eec9521618f0074edb5a97bc7d27a6a34818094f1caa86f2adb5b8ff</code> |
-| <code>sta_podsumok.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>1afd3875d4cb06dec911e40084ae3bf024a7fbe10ade9a9d9198f27f70eb49ab</code> |
-| <code>sta_podsumok_2.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>03dc5bab0aa395025562b0b9f5d3dab2fa7ff0a38bfe3f419bef3a2f9e85e3c0</code> |
-| <code>sta_respirat.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>38853d60edaaeb5ec0eac9515523dc7f10f9e22afdac0ba743a4a987571ae973</code> |
-| <code>sta_rubashka.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>842a73a56ed95d4d0bb8bae47544ffcc6fae42c2957dfcf1e69110554bb87624</code> |
-| <code>sta_rubashka_2.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>741cf96f2f8ed4b080d381247db89ad83b83f3cf1416c18574487925ff03ed69</code> |
-| <code>sta_rubashka_3.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>2822c5fcc5e2ce5e7f0a20f59e6f3abb768ed5cebab5671ac34d799ac3f5b8a6</code> |
-| <code>sta_rubashka_4.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>1e7bf46667f6a227e258b7aa92d619a9ba368b5187ee1285a355cfcd650b6e5d</code> |
-| <code>sta_rubashka_5.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>006dd001b9d6a8b1311f09635c9a8facec51fe95348045094c86c8d04ea8c448</code> |
-| <code>t_mon_atchms.dds</code> | 2796344 | <code>mo2-mods-044-b4f643904377b0e4.zip</code> | <code>8ad3c8d25f38fd9909c44adbdf58bc55f74f7a8f37d7327380752a9b433ddb32</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| T&#95;leg&#95;sel&#95;04&#95;a&#95;D.dds | 2796344 | 387c70fbb2162b2e8e7404d9a11971e8fcefd984b163e89dcf0c0231e20a0605 |
+| eco&#95;low&#95;up&#95;1.dds | 1398248 | 2971df75114cd70c520d040809784baf56c8cc119a6ee7759295c4195cabf75c |
+| eco&#95;rubashka.dds | 2796344 | 1e915ea9d1b12134f362e3b7b1896fe5786fb5ab8369971c2cf13393e15d8548 |
+| exo&#95;low.dds | 2796344 | 1045fce6c3138dad73740f982d03c3b9d9ced1dcff18da87bb825d7186088049 |
+| exo&#95;servomotoriki2.dds | 2796344 | 323962e8b373a29d6a47118f47bd229a8b944f21256f60eb78f068cc99b08eba |
+| exo&#95;up.dds | 2796344 | c2ea5df1324de7fb949f870fa3bcf585f175c000da9b52da37430a752b90c2c8 |
+| free&#95;back&#95;1.dds | 2796344 | 546a3aa07f354541fd648da2343b2127e1fe4239794f0d82d2a2b49555cbbfa6 |
+| free&#95;body&#95;1.dds | 2796344 | 2813eb03a5055c66f3d10b96250627fb8e87528022f9947cc19b85994bf09c15 |
+| free&#95;grudak.dds | 2796344 | de3fba88fe59413c5a049a5ae34c5b8e5fb94d3cb44aa94fa419896c97f24bbc |
+| free&#95;kapush.dds | 2796344 | 536c7a849804c8f1865e21f8a3d9aa778ade9fdc37a30bf269dac8ef53eee721 |
+| futbolka.dds | 2796344 | e265bcfe4b58626457ca969a77a45741a7b7381a72577777760330ea33f4f7d6 |
+| gp5&#95;antigas.dds | 5592560 | 4b9cf2f2b0688b12fea189296d4ef05efb5c12f85336472663cc8089048a6486 |
+| ntr&#95;backpack.dds | 2796344 | c6961634b72ade545fb793da56fcd445baabe3df0a7b94378fb21a8d6636d2ca |
+| ntr&#95;backpack&#95;lor.dds | 2796344 | 4b501c634b80348cb1917e76c0b56db6241d6720013f645378b65a7ef8ebda3b |
+| ntr&#95;ballonas.dds | 2796344 | e7602d572f9d09e68dc9ffa2b00dde8dfb6af7720a2596dc9a269cade17ad99d |
+| nvc&#95;backpack.dds | 2796344 | b0842dd9e6c3704e1d189c10d63add142051d1a723997e7a426da6f137ad7ebf |
+| nvc&#95;jeans&#95;bl.dds | 2796344 | afe9e51b384a335762cc3f3b254ebfa072c578de53b264651b19ffb5f2d2c31e |
+| nvc&#95;jeans&#95;clean.dds | 2796344 | 45e865ce63f9935b2b72c9cd4d8e2f7da601f59ca14fd6601b8c2dce2bcab3db |
+| nvc&#95;kapushon.dds | 2796344 | 630129e91743b2aa0aad6af246ba9051110fb2364a4c882feda7f80cac08ffc8 |
+| nvc&#95;karmani1.dds | 2796344 | d3bca3a38d205dfa094da7c6df1ce1fb0635fddca3232bdde65ef0cc18b4ca88 |
+| nvc&#95;rubashka.dds | 2796344 | 7164db3f20ac643ff61ce08f90f268c074137cb19e038e07f0ff805f694f9e4f |
+| nvc&#95;rubashka2.dds | 2796344 | ab0ae4077eabe5320333e61c3549167691313227c8d5ef9cfa0cc80c74d5f2af |
+| nvc&#95;sviter&#95;1.dds | 2796344 | 214eef3d8f6754a0dd60f1aef19afa7b905e5d48b225b347840da50b22fab466 |
+| nvc&#95;sviter&#95;2.dds | 2796344 | b62af23fdb64be88cde7b6f683afeeeb342240a693d7c1cc08dec7cb2c39ef10 |
+| obrez&#95;perchatkes.dds | 2796344 | f5009ce73bf1f4a4c4f19fc1ab54d0a29604134195cc400e377ddbfb63ee186d |
+| pants&#95;bluegrey&#95;dirty.dds | 2796344 | b1200c00de1cfd48c84e4f92cc644b68cae7954041a4f87475d8e97bac4c8031 |
+| pants&#95;grey&#95;dirty.dds | 2796344 | 5d515fe4e96a91e000a1775ab34e9ce4a9569996963353c2c82f2103e1a1e350 |
+| respirator&#95;white.dds | 2796344 | fcef7a5ebf5a23d50954c0a79c36e39dedc588e9567b06259136fd02e03b33c1 |
+| skat&#95;lo.dds | 2796344 | 0ca623aec38cd233619b4ec97d0e16d00e4943681bb4f2875b8b65fbefbc4ded |
+| skat&#95;md.dds | 2796344 | c98276e028224cda2a00f7bf21b40707d1e79ecbec245fa9149dad7e7f44bab1 |
+| skat&#95;up.dds | 2796344 | b3945749612c947fab900d18600922e239b707b6ef83993e8ce1fb38ebf2c0b5 |
+| sta&#95;coat&#95;brezent.dds | 2796344 | 0881aec06764917b5c1123eb0a1049f896ecd82e25f7bcbee409b08164dced82 |
+| sta&#95;kapushon.dds | 2796344 | 810d660ff12955cfb92e4f502dc203880f91ab914fe925b61f3de4eee354e296 |
+| sta&#95;kdat20.dds | 2796344 | e3a48b52d30db947a0d5d4a8c1d706b5816890b9dcbf47c39ec5583693a53e42 |
+| sta&#95;kobura&#95;1.dds | 2796344 | 301716a4607784811d0ce24721690090629fc19d4390379d37aa632cddee4d38 |
+| sta&#95;low&#95;up&#95;1.dds | 1398248 | c1d8f599d0f0ba4681508572a09738bc6fd6966c086c31530f7ca68e5770b6f9 |
+| sta&#95;low&#95;up&#95;2.dds | 1398248 | 02562dfe1d23d76eee8873cba4a9014e8e13a37ce937818f52229c10abe45c3b |
+| sta&#95;low&#95;up&#95;3.dds | 1398248 | 48f64b86ea876523a935e9038129b53cc6bc4c2ddf328d7c7d363609bb4b7ed7 |
+| sta&#95;low&#95;up&#95;4.dds | 1398248 | 745e31fd7407ae027215334eda7a919233249e384f0e8f9768bc70d207c21496 |
+| sta&#95;low&#95;up&#95;5.dds | 1398248 | e073ac66eec9521618f0074edb5a97bc7d27a6a34818094f1caa86f2adb5b8ff |
+| sta&#95;podsumok.dds | 2796344 | 1afd3875d4cb06dec911e40084ae3bf024a7fbe10ade9a9d9198f27f70eb49ab |
+| sta&#95;podsumok&#95;2.dds | 2796344 | 03dc5bab0aa395025562b0b9f5d3dab2fa7ff0a38bfe3f419bef3a2f9e85e3c0 |
+| sta&#95;respirat.dds | 2796344 | 38853d60edaaeb5ec0eac9515523dc7f10f9e22afdac0ba743a4a987571ae973 |
+| sta&#95;rubashka.dds | 2796344 | 842a73a56ed95d4d0bb8bae47544ffcc6fae42c2957dfcf1e69110554bb87624 |
+| sta&#95;rubashka&#95;2.dds | 2796344 | 741cf96f2f8ed4b080d381247db89ad83b83f3cf1416c18574487925ff03ed69 |
+| sta&#95;rubashka&#95;3.dds | 2796344 | 2822c5fcc5e2ce5e7f0a20f59e6f3abb768ed5cebab5671ac34d799ac3f5b8a6 |
+| sta&#95;rubashka&#95;4.dds | 2796344 | 1e7bf46667f6a227e258b7aa92d619a9ba368b5187ee1285a355cfcd650b6e5d |
+| sta&#95;rubashka&#95;5.dds | 2796344 | 006dd001b9d6a8b1311f09635c9a8facec51fe95348045094c86c8d04ea8c448 |
+| t&#95;mon&#95;atchms.dds | 2796344 | 8ad3c8d25f38fd9909c44adbdf58bc55f74f7a8f37d7327380752a9b433ddb32 |

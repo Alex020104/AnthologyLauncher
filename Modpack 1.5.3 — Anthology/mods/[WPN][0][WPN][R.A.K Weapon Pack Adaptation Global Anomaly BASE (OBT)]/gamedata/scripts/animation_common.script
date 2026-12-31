@@ -100,6 +100,12 @@ function actor_on_hud_animation_play(anm_table, item)
 	local snd_value = SYS_GetParam(0, section, snd_name)
     if not snd_value then return end
 
+    local gain = 1
+    if IsWeapon(item) then
+        local group = anm_table.ant58_mag and "mag" or anthology_weapon_audio_mcm.channel_for(anm_name)
+        gain = anthology_weapon_audio_mcm.gain(group)
+        if gain == 0 then return end
+    end
     local snd_values = str_explode(snd_value,",")
     local snd_path = snd_values[1]
     local never_cancel = snd_values[2]
@@ -109,9 +115,10 @@ function actor_on_hud_animation_play(anm_table, item)
 	if not snd_obj then return end
 
     if never_cancel then
-        snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 1.0, 1.0)
+        snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), gain, 1.0)
     else
         snd_obj:play(db.actor, 0, sound_object.s2d)
+        snd_obj.volume = gain
     end
 end
 

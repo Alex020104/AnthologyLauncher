@@ -7,12 +7,17 @@ function has_registry()
         and pda_dynamic_tabs and type(pda_dynamic_tabs.register) == "function"
 end
 
+-- ANT59. Script globals can autoload Lua modules before UI().Font() exists.
+-- Use the virtual file system so packed scripts and MO2 overrides both count.
+local function interactive_pda_installed()
+    local fs = getFS()
+    return fs:exist("$game_scripts$", "pda_inter_gui.script") and fs:exist("$game_scripts$", "mac_mcm.script")
+end
+
 local function enabled()
-    if ui_mcm and ui_mcm.get then
-        local value = ui_mcm.get("stalker_camp_builder/qol_debug/enable_pda_tab")
-        if value ~= nil then return value == true end
-    end
-    return true
+    -- The settlement app has its own icon in Interactive PDA.
+    return not (interactive_pda_installed()) and
+        (not ui_mcm or not ui_mcm.get or ui_mcm.get("stalker_camp_builder/qol_debug/enable_pda_tab") ~= false)
 end
 
 local function get_ui()
@@ -33,9 +38,10 @@ local function sync_tab()
 end
 
 function patch_xml(filename, xml)
-    if has_registry() then return end
+    if type(filename) ~= "string" then return end
     local name = filename:lower():gsub("\\", "/")
     if not name:match("^ui/pda[_%d]*%.xml$") and not name:match("^pda[_%d]*%.xml$") then return end
+    if interactive_pda_installed() or has_registry() then return end
     -- MCM may still be gathering when XML is first read; its saved value is safe to read here.
     if axr_main and axr_main.config and axr_main.config:r_value("mcm", "stalker_camp_builder/qol_debug/enable_pda_tab", 1, true) == false then return end
     for _, tab in ipairs(xml:query("tab") or {}) do

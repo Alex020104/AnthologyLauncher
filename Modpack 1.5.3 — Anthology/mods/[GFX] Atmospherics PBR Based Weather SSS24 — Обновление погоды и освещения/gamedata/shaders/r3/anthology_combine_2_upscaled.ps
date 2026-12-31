@@ -75,72 +75,83 @@ float4 ant_spray(float4 s)
     if (s.a >= -3.5f) return 0;
     return float4(s.rgb, saturate(-s.a - (s.a < -5.5f ? 6.0f : 4.0f)));
 }
-float3 ant_current_fx(float2 uv, float3 resolved)
+// Catmull-Rom in premultiplied space, restricted to impact pixels.
+float4 ant_spray_weights(float t)
+{
+    float u=1.0f-t;
+    float a=-0.5f*t*u*u, b=-0.5f*u*t*t;
+    return float4(a,u-2.0f*a+b,t+a-2.0f*b,b);
+}
+float3 ant_current_fx(float2 uv, float2 displayUV, float3 resolved)
 {
     float2 dim = max(dlss_params.yz, 1.0f);
     float2 pos = clamp(dlss_raster_uv(uv) * dim - 0.5f, 0.0f, dim - 1.0f);
     int2 a = int2(pos);
     int2 b = min(a + 1, int2(dim) - 1);
-    float2 f = frac(pos);
-    float2 t = f;
-    float4 s0=s_pip_main_effects.Load(int3(a,0));
-    float4 s1=s_pip_main_effects.Load(int3(b.x,a.y,0));
-    float4 s2=s_pip_main_effects.Load(int3(a.x,b.y,0));
-    float4 s3=s_pip_main_effects.Load(int3(b,0));
-    float4 tl=ant_unpack_tap(s0), tr=ant_unpack_tap(s1);
-    float4 bl=ant_unpack_tap(s2), br=ant_unpack_tap(s3);
-    // Decode before interpolation. Only the impact MRT has stable
-    // screen coordinates. Ordinary forward effects retain their jitter.
-    float2 stable=clamp(uv*dim-0.5f,0.0f,dim-1.0f);
+    float2 stable=clamp(displayUV*dim-0.5f,0.0f,dim-1.0f);
     int2 p=int2(stable), q=min(p+1,int2(dim)-1);
-    float2 k=frac(stable);
+    // Gather the signed tags first. Most pixels contain neither a forward
+    // residual nor a separated impact. The two grids can be far apart.
+    uint width,height;
+    s_pip_main_effects.GetDimensions(width,height);
+    float2 invSize=rcp(float2(width,height));
+    float4 mask=s_pip_main_effects.GatherAlpha(smp_nofilter,(float2(a)+1.0f)*invSize);
+    float4 stableMask=mask;
     [branch] if (any(p!=a))
+        stableMask=s_pip_main_effects.GatherAlpha(smp_nofilter,(float2(p)+1.0f)*invSize);
+    bool forward=any(mask>0.0f || (mask<-1.5f && mask>=-3.5f));
+    bool impact=any(stableMask<-3.5f);
+    [branch] if (!forward && !impact) return 0;
+    float3 delta=0;
+    [branch] if (forward)
     {
-        // The two grids differ by at most one texel. Share the common row or column.
-        float4 v0=s0, v1=s1, v2=s2, v3=s3;
-        [branch] if (p.y==a.y && abs(p.x-a.x)==1)
-        {
-            int col = p.x>a.x ? q.x : p.x;
-            float4 hi=s_pip_main_effects.Load(int3(col,p.y,0));
-            float4 lo=s_pip_main_effects.Load(int3(col,q.y,0));
-            s0=p.x>a.x?v1:hi; s1=p.x>a.x?hi:v0;
-            s2=p.x>a.x?v3:lo; s3=p.x>a.x?lo:v2;
-        }
-        else if (p.x==a.x && abs(p.y-a.y)==1)
-        {
-            int row = p.y>a.y ? q.y : p.y;
-            float4 left=s_pip_main_effects.Load(int3(p.x,row,0));
-            float4 right=s_pip_main_effects.Load(int3(q.x,row,0));
-            s0=p.y>a.y?v2:left; s1=p.y>a.y?v3:right;
-            s2=p.y>a.y?left:v0; s3=p.y>a.y?right:v1;
-        }
-        else
-        {
-            s0=s_pip_main_effects.Load(int3(p,0));
-            s1=s_pip_main_effects.Load(int3(q.x,p.y,0));
-            s2=s_pip_main_effects.Load(int3(p.x,q.y,0));
-            s3=s_pip_main_effects.Load(int3(q,0));
-        }
+        float4 tl=ant_unpack_tap(s_pip_main_effects.Load(int3(a,0)));
+        float4 tr=ant_unpack_tap(s_pip_main_effects.Load(int3(b.x,a.y,0)));
+        float4 bl=ant_unpack_tap(s_pip_main_effects.Load(int3(a.x,b.y,0)));
+        float4 br=ant_unpack_tap(s_pip_main_effects.Load(int3(b,0)));
+        float2 t=frac(pos);
+        float4 mix=lerp(lerp(tl,tr,t.x),lerp(bl,br,t.x),t.y);
+        float4 weights=float4(1-t.x,t.x,1-t.x,t.x)*float4(1-t.y,1-t.y,t.y,t.y);
+        float coverage=dot(weights,step(0.25f,float4(tl.a,tr.a,bl.a,br.a)));
+        float oldY=dot(resolved,float3(0.2126f,0.7152f,0.0722f));
+        // A ring tag stores Y + 0.5 of the already mixed current pixel.
+        delta=mix.rgb+(mix.a-coverage*(oldY+0.5f));
     }
-    float4 spray=lerp(lerp(ant_spray(s0),ant_spray(s1),k.x),
-                      lerp(ant_spray(s2),ant_spray(s3),k.x),k.y);
-    float4 mix = lerp(lerp(tl,tr,t.x), lerp(bl,br,t.x), t.y);
-    // Each marked tap stores current Y + 0.5. Remove the resolved Y only
-    // under those same taps. Do not copy the bed or cancel water outside.
-    float4 weights = float4(1-t.x,t.x,1-t.x,t.x) * float4(1-t.y,1-t.y,t.y,t.y);
-    float coverage = dot(weights,step(0.25f,float4(tl.a,tr.a,bl.a,br.a)));
-    float oldY = dot(resolved,float3(0.2126f,0.7152f,0.0722f));
-    // Do not reapply a full-resolution, unfiltered luma residual every frame.
-    // Impacts are independent premultiplied samples and do not need this residual.
-    float limit = coverage * (0.025f + 0.065f * saturate(oldY));
-    float correction = clamp(mix.a - coverage * (oldY + 0.5f), -limit, limit) * (1.0f-spray.a);
-    return spray.rgb - resolved*spray.a + mix.rgb + correction;
+    [branch] if (!impact) return delta;
+    float4 s0=ant_spray(s_pip_main_effects.Load(int3(p,0)));
+    float4 s1=ant_spray(s_pip_main_effects.Load(int3(q.x,p.y,0)));
+    float4 s2=ant_spray(s_pip_main_effects.Load(int3(p.x,q.y,0)));
+    float4 s3=ant_spray(s_pip_main_effects.Load(int3(q,0)));
+    float2 k=frac(stable);
+    float4 wx=ant_spray_weights(k.x),wy=ant_spray_weights(k.y);
+    int2 last=int2(dim)-1;
+    float4 cubic=0;
+    [unroll] for (int j=0;j<4;++j)
+    {
+        float4 row=0;
+        [unroll] for (int i=0;i<4;++i)
+        {
+            int2 at=clamp(p+int2(i-1,j-1),int2(0,0),last);
+            float4 tap=ant_spray(s_pip_main_effects.Load(int3(at,0)));
+            row+=tap*wx[i];
+        }
+        cubic+=row*wy[j];
+    }
+    // Never invent an outer ring or dark halo around the splash.
+    float4 lo=min(min(s0,s1),min(s2,s3)), hi=max(max(s0,s1),max(s2,s3));
+    float4 spray=clamp(cubic,lo,hi);
+    spray.rgb=min(spray.rgb,spray.a+0.001f);
+    // Composite the current premultiplied spray last, independent of jitter.
+    return spray.rgb-resolved*spray.a+delta*(1.0f-spray.a);
 }
 
 float4 main(v2p_aa_AA I) : SV_Target
 {
 	float2 center = I.Tex0;
     float4 display = s_image.SampleLevel(smp_nofilter, center, 0.0f);
+    [branch] if (abs(display.a-251.0f/255.0f)<0.001f && all(display.rgb>=2.5f/255.0f) &&
+                 all(display.rgb<=40.5f/255.0f))
+        return float4(display.rgb,1);
     [branch] if (display.a > 3.5f && display.a < 4.5f)
     {
         float3 lens = img_corrections(max(display.rgb, 0.0f));
@@ -187,7 +198,7 @@ float4 main(v2p_aa_AA I) : SV_Target
 
     // This final pass runs even with DLSS sharpness at zero.
     [branch] if (dlss_params.x > 0.5f)
-        img = max(img + ant_current_fx(center, img), 0.0f);
+        img = max(img + ant_current_fx(center, I.Tex0, img), 0.0f);
 
 #ifdef SSFX_BEEFS_NVG
 	float nvgGeneration = floor(shader_param_8.x);

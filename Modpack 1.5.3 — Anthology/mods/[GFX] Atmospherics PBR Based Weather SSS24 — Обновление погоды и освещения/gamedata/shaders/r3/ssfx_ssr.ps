@@ -58,6 +58,12 @@ float4 main(p_screen I) : SV_Target
     float2 noise      = 0;
     float  HitDepth   = 0;
 
+    // ANT62: the scope footprint can be wet while the main camera mip
+    // is dry. Trace in PiP with this frame's own puddle mask and normals.
+    #ifdef SSFX_PUDDLES
+        #include "settings_screenspace_PUDDLES.h"
+    #endif
+    #ifndef G_PUDDLES_ALLWAYS
     // The wide view contains reflection hits outside the scope frustum.
     // Reuse only the same terrain surface; disocclusions retain native tracing.
     if (ssfx_issvp.x > 0.5f && pip_effect_source.x > 0.5f && m_terrain_px)
@@ -73,6 +79,7 @@ float4 main(p_screen I) : SV_Target
                 return float4(s_pip_main_reflection.SampleLevel(smp_linear, uv / pip_effect_source.y, 0).rgb, 1.0f);
         }
     }
+    #endif
 
     SSFX_ScreenSpaceReflections(tc, float4(P, mtl), N, GlossData, hemi, ssr_result, HUD_mask, noise, HitDepth, 0);
 

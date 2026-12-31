@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_water;
 uniform float4 heatvision_params1;
 uniform float4 shader_param_8;
 #include "dlss_contract.h"
@@ -143,7 +144,7 @@ _out main( vf I )
     {
         _out ice;
         ice.render = anthology_ice(I);
-        ice.velocity = float4(0, 0, SSFX_MAT_ICE, 0);
+        ice.velocity = ssfx_mv_calc(I.vel_curr, I.vel_prev, SSFX_MAT_ICE, 0);
         return ice;
     }
 
@@ -159,7 +160,7 @@ _out main( vf I )
 // ------------------------------------------------------------------------
 
 	float2 PosTc = I.tctexgen.xy / I.tctexgen.z;
-    float2 ScrTc = PosTc + ssfx_jitter.xy * float2(0.5f, -0.5f);
+    float2 ScrTc = I.hpos.xy * screen_res.zw; // already on the jittered raster
 
 #ifndef USE_MSAA
 	float4 P = s_position.Sample( smp_nofilter, ScrTc );
@@ -170,14 +171,16 @@ _out main( vf I )
 #endif
 
 	// Pos reconstruction
-	float3 Pv = float3(I.tctexgen.z * (I.hpos.xy * pos_decompression_params.zw - pos_decompression_params.xy), I.tctexgen.z);
-	P.xyz = float3( P.z * ( I.hpos.xy * pos_decompression_params.zw - pos_decompression_params.xy ), P.z);
+	float2 hpos_u = I.hpos.xy - ssfx_jitter.xy * float2(screen_res.x,-screen_res.y) * 0.5f;
+    float3 Pv = float3(I.tctexgen.z * (hpos_u * pos_decompression_params.zw - pos_decompression_params.xy), I.tctexgen.z);
+	P.xyz = float3( P.z * ( hpos_u * pos_decompression_params.zw - pos_decompression_params.xy ), P.z);
 
 	// Surface and Bottom of the water to world space ( To Project caustics and water fog )
 	float3 w_s = I.position_w - eye_position.xyz;
 	float3 w_p = mul(m_inv_V, float4(P.xyz , 1));
 
-	float dist_att = 1.0 - smoothstep(G_SSR_PARALLAX_DISTANCE * 0.6f, G_SSR_PARALLAX_DISTANCE, Pv.z);
+	float antRange=bus_ant_lod_water.y>0 ? bus_ant_lod_water.y : G_SSR_PARALLAX_DISTANCE;
+    float dist_att = 1.0 - smoothstep(antRange * 0.6f, antRange, Pv.z);
 
 	// World tc
 	float2 w_tc = I.position_w.xz;
@@ -226,7 +229,7 @@ _out main( vf I )
 	float view_angle = saturate(abs(eye.z));
 
 	// Dynamic steps
-	float _step = rcp(lerp(q_parallax[SSFX_WATER_PARALLAX], 1, view_angle)); // 1.0 / Step Qty
+	float _step = rcp(lerp(bus_ant_lod_water.z>0 ? bus_ant_lod_water.z : q_parallax[SSFX_WATER_PARALLAX], 1, view_angle)); // 1.0 / Step Qty
 
 	// Converge to the flat coordinates instead of a full last step at 25 m.
 
@@ -407,7 +410,7 @@ _out main( vf I )
 	// Fix out of bounds tc
 	float2 texelOffset = N_Scr * screen_res.xy;
     N_Scr *= lerp(1.0f,rsqrt(1.0f+dot(texelOffset,texelOffset)/2.25f),lensWater);
-    float2 Waves_offset = N_Scr;
+    float2 Waves_offset = 0.5f * N_Scr * (1-0.8*farMix);
 	float2 Check_tc = refle_tc + Waves_offset;
 	Waves_offset *= saturate((0.5f - Check_tc) * 100) * saturate(Check_tc * 100);
 
@@ -419,7 +422,7 @@ _out main( vf I )
 	refle_tc = PosTc / ssfx_water.x;
 
 	// Fix out of bounds tc ( again, this time for the non-blur )
-	Waves_offset = N_Scr;
+	Waves_offset = N_Scr * (1-0.8*farMix) / ssfx_water.x;
 	Check_tc = refle_tc + Waves_offset;
 	Waves_offset *= saturate((1.0 / ssfx_water.x - Check_tc) * 100) * saturate(Check_tc * 100);
 
@@ -427,7 +430,16 @@ _out main( vf I )
 	float3 refle_no_blur = s_water_ssr_noblur.Sample(smp_linear, clamp(refle_tc + Waves_offset, halfPx, endN)).rgb;
 	
 	// Blurry <-> Clear
-	reflection = lerp(reflection, refle_no_blur, saturate(water_perlin * ssfx_water.z) * lerp(1.0f,0.10f,lensWater));
+	[branch] if (farMix > 0.001f) {
+        float2 centerUV = clamp(PosTc * 0.5f,halfPx,endB); // fixed half-size blur viewport
+        float3 filtered = 0;
+        [unroll] for (int j=0;j<4;++j) {
+            float2 d = float2((j&1)?1:-1,(j&2)?1:-1)*halfPx*1.5;
+            filtered += s_water_ssr.SampleLevel(smp_linear,clamp(centerUV+d,halfPx,endB),0).rgb;
+        }
+        reflection = lerp(reflection,filtered*0.25,farMix*0.8);
+    }
+    reflection = lerp(reflection, refle_no_blur, (1-farMix) * saturate(water_perlin * ssfx_water.z) * lerp(1.0f,0.10f,lensWater));
 
 	reflection = vibrance(reflection, G_SSR_WATER_REFLECTION_VIBRANCE);
 	

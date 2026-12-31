@@ -1,3 +1,9 @@
+uniform float4 bus_ant_lod_tree;
+float ant64_wind(float3 pos,float radius)
+{
+    if (radius<=0) return 1.0f;
+    return 1.0f-smoothstep(radius*0.8f,radius,length(pos-eye_position.xyz));
+}
 /**
  * @ Version: SCREEN SPACE SHADERS - UPDATE 19
  * @ Description: Wind Main File
@@ -90,6 +96,8 @@ float3 ssfx_wind_grass(float3 pos, float H, wind_setup W, bool prev)
 
 float3 ssfx_wind_tree_trunk(float3 pos, float Tree_H, wind_setup W, bool prev)
 {
+    float antWind = ant64_wind(pos,bus_ant_lod_tree.x);
+    [branch] if (antWind<=0) return 0;
 	float4 anim = prev ? ssfx_wind_anim_prev : ssfx_wind_anim;
 
 	// Phase ( from matrix ) + Offset 
@@ -110,11 +118,17 @@ float3 ssfx_wind_tree_trunk(float3 pos, float Tree_H, wind_setup W, bool prev)
 	// Apply direction
 	float2 Final = Base_Bend.xx * W.direction;
 
-	return float3(Final, saturate((TWave + 1.0f) * 0.5));
+	return float3(Final*antWind, saturate((TWave + 1.0f) * 0.5));
 }
 
 float3 ssfx_wind_tree_branches(float3 pos, float Tree_H, float tc_y, wind_setup W, bool prev)
 {
+    float antWind = ant64_wind(pos,bus_ant_lod_tree.y);
+    [branch] if (antWind<=0)
+    {
+        float2 trunkOnly=ssfx_wind_tree_trunk(pos,Tree_H,W,prev).xy;
+        return float3(trunkOnly.x,0.0f,trunkOnly.y);
+    }
 	float4 anim = prev ? ssfx_wind_anim_prev : ssfx_wind_anim;
 
 	// UV Offset
@@ -147,7 +161,7 @@ float3 ssfx_wind_tree_branches(float3 pos, float Tree_H, float tc_y, wind_setup 
 	// Add trunk animation
 	branchMotion.xz += Trunk.xy;
 	
-	return branchMotion;
+	return lerp(float3(Trunk.x,0.0f,Trunk.y),branchMotion,antWind);
 }
 
 #endif

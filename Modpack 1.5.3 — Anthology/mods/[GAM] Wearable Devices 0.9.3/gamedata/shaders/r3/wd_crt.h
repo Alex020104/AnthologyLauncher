@@ -2,6 +2,11 @@
 #include "wd_occlude.h"
 #include "wd_crt_input.h"
 #include "wd_screen_fx.h"
+uniform float4 bus_ant_detector;
+float ant64_power() { return bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f; }
+float ant64_readout() { return bus_ant_detector.w > 0.5f ? lerp(0.10f,0.30f,saturate(bus_ant_detector.z)) : 0.30f; }
+
+
 
 #define SCAN_FADE_START	0.5
 #define SCAN_FADE_END	0.75
@@ -61,5 +66,7 @@ float4 	main ( ui_vert_out I )	: SV_Target
 	r.rgb		*= lerp( 1.0, vig, EDGE_FADE );
 
 	r.rgb		= apply_screen_fx( r.rgb, norm, grid, I.panel, true );
-	return r;
+	float peak = max(r.r,max(r.g,r.b));
+    r.rgb = lerp(r.rgb * (ant64_readout() / max(1.0f,peak)), r.rgb, ant64_power());
+    return r;
 }

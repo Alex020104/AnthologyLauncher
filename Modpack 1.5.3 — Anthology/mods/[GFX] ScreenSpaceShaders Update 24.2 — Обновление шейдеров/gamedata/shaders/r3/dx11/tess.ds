@@ -12,29 +12,8 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 {
     v2p_bumped output;
 	
-	//interpolate in screen space
-	//uvw = uvw*input.www/dot(uvw,input.www);
-	
-	float  minc = min( uvw.x, min( uvw.y, uvw.z ) );
-	// if the vertex is not on an edge of the original triangle
-	[flatten]if (minc!=0.0f)
-	{
-		// if we are at not the centre of the triangle
-		[flatten]if( ((1.0f/3.0f)-minc)> 0.01f )
-		{
-			// solving for making the smallest uvw component 0.0f as this means the bigger ones sum to 1.0f and 
-			// are on the edge of the triangle
-			// if vertex gets too close to the edge move it on to the edge to replace to old edge vertex
-			// otherwise keep fK at 1.0f to restore the old uvw position
-			
-			float fK = (1.0f/3.0f)/((1.0f/3.0f)-minc);
-			fK = minc < 0.1 ? fK : 1.0f;
-			// update uvw
-			uvw = lerp((1.0f/3.0f).xxx, uvw, fK);
-		}
-	}
-
-	float u = uvw.x;
+	// Same barycentric coordinates as in the shadow pass.
+    float u = uvw.x;
 	float v = uvw.y;
 	float w = uvw.z;
 
@@ -46,7 +25,7 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	float3 M3		= bp[0].M3*w + bp[1].M3*v + bp[2].M3*u; output.M3 = M3;
 	float3 Normal	= normalize(float3(M1.z, M2.z, M3.z));
 
-	float3 triPos = output.position.xyz;
+	
 
 #ifdef USE_TDETAIL
 	output.tcdbump	= bp[0].tcdbump*w + bp[1].tcdbump*v + bp[2].tcdbump*u;
@@ -55,6 +34,9 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 	output.lmh		= bp[0].lmh*w + bp[1].lmh*v + bp[2].lmh*u;
 #endif
 
+#ifdef ANT_R2_WALL
+    float3 beforeDeform=output.position.xyz;
+#endif
 #if TESS_PN
 	float3 N[3] =
 	{
@@ -74,28 +56,42 @@ v2p_bumped main( HS_CONSTANT_DATA_OUTPUT input,
 #endif
 
 #if TESS_HM
+    float cameraDist=0;
+#ifdef ANT_R2_WALL
+    cameraDist=length(bp[0].sss_extra.xyz*w+bp[1].sss_extra.xyz*v+bp[2].sss_extra.xyz*u);
+#endif
 #	ifdef USE_TDETAIL
-	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, output.tcdbump);
+	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, output.tcdbump, uvw, cameraDist);
 #	else
-	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, 0);
+	ComputeDisplacedVertex(output.position.xyz, Normal, output.tcdh, 0, uvw, cameraDist);
 #	endif
 #endif
 	
 
-	[flatten]if( minc==0 )
-		output.position.xyz = triPos;
-
-	
-	//output.M1.z = Normal.x;
-	//output.M2.z = Normal.y;
-	//output.M3.z = Normal.z;
-	output.hpos	= mul(m_P, float4(output.position.xyz,1));
+	#if TESS_PN
+    // Feed the computed normal to shading, not just to the optional height map.
+    output.M1.z=Normal.x;
+    output.M2.z=Normal.y;
+    output.M3.z=Normal.z;
+#endif
+#ifdef ANT_R2_HUD
+    output.RDrops=bp[0].RDrops*w + bp[1].RDrops*v + bp[2].RDrops*u;
+#endif
+    output.hpos	= mul(m_P, float4(output.position.xyz,1));
 
 	// Values to calc motion vectors
     output.vel_curr = bp[0].vel_curr * w + bp[1].vel_curr * v + bp[2].vel_curr * u;
     output.vel_prev = bp[0].vel_prev * w + bp[1].vel_prev * v + bp[2].vel_prev * u;
 
-	output.hpos.xy = ssfx_taa_jitter(output.hpos);
+	#ifdef ANT_R2_WALL
+    // Keep the vertex shader's unjittered clip coordinates. Transform only
+    // the local displacement vector to avoid subtracting world translations.
+    float4 delta=float4(output.position.xyz-beforeDeform,0.0f);
+    output.sss_extra=float4(0.0f,0.0f,0.0f,dot(delta.xyz,Normal));
+    output.vel_curr+=mul(m_P,delta);
+    output.vel_prev+=mul(m_vp_prev,mul(m_inv_V,delta));
+#endif
+    output.hpos.xy = ssfx_taa_jitter(output.hpos);
 
     return output;
 }

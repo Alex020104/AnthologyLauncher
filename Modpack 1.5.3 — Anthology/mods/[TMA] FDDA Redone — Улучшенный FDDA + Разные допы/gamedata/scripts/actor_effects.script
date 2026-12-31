@@ -814,6 +814,7 @@ function Update_Mask(actor)
 	if (not opt.enable_mask_hud) then
 		if (not helm_removed) then
 			helm_removed = true
+            helm_fx_old = {false,false,false,false}
 			exec_console_cmd("r2_mask_control 0.0,0.0,0.0,0.0")
 			HUD_mask(false, false, false)
 		end
@@ -828,33 +829,43 @@ function Update_Mask(actor)
 	local helm_hud, helm_name, helm_respi
 	
 	-- Get helmet hud info
-	local helmet
-	if actor:alive() then
-		helmet = actor:item_in_slot(12)
-		if not helmet and opt.enable_outfit_mask_hud ~= false then
-			helmet = actor:get_current_outfit()
-		end
-	end
+	local helmet,integrated
+    if actor:alive() then
+        helmet=actor:item_in_slot(12)
+        if not helmet and opt.enable_outfit_mask_hud~=false then
+            local suit=actor:get_current_outfit()
+            if suit and ini_sys:r_bool_ex(suit:section(),"helmet_avaliable")==false then
+                helmet=suit
+                integrated=true
+            end
+        end
+    end
 	if helmet and (not helm_off) then
 		local sec = helmet:section()
-		if opt.helmets[sec] then
+		local entry = opt.helmets[sec]
+        if integrated then
+            -- helmet_avaliable is the engine spelling. Only closed suits get the fallback.
+            local exo=sec:find("exo",1,true) or sec:find("radiation",1,true)
+            entry=entry or {hud=exo and "hud_exo" or "hud_sci",breakable=true,blurs=2.5,respi=true}
+        end
+        if entry then
 			helm_con = "blue1"
 			
-			if (opt.helmets[sec].breakable) then
-				local cond = helmet:condition()
+			if (entry.breakable or integrated) then
+				local cond = math.max(0.00001,helmet:condition() or 0)
 				for i=1,10 do
 					local idx = "_" .. g_tostring(i)
-					if (opt.helmets_con[idx].con < cond) then
+					if opt.helmets_con[idx] and opt.helmets_con[idx].con < cond then
 						helm_con = opt.helmets_con[idx].hud
 						helm_fx[1] = opt.helmets_con[idx].fx
 						break
 					end
 				end
 			end
-			helm_hud_pre = STATIC_MASK and opt.helmets[sec].hud or "hud_gas"
-			helm_fog = opt.helmets[sec].blurs
+			helm_hud_pre = STATIC_MASK and entry.hud or "hud_gas"
+			helm_fog = entry.blurs
 			helm_hud = helm_hud_pre .. "_" .. helm_con
-			helm_respi = opt.helmets[sec].respi
+			helm_respi = entry.respi
 			helm_name = helmet:name()
 			
 			helm_fx[2] = opt.helmets_vingette[helm_hud_pre] or 0.0

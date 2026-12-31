@@ -1,4 +1,11 @@
+#ifndef ANT_RELIEF_CONTROLS
+#define ANT_RELIEF_CONTROLS
+uniform float4 bus_ant_relief_controls;
+float ant_pom_scale() { return bus_ant_relief_controls.w>0.5f ? clamp(bus_ant_relief_controls.x,0.0f,2.0f) : 1.0f; }
+float ant_tess_scale() { return bus_ant_relief_controls.w>0.5f ? clamp(bus_ant_relief_controls.y,0.0f,2.0f) : 1.0f; }
+#endif
 #include "common.h"
+#define ANT_HUD_SURFACE
 #include "sload.h"
 #include "screenspace_hud_raindrops.h"
 #include "atmos_hud_drops.h"
@@ -6,6 +13,9 @@
 #include "check_screenspace.h"
 #include "screenspace_mvectors.h"
 
+
+uniform float4 bus_cvar_r2_steep_parallax;
+uniform float4 bus_ant_lod_relief;
 float3 get_blended_norm(float3 n0, float3 n1)
 {
     float3 tmp0 = n0 + float3(0.0, 0.0, 1.0);
@@ -46,7 +56,38 @@ f_deffer main ( p_bumped I, float4 pos2d : SV_Position )
 		drops.w = max(drops.w, 3.0f);
 	}
 
+    // HUD has different UV scale. Use only a real height channel, never skin thickness.
+    float2 gX=ddx(I.tcdh.xy),gY=ddy(I.tcdh.xy);
+#ifdef ALLOW_STEEPPARALLAX
+    bool steep=true;
+#else
+    bool steep=bus_cvar_r2_steep_parallax.x>=0.5f;
+#endif
+    if (bus_ant_relief_controls.w>0.5f) steep=bus_ant_relief_controls.z>=0.5f;
+    [branch] if (steep && ant_pom_scale()>0.0f)
+    {
+        uint width,height;
+        if (sload_pbr()) s_bump.GetDimensions(width,height);
+        else s_bumpX.GetDimensions(width,height);
+        [branch] if (min(width,height)>8u && !sload_skin())
+        {
+            float3 view=mul(-normalize(I.position.xyz),float3x3(I.M1,I.M2,I.M3));
+            float amount=ssfx_pom.z*(bus_ant_lod_relief.x>0 ? bus_ant_lod_relief.z : 1.0f);
+            float2 ray=view.xy*min(amount*0.16f,0.005f)*ant_pom_scale()/(abs(view.z)+0.55f);
+            float hm=sload_height_lod(I.tcdh.xy,gX,gY);
+            I.tcdh.xy+=(hm-0.5f)*ray;
+#ifdef USE_TDETAIL
+            I.tcdbump=I.tcdh.xy*dt_params;
+#endif
+        }
+    }
 	surface_bumped S = sload(I);
+    // Legacy specular AA. Preserve authored roughness on PBR models.
+    if (!atmos_hud_pbr())
+    {
+        float3 nx=ddx(S.normal),ny=ddy(S.normal);
+        S.gloss=saturate(S.gloss)*0.70f/(1.0f+6.0f*(dot(nx,nx)+dot(ny,ny)));
+    }
 
 	// Add sampled normal and droplets
 	float cloth_w = atmos_hud_pbr() ? atmos_cloth_w(S.cloth) : 0.0f;
@@ -64,6 +105,12 @@ f_deffer main ( p_bumped I, float4 pos2d : SV_Position )
 	float gloss_dry = S.gloss;
 	float film = atmos_hud_film(I.RDrops.w);
 	atmos_hud_wet(gloss_dry, wet + film, drops.z, S.gloss, ms);
+    if (!atmos_hud_pbr())
+    {
+        float rainGloss=saturate(ssfx_hud_drops_1.y)*min(ssfx_hud_drops_2.z,0.12f)
+                      + saturate(drops.z)*min(ssfx_hud_drops_2.w,0.20f);
+        S.gloss=saturate(gloss_dry+rainGloss);
+    }
 	if (atmos_hud_pbr())
 	{
 		float w_hud  = wet + film / 0.2f;
@@ -93,7 +140,7 @@ f_deffer main ( p_bumped I, float4 pos2d : SV_Position )
 # endif
 #endif
 	h *= S.ao;
-	h = atmos_hemi_dither(h, pos2d.xy);
+    h = atmos_hemi_dither(h, pos2d.xy);
 
 #if !defined(USE_R2_STATIC_SUN)
 	if (atmos_hud_pbr())

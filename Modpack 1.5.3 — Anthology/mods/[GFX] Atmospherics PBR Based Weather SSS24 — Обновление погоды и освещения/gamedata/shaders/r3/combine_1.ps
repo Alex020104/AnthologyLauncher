@@ -690,12 +690,15 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
     gb_ss_weight = (1.0f - smoothstep(ssfx_il_setup2.x * 0.7f, ssfx_il_setup2.x, P.z)) * (1.0f - HudMask);
 #endif
 #ifdef SSFX_AO
-    hm_ao = max(ssfx_ao.Sample(smp_linear, I.tc0).w, saturate(ssfx_ao_setup2.w));
+    // Max darkening limits the strength of the occluded part at display time.
+    // 0 = full AO, 1 = neutral. Never feed this limit back into the history.
+    float rawAO=saturate(ssfx_ao.Sample(smp_linear,I.tc0).w);
+    hm_ao=lerp(rawAO,1.0f,saturate(ssfx_ao_setup2.w));
 #else
     hm_ao = occ.x;
 #endif
     // Thin alpha-tested blades occlude less sky than opaque geometry.
-    if (grassReceiver) hm_ao = lerp(1.0f,saturate(hm_ao),0.60f);
+    // GTAO flora weight is applied in ssfx_ao.
 #if defined(SSFX_SSR) && ATMOS_SSR
     hm_ssr_intensity = saturate(ssfx_ssr_2.x);
 #else

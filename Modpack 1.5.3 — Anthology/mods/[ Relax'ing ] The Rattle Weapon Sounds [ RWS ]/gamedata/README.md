@@ -1,9 +1,7 @@
-# gamedata
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>rlx_mod_rws.db0</code> | 4643888 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>49d1ba7088a1e4dca431f69939103f9dd9f8e15c28ce9cfefe435b1fb4de6bc2</code> |
-| <code>rlx_mod_rws.db1</code> | 5380593 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>c8e90d92f39d70e2579c359497176264c919a96df4b87845e1456996c7b43eca</code> |
-| <code>rlx_mod_rws.db2</code> | 2826454 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>968396e1594342feeeaf079fb19bcdda5dd3625442786becbe6467f06c42e70d</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| rlx&#95;mod&#95;rws.db0 | 4659633 | d98b0a96e7fee8736a5e3bae230f54505bf9a8b921f1da9cda61a22392e46766 |
+| rlx&#95;mod&#95;rws.db1 | 5380593 | c8e90d92f39d70e2579c359497176264c919a96df4b87845e1456996c7b43eca |
+| rlx&#95;mod&#95;rws.db2 | 2836060 | 2fe0fc8c99155b91812ca92bf4ce80e0ea270f42b1b6a9923f616f82d43b8edb |

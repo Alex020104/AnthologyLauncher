@@ -70,6 +70,10 @@ v2p_bumped main( v_in I )
 #ifdef	USE_LM_HEMI
 	O.lmh 			= unpack_tc_lmap	(I.lmh);
 #endif
+#ifdef ANT_R2_WALL
+    // Distance from the player, also when the view is a shadow projection.
+    O.sss_extra = float4(w_pos.xyz-eye_position.xyz,0);
+#endif
 	return	O;
 }
 

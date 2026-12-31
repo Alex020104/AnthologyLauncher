@@ -9,6 +9,7 @@
 */
 
 #include "common.h"
+uniform float4 bus_ant_prs;
 #include "mark_adjust.h"
 
 #define OFFSET 0.0039
@@ -37,5 +38,12 @@ float4 main(vf I): SV_Target
 	parallax_tc = mark_adjust(parallax_tc);
 	#endif
 
-    return s_base.Sample(smp_rtlinear, parallax_tc);
+    float4 mark = s_base.Sample(smp_rtlinear, parallax_tc);
+    // ONE, INV_SRC_ALPHA gives the old additive RGB with alpha zero.
+    // With glow off the central dot covers the glass without adding light.
+    float power = saturate(bus_ant_prs.y);
+    float signal = max(mark.r,max(mark.g,mark.b));
+    float coverage = mark.a * smoothstep(0.025f,0.26f,mark.a) * smoothstep(0.025f,0.18f,signal);
+    float3 ink = saturate(mark.rgb) * lerp(0.15f,0.58f,saturate(bus_ant_prs.z)) * coverage;
+    return float4(lerp(ink,mark.rgb*mark.a,power),coverage*(1.0f-power));
 }

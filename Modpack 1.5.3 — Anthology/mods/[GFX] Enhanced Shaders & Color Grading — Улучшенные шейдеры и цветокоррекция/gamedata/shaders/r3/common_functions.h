@@ -23,7 +23,8 @@ float3 vibrance(float3 img, float val )
 void        tonemap (out float4 low, out float4 high, float3 rgb, float scale)
 {
 	rgb =    	SRGBToLinear(rgb);
-	scale =    	SRGBToLinear(scale);
+	// ANT56: exposure gain above unity is a linear multiplier.
+    scale = scale > 1.0f ? scale : SRGBToLinear(max(0.0f,scale));
 	rgb =    	rgb*scale;
 	rgb =    	LinearTosRGB(rgb);
 

@@ -17,34 +17,23 @@ local function filter_alt_key(key)
 	return nil
 end
 
-local function make_filter_table(tbl)
-	return setmetatable(tbl or {}, {
-		__index = function(t, key)
-			local alt = filter_alt_key(key)
-			return alt and rawget(t, alt) or nil
-		end,
-	})
+-- xrRazom ItemMData stores incoming changes directly into this same table.
+local function normalized_filter_key(key) return tonumber(key) or key end
+local function live_filters(tbl)
+    local live=type(tbl)=="table" and tbl or {}
+    local move={}
+    for id,v in pairs(live) do
+        if type(v)~="table" or not v.name then live[id]=nil
+        elseif type(id)=="string" and tonumber(id) then move[id]=v end
+    end
+    for id,v in pairs(move) do
+        local key=tonumber(id)
+        if live[key]==nil then live[key]=v end
+        live[id]=nil
+    end
+    return live
 end
-
-local function normalized_filter_key(key)
-	return tonumber(key) or key
-end
-
-local function plain_filter_table(tbl)
-	local normalized = {}
-	for key, value in pairs(tbl or {}) do
-		if type(value) == "table" and value.name then
-			normalized[normalized_filter_key(key)] = value
-		end
-	end
-	return normalized
-end
-
-local function normalize_filter_table(tbl)
-	return make_filter_table(plain_filter_table(tbl))
-end
-
-local filters = make_filter_table({})
+local filters={}
 
 local function make_id_bool_table(tbl)
 	return setmetatable(tbl or {}, {
@@ -98,7 +87,7 @@ local rad_hit = 0
 local chem_hit = 0
 
 local function get_filter_state(id)
-	return id and filters[id] or nil
+	return id and filters[normalized_filter_key(id)] or nil
 end
 
 local function set_filter_state(id, state)
@@ -841,10 +830,9 @@ local function install_filter_to_gear(gear, filter_item, animations_enabled)
 		name = filter_item:section(),
 		cond = filter_item:condition(),
 	}
-	set_filter_state(filter_id, filter_state)
-
-	alife_release(filter_item)
-	set_filter_state(gear_id, filter_state)
+	clear_filter_state(filter_id)
+    set_filter_state(gear_id, filter_state)
+    alife_release(filter_item)
 
 	local tank_on_belt = false
 	local tank_sec_for_anm
@@ -1143,7 +1131,7 @@ function actor_on_first_update()
 				alife_release(alife_object(i))
 				tank_cond = {}
 			end
-			filters = make_filter_table({})
+			for k in pairs(filters) do filters[k]=nil end
 			tanks = make_id_bool_table({})
 		end
 	end
@@ -1173,8 +1161,7 @@ function save_state(m_data)
 	tanks = normalize_id_bool_table(tanks)
 	m_data.active_tanks = build_active_tank_restore_data()
 	m_data.tanks = plain_id_bool_table(tanks)
-	filters = normalize_filter_table(filters)
-	m_data.filters = plain_filter_table(filters)
+	m_data.filters = filters
 end
 
 function load_state(m_data)
@@ -1191,7 +1178,8 @@ function load_state(m_data)
 			pending_tank_restore[id] = {}
 		end
 	end
-	filters = normalize_filter_table(m_data.filters)
+	filters = live_filters(m_data.filters)
+    m_data.filters = filters
 end
 
 ------------------ manage equipment slot/ruck/belt -------------
@@ -2220,9 +2208,10 @@ function on_item_drag_dropped(give, take, slot_from, slot_to)
 	}
 	set_filter_state(id_take, filter_state)
 --	printf("equipment id: [ %s ] , sec: [ %s ] , cond: [ %s ]", id_take, filter_state.name, round_idp(filter_state.cond, 2))
-	alife_release(give)
-
-	if tank_cond[give:id()] then tank_cond[give:id()] = nil end
+	local consumed_id=give:id()
+    tank_cond[consumed_id]=nil
+    clear_filter_state(consumed_id)
+    alife_release(give)
 
 	-- remove tanks from belt if filter attached to active slot
 	local item = get_installed_filter_item()

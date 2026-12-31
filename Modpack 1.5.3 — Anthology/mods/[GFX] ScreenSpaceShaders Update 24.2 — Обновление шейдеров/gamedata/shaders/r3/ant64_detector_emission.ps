@@ -1,0 +1,8 @@
+#include "common.h"
+#include "sload.h"
+uniform float4 bus_ant_detector;
+float4 main(p_flat I) : SV_Target {
+    float3 face = tbase(I.tcdh).rgb;
+    float power = bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f;
+    return float4(SRGBToLinear(face) * power, 1.0f);
+}

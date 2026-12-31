@@ -45,7 +45,7 @@ float3 visor_reflection(float3 image, float2 tc)
 
 float2 clampMagnitude(float2 v, float l)
 {
-    return normalize(v) * min(length(v), l);
+    return v * min(1.0, l * rsqrt(max(dot(v,v),1e-10)));
 }
 float4 eye_direction_lerp;
 float4 eye_position_lerp;
@@ -54,12 +54,12 @@ float4 eye_position_lerp;
 float4 main(p_screen I) : SV_Target
 {
 	//Sample gasmask texture
-	float4 gasmask_tex;
+	float4 gasmask_tex = float4(129.0/255.0,128.0/255.0,0.0,0.0);
 	float2 gasmask_tc = I.tc0.xy;
 	float4 fakescope_params2 = float4(0.15,0.15,0.15,0.15);
 	float2 eye_velocity = clampMagnitude((mul(m_VP, eye_direction_lerp) * fakescope_params2.y) + (mul(m_VP, eye_position_lerp) * fakescope_params2.z), fakescope_params2.w);	
 	eye_velocity.y = -eye_velocity.y;	
-	gasmask_tc += eye_velocity;
+	gasmask_tc = saturate(gasmask_tc + eye_velocity);
 	
 
 	if (mask_control.x == 1)

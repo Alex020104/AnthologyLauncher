@@ -341,7 +341,8 @@ local function ac_play_value(value)
     local path = value:match("^%s*([^,]-)%s*,") or value:match("^%s*(.-)%s*$")
     if not path or path == "" then return false end
     if not path:find("$no_sound",1,true) and path ~= "weapons\\draw_silent" then
-        utils_obj.play_sound(path)
+        local gain = anthology_weapon_audio_mcm.gain("mag")
+        if gain > 0 then utils_obj.play_sound(path, gain) end
     end
     return true
 end
@@ -363,6 +364,7 @@ local function ac_play_for(obj, motion, original, in_chain)
 end
 
 local function ac_sound_event(t, obj)
+    t.ant58_mag = true
     if ac_chain then
         ac_waiting[t] = t.anm_name
     else

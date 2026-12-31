@@ -1,62 +1,62 @@
-# af3_a_clear
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>04-30#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>3a44f968f982bbe5525f168c1d33a4e20e87291c4cd4e4e967d6511fbac9e243</code> |
-| <code>04-30.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>6ddb59f20a786184a0544cd6dfcfb8c6505ccbd6f7bcfb82887f278912d5e4f6</code> |
-| <code>05-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>ea56b4190764b674d6c04bc18953ebd17d6b8afe964114fe6bda6358cc879e23</code> |
-| <code>05-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>4022f6de15cc712a2d103c41ea4b3ecf72c69e16c4a03790c35e4dc67ddf42a4</code> |
-| <code>05-30#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>5716e26944968d664c6943955fe723e29a93db8e5e932df2a1c2f5cb7d6fb418</code> |
-| <code>05-30.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>a273282a26261804dde03a96f95f2caf72c7fbe8d5aefe7cecdef40e421b70bd</code> |
-| <code>06-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>859a99689f7a890a3bd7bd1d60972b2276a83235947f5225bf6b7ef747b8217a</code> |
-| <code>06-00.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>f040258b125d012379b3e323f9bc08f187222a650c94b574c7059fe7f2edfd34</code> |
-| <code>07-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>39b873fe8ed04b2c5b1ad47c8cb09a5ec05f492c9251d6d90017a02c94ae5edc</code> |
-| <code>07-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>ad7b5f7266d22363c34aeac1188eb74def8fee42a2b8e30027193b118c51b996</code> |
-| <code>08-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>5c30706812e0148f571bcf3cc88e33dcba70ef47177a3b19128cf8dc7304e32e</code> |
-| <code>08-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>d152f4f2f2fd78b5748efcfedd0f03d46967965bb6d509ba03046895adaa616c</code> |
-| <code>09-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>62360b6d3d72d4c0b4dd07107070d9178c16c3a62ccb98fc2f38e953be98c895</code> |
-| <code>09-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>a70ffa67d3e95cecfd7ca8b91e66fd29b1263c1a83d46f2a73a75a4deefcda30</code> |
-| <code>09-02#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>11c2252163867a868362d0d34cf24cad8091893a2ec22234dfe7f9ea8c16fe9c</code> |
-| <code>09-02.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>b52b8ec48d25c0b43ef8b28ffc2c74f3f88a803319fe910e0a814afc9929a4cc</code> |
-| <code>09-03#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>a53b97fe5dc2df12a64668004ec30e08d0bf89f7ab6bc38277412a5e894fa0a7</code> |
-| <code>09-03.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>21b1102bacee8b43533b69aa346d7df88f2c49d09026ca7956eb3c496660f686</code> |
-| <code>11-00-1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>39c240cbfdff65edd69f760f2c473f83db35ed20ff82df08ded50d3ca721be90</code> |
-| <code>11-00-1.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>cb36dbcd5e1e26cbcc9c33b76aaf7fd2475aac18ae1f601bf8523dd17dbff62f</code> |
-| <code>13-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>eff77d2c926c982965218ecd8f58d144e55d8ffe2ddf334f5d966d5418516209</code> |
-| <code>13-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>aa00663ada6105b17a29597167baa322e78c95badbc46546ca829270c3a21767</code> |
-| <code>13-00_1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>b377362a8e599b6b47eccd3d574e5c5343c77ab2138fe64f2f1d4776cf10872e</code> |
-| <code>13-00_1.dds</code> | 3145856 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>4a88a26a0dedff00e9aa43946c253a10fde0e56a933e61d09c53a1b99db5e19b</code> |
-| <code>14-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>e217426d2ceed9235afbad24e49f7517a28d6f12821fb6773ed20dcbd2901262</code> |
-| <code>14-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>96f377024599d1af943a6862624673d7f3d212ccadfe5a2397daa8cdeff4b378</code> |
-| <code>14-00_1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>d7b53728bf9ac4ae2e17ba96a267f54d381464de913bc31c70f4a81dd309b550</code> |
-| <code>14-00_1.dds</code> | 3145856 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>8834c17a9ebc46635e7d5bc8f564917ead46cb6067568fe73795b97cfd938d43</code> |
-| <code>15-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>639c9051bddcd3dd0167800a2dcf7fd1c0ee92e9ba842d7c436baa83d2cdcbc6</code> |
-| <code>15-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>c88309b45b12fd671d9d4d272377e22781be6ec767ba54137f47c8c1be151f6c</code> |
-| <code>16-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>079ecac3ded684e0759d1900ee162b4ef54bc440168b2f71e14700a757c16e89</code> |
-| <code>16-00-2#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>cdc0f5255b3a23466c6656eabc242e7bf2cc10ff91149eff950a794f6d9a2447</code> |
-| <code>16-00-2.dds</code> | 3145856 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>f86370f3ae1b94185b91b8c1bcf01e1d565700b44ba52108f85d5e5f62346e8d</code> |
-| <code>16-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>49fadf38a4385581510477f82c0036f013c3a6859e9bc61cd1a416a021f98fe0</code> |
-| <code>16-00_1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>2f7c12fe9352e991b396ab223ccae5f0367cf3988c53dae7a7fd3639c9ce856c</code> |
-| <code>16-00_1.dds</code> | 3145856 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>4a88a26a0dedff00e9aa43946c253a10fde0e56a933e61d09c53a1b99db5e19b</code> |
-| <code>18-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>6bed0c6fa2da1c3f6da5e19aec1867671467ce50187378028cca45a1ca3d550f</code> |
-| <code>18-00-1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>7aa75a0cc5cd569ca557193e27ace21227cabd465109b73099b94c09da8b0419</code> |
-| <code>18-00-1.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>ccd39432f08dc478c5069593a10c4e05bffd59bb15841ebbecf11c6766523803</code> |
-| <code>18-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>f1b7ae641466bf79aa7f06304141af3a04ab85ee78c852738ca0e30bd951e384</code> |
-| <code>20-00#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>7b648408e6dd8f3f720a14e18ba4e52e5c5984e0c70bb0d7bcfda4e5be7fdd27</code> |
-| <code>20-00-1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>cea33b9fc7ffaacbd34850e84520f85c8bb1ba8ca9afba72ef184f664185bf31</code> |
-| <code>20-00-1.dds</code> | 25165952 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>7d7899803b0330157e64d31fba6e1706555297c6a52d3f6d0ebc07e17422103f</code> |
-| <code>20-00.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>71751141333d378908faf0b8848075522ff0c7aacfe8b6cca2ac03d8dc111094</code> |
-| <code>20-00_01#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>519bb6ae9a48413a7e6ae6edcdf7f211b32ae3cb98b8784fde43ad6f876d7c2f</code> |
-| <code>20-00_01.dds</code> | 25165952 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>eb11a2a09af77b8ceeb7dd059373ae86cb28dfa603c2d962ddf28a5ae9a2d5eb</code> |
-| <code>20-30#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>0052a918a22ffce418336716b35d30740c6d414a9e5392f51650b8c6644cc5ee</code> |
-| <code>20-30-1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>44b03c27c88c99b46b3d2e7cccfdc4c25198afc88871d645ddf8d659b12ced5c</code> |
-| <code>20-30-1.dds</code> | 25165952 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>58e769efe43e1da31d2f7ed7bbc5a0c0fa718d49d115031ff6359b9f02c08f84</code> |
-| <code>20-30-2#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>02c0600b204cbc21616b288dbae68c3327a178e21b6cac16d833a3a3fabbd985</code> |
-| <code>20-30-2.dds</code> | 8388916 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>bf6363c01ff698dc872a0726ebdb7ec1e3a2d2d4e49083e01dcce96e3a5244c0</code> |
-| <code>20-30.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>dd031b6c811e64bd6a74920afaad3cae5c405f4679dac90007a88bddbd37f23a</code> |
-| <code>21-30#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>9e210ba14c596d639e039e1346a6d5262a60e8f32051acc80eee0273e6fb8886</code> |
-| <code>21-30.dds</code> | 4194512 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>87d4d668cf1290099391e734933ae7d099794369e767677bffcd3b9eb51c3b33</code> |
-| <code>22-00-1#small.dds</code> | 2097152 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>a0f32488a0ae03cb7c3ed79bea30555dbc80b44f89f146ff426ff4b260a5c359</code> |
-| <code>22-00-1.dds</code> | 6291584 | <code>mo2-mods-027-b43a2eaa640674b3.zip</code> | <code>54ad22869ca2344ad37feada38d07927240fb8b3eda6af2126d4dd31ccce21f8</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| 00-00-fm#small.dds | 2097152 | 55fae7330b9c253892c0e47d71535c7dbac4645eeebb9d7617a025df6619c831 |
+| 02-00-hm#small.dds | 2097152 | cbe412cd92f87c185c564d2227fe1e04c3c883a90ff4d2503258e90a4b4b0aa6 |
+| 04-30#small.dds | 2097152 | 3a44f968f982bbe5525f168c1d33a4e20e87291c4cd4e4e967d6511fbac9e243 |
+| 04-30.dds | 4194512 | 6ddb59f20a786184a0544cd6dfcfb8c6505ccbd6f7bcfb82887f278912d5e4f6 |
+| 05-00#small.dds | 2097152 | ea56b4190764b674d6c04bc18953ebd17d6b8afe964114fe6bda6358cc879e23 |
+| 05-00.dds | 4194512 | 4022f6de15cc712a2d103c41ea4b3ecf72c69e16c4a03790c35e4dc67ddf42a4 |
+| 05-30#small.dds | 2097152 | 5716e26944968d664c6943955fe723e29a93db8e5e932df2a1c2f5cb7d6fb418 |
+| 05-30.dds | 4194512 | a273282a26261804dde03a96f95f2caf72c7fbe8d5aefe7cecdef40e421b70bd |
+| 06-00#small.dds | 2097152 | 859a99689f7a890a3bd7bd1d60972b2276a83235947f5225bf6b7ef747b8217a |
+| 06-00.dds | 8388916 | f040258b125d012379b3e323f9bc08f187222a650c94b574c7059fe7f2edfd34 |
+| 07-00#small.dds | 2097152 | 39b873fe8ed04b2c5b1ad47c8cb09a5ec05f492c9251d6d90017a02c94ae5edc |
+| 07-00.dds | 4194512 | ad7b5f7266d22363c34aeac1188eb74def8fee42a2b8e30027193b118c51b996 |
+| 08-00#small.dds | 2097152 | 5c30706812e0148f571bcf3cc88e33dcba70ef47177a3b19128cf8dc7304e32e |
+| 08-00.dds | 4194512 | d152f4f2f2fd78b5748efcfedd0f03d46967965bb6d509ba03046895adaa616c |
+| 09-00#small.dds | 2097152 | 62360b6d3d72d4c0b4dd07107070d9178c16c3a62ccb98fc2f38e953be98c895 |
+| 09-00.dds | 4194512 | a70ffa67d3e95cecfd7ca8b91e66fd29b1263c1a83d46f2a73a75a4deefcda30 |
+| 09-02#small.dds | 2097152 | 11c2252163867a868362d0d34cf24cad8091893a2ec22234dfe7f9ea8c16fe9c |
+| 09-02.dds | 8388916 | b52b8ec48d25c0b43ef8b28ffc2c74f3f88a803319fe910e0a814afc9929a4cc |
+| 09-03#small.dds | 2097152 | a53b97fe5dc2df12a64668004ec30e08d0bf89f7ab6bc38277412a5e894fa0a7 |
+| 09-03.dds | 8388916 | 21b1102bacee8b43533b69aa346d7df88f2c49d09026ca7956eb3c496660f686 |
+| 11-00-1#small.dds | 2097152 | 39c240cbfdff65edd69f760f2c473f83db35ed20ff82df08ded50d3ca721be90 |
+| 11-00-1.dds | 8388916 | cb36dbcd5e1e26cbcc9c33b76aaf7fd2475aac18ae1f601bf8523dd17dbff62f |
+| 13-00#small.dds | 2097152 | eff77d2c926c982965218ecd8f58d144e55d8ffe2ddf334f5d966d5418516209 |
+| 13-00.dds | 4194512 | aa00663ada6105b17a29597167baa322e78c95badbc46546ca829270c3a21767 |
+| 13-00&#95;1#small.dds | 2097152 | b377362a8e599b6b47eccd3d574e5c5343c77ab2138fe64f2f1d4776cf10872e |
+| 13-00&#95;1.dds | 3145856 | 4a88a26a0dedff00e9aa43946c253a10fde0e56a933e61d09c53a1b99db5e19b |
+| 14-00#small.dds | 2097152 | e217426d2ceed9235afbad24e49f7517a28d6f12821fb6773ed20dcbd2901262 |
+| 14-00.dds | 4194512 | 96f377024599d1af943a6862624673d7f3d212ccadfe5a2397daa8cdeff4b378 |
+| 14-00&#95;1#small.dds | 2097152 | d7b53728bf9ac4ae2e17ba96a267f54d381464de913bc31c70f4a81dd309b550 |
+| 14-00&#95;1.dds | 3145856 | 8834c17a9ebc46635e7d5bc8f564917ead46cb6067568fe73795b97cfd938d43 |
+| 15-00#small.dds | 2097152 | 639c9051bddcd3dd0167800a2dcf7fd1c0ee92e9ba842d7c436baa83d2cdcbc6 |
+| 15-00.dds | 4194512 | c88309b45b12fd671d9d4d272377e22781be6ec767ba54137f47c8c1be151f6c |
+| 16-00#small.dds | 2097152 | 079ecac3ded684e0759d1900ee162b4ef54bc440168b2f71e14700a757c16e89 |
+| 16-00-2#small.dds | 2097152 | cdc0f5255b3a23466c6656eabc242e7bf2cc10ff91149eff950a794f6d9a2447 |
+| 16-00-2.dds | 3145856 | f86370f3ae1b94185b91b8c1bcf01e1d565700b44ba52108f85d5e5f62346e8d |
+| 16-00.dds | 4194512 | 49fadf38a4385581510477f82c0036f013c3a6859e9bc61cd1a416a021f98fe0 |
+| 16-00&#95;1#small.dds | 2097152 | 2f7c12fe9352e991b396ab223ccae5f0367cf3988c53dae7a7fd3639c9ce856c |
+| 16-00&#95;1.dds | 3145856 | 4a88a26a0dedff00e9aa43946c253a10fde0e56a933e61d09c53a1b99db5e19b |
+| 18-00#small.dds | 2097152 | 6bed0c6fa2da1c3f6da5e19aec1867671467ce50187378028cca45a1ca3d550f |
+| 18-00-1#small.dds | 2097152 | 7aa75a0cc5cd569ca557193e27ace21227cabd465109b73099b94c09da8b0419 |
+| 18-00-1.dds | 8388916 | ccd39432f08dc478c5069593a10c4e05bffd59bb15841ebbecf11c6766523803 |
+| 18-00.dds | 4194512 | f1b7ae641466bf79aa7f06304141af3a04ab85ee78c852738ca0e30bd951e384 |
+| 20-00#small.dds | 2097152 | 7b648408e6dd8f3f720a14e18ba4e52e5c5984e0c70bb0d7bcfda4e5be7fdd27 |
+| 20-00-1#small.dds | 2097152 | cea33b9fc7ffaacbd34850e84520f85c8bb1ba8ca9afba72ef184f664185bf31 |
+| 20-00-1.dds | 25165952 | 7d7899803b0330157e64d31fba6e1706555297c6a52d3f6d0ebc07e17422103f |
+| 20-00.dds | 4194512 | 71751141333d378908faf0b8848075522ff0c7aacfe8b6cca2ac03d8dc111094 |
+| 20-00&#95;01#small.dds | 2097152 | 519bb6ae9a48413a7e6ae6edcdf7f211b32ae3cb98b8784fde43ad6f876d7c2f |
+| 20-00&#95;01.dds | 25165952 | eb11a2a09af77b8ceeb7dd059373ae86cb28dfa603c2d962ddf28a5ae9a2d5eb |
+| 20-30#small.dds | 2097152 | 0052a918a22ffce418336716b35d30740c6d414a9e5392f51650b8c6644cc5ee |
+| 20-30-1#small.dds | 2097152 | 44b03c27c88c99b46b3d2e7cccfdc4c25198afc88871d645ddf8d659b12ced5c |
+| 20-30-1.dds | 25165952 | 58e769efe43e1da31d2f7ed7bbc5a0c0fa718d49d115031ff6359b9f02c08f84 |
+| 20-30-2#small.dds | 2097152 | 02c0600b204cbc21616b288dbae68c3327a178e21b6cac16d833a3a3fabbd985 |
+| 20-30-2.dds | 8388916 | bf6363c01ff698dc872a0726ebdb7ec1e3a2d2d4e49083e01dcce96e3a5244c0 |
+| 20-30.dds | 4194512 | dd031b6c811e64bd6a74920afaad3cae5c405f4679dac90007a88bddbd37f23a |
+| 21-30#small.dds | 2097152 | 9e210ba14c596d639e039e1346a6d5262a60e8f32051acc80eee0273e6fb8886 |
+| 21-30.dds | 4194512 | 87d4d668cf1290099391e734933ae7d099794369e767677bffcd3b9eb51c3b33 |
+| 22-00-1#small.dds | 2097152 | a0f32488a0ae03cb7c3ed79bea30555dbc80b44f89f146ff426ff4b260a5c359 |
+| 22-00-1.dds | 6291584 | 54ad22869ca2344ad37feada38d07927240fb8b3eda6af2126d4dd31ccce21f8 |

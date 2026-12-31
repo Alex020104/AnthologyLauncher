@@ -459,6 +459,12 @@ end
 
 GLOW_BONE = "wpn_body"
 
+-- Only watch, LED and display spill lights. Leave the glowstick alone.
+local device_sources = setmetatable({}, {__mode = "k"})
+function refresh_device_glow()
+    for source in pairs(device_sources) do source.sync() end
+end
+
 function new_glow(cfg)
     local glow = {}
     local light = nil
@@ -545,12 +551,14 @@ function new_glow(cfg)
         bound_color = nil
     end
 
+    device_sources[glow] = true
     function glow.sync()
-        if not cfg.is_lit() then
+        local settings = rawget(_G, "ssfx_001_mcm")
+        if (settings and settings.detector_glow_off) or not cfg.is_lit() then
             kill_light()
             return
         end
-        local level = get_level()
+        local level = get_level() * (settings and settings.detector_glow_gain or 1)
         new_light()
         if not light then
             return

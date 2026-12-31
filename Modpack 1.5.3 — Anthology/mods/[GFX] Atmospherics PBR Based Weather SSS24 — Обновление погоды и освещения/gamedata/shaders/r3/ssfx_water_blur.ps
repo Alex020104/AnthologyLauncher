@@ -16,6 +16,19 @@ uniform float4 blur_setup; // Buffer Res [ x:width | y:height | z:scale | w:offs
 uniform float4 ssfx_water;
 //uniform float4 shader_param_7;
 
+// Filter the packed sky bits on the same bilinear footprint as RGB.
+// A clear pixel has alpha 1 and must contribute to neither sum.
+float2 water_mask_linear(float2 uv)
+{
+    uint w, h;
+    water_buffer.GetDimensions(w,h);
+    float2 f = frac(uv * float2(w,h) - 0.5f);
+    float4 a = water_buffer.GatherAlpha(smp_linear,uv);
+    // Gather order is bottom-left, bottom-right, top-right, top-left.
+    float4 wt = float4((1-f.x)*f.y,f.x*f.y,f.x*(1-f.y),(1-f.x)*(1-f.y));
+    wt *= step(a,0.5f) * (1.0f - a);
+    return float2(dot(wt,saturate(a * (255.0f/15.0f))), dot(wt,1.0f));
+}
 float4 main ( p_screen I ) : SV_Target
 {
 
@@ -46,8 +59,8 @@ float4 main ( p_screen I ) : SV_Target
 			float4 t = water_buffer.SampleLevel(smp_linear, blur_tc, 0);
 			c_sum += t.rgb;
 			w_sum += 1.0f - t.a;
-			float2 m = atmos_wtr_mask_tap(water_buffer, blur_tc);
-			k_sum += m.x * m.y;
+			float2 m = water_mask_linear(blur_tc);
+			k_sum += m.x;
 			k_cnt += m.y;
 		}
 		if (w_sum <= 0.02f)
@@ -55,7 +68,7 @@ float4 main ( p_screen I ) : SV_Target
 		float  mask   = (k_cnt > 0.0f) ? k_sum / k_cnt : 1.0f;
 		float3 c_blur = c_sum / w_sum;
 		float  w_mid  = 1.0f - base_image.a;
-		float3 c_base = (w_mid > 0.5f) ? base_image.rgb / w_mid : c_blur;
+		float3 c_base = lerp(c_blur, base_image.rgb / max(w_mid,0.001f), smoothstep(0.10f,0.80f,w_mid));
 		return float4(lerp(c_base, c_blur, ssfx_water.y), atmos_wtr_pack(mask, w_sum / 13.0f));
 	}
 

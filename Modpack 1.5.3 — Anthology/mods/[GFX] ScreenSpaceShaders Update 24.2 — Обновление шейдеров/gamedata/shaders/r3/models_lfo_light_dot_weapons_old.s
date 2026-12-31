@@ -1,0 +1,11 @@
+function normal		(shader, t_base, t_second, t_detail)
+  shader:begin  	("model_def_lplanes",((t_base=="mp5lng_mod\\items\\bear_detector\\screen_opacity" or t_base=="mp5lng_mod\\items\\bear_detector\\Screen_Opacity") and "ant64_bear_display" or "base_lplanes"))
+      : fog    		(false)
+      : zb     		(true,false)
+      : blend   	(true,blend.srcalpha,blend.one)
+      : aref    	(true,0)
+      : sorting		(2, true)
+  --shader:sampler	("s_base")      :texture  (t_base)
+	shader:dx10texture	("s_base",	t_base)
+	shader:dx10sampler	("smp_base")
+end

@@ -779,7 +779,12 @@ if (RETICLE_TYPE == RT_DFP)
 	
 	// Result
 	
-	float3 final_scope = lerp(back, final_scope_1.rgb, final_scope_1.a);
+	// Keep real optical passthrough and digital screens. Do not copy the full
+    // HUD background into a closed optical lens outside its aiming transition.
+    if (scope_svp <= 0 && !SETTING(SETTINGS, ST_SEE_THROUGH) &&
+        RETICLE_TYPE != RT_SCREEN && RETICLE_TYPE != RT_FLAT_SCREEN)
+        back *= smoothstep(0.0f, 1.0f, m_hud_params.x);
+    float3 final_scope = lerp(back, final_scope_1.rgb, final_scope_1.a);
 	if (RETICLE_TYPE == RT_ADDITIVE)
 	{
 		final_scope = saturate(final_scope + mark_texture.rgb * mark_texture.a);

@@ -1,7 +1,5 @@
-# eft_torniquet
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>item_meds_esmarch_tourniquet_LOD0_diff.dds</code> | 2796332 | <code>mo2-mods-038-bfaf68dddfa1712d.zip</code> | <code>46986cbb7c6018a5aa676a5f30ebc956733e50b6ac98352cc7b6006680dc63b1</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| item&#95;meds&#95;esmarch&#95;tourniquet&#95;LOD0&#95;diff.dds | 2796332 | 46986cbb7c6018a5aa676a5f30ebc956733e50b6ac98352cc7b6006680dc63b1 |

@@ -107,7 +107,7 @@ local function play_one_shot(data)
     end
 
     snd:play(db.actor, data.delay, sound_object.s2d)
-    snd.volume = data.volume
+    snd.volume = data.volume * anthology_weapon_audio_mcm.gain("fire")
     snd.frequency = data.frequency
     return snd
 end
@@ -123,7 +123,7 @@ local function play_loop(data)
     end
 
     snd:play(db.actor, data.delay, sound_object.s2d + sound_object.looped)
-    snd.volume = data.volume
+    snd.volume = data.volume * anthology_weapon_audio_mcm.gain("fire")
     snd.frequency = data.frequency
     return snd
 end

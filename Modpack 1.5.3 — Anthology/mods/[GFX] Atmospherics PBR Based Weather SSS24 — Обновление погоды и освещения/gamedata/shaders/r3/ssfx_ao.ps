@@ -68,113 +68,81 @@ float2 ao_slice_odd(float2 c, float2 c2)
     return c * (1.983696f + c2 * (-0.238066f - 0.172115f * c2));
 }
 
-float2 calc_GTAO(float3 P, float3 N, float2 tc, float2 noise, bool hud, int first, int stride)
+float calc_GTAO(float3 view_position, float3 view_normal, float2 texcoord, float2 jitter, float hud)
 {
-    const float PI_F      = 3.1415927f;
-    const float HALF_PI_F = 1.5707964f;
+    const float GTAO_TAU = 6.2831854;    
+    const float GTAO_HALF_PI = 1.5707964;
 
-    const int SLICES = max(SSFX_AO_QUALITY / 4, 1);
-    const int STEPS  = SSFX_AO_QUALITY;
+    int GTAO_DIRECTIONS = max(1, SSFX_AO_QUALITY / 2);
+    int GTAO_STEPS = SSFX_AO_QUALITY;
+    float GTAO_RADIUS = max(.01,ao_setup.w);
 
-    bool   worldRx = !hud;
-    float  hs      = worldRx ? 1.0f : atmos_hud_view_scale();
-    P.xy *= hs;
-    float3 Pb = P * AO_SELF_BIAS;
-    float3 V  = -normalize(Pb);
+    float GTAO_NEG_1_OVER_RADIUSQR = -1.0 / (GTAO_RADIUS * GTAO_RADIUS);
 
-    float  radius    = worldRx ? ao_setup.w : AO_HUD_RADIUS;
-    float  radius2   = radius * radius;
-    float  thickness = worldRx ? AO_VB_THICKNESS : AO_HUD_THICKNESS;
+    view_position *= 0.9992;
+    float3 view_direction = -normalize(view_position);
 
-    float  proj      = (screen_res.y) / (ogse_c_screen.z * 2.0f) * 0.5f;
-    float  radius_px = min(radius * proj / (Pb.z * hs), 0.18f * screen_res.y);
+    float gtao_parameters = (screen_res.y) / max(.001,ogse_c_screen.z * 2.0); //projection scale
+    gtao_parameters *= 0.5;
 
-    float vis  = 0.0f;
-    float norm = 0.0f;
+    float screen_radius = (GTAO_RADIUS * gtao_parameters) / view_position.z;
 
-    [loop]
-    for (int s = first; s < SLICES; s += stride)
+    float2 slice_scale = screen_radius * float2(screen_res.z, -screen_res.w);
+    float slice_angle = GTAO_TAU / float(GTAO_DIRECTIONS);
+
+    float2 occ_weight = (0.0).xx;
+
+    for (int i = 0; i < GTAO_DIRECTIONS; i++)
     {
-        float  phi   = (s + noise.x) * (PI_F / SLICES);
-        float2 dirPx = float2(cos(phi), sin(phi));
-        float3 dir   = normalize(float3(dirPx * pos_decompression_params.zw, 0.0f));
-        float3 ortho = dir - dot(dir, V) * V;
-        float3 axis  = normalize(cross(ortho, V));
-        float3 pN    = N - axis * dot(N, axis);
-        float  pLen  = length(pN);
-        float  cosN  = saturate(dot(pN, V) / max(pLen, 1e-5f));
-        float  n     = ((dot(ortho, pN) >= 0.0f) ? 1.0f : -1.0f) * ao_fast_acos(cosN);
-        float  sinN  = sin(n);
+        float angle = (float(i) + jitter.x) * slice_angle;
+        float3 slice_direction = float3(cos(angle), sin(angle), 0.0);
 
-        float total    = cosN + n * sinN;
-        float rcpTotal = rcp(max(total, 1e-5f));
-        float cdfLo    = 0.5f * (cosN + (n - HALF_PI_F) * sinN) * rcpTotal;
-        uint  sB0      = (uint)max(floor(cdfLo * 32.0f) - 1.0f, 0.0f);
-        uint  sB1      = (uint)min(ceil(cdfLo * 32.0f) + 1.0f, 32.0f);
-        float k2       = 0.5f * sinN * rcpTotal;
-        uint  occluded = 0u;
+        float3 ortho_direction = slice_direction - view_direction * dot(slice_direction.xy, view_direction.xy);
+        float3 axis = cross(slice_direction, view_direction);
 
-        [loop]
-        for (int sd = 0; sd < 2; sd++)
+        float3 proj_normal = view_normal - axis * dot(view_normal, axis);
+        float proj_normal_length_rcp = rsqrt(max(1e-8,dot(proj_normal, proj_normal)));
+        proj_normal *= proj_normal_length_rcp;
+
+        float sin_n = dot(ortho_direction, -proj_normal);
+
+        float max_horizon_cos = sin_n;
+
+        for(int j = 0; j < GTAO_STEPS; j++)
         {
-            float sgn      = (sd == 0) ? 1.0f : -1.0f;
-            float k1       = 0.5f * sgn * cosN * rcpTotal;
-            float k0       = cdfLo + k1 + HALF_PI_F * k2;
-            float cEdge    = -sgn * sinN;
-            uint  sideBits = (sd == 0) ? (0xFFFFFFFFu << sB0)
-                                       : ((sB1 >= 32u) ? 0xFFFFFFFFu : ((1u << sB1) - 1u));
+            float increment = (float(j) + jitter.y) / GTAO_STEPS;
+            increment *= increment;
 
-            [loop]
-            for (int j = 0; j < STEPS; j++)
-            {
-                float  t     = (j + noise.y) / STEPS;
-                float  offPx = max(t * t * radius_px, j + 1.0f);
-                float2 stc   = tc + sgn * dirPx * offPx * screen_res.zw;
+            float2 s_texcoord = texcoord.xy + slice_direction.xy * slice_scale.xy * increment;
 
-                if (any(stc < 0.0f) || any(stc >= 1.0f))
-                    break;
+            if(any(s_texcoord <= 0.0) || any(s_texcoord >= 1.0))
+                break;
 
-                float4 spc   = s_pos_special.Load(int3(stc * screen_res.xy, 0));
-                float  sz    = worldRx ? spc.y : spc.z;
-                bool   s_hud = !worldRx && ssfx_check_MATID(spc.w, SSFX_MAT_HUD);
+            #ifndef USE_MSAA
+                float3 gbuffer_data = s_position.Load(int3(s_texcoord * screen_res.xy, 0)).xyz;
+            #else
+                float3 gbuffer_data = s_position.Load(int3(s_texcoord * screen_res.xy, 0), 0).xyz;
+            #endif
 
-                if (sz <= SKY_EPS)
-                    continue;
+            if(gbuffer_data.z <= SKY_EPS || abs(float(ssfx_check_MATID(s_motion_vectors.SampleLevel(smp_nofilter,s_texcoord,0).z,SSFX_MAT_HUD))-hud)>.5) continue;
+            float3 vs = gbuffer_data.z * float3((s_texcoord * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0);
+            float3 s_vector = vs - view_position;
 
-                float3 sp   = sz * float3((stc * screen_res.xy) * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
-                sp.xy *= s_hud ? hs : 1.0f;
-                float3 dlt  = sp - Pb;
-                float  d2   = dot(dlt, dlt);
-                if (d2 >= radius2 || d2 < 1e-10f)
-                    continue;
+            float s_vec_length = dot(s_vector, s_vector);
+            float s_horizon = dot(s_vector, view_direction) * rsqrt(max(1e-8,s_vec_length));
+            float falloff = saturate(s_vec_length * GTAO_NEG_1_OVER_RADIUSQR + 1.0);
 
-                float  cs   = dot(dlt, V) * rsqrt(d2);
-                if (cs > 0.9999f)
-                    continue;
-
-                float  th  = (worldRx && ssfx_check_MATID(spc.w, SSFX_MAT_FLORA)) ? AO_FLORA_THICKNESS : thickness;
-                float3 bk  = dlt - V * th;
-                float  csb = dot(bk, V) * rsqrt(max(dot(bk, bk), 1e-10f));
-                float2 ce  = max(clamp(float2(cs, csb), -1.0f, 1.0f), cEdge);
-                float2 ce2 = ce * ce;
-                float2 u   = saturate(k0 - k1 * ce2 - k2 * ao_slice_odd(ce, ce2));
-                uint   s0  = min((uint)round(min(u.x, u.y) * 32.0f), 32u);
-                uint   e0  = min((uint)round(max(u.x, u.y) * 32.0f), 32u);
-                uint   cnt = (e0 > s0) ? e0 - s0 : 0u;
-                occluded  |= (cnt == 0u) ? 0u : (cnt >= 32u) ? 0xFFFFFFFFu : (((1u << cnt) - 1u) << s0);
-                if ((occluded & sideBits) == sideBits)
-                    break;
-            }
+            s_horizon = lerp(-1.0, s_horizon, falloff);
+            max_horizon_cos = max(max_horizon_cos, s_horizon);
         }
+        max_horizon_cos = saturate(0.5 * sin(GTAO_HALF_PI * (1.0 + sin_n) - GTAO_HALF_PI * max_horizon_cos) + 0.5);
 
-        float open = total * (countbits(~occluded) * (1.0f / 32.0f));
-
-        vis  += pLen * open;
-        norm += pLen * total;
+        occ_weight += float2(1.0 - max_horizon_cos, 1.0) * rcp(proj_normal_length_rcp);
     }
-
-    return float2(vis, norm);
+    occ_weight.x *= rcp(max(1e-8,occ_weight.y));
+    return saturate(1.0 - occ_weight.x * 2.0);
 }
+
 
 #include "atmos_ao_flora.h"
 
@@ -195,46 +163,15 @@ float4 main(p_screen I) : SV_Target
     float3 N      = active ? atmos_ao_normal(gbuf_unpack_normal(Pos.xy), P, Pos2D, Pos.w) : float3(0.0f, 0.0f, 1.0f);
 
     float4 Motion_Vectors = s_motion_vectors.SampleLevel(smp_nofilter, tc, 0);
-    float  WeaponFactor   = saturate(Motion_Vectors.z);
-    bool   mat_flora      = ssfx_check_MATID(Motion_Vectors.z, SSFX_MAT_FLORA);
-    bool   hud            = WeaponFactor > 0.5f;
-
-    float  qx    = fmod(floor(I.hpos.x), 2.0f);
-    float  sgx   = 1.0f - 2.0f * qx;
-    float3 dn    = ddx_fine(N);
-    float  fa    = active ? 1.0f : 0.0f;
-    bool   split = active && (fa + sgx * ddx_fine(fa) > 0.5f)
-                   && (abs(ddx_fine(pz_ok)) < 0.10f * pz_ok) && (dot(dn, dn) < 0.25f)
-                   && (ddx_fine(mat_flora ? 1.0f : 0.0f) == 0.0f)
-                   && (ddx_fine(hud ? 1.0f : 0.0f) == 0.0f);
-
-    float2 vn = 0.0f;
-    [branch]
-    if (active)
-    {
-        float2 npix     = I.hpos.xy - float2(split ? qx : 0.0f, 0.0f);
-        float2 ao_noise = float2(SSFX_IGN_Noise(npix, ssfx_timedelta.y), SSFX_IGN_Noise(npix + float2(47.0f, 17.0f), ssfx_timedelta.y));
-        if (!split)
-            ao_noise.x *= 2.0f;
-        vn = calc_GTAO(P, N, tc, ao_noise, hud, split ? (int)qx : 0, 2);
-    }
-    float2 vp = vn + (vn + sgx * ddx_fine(vn));
-    vn = split ? vp : vn;
-
-    if (!active)
-        return float4(0,0,0,1);
-
-    float HUD_Multiply = clamp(1.0 - WeaponFactor, ssfx_ao_setup2.y, 1.0f);
-
-    float occ = saturate(vn.x / max(vn.y, 1e-5f));
-
-    if (mat_flora)
-        occ = lerp(1.0, occ, ssfx_ao_setup2.z);
-
-    occ = lerp(1.0, occ, HUD_Multiply);
-
-    occ = pow(occ, ao_setup.y * 0.2f);
-
+    if (!active) return float4(0,0,0,1);
+    float IsHUD = ssfx_check_MATID(Motion_Vectors.z,SSFX_MAT_HUD);
+    bool mat_flora = ssfx_check_MATID(Motion_Vectors.z,SSFX_MAT_FLORA);
+    float2 randAO = float2(SSFX_IGN_Noise(I.hpos.xy, ssfx_timedelta.y),
+        SSFX_IGN_Noise(I.hpos.xy + float2(47,17), ssfx_timedelta.y));
+    float occ = calc_GTAO(P,N,tc,randAO,IsHUD);
+    if (mat_flora) occ = lerp(1.0,occ,saturate(ssfx_ao_setup2.z));
+    occ = lerp(1.0,occ,clamp(1.0-IsHUD,ssfx_ao_setup2.y,1.0));
+    occ = ao_setup.y > 0 ? pow(saturate(occ),ao_setup.y) : 1.0;
     float Fadeoff = smoothstep(ssfx_ao_setup2.x * 0.7f, ssfx_ao_setup2.x, P.z);
     occ = saturate(occ + Fadeoff);
 
@@ -259,7 +196,8 @@ float4 main(p_screen I) : SV_Target
     }
 
     // Limit AO maximum occlusion
-    occ = clamp(occ, ssfx_ao_setup2.w, 1.0f);
+    // Store unconstrained visibility. The user limit belongs after temporal filtering.
+    occ = saturate(occ);
 
     return float4(ao_encode_depth(P.z), 0.0f, occ);
 }

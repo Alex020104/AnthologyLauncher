@@ -10,6 +10,10 @@ struct v2p_nixie
 	float3 P   : TEXCOORD2;
 };
 
+uniform float4 bus_ant_detector;
+float ant64_power() { return bus_ant_detector.w > 0.5f ? saturate(bus_ant_detector.y) : 1.0f; }
+float ant64_readout() { return bus_ant_detector.w > 0.5f ? lerp(0.10f,0.30f,saturate(bus_ant_detector.z)) : 0.30f; }
+
 float4 main( v2p_nixie I ) : SV_Target
 {
 	float mask = s_base.Sample( smp_base, I.tc0 ).r;
@@ -20,5 +24,5 @@ float4 main( v2p_nixie I ) : SV_Target
 	flicker *= wd_tube_surge();
 #endif
 
-	return float4( WD_HALO_COLOR * flicker * mask, 0.0f );
+	return float4(WD_HALO_COLOR * flicker * mask * ant64_power(), 0.0f);
 }

@@ -27,6 +27,7 @@ struct v2p
 };
 uniform float4x4 mVPTexgen;
 
+uniform float4 bus_ant_lod_fx;
 v2p main(vv v)
 {
     v2p o;
@@ -47,5 +48,12 @@ v2p main(vv v)
     bool impact = o.motion_enabled > 1.5f && dlss_params.x > 0.5f &&
                   heatvision_params1.x < 0.5f && shader_param_8.x < 1.0f;
     if (!impact) o.hpos.xy = dlss_raster_clip(o.hpos);
+    // Camera-space depth. Leave near HUD sprites and separated water impacts alone.
+    if (bus_ant_lod_fx.x > 0.0f && v.previous.w < 1.5f && o.current_clip.w > 1.0f)
+    {
+        float fade = 1.0f - smoothstep(bus_ant_lod_fx.x*(1.0f-bus_ant_lod_fx.y),bus_ant_lod_fx.x,o.current_clip.w);
+        o.c.a *= fade;
+        if (fade <= 0.0f) o.hpos = float4(0,0,-1,1);
+    }
     return o;
 }

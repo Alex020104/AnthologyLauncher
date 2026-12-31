@@ -60,6 +60,7 @@ v2p_flat main (v_tree I)
 
 #ifdef USE_TREEWAVE
 	wind_result	= 0;
+    P_prev=float4(pos,1);
 #endif
 
 	float4 f_pos = float4(pos.x + wind_result.x, pos.y, pos.z + wind_result.y, 1);
@@ -75,7 +76,7 @@ v2p_flat main (v_tree I)
 	// Values to calc motion vectors
 	o.vel_curr = o.hpos;
 	o.vel_curr.z = -2.0f;
-	o.vel_prev = mul(m_vp_prev, f_pos);
+	o.vel_prev = mul(m_vp_prev, P_prev);
 
 	// Test TAA
 	o.hpos.xy = ssfx_taa_jitter(o.hpos);

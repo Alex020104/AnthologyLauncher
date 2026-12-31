@@ -23,7 +23,7 @@ float4 main ( p_screen I ) : SV_Target
 	float2 uv = I.tc0.xy * 2.0f - 1.0f;
 	uv.y /= screen_res.x / screen_res.y;
 
-	float xy_len = length(uv);
+	float xy_len = max(length(uv),1e-5f);
 	float k = 2.0 * atan2(xy_len, 1.0 / Fisheye_Tan) / (xy_len * Fisheye_FOV);
 	float2 Fisheye_UV = (uv.xy / k + 1.0f) / 2.0f;
 
@@ -39,11 +39,14 @@ float4 main ( p_screen I ) : SV_Target
 		float Fade  = smoothstep( -0.02f, 0.15f, Distance );
 
 		float4 SelfLum = s_emissive.Sample(smp_rtlinear, OffsetUV + 0.5f);
-		Flares = max( Flares, saturate(SelfLum.rgb + SelfLum.a) ) * Fade;
+		// Alpha alone cannot identify a bright source on the lens.
+        float3 source = max(SelfLum.rgb, 0.0f);
+        float brightness = max(max(source.r,source.g),source.b);
+        Flares = max(Flares, saturate(source) * smoothstep(0.15f,0.8f,brightness) * Fade);
 	}
 
 	// Add base color
-	Flares *= s_lenscolors.Sample(smp_linear, I.tc0.xy).rgb;
+	Flares *= lerp(1.0f.xxx, s_lenscolors.Sample(smp_linear, I.tc0.xy).rgb, 0.12f);
 
 	return float4(Flares, 1);
 }

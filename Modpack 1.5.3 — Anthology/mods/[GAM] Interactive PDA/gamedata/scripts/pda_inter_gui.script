@@ -23,9 +23,10 @@ keys_ini = ini_file_ex("plugins\\key_to_DIK.ltx")
 last_3d_state = false
 --keybindingend
 
-pda_max_tasks = pda_inter_mcm.get_config("task_max_tasks")
-
-Custom_PDA_debug = pda_inter_mcm.get_config("debugx")
+-- ANT59. XML hooks can import this module before the UI and MCM are ready.
+-- Keep the defaults from pda_inter_mcm until the first actor tick.
+pda_max_tasks = 6
+Custom_PDA_debug = false
 
 local gt = game.translate_string
 main_menu_btns = 13
@@ -1313,6 +1314,7 @@ function release_input()
 end
 
 function actor_on_first_update()
+	on_option_change()
 	release_input()
 	local m_data = alife_storage_manager.get_state()
 	if m_data.dropbind then
@@ -1320,7 +1322,8 @@ function actor_on_first_update()
 		m_data.dropbind = nil
 	end
 	--fallback to prevent breaking
-	ActorMenu.get_pda_menu():SetActiveSubdialog("eptTasks")
+	-- Do not create/switch a hidden native PDA from the first actor tick.
+    -- The native PDA selects its default page when the player opens it.
 	-- disable buttons that are supposed to be disabled (raid during state 10 and small buttons with cooldown state 2)
 	if pda_msg_states[1].state ~= 10 then
 	pda_msg_states[1] = { state = 0, big_menu = true }

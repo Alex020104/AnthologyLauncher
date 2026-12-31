@@ -1,7 +1,5 @@
-# sci
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>ps39d_rbzr.dds</code> | 2796344 | <code>mo2-mods-042-a7b14ada267726e9.zip</code> | <code>3a13cf5cb4da64ea69985cb6f6b30f3c84a4e3e71429af8c3fecfa311fbad772</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| ps39d&#95;rbzr.dds | 2796344 | 3a13cf5cb4da64ea69985cb6f6b30f3c84a4e3e71429af8c3fecfa311fbad772 |

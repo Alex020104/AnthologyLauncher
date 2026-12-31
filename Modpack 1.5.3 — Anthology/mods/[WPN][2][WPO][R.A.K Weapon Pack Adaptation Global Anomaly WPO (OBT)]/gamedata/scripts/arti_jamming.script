@@ -100,7 +100,11 @@ function start_jammin(chance)
 	end
 	if not jammin:playing() and math.random(100) <= chance then
 		jammin.volume = 1
-		jammin:play(db.actor, 0, sound_object.s2d)
+		local gain = anthology_weapon_audio_mcm.gain("jam")
+            if gain > 0 then
+                jammin:play(db.actor, 0, sound_object.s2d)
+                jammin.volume = gain
+            end
 	end
 end
 

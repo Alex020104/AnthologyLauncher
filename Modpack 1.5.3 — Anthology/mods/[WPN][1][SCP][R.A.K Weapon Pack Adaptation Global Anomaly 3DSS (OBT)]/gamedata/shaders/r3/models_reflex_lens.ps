@@ -20,6 +20,11 @@ struct vf
 	float3 P : TEXCOORD4;
 };
 
+uniform float4 bus_ant_glass;
+float ant_glass_gain()
+{
+    return bus_ant_glass.w>0.5f ? saturate(bus_ant_glass.x) : 0.0f;
+}
 TextureCube	s_env0;
 TextureCube	s_env1;
 
@@ -45,7 +50,7 @@ float current_lum()
 float3 sample_lens_normalmap(float2 tc, float radius)
 {
 	float2 xy = (tc - 0.5) * 2;
-	return float3(xy, sign(radius) * sqrt(pow(radius, 2) - dot(xy, xy)));
+	return float3(xy, sign(radius) * sqrt(max(0.0f, radius*radius - dot(xy, xy))));
 }
 
 float4 sample_reflections(float2 tc, float3x3 TBNw_inv, float3 w_pos, float3 w_nrm)
@@ -53,7 +58,7 @@ float4 sample_reflections(float2 tc, float3x3 TBNw_inv, float3 w_pos, float3 w_n
 	float3 normalmap = sample_lens_normalmap(tc, 2);
     float3 lensnormal = normalize(float3(dot(normalmap, TBNw_inv[0]), dot(normalmap, TBNw_inv[1]), dot(normalmap, TBNw_inv[2])));
 
-	float3 reflections = sample_sky(reflect(normalize(normalize(w_pos - eye_position)), lensnormal));
+	float3 reflections = sample_sky(reflect(normalize(w_pos - eye_position), lensnormal));
 	
 	float angle_factor = (dot(normalize(w_pos - eye_position), normalize(w_nrm)) + 1) / 2;
 	
@@ -83,8 +88,20 @@ float4 main(vf I): SV_Target
 	float4 lens = s_base.Sample(smp_rtlinear, I.tc0 / 2);
 	lens.a *= current_lum();
 	
-	float4 reflections = sample_reflections(I.tc0, transpose(float3x3(I.T, I.B, I.N)), I.P, I.N);
+	// OKP: keep neutral glass transmission while suppressing the painted highlight.
+    float gain=ant_glass_gain();
+    if (gain<=0.0f) return float4(0,0,0,0);
+    float lum=dot(lens.rgb,float3(0.2126f,0.7152f,0.0722f));
+    float painted=smoothstep(0.10f,0.50f,lum);
+    lens.a*=lerp(1.0f,gain,painted);
+    float4 reflections=0;
+    [branch] if (gain>0.0f)
+    {
+        reflections=sample_reflections(I.tc0,transpose(float3x3(I.T,I.B,I.N)),I.P,I.N);
+        reflections.a*=gain;
+    }
 	float4 dirt = sample_dirt(I.tc0, I.N);
+    dirt.rgb=lerp(min(dirt.rgb,0.13f),dirt.rgb,gain);
 	
 	return rgba_blend(rgba_blend(lens, reflections), dirt);
 }

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "dlss_contract.h"
 
 struct 	v2p
 {
@@ -32,5 +33,14 @@ float4 main(v2p I) : SV_Target
     float fade = smoothstep(0.02f,0.90f,I.c.a) * edge * saturate(I.fog*I.fog);
     // Broad, decaying front, attenuated below the size of one pixel.
     float2 shift = dir * (wave * 0.054f) * (1.0f-smoothstep(0.10f,0.40f,pixel));
+    // Distortion is applied to the reconstructed image. Cap only this
+    // ripple in input pixels, with a tighter cap on subpixel, grazing rings.
+    if (dlss_params.x>0.5f)
+    {
+        float2 pixels=shift*def_distort*max(dlss_params.yz,1.0f);
+        float radius=lerp(0.65f,0.27f,smoothstep(0.018f,0.14f,pixel));
+        shift*=rsqrt(1.0f+dot(pixels,pixels)/(radius*radius));
+        fade*=1.0f-smoothstep(0.09f,0.26f,pixel);
+    }
     return float4(127.0f/255.0f + shift, 0.0f, fade);
 }

@@ -9,13 +9,39 @@ function on_mcm_load()
 				{id = "title",type= "slide",link= "ui_options_slider_player",text="ui_mcm_ssfx_module_general_title",size= {512,50},spacing= 20 },
 				
 				{id = "shaderscope_patch_mcm", type = "check", val = 1, def=false},
+                {id = "detector_glow_mcm", type = "check", val = 1, def=false, text="ui_mcm_ssfx_module_general_detector_glow_mcm"},
+                {id="device_brightness_mcm",type="track",val=2,min=0,max=100,step=1,def=100,hint="ssfx_module_general_device_brightness_mcm"},
 			}
 		}
 
 	return op, "ssfx_module"
 end
 
-function on_option_change()
+detector_glow_off = true
+detector_glow_gain = 0
+local function set_detector_glow()
+    local gain = 0
+    local level = 100
+    if ui_mcm and ui_mcm.get then
+        local v = ui_mcm.get("ssfx_module/general/detector_glow_mcm")
+        if v ~= nil then gain = (v == true or v == 1 or v == "true" or v == "1" or v == "on") and 1 or 0 end
+        level = tonumber(ui_mcm.get("ssfx_module/general/device_brightness_mcm")) or 100
+    end
+    level = math.max(0,math.min(100,level)) * 0.01
+    gain = gain * level
+    local bus = rawget(_G, "shader_bus")
+    local token = bus and bus.try_register and bus.try_register("ant_detector", "ssfx_001_mcm", "x inhibit, y glow strength, z display level, w ready")
+    local ok = token and bus.set(token, gain == 0 and 1 or 0, gain, level, 1)
+    if printf then printf("[ANT54-R1] ant_detector glow=%s brightness=%s write=%s",tostring(gain),tostring(level),tostring(ok)) end
+    local changed = detector_glow_gain ~= gain
+    detector_glow_gain = gain
+    detector_glow_off = gain == 0
+    local wd = rawget(_G,"wd_attach")
+    if changed and wd and wd.refresh_device_glow and db and db.actor then wd.refresh_device_glow() end
+end
+
+function on_option_change(mcm)
+    if mcm~=true then set_detector_glow() end
 
 	if ssfx_module_installed(ssfx_wetness) then
 		get_console():execute("ssfx_gloss_method 1" )
@@ -41,7 +67,7 @@ function ssfx_get_setting(module_name, var_name, default_script, default_val)
     if default_val == nil then default_val = 0 end
 
 	-- Get MCM setting
-	if ui_mcm then
+	if ui_mcm and ui_mcm.get then
 		local setting = ui_mcm.get("ssfx_module/" .. module_name .. "/" .. var_name .. "_mcm")
 		if setting == nil then
 			printf("! SSS MCM ERROR : [%s]/[%s] failed to load. Fallback = %s", module_name, var_name, default_val)
@@ -66,5 +92,9 @@ end
 
 function on_game_start()
 	RegisterScriptCallback("on_option_change", on_option_change)
+    RegisterScriptCallback("actor_on_first_update", set_detector_glow)
+    RegisterScriptCallback("mcm_option_change", function()
+        set_detector_glow()
+    end)
 	on_option_change()
 end

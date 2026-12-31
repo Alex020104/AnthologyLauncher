@@ -1,7 +1,9 @@
+uniform float4 bus_ant_lod_tree;
 #include "common.h"
 
 #include "screenspace_mvectors.h"
 
+float4 prev_wave,prev_wind;
 float4 benders_pos[32];
 float4 benders_setup;
 
@@ -28,8 +30,15 @@ v2p_flat main (v_tree I)
 	float 	H 		= pos.y - base;			// height of vertex (scaled, rotated, etc.)
 	float 	frac 	= I.tc.z*consts.x;		// fractional (or rigidity)
 	float 	inten 	= H * dp;			// intensity
-	float2 	result	= calc_xz_wave	(wind.xz*inten, frac);
+	float antBranch=bus_ant_lod_tree.y;
+    float antMove=antBranch>0 ? 1.0f-smoothstep(antBranch*0.8f,antBranch,length(pos-eye_position.xyz)) : 1.0f;
+    float2 result=calc_xz_wave(wind.xz*inten, frac)*antMove;
+// Both wind samples are uploaded by FTreeVisual. Preserve the same
+    // interactive bend in each when only the current bush contact is known.
+    float oldPhase=calc_cyclic(prev_wave.w+dot(pos,prev_wave.xyz));
+    float2 oldResult=calc_xz_wave(prev_wind.xz*(H*oldPhase),frac)*antMove;
 #ifdef		USE_TREEWAVE
+    oldResult=0;
 			result	= 0;
 #endif
 	float4 	f_pos 	= float4(pos.x+result.x, pos.y, pos.z+result.y, 1);
@@ -78,7 +87,9 @@ v2p_flat main (v_tree I)
 
 	// Values to calc motion vectors
 	O.vel_curr = O.hpos;
-	O.vel_prev = mul(m_vp_prev, f_pos);
+	float4 last=f_pos;
+    last.xz+=oldResult-result;
+    O.vel_prev = mul(m_vp_prev, last);
 
 	// Test TAA
 	O.hpos.xy = ssfx_taa_jitter(O.hpos);

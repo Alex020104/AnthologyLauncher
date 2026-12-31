@@ -1,7 +1,5 @@
-# netstandard1.3
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>log4net.xml</code> | 1415117 | <code>game-db-024-c97620ffde3347a2.zip</code> | <code>18040e2bf2c9092cbf08ef5c5d6bde4c302af35b3fe1d437249fafa61f7c0393</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| log4net.xml | 1415117 | 18040e2bf2c9092cbf08ef5c5d6bde4c302af35b3fe1d437249fafa61f7c0393 |

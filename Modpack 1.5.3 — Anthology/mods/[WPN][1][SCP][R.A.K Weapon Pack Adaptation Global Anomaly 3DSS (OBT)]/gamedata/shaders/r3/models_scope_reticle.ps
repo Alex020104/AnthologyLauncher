@@ -63,6 +63,12 @@ uniform float4 s3ds_param_3;
 uniform float4 s3ds_param_4;
 uniform float4 markswitch_current;
 uniform float4 markswitch_color;
+uniform float4 bus_ant_glass;
+float ant_glass_gain()
+{
+    return bus_ant_glass.w>0.5f ? saturate(bus_ant_glass.x) : 0.0f;
+}
+uniform float4 bus_ant_prs;
 uniform float4 shader_param_8;
 uniform int scope_svp;
 uniform float4 scope_lense_color; // brightness, contrast, saturation, gamma
@@ -343,7 +349,7 @@ float4 rgba_blend(float4 b, float4 a)
 float sample_vignette(float2 tc)
 {
     float dist = length(tc - 0.5);
-    float vig = 1.0 - dist * 2;
+    float vig = saturate(1.0 - dist * 2);
     return pow(vig, dist * 1.0);
 }
 
@@ -356,7 +362,7 @@ float4 sample_specular(float3 pnt, float3 normal, float3 light_direction)
 float3 sample_lens_normalmap(float2 tc, float radius)
 {
 	float2 xy = (tc - 0.5) * 2;
-	return float3(xy, sign(radius) * sqrt(pow(radius, 2) - dot(xy, xy)));
+	return float3(xy, sign(radius) * sqrt(max(0.0f,radius*radius - dot(xy, xy))));
 }
 
 float3 sample_reflections(float2 tc, float parallax_factor, float radius, float dirt_factor, float3x3 TBNw_inv, float3 w_pos, float3 w_nrm, float lum, bool is_flat)
@@ -465,7 +471,59 @@ scope_output main(vf I)
 	float CHROMA_POWER = s3ds_param_3.w;
 	
 	float3 LENS_COLOR = s3ds_param_4.xyz;
-	int SETTINGS = s3ds_param_4.w;
+	int SETTINGS = (int)round(s3ds_param_4.w);
+    // MCM is authoritative even when a weapon restores its own packed settings.
+    if (bus_ant_glass.z > 0.5f && bus_ant_glass.w > 0.5f)
+        SETTINGS = (SETTINGS & ~(1 << ST_SEE_THROUGH)) |
+                   ((bus_ant_glass.y > 0.5f ? 1 : 0) << ST_SEE_THROUGH);
+    // Occlude the complete optical path, including any stale second viewport.
+    bool optical = RETICLE_TYPE != RT_SCREEN && RETICLE_TYPE != RT_FLAT_SCREEN;
+    float aperture = optical && !SETTING(SETTINGS,ST_SEE_THROUGH)
+        ? smoothstep(0.58f,0.96f,saturate(m_hud_params.x)) : 1.0f;
+    float3 closedLens = 0;
+    [branch] if (aperture < 1.0f)
+    {
+        float radius=length(I.tc0.xy-0.5f)*2.0f;
+        float3 backing=(3.0f+3.0f*(1.0f-smoothstep(0.44f,1.02f,radius*radius)))/255.0f;
+        float gain=ant_glass_gain();
+        closedLens=backing;
+        // The lens coating comes from the original 3DSS reflection cube.
+        // Keep it independent of direct sun glare and disable scene reads at rest.
+        bool chroma=SETTING(SETTINGS,ST_CHROMATISM)!=0;
+        [branch] if ((chroma || gain>0.0f) && radius<1.0f)
+        {
+            float3x3 basis=transpose(float3x3(I.w_T,I.w_B,I.w_N));
+            float light=current_lum();
+            float3 c1=HSVtoRGB(float3(REFLECTION_HUE,0.16,1));
+            float3 c2=HSVtoRGB(float3(REFLECTION_HUE-0.1,0.7,1));
+            float3 c3=HSVtoRGB(float3(REFLECTION_HUE+0.1,0.4,1));
+            float dirtA=saturate(s_dirt.SampleLevel(smp_base,I.tc0,0).a*DIRT_INTENSITY);
+            float3 env=sample_reflections(I.tc0,0,3,dirtA,basis,I.w_P,I.w_N,light,false)*c1;
+            env+=sample_reflections(I.tc0,100,2,dirtA,basis,I.w_P,I.w_N,light,false)*c2;
+            env+=sample_reflections(I.tc0,40,-1,dirtA,basis,I.w_P,I.w_N,light,false)*c3;
+            float weight=sample_reflections_weight(dirtA,I.w_P,I.w_N,light,false);
+            float3 reflected=tonemap(env*weight,I.v_P)*(chroma ? 1.0f : gain);
+            float peak=max(reflected.r,max(reflected.g,reflected.b));
+            // Preserve hue while fitting the unlit glass range in the native
+            // and upscaled final passes. The rim is always an opaque backing.
+            closedLens+=reflected*min(1.0f,(34.0f/255.0f)/max(peak,1e-6f));
+            [branch] if (gain>0.0f)
+            {
+                float3 sun=sample_specular(I.tc0,0,3,SPECULAR_FACTOR,dirtA,basis,I.w_P,I.w_N,false)*c1;
+                sun+=sample_specular(I.tc0,100,2,SPECULAR_FACTOR*0.1,dirtA,basis,I.w_P,I.w_N,false)*c2;
+                sun+=sample_specular(I.tc0,40,-1,SPECULAR_FACTOR*0.1,dirtA,basis,I.w_P,I.w_N,false)*c3;
+                closedLens+=gain*sun;
+            }
+        }
+        [branch] if (aperture<=0.0f)
+        {
+            scope_output closed;
+            closed.color=float4(closedLens,gain<=0.0f ? 251.0f/255.0f :
+                                (reconstructed_display() ? 4.0f : 1.0f));
+            closed.taa_mask=float4(0,0,0,1);
+            return closed;
+        }
+    }
 
 	// ZOOM_FACTOR = 1 => (0, 1); ZOOM_FACTOR = 1.5 => (0.4, 1.1)
 	float IMAGE_PROJECT = 0.8 * ZOOM_FACTOR - 0.8;
@@ -526,6 +584,11 @@ float2 reticle_tc = project(I.tc0, V_tangent.xy, RETICLE_PROJECT, RETICLE_SIZE *
 		reticle_lens_tc += fish;
 		reticle_tc += fish;
 	}
+    // Apply the same control to illuminated scope marks as to reflex dots.
+    // Leave etched lines, the optical image and the lens illumination alone.
+    float antPower = bus_ant_prs.w > 0.5f ? saturate(bus_ant_prs.y) : 1.0f;
+    float antInk = lerp(0.15f, 0.58f, saturate(bus_ant_prs.z));
+    float3 antMark = lerp(antInk * saturate(markswitch_color.rgb), markswitch_color.rgb, antPower);
     float4 mark_texture = float4(0, 0, 0, 0);
 	if (reticle_tc.x >= 0 && reticle_tc.x <= 1 && reticle_tc.y >= 0 && reticle_tc.y <= 1)
 	{
@@ -547,7 +610,7 @@ if (RETICLE_TYPE == RT_DFP)
     float led = tex_sfp.b;
 
     float4 base_lines = float4(0.0, 0.0, 0.0, vis);
-    float4 led_layer  = float4(markswitch_color.rgb, led);
+    float4 led_layer  = float4(antMark, led);
 
     mark_texture = rgba_blend(base_lines, led_layer);
 }
@@ -571,13 +634,13 @@ if (RETICLE_TYPE == RT_DFP)
 		float3 black = float3(0, 0, 0);
 		float3 text = float3(0.3, 0.3, 0.3);
 		float tritium_lum = 0.2;
-		mark_texture = rgba_blend(rgba_blend(float4(black, mark_texture.r), float4(markswitch_color.rgb * max(tritium_lum, lum * 2), mark_texture.g)), float4(text, mark_texture.b * lum));
+		mark_texture = rgba_blend(rgba_blend(float4(black, mark_texture.r), float4(antMark * max(tritium_lum, lum * 2), mark_texture.g)), float4(text, mark_texture.b * lum));
 	}
 	
 	if (RETICLE_TYPE == RT_LED || RETICLE_TYPE == RT_GIPERON)
 	{
-		mark_texture = float4(markswitch_color.rgb, mark_texture.a);
-		giperon_sfp = float4(markswitch_color.rgb, giperon_sfp.a);
+		mark_texture = float4(antMark, mark_texture.a);
+		giperon_sfp = float4(antMark, giperon_sfp.a);
 	}
 	
 	if (RETICLE_TYPE == RT_SPECTER)
@@ -585,9 +648,9 @@ if (RETICLE_TYPE == RT_DFP)
 		float3 black = float3(0, 0, 0);
 		float4 light = float4(0, 0, 0, 0);
 		if (markswitch_current.x == 1)
-			light = float4(markswitch_color.rgb, mark_texture.g);
+			light = float4(antMark, mark_texture.g);
 		if (markswitch_current.x == 2)
-			light = float4(markswitch_color.rgb, mark_texture.b);
+			light = float4(antMark, mark_texture.b);
 		
 		mark_texture = rgba_blend(float4(black, mark_texture.r), light);
 	}
@@ -595,7 +658,7 @@ if (RETICLE_TYPE == RT_DFP)
 	if (RETICLE_TYPE == RT_LED_MASKED)
 	{
 		float3 black = float3(0, 0, 0);
-		mark_texture = rgba_blend(float4(black, mark_texture.r), float4(markswitch_color.rgb, mark_texture.g));
+		mark_texture = rgba_blend(float4(black, mark_texture.r), float4(antMark, mark_texture.g));
 	}
 	
 	if (!SETTING(SETTINGS, ST_SEE_THROUGH))
@@ -728,7 +791,20 @@ if (RETICLE_TYPE == RT_DFP)
 	if (is_flat)
 		specular = float3(0, 0, 0);
 
-	// Vignette
+	// Reflections and the specular glint have their own energy control.
+    // The reticle, image and backlight of electronic screens remain independent.
+    if (ant_glass_gain()<=0.0f)
+    {
+        reflections=0;
+        specular=0;
+        dirt=0;
+    }
+    else if (optical)
+    {
+        reflections.a *= ant_glass_gain();
+        specular *= ant_glass_gain();
+    }
+    // Vignette
 	float4 vignette = float4(0, 0, 0, smoothstep(0.4, 2, 2 * length(I.tc0.xy - float2(0.5, 0.5))));
 	
 	// Split result to apply additive layers later
@@ -781,14 +857,17 @@ if (RETICLE_TYPE == RT_DFP)
 	float3 final_scope = lerp(back, final_scope_1.rgb, final_scope_1.a);
 	if (RETICLE_TYPE == RT_ADDITIVE)
 	{
-		final_scope = saturate(final_scope + mark_texture.rgb * mark_texture.a);
+		float signal = max(mark_texture.r, max(mark_texture.g, mark_texture.b));
+        float coverage = saturate(mark_texture.a) * smoothstep(0.025f, 0.18f, signal);
+        float3 unlit = lerp(final_scope.rgb, saturate(mark_texture.rgb) * antInk, coverage);
+        final_scope = lerp(unlit, saturate(final_scope + mark_texture.rgb * mark_texture.a), antPower);
 	}
 	final_scope = lerp(final_scope, final_scope_2.rgb, final_scope_2.a);
 	final_scope += specular;
 	final_scope = lerp(final_scope, final_scope_3.rgb, final_scope_3.a);
 
 	scope_output result;
-	result.color = float4(final_scope, 1);
+	result.color = float4(lerp(closedLens, final_scope, aperture), 1);
 	// z keeps the existing HUD classification; w is the SSFX TAA skip mask.
 	// The PiP image is already spatially antialiased in its own viewport and
 	// must not be accumulated again through the main camera's temporal history.

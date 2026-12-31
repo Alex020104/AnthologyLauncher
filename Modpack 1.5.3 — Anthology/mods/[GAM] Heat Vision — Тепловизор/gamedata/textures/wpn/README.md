@@ -1,7 +1,5 @@
-# wpn
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>hud_heatvision.dds</code> | 2073748 | <code>mo2-ModOrganizer-exe-025-c153e8158a5c790f.zip</code> | <code>107250bea9a948c6adb0a2812cc6519b11ad95968e20c01234d076daef2b7198</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| hud&#95;heatvision.dds | 2073748 | 107250bea9a948c6adb0a2812cc6519b11ad95968e20c01234d076daef2b7198 |

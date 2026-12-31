@@ -7,6 +7,7 @@
  */
 
 #include "common.h"
+uniform float4 prev_wave,prev_wind;
 #include "check_screenspace.h"
 
 #include "screenspace_mvectors.h"
@@ -38,6 +39,9 @@ v2p_bumped 	main 	(v_tree I)
 	float 	frac 	= I.tc.z*consts.x;		// fractional (or rigidity)
 	float 	inten 	= H * dp;				// intensity
 	float2 	wind_result	= calc_xz_wave	(wind.xz * inten, frac);
+    float prevPhase=calc_cyclic(prev_wave.w+dot(pos,prev_wave.xyz));
+    float2 prevXZ=calc_xz_wave(prev_wind.xz*H*prevPhase*1.0f,frac);
+    P_prev=float4(pos.x+prevXZ.x,pos.y,pos.z+prevXZ.y,1);
 #else
 	float2	wind_result = ssfx_wind_tree_trunk(pos, H, ssfx_wind_setup(), false).xy;
 
@@ -47,6 +51,7 @@ v2p_bumped 	main 	(v_tree I)
 
 #ifdef USE_TREEWAVE
 	wind_result	= 0;
+    P_prev=float4(pos,1);
 #endif
 	float4 	w_pos 	= float4(pos.x + wind_result.x, pos.y, pos.z + wind_result.y, 1);
 	float2 	tc 		= (I.tc * consts).xy;

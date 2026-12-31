@@ -49,7 +49,19 @@ float3 NormalBlend_Reoriented(float3 A, float3 B)
 #ifdef ANT24_FLORA_SLOAD
 #include "dlss_contract.h"
 // Scope the correction to the seasonal foliage sampler only.
-#define Sample(samplerState,coord) SampleBias(samplerState,coord,(dlss_params.x>0.5f ? 0.25f : 0.35f))
+float ant_leaf_bias(float2 tc)
+{
+    uint w,h;
+    s_base.GetDimensions(w,h);
+    float2 texels = tc*float2(w,h);
+    // Use the short axis so grazing leaves don't lose their silhouette.
+    float2 u=ddx(texels),v=ddy(texels);
+    float area=abs(u.x*v.y-u.y*v.x);
+    float span=area*rsqrt(max(1e-6f,max(dot(u,u),dot(v,v))));
+    float farLeaf=smoothstep(1.0f,5.0f,span);
+    return dlss_params.x>0.5f ? lerp(0.25f,1.10f,farLeaf) : lerp(0.35f,0.82f,farLeaf);
+}
+#define Sample(samplerState,coord) SampleBias(samplerState,coord,ant_leaf_bias(coord))
 #include "anthology_flora_color146.h"
 #undef Sample
 #endif
@@ -86,138 +98,12 @@ float sload_height_lod( float2 tc, float2 dx, float2 dy )
 	return s_bumpX.SampleGrad( smp_base, tc, dx, dy ).a;
 }
 
-#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
-
-/**
- * @ Version: SCREEN SPACE SHADERS - UPDATE 22
- * @ Description: POM Shader - Modified version from the terrain POM implementation
- * @ Author: https://www.moddb.com/members/ascii1457
- * @ Mod: https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders
-*/
-	void UpdateTC( inout p_bumped I, inout float H )
-	{
-		// UVs for the height samples ( Proper mip )
-		float2 tc_dx = ddx(I.tcdh);
-		float2 tc_dy = ddy(I.tcdh);
-
-		// Distance attenuation
-		float dist_att = 1.0f - smoothstep(ssfx_pom.y * 0.8f, ssfx_pom.y, I.position.z);
-
-		if (I.position.z >= ssfx_pom.y)
-			return;
-
-		float3 eye = normalize(mul(float3x3(I.M1.x, I.M2.x, I.M3.x,
-			I.M1.y, I.M2.y, I.M3.y,
-			I.M1.z, I.M2.z, I.M3.z), -I.position));
-
-		float view_angle = saturate(abs(eye.z));
-
-		// Dynamic steps
-		float _step = rcp(lerp(clamp(ssfx_pom.x, 1.0f, 36.0f), 3, view_angle));
-		_step *= 0.5; // We are working with 0.0 ~ 0.5
-
-		// View direction + bias to try to minimize issues with some slopes.
-		float2 viewdir = eye.xy / (abs(eye.z) + 0.41f);
-
-		// Offset direction
-		float2 tc_step = _step * viewdir * ssfx_pom.z * dist_att;
-
-		// Init vars to store steps
-		float curr_step = 0;
-		float2 parallax_tc = I.tcdh;
-
-		// Store the previous & current sample to do the [POM] calc and [Contact Refinement] if needed.
-		float prev_Height = 0;
-		float curr_Height = 0.5f;
-		
-		// A float comparison alone cannot stop a stalled ray.
-		[loop] for (int antStep = 0; antStep < 38; ++antStep)
-		{
-			// Save previous data
-			prev_Height = curr_Height;
-
-			// Step TexCoor
-			parallax_tc -= tc_step;
-			curr_step += _step;
-
-			// Sample
-			curr_Height = 0.5f - sload_height_lod( parallax_tc, tc_dx, tc_dy );
-
-			if (curr_Height < curr_step) break;
-		}
-
-		// [ Contact Refinement ]
-		#if defined(SSFX_POM_REFINE) && (SSFX_POM_REFINE != 0)
-
-			// Step back
-			parallax_tc += tc_step;
-			curr_step -= _step;
-			curr_Height = prev_Height; // Previous height
-
-			// Increase precision ( 3 times seems like a good balance )
-			_step /= 3;
-			tc_step /= 3;
-
-			// Stay within the last coarse interval.
-			[loop] for (int antSubstep = 0; antSubstep < 3; ++antSubstep)
-			{
-				// Save previous data ( Used for interpolation )
-				prev_Height = curr_Height;
-
-				// Step TexCoor
-				parallax_tc -= tc_step;
-				curr_step += _step;
-
-				// Sample
-				curr_Height = 0.5f - sload_height_lod( parallax_tc, tc_dx, tc_dy );
-
-				if (curr_Height < curr_step) break;
-			}
-
-		#endif
-
-		// [ POM ] Interpolation between the previous offset and the current offset
-		float currentDiff = curr_Height - curr_step;
-		float spanPOM = currentDiff - saturate(prev_Height - curr_step + _step);
-		float ratio = (spanPOM < -1e-7f) ? saturate(currentDiff / spanPOM) : 0.0f;
-
-		// Final TexCoor
-		float2 final_tc = lerp(parallax_tc, parallax_tc + tc_step, ratio);
-
-	#if defined(USE_TDETAIL)
-		I.tcdbump = final_tc * dt_params; // Apply detail_scaler
-	#endif
-
-		// Apply Parallax TC
-		I.tcdh = final_tc;
-
-	}
-
-#elif defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)
-
-	void UpdateTC( inout p_bumped I, inout float H )
-	{
-		float3	 eye = mul (float3x3(I.M1.x, I.M2.x, I.M3.x,
-									I.M1.y, I.M2.y, I.M3.y,
-									I.M1.z, I.M2.z, I.M3.z), -I.position.xyz);
-									
-		float	height	= sload_pbr() ? s_bump.Sample( smp_base, I.tcdh).b : s_bumpX.Sample( smp_base, I.tcdh).w;
-				H		= height;
-				height	= height * (parallax.x) + (parallax.y);
-		float2	new_tc  = I.tcdh + height * normalize(eye);
-
-		//	Output the result
-		I.tcdh.xy = new_tc;
-
-		#if defined(USE_TDETAIL)
-			I.tcdbump = new_tc * dt_params; // Apply detail_scaler
-		#endif
-	}
-
-#else
-
-	void UpdateTC( inout p_bumped I, inout float H ) { }
-
+#if defined(ANT_R2_WALL) && !defined(USE_STEEPPARALLAX)
+#define USE_STEEPPARALLAX
+#endif
+#if (defined(USE_PARALLAX) || defined(USE_STEEPPARALLAX)) && !defined(ANT24_FLORA_SLOAD) && !defined(ANT_HUD_SURFACE)
+#define ANT_WORLD_PARALLAX
+#include "ant69_relief.h"
 #endif
 
 surface_bumped sload_i( p_bumped I )
@@ -225,17 +111,22 @@ surface_bumped sload_i( p_bumped I )
 	surface_bumped	S;
 
 	float H = 0;
-
-	if (!sload_skin())
-	UpdateTC(I, H); // Parallax
-
-	float4 	Nu	= s_bump.Sample( smp_base, I.tcdh );
-
-#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
-	H = sload_skin() ? 0.0f : (sload_pbr() ? Nu.b : s_bumpX.Sample( smp_base, I.tcdh ).x); // Only requiered when the full parallax is used
+    float relief = 0;
+    float2 origUV=I.tcdh.xy;
+    float2 uvDx=ddx(I.tcdh.xy),uvDy=ddy(I.tcdh.xy);
+#ifdef USE_TDETAIL
+    float2 detailDx=ddx(I.tcdbump.xy), detailDy=ddy(I.tcdbump.xy);
 #endif
-
-	S.base		= tbase(I.tcdh);
+#ifdef ANT_WORLD_PARALLAX
+    if (!sload_skin()) ant_world_uv(I,H,relief);
+#endif
+#ifdef ANT_WORLD_PARALLAX
+    float4 Nu=s_bump.SampleGrad(smp_base,I.tcdh.xy,uvDx,uvDy);
+    S.base=s_base.SampleGrad(smp_base,I.tcdh.xy,uvDx,uvDy);
+#else
+    float4 Nu = s_bump.Sample(smp_base,I.tcdh);
+    S.base = tbase(I.tcdh);
+#endif
 	S.normal	= unpack_normal( Nu.wzy );
 	S.height	= H;
 	S.ao		= 1.0f;
@@ -244,8 +135,8 @@ surface_bumped sload_i( p_bumped I )
 	S.thick		= 1.0f;
 	S.cloth		= 1.0f;
 
-	float2 pbr_dx = ddx(I.tcdh);
-	float2 pbr_dy = ddy(I.tcdh);
+	float2 pbr_dx = uvDx;
+	float2 pbr_dy = uvDy;
 
 #ifdef SSFX_ENHANCED_SHADERS
 	S.gloss		= Nu.x; // ES Style
@@ -253,9 +144,12 @@ surface_bumped sload_i( p_bumped I )
 	S.gloss		= Nu.x * Nu.x; // Vanilla Style
 #endif
 
-#if defined(ALLOW_STEEPPARALLAX) && defined(USE_STEEPPARALLAX)
-	if (!sload_skin())
-	S.base.rgb *= lerp(1.0f, saturate((S.height + 0.15f) * 2.0f), ssfx_pom.w); // Apply AO
+#ifdef ANT_WORLD_PARALLAX
+    S.base.rgb *= lerp(1.0f, saturate((S.height + 0.15f) * 2.0f), ssfx_pom.w*relief);
+    ant_read_surface(S.base.rgb,I,origUV,uvDx,uvDy,S.height,relief);
+    // The displaced surface already owns depth and motion. Height modulates
+    // shading only. Do not shift the G-buffer a second time along the normal.
+    S.height=0.0f;
 #endif
 
 #ifdef USE_TDETAIL
@@ -264,20 +158,20 @@ surface_bumped sload_i( p_bumped I )
 		[branch]
 		if (!sload_pbr())
 		{
-			float4 NDetail		= s_detailBump.Sample( smp_base, I.tcdbump);
-			float4 NDetailX		= s_detailBumpX.Sample( smp_base, I.tcdbump);
+			float4 NDetail		= s_detailBump.SampleGrad(smp_base, I.tcdbump, detailDx, detailDy);
+			float4 NDetailX		= s_detailBumpX.SampleGrad(smp_base, I.tcdbump, detailDx, detailDy);
 
 			float3 DetailNormal = unpack_normal(NDetail.wzy) + unpack_normal(NDetailX.xyz);
 			S.normal			= NormalBlend (S.normal, DetailNormal);
 			S.gloss				= S.gloss * NDetail.x * 2;
 		}
 
-		float4 detail		= s_detail.Sample( smp_base, I.tcdbump);
+		float4 detail		= s_detail.SampleGrad(smp_base, I.tcdbump, detailDx, detailDy);
 		S.base.rgb			= S.base.rgb * detail.rgb * 2;
 
 	#else
 
-		float4 detail		= s_detail.Sample( smp_base, I.tcdbump);
+		float4 detail		= s_detail.SampleGrad(smp_base, I.tcdbump, detailDx, detailDy);
 		S.base.rgb			= S.base.rgb * detail.rgb * 2;
 		S.gloss				= S.gloss * detail.w * 2;
 

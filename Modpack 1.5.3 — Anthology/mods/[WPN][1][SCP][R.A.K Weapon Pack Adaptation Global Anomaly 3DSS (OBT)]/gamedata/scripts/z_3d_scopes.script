@@ -56,7 +56,8 @@ function on_option_change()
 	LENS_BRIGHTNESS = z_3d_scopes_mcm.get_config("lens_brightness")
 	NVG_BLUR = z_3d_scopes_mcm.get_config("nvg_blur")
 	PARALLAX_SHADOW = z_3d_scopes_mcm.get_config("parallax_shadow")
-	SEE_THROUGH = z_3d_scopes_mcm.get_config("see_through")
+	local optical = z_3d_scopes_mcm.get_config("see_through")
+    SEE_THROUGH = optical == true or optical == 1 or optical == "true" or optical == "1" or optical == "on"
 	THERMAL_PIXELATION = z_3d_scopes_mcm.get_config("thermal_pixelation")
 	CHROMATISM = z_3d_scopes_mcm.get_config("chromatism")
 
@@ -159,25 +160,47 @@ function update_shader(wpn)
 		pack_binary_settings())
 end
 
+-- The bus token persists through a holster. Only write on item changes.
+local material_token
+local material_enabled
+local function update_material(item)
+    local bus = rawget(_G,"shader_bus")
+    if not (bus and bus.try_register and bus.set) then return end
+    material_token = material_token or bus.try_register("ant_b725","z_3d_scopes","B725 first person material")
+    if material_token then
+        local active = item ~= nil and item:section() == "wpn_b725"
+        if material_enabled == active then return end
+        material_enabled = active
+        bus.set(material_token, active and 1 or 0, 0, 0, 0)
+    end
+end
+
 function actor_on_update()
 	if not (db.actor and db.actor:alive()) then
+        if material_enabled then update_material(nil) end
+        last_weapon_id=nil
 		return
 	end
 	
 	local wpn = db.actor:active_item()
 	if not wpn then
+        if last_weapon_id or material_enabled then update_material(nil) end
 		last_weapon_id = nil
 		return
 	end
 	
 	if not last_weapon_id or last_weapon_id ~= wpn:id() then
 		last_weapon_id = wpn:id()
+        update_material(wpn)
 		update_shader(wpn)
 	end
 end
 
 function on_game_start()
 	on_option_change()
-	RegisterScriptCallback("on_option_change", on_option_change)
+	RegisterScriptCallback("on_option_change", function(mcm) if mcm~=true then on_option_change() end end)
+    RegisterScriptCallback("mcm_option_change", function(key)
+        if not key or type(key) ~= "string" or key:find("3d_scopes",1,true) or key == "see_through" then on_option_change() end
+    end)
 	RegisterScriptCallback("actor_on_update", actor_on_update)
 end

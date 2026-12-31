@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_grass;
 #define SSFX_WIND_ISGRASS
 
 #include "common.h"
@@ -64,7 +65,9 @@ v2p_bumped 	main (v_detail v,
 		float3 dc = Tr - eye_position;
 		fade = 1.0f - max(dot(dc, dc) - dt_fade_params.y, 0.0f) * 0.005f;
 	}
-	P.xyz = Tr + (P.xyz - Tr) * saturate(fade);
+	if (bus_ant_lod_grass.x>0)
+        fade=min(fade,1.0f-smoothstep(bus_ant_lod_grass.x*(1.0f-bus_ant_lod_grass.y),bus_ant_lod_grass.x,length(Tr-eye_position.xyz)));
+    P.xyz = Tr + (P.xyz - Tr) * saturate(fade);
 
 	float H = P.y - m1.w; // height of vertex (scaled)
 

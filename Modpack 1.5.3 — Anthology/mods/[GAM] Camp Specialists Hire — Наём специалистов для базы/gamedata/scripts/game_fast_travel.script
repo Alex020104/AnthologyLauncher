@@ -868,6 +868,7 @@ end
 
 function map_spot_menu_add_property(property_ui, id, level_name)
 	empty_table(menu_options)
+	if id==65535 then return end
 	local se_obj = id and (id > 0) and alife_object(id)
 	if not (se_obj) then return	end
 	local target_name 	= se_obj:name()
@@ -1295,6 +1296,7 @@ function map_spot_menu_property_clicked(property_ui,id,level_name,prop)
 	-- ============================================================
 	--	Initial sanity checks
 	-- ============================================================
+	if id==65535 then return end
 	local se_obj = id and (id > 0) and alife_object(id)
 	if not se_obj then return end
 	

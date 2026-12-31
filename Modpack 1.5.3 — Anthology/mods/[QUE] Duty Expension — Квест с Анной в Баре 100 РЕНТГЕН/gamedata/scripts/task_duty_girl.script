@@ -4,6 +4,7 @@ local GI = give_info
 local DI = disable_info
 local chimera_missing_since
 local chimera_missing_grace = 3000
+local empty_tunnel_since
 local chimera_sleep_action_until = {}
 local chimera_sleep_pose_ready = {}
 local chimera_sleep_action_time = 60000
@@ -115,7 +116,7 @@ local function position_squad_at_lair(squad,level_name,smart_name,lair_pos)
 				return false
 			end
 			has_member = true
-			needs_move = needs_move or se_obj.position:distance_to(snapped_lair_pos) > chimera_lair_tolerance
+			needs_move = needs_move or se_obj.m_game_vertex_id~=918 or se_obj.m_level_vertex_id~=5386 or se_obj.position:distance_to(snapped_lair_pos) > chimera_lair_tolerance
 		end
 		if not (has_member) then
 			return false
@@ -123,7 +124,7 @@ local function position_squad_at_lair(squad,level_name,smart_name,lair_pos)
 		if not (needs_move) then
 			return true
 		end
-		squad:set_squad_position(snapped_lair_pos)
+		TeleportSquad(squad,snapped_lair_pos,5386,918)
 		for member in squad:squad_members() do
 			local se_obj = member and member.object
 			if not (se_obj and se_obj.position and
@@ -147,7 +148,13 @@ local function position_squad_at_lair(squad,level_name,smart_name,lair_pos)
 			if (npc:position():distance_to(snapped_lair_pos) > chimera_lair_tolerance) then
 				local safe_pos,safe_vid = accessible_monster_point(npc,lair_pos)
 				if not (safe_pos and safe_vid) then
-					return report_chimera_lair_failure(string.format(
+                    -- Stale smart restrictions can block a client teleport. Rebind once via ALife.
+                    if not se_load_var(squad.id,squad:name(),"ant65_lair_rebind") then
+                        se_save_var(squad.id,squad:name(),"ant65_lair_rebind",true)
+                        TeleportSquad(squad,snapped_lair_pos,5386,918)
+                        return false
+                    end
+                    return report_chimera_lair_failure(string.format(
 						"vertex %s is inaccessible for online member %s",tostring(lair_vid),tostring(member.id)))
 				end
 				if (npc:position():distance_to(safe_pos) > chimera_lair_tolerance) then
@@ -247,12 +254,49 @@ end
 function on_game_start()
 	-- Install after optional addons have registered their own callbacks.
 	RegisterScriptCallback("actor_on_first_update",install_chimera_ai_guard)
+    RegisterScriptCallback("on_game_load",function()
+        chimera_missing_since=nil
+        empty_tunnel_since=nil
+        chimera_lair_check_time=nil
+        chimera_sleep_action_until={}
+        chimera_sleep_pose_ready={}
+    end)
 end
 
 
 --[[----------------------------------------------------------------------------------------------------
 	duty_girl_hunting_chimera
 ------------------------------------------------------------------------------------------------------]]
+local function tunnel_squad(sec,smart_name)
+    if level.name()~="l02_garbage" or not db.actor then return end
+    local smart=SIMBOARD.smarts_by_names[smart_name]
+    if not smart or not ini_sys:section_exist("chimera_strong4") then return end
+    local pos=level.vertex_position(5386)
+    if not pos or pos:distance_to(chimera_lair_position())>1 then return report_chimera_lair_failure("unexpected Garbage navigation mesh") end
+    local existing=get_story_se_object(sec)
+    if not existing then
+        alife():iterate_objects(function(o)
+            if o and o:section_name()==sec then existing=o end
+            return false
+        end)
+    end
+    if existing then return existing end
+    local squad=alife_create(sec,pos,5386,918)
+    if not squad then return end
+    squad:create_npc(nil,pos,5386,918)
+    SIMBOARD:assign_squad_to_smart(squad,smart.id)
+    for m in squad:squad_members() do
+        local o=m.object or alife():object(m.id)
+        if o then
+            SIMBOARD:setup_squad_and_group(o)
+            SendScriptCallback("squad_on_npc_creation",squad,o,smart)
+        end
+    end
+    printf("[ANT65] Anna tunnel squad=%s vertex=5386",tostring(squad.id))
+    return squad
+end
+
+
 function duty_girl_hunting_chimera_status(tsk,task_id)
 	local sec = "squad_duty_girl_hunting_chimera"
 	local smart_name = "gar_smart_terrain_2_4"
@@ -264,6 +308,19 @@ function duty_girl_hunting_chimera_status(tsk,task_id)
 	local positioned_info = chimera_positioned_info
 	local confirmed_dead_info = "duty_girl_hunting_chimera_confirmed_dead"
 	local recovery_info = "duty_girl_hunting_chimera_scene_recovered_v4"
+    if HI("duty_girl_hunting_chimera_done") or HI("duty_girl_hunting_chimera_fail") then return end
+    if HI("duty_girl_hunting_chimera_reward") then return "complete" end
+    if HI(confirmed_dead_info) and HI("duty_girl_hunting_chimera_fight") then
+        if tsk.stage==0 then tsk.stage=1 end
+        if NI(spawned_info) then GI(spawned_info) end
+    elseif HI(confirmed_dead_info) and NI("duty_girl_hunting_chimera_dead") and
+        HI("duty_girl_hunting_chimera_move") and level.name()=="l02_garbage" and
+        not get_story_se_object(sec) and NI("ant65_anna_precombat_repaired") then
+        -- A squad removed before the first hit cannot satisfy the hunt.
+        DI(confirmed_dead_info)
+        GI("ant65_anna_precombat_repaired")
+        tsk.stage=1
+    end
 
 	-- Versions before v4 could save a false task death while the chimera was
 	-- still alive, or after its story lookup briefly vanished. Restore every such
@@ -301,7 +358,7 @@ function duty_girl_hunting_chimera_status(tsk,task_id)
 	-- on a verified monster-accessible vertex at the far end of the tunnel.
 	if (tsk.stage == 0) then
 		if (HI("duty_girl_hunting_chimera_move")) then
-			local squad = get_story_se_object(sec) or create_squad_at(smart_name,sec)
+			local squad = get_story_se_object(sec) or tunnel_squad(sec,smart_name)
 			if (squad) then
 				ensure_chimera_at_lair(squad)
 				if (NI(spawned_info)) then
@@ -314,19 +371,42 @@ function duty_girl_hunting_chimera_status(tsk,task_id)
 
 	if (tsk.stage == 1) then
 		local squad = get_story_se_object(sec)
+        if squad and squad:npc_count()==0 and NI(confirmed_dead_info) and level.name()=="l02_garbage" then
+            local now=time_global()
+            empty_tunnel_since=empty_tunnel_since or now
+            if now-empty_tunnel_since>=chimera_missing_grace and ini_sys:section_exist("chimera_strong4") then
+                empty_tunnel_since=now
+                local pos=level.vertex_position(5386)
+                if pos and pos:distance_to(chimera_lair_position())<1 and SIMBOARD.squads[squad.id] then
+                    local id=squad:add_squad_member("chimera_strong4",pos,5386,918)
+                    if id then
+                        local o=alife():object(id)
+                        squad:refresh()
+                        if o then
+                            SIMBOARD:setup_squad_and_group(o)
+                            SendScriptCallback("squad_on_npc_creation",squad,o,SIMBOARD.smarts_by_names[smart_name])
+                        end
+                        if HI("duty_girl_hunting_chimera_fight") then DI("duty_girl_hunting_chimera_fight") end
+                    end
+                end
+            end
+        else
+            empty_tunnel_since=nil
+        end
 
-		-- A story object can be unavailable for several task updates immediately
+        -- A story object can be unavailable for several task updates immediately
 		-- after loading a save. Wait for the registry before restoring it, and only
 		-- recreate the encounter when no explicit squad-death signal was received.
 		if (squad or HI(confirmed_dead_info)) then
 			chimera_missing_since = nil
 		elseif not chimera_missing_since then
 			chimera_missing_since = time_global()
-		elseif (time_global() - chimera_missing_since >= chimera_missing_grace) then
+		elseif level.name()=="l02_garbage" and (time_global() - chimera_missing_since >= chimera_missing_grace) then
+            chimera_missing_since=time_global()
 			if (HI("duty_girl_hunting_chimera_fight")) then
 				DI("duty_girl_hunting_chimera_fight")
 			end
-			squad = create_squad_at(smart_name,sec)
+			squad = tunnel_squad(sec,smart_name)
 			if (squad) then
 				chimera_missing_since = nil
 				if (HI(positioned_info)) then

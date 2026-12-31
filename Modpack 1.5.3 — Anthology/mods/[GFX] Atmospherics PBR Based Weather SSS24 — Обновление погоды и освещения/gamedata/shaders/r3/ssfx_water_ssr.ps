@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_water;
 #include "dlss_contract.h"
 uniform float4 ssfx_issvp;
 /**
@@ -19,7 +20,7 @@ uniform float4 ssfx_issvp;
 #include "atmos_sky_horizon.h"
 #include "atmos_water_mask.h"
 
-float3 atmos_water_sky(float3 dir_w)
+float3 atmos_water_sky(float3 dir_w,float skyLod)
 {
 	float sr, cr;
 	sincos(sky_color.w, sr, cr);
@@ -32,8 +33,8 @@ float3 atmos_water_sky(float3 dir_w)
 	float  tan_el = d.y * rsqrt(max(dot(d.xz, d.xz), 1e-8f));
 	float  t_h    = smoothstep(ATMOS_HORIZON_ELEV, ATMOS_HORIZON_ELEV + ATMOS_HORIZON_BAND, tan_el);
 
-	float3 s0 = sky_s0.SampleLevel(smp_linear, tc, 0.0f).rgb;
-	float3 s1 = sky_s1.SampleLevel(smp_linear, tc, 0.0f).rgb;
+	float3 s0 = sky_s0.SampleLevel(smp_linear, tc, skyLod).rgb;
+	float3 s1 = sky_s1.SampleLevel(smp_linear, tc, skyLod).rgb;
 	float3 sky = lerp(s0, s1, L_ambient.w);
 	[branch]
 	if (t_h < 1.0f)
@@ -108,7 +109,19 @@ float4 main( vf I ) : SV_Target
 	// Blue Noise
     float blue_noise = 0.5f + (atmos_wtr_dither(I.hpos.xy + float2(17, 43)) - 0.5f) * lerp(0.32f,0.035f,saturate(ssfx_issvp.x));
 
-	float HitDepth = 0; 
+	// Use a stable ray phase on distant water when reconstruction is active.
+    // Ground footprint grows rapidly at grazing incidence. A ray bouncing
+    // between hit and sky within a single pixel has no stable motion vector.
+    float reconstruct = saturate(dlss_params.x) * (1.0f-saturate(ssfx_issvp.x));
+    float pixelSpan = max(length(ddx_fine(I.position_w.xz)), length(ddy_fine(I.position_w.xz)))
+                    / max(ssfx_water.x, 1.0f);
+    float dlssFar = reconstruct * max(smoothstep(12.0f,55.0f,length(Pv)),
+                                      smoothstep(0.06f,0.48f,pixelSpan));
+    // Preserve the temporal anti-flicker limit when the slider is farther away.
+    if (bus_ant_lod_water.x>0)
+        dlssFar=max(dlssFar,smoothstep(bus_ant_lod_water.x*(1.0f-bus_ant_lod_water.w),bus_ant_lod_water.x,length(Pv)));
+    blue_noise = lerp(blue_noise, 0.5f, dlssFar);
+    float HitDepth = 0; 
 	float ray_state = 0.0f;
 
 	// Compute reflection bounce
@@ -119,6 +132,21 @@ float4 main( vf I ) : SV_Target
 	
 	float  scene_z  = SSFX_get_depth(dlss_raster_uv(PosTc), 0);
 	bool   in_view  = (scene_z <= SKY_EPS || scene_z >= Pv.z * 0.98f);
+    // This reduced-resolution reflection texel can overlap both banks and
+    // water. Only the reflection pass expands coverage. The final water
+    // mesh still tests the full scene depth.
+    [branch] if (!in_view && reconstruct > 0.5f)
+    {
+        float2 center = dlss_raster_uv(PosTc);
+        float2 lo = screen_res.zw * 0.5f, hi = 1.0f - lo;
+        float2 r = lo * max(ssfx_water.x, 1.0f);
+        float4 z;
+        z.x = SSFX_get_depth(clamp(center + float2(r.x,0),lo,hi), 0);
+        z.y = SSFX_get_depth(clamp(center - float2(r.x,0),lo,hi), 0);
+        z.z = SSFX_get_depth(clamp(center + float2(0,r.y),lo,hi), 0);
+        z.w = SSFX_get_depth(clamp(center - float2(0,r.y),lo,hi), 0);
+        in_view = any(z <= SKY_EPS) || any(z >= Pv.z * 0.98f);
+    }
 	float  trace_ok = edgeFade * (in_view ? 1.0f : 0.0f);
 	float2 q        = fmod(floor(I.hpos.xy), 2.0f);
 	float2 sg       = 1.0f - 2.0f * q;
@@ -134,7 +162,7 @@ float4 main( vf I ) : SV_Target
 	bool  no_refl = (max(max(vis_f, vis_x), max(vis_y, vis_xy)) < 0.5f);
 
 	// Trace a ray
-	if (edgeFade > 0.0001f && !no_refl)
+	[branch] if (dlssFar<1.0f && edgeFade > 0.0001f && !no_refl)
 		ssr_hit_uv = SSFX_ssr_water_ray_ex(Pv, wreflect, blue_noise, HitDepth, PosTc, 0, quad_ok <= 0.02f, true, ray_state);
 
 	// Get current Skybox
@@ -158,7 +186,7 @@ float4 main( vf I ) : SV_Target
 			// but reject the near-black invalid samples that show up as horizontal
 			// water bands inside the scope.
 			if (above_g)
-                refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+                refl_skybox = atmos_water_sky(vreflect,2.0f*dlssFar) * G_SSR_WATER_SKY_REFLECTION;
             float3 lens_image = SSFX_get_image(dlss_raster_uv(PosTc), 0);
 			float3 svp_fallback = lerp(lens_image, refl_skybox * !ssfx_is_underground.x, 0.12f);
 			float refl_luma = dot(refl_ray, float3(0.299f, 0.587f, 0.114f));
@@ -175,10 +203,11 @@ float4 main( vf I ) : SV_Target
 		float fog = 1.0 - saturate(( length(float3(Pv.x,Pv.y,ssr_hit_uv.z)) * fog_params.w + fog_params.x) * 1.4f);
 		
 		float refl_power = saturate(ray_fade * edgeFade * fog) * lerp(1.0f, 0.85f, saturate(ssfx_issvp.x));
+        refl_power *= 1.0f - dlssFar;
 		sky_vis = 1.0f - refl_power;
 		[branch]
 		if (above_g && sky_vis > 0.0f && ssfx_issvp.x <= 0.5f)
-			refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+			refl_skybox = atmos_water_sky(vreflect,2.0f*dlssFar) * G_SSR_WATER_SKY_REFLECTION;
 		
 		// Fallback to Skybox
 		reflection = lerp(refl_skybox * !ssfx_is_underground.x, refl_ray * G_SSR_WATER_MAP_REFLECTION, refl_power);
@@ -187,13 +216,14 @@ float4 main( vf I ) : SV_Target
 	{
 		[branch]
 		if (above_g)
-			refl_skybox = atmos_water_sky(vreflect) * G_SSR_WATER_SKY_REFLECTION;
+			refl_skybox = atmos_water_sky(vreflect,2.0f*dlssFar) * G_SSR_WATER_SKY_REFLECTION;
 		// No reflection data, we use only refl_skybox
 		reflection = refl_skybox * !ssfx_is_underground.x;
 	}
 
-// The lens uses its own projection and is not rendered every frame.
-    [branch] if (ssfx_issvp.x > 0.5f)
+// Pure sky has no screen hit to reproject. Bypass the old history
+    // completely when the trace has already faded to zero.
+    [branch] if (ssfx_issvp.x > 0.5f || dlssFar >= 1.0f)
     {
         if (!in_view) discard;
         float bit = ant_encode_sky(sky_vis);
@@ -273,7 +303,9 @@ float4 main( vf I ) : SV_Target
 	weight *= lerp(0.90f, 0.035f, reject);
 	prev        = clamp(prev, mn, mx);
 
-	float4 refl_out = hold ? lerp(cur4, float4(holdRGB,cur4.a), w_h) : lerp(cur4, prev, weight);
+	weight *= 1.0f - dlssFar;
+    w_h *= 1.0f - dlssFar;
+    float4 refl_out = hold ? lerp(cur4, float4(holdRGB,cur4.a), w_h) : lerp(cur4, prev, weight);
     if (!in_view) discard;
     float a_bit = ant_encode_sky(refl_out.a);
     refl_out = float4(refl_out.rgb * (1.0f - a_bit), a_bit);

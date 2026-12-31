@@ -1,3 +1,4 @@
+uniform float4 bus_ant_lod_tree;
 #include "common.h"
 
 #include "screenspace_mvectors.h"
@@ -30,13 +31,15 @@ v2p_flat main (v_tree I)
 	float 	H 		= pos.y - base;			// height of vertex (scaled, rotated, etc.)
 	float 	frac 	= I.tc.z*consts.x;		// fractional (or rigidity)
 	float 	inten 	= H * dp;			// intensity
-	float2 	result	= calc_xz_wave	(wind.xz*inten, frac);
+	float antBranch=bus_ant_lod_tree.y;
+    float antMove=antBranch>0 ? 1.0f-smoothstep(antBranch*0.8f,antBranch,length(pos-eye_position.xyz)) : 1.0f;
+    float2 result=calc_xz_wave(wind.xz*inten, frac)*antMove;
 #ifdef		USE_TREEWAVE
 			result	= 0;
 #endif
 	float4 	f_pos 	= float4(pos.x+result.x, pos.y, pos.z+result.y, 1);
 	float previous_dp = calc_cyclic(prev_wave.w + dot(pos, (float3)prev_wave));
-	float2 previous_result = calc_xz_wave(prev_wind.xz * (H * previous_dp), frac);
+	float2 previous_result = calc_xz_wave(prev_wind.xz * (H * previous_dp), frac)*antMove;
 #ifdef USE_TREEWAVE
 	previous_result = 0;
 #endif

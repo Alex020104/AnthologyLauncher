@@ -1,7 +1,5 @@
-# r1_sound_lab
+# Крупные файлы · GitHub Releases
 
-Крупные файлы этой папки хранятся отдельно в GitHub Releases. Лаунчер проверяет каждый файл по SHA-256. До публикации релиза содержимое доступно только авторам.
-
-| Имя | Байт | Вложение | SHA-256 |
-| --- | ---: | --- | --- |
-| <code>r1_sound_occlusion.dll</code> | 1256448 | <code>game-db-024-c97620ffde3347a2.zip</code> | <code>399b307314c6d4270f9e5af81129f8e12aee34444cab1a0cddd8a5d470ed7492</code> |
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| r1&#95;sound&#95;occlusion.dll | 1256448 | 399b307314c6d4270f9e5af81129f8e12aee34444cab1a0cddd8a5d470ed7492 |
