@@ -1,0 +1,14 @@
+# Крупные файлы · GitHub Releases
+
+| Имя | Байт | SHA-256 |
+| --- | ---: | --- |
+| cotton.dds | 5592532 | eb8c151623fbcc3f7f6c2bf1b9c7106fad77daad61e55305b26281daae2e752a |
+| cotton&#95;bump#.dds | 5592532 | 8542056d4153bc2d315b7a58304faada4d2f7b31676fdc35eac8789a3e9c1763 |
+| cotton&#95;bump.dds | 5592532 | 2aa9fd51ed806a5a72afc5a83cc30457768630057d7bfd0993b5a35862df01ac |
+| field&#95;bump#.dds | 5592560 | 66bebfcb22814f494f800c70bf689cdbcea61542270ddd13e35ac4d1f400d536 |
+| field&#95;bump.dds | 5592560 | 29354f3e6390de089bc4bbd30baa600dec48c01b68b70d4f3204f186263f4918 |
+| sta&#95;1.dds | 11184952 | bd0fe847ef86bc629717d3a740b50c395150a2194e40aed92501a0adb92cdc6f |
+| sta&#95;2.dds | 11184952 | 7b329260c85233a63d76b2dfcd75a3ae9fe2eee0e80716407edc2723ae79b4f4 |
+| sta&#95;3.dds | 11184952 | 4e03373083bcbf0e9b2f22ca0cd183e7fb5833ca1dbab2e05c58e0ec7285e2f7 |
+| sta&#95;4.dds | 11184952 | e9b5665338a89ecbd88c4e1743e2a62effbb7f68adda03e0105e7d8e765fa7b9 |
+| sta&#95;5.dds | 11184952 | db972efbf9bb7c34908066168d38db9c3ff8eea518dfc2d6d1c076f71a08e61a |
